@@ -1,0 +1,5 @@
+;; expect: 5000050000
+range : \ _ _ , if (> %1 %2) nil (cons %1 (range (+ %1 1) %2)) ,
+sum : -> (List Int) Int ,
+sum : \ _ , %1 0 (\ _ _ , + %1 (sum %2)) ,
+sum (range 1 100000)

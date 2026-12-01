@@ -1,0 +1,5 @@
+;; error: 実装が重複しています
+show : -> a Text ,
+show : \ Int , "a" ,
+show : \ Int , "b" ,
+0

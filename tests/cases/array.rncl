@@ -1,0 +1,6 @@
+;; expect: ["some 20" "none" "#[1 2]"]
+a : array.push (array.push array.empty 1) 20 ,
+g : -> (Array Int) Int (Maybe Int) ,
+g : \ _ _ , array.get %1 %2 ,
+show : -> (Maybe Int) Text , show : \ _ , %1 "none" (\ _ , + "some " (int.to-text %1)) ,
+cons (show (g a 1)) (cons (show (g a 5)) (cons (+ "#[1 " (+ (int.to-text (array.length (array.set a 1 99))) "]")) nil))

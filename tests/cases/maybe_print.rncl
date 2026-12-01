@@ -1,0 +1,2 @@
+;; expect: some (ok [1 2])
+some (ok (cons 1 (cons 2 nil)))

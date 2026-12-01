@@ -5,6 +5,19 @@
 ## 使い方
 
 OCaml 4.14 以上と dune 3 が必要です。外部ライブラリは使いません (標準の `unix` のみ)。
+4.14.1 と 5.5.2 で動作を確認しています。
+
+Nix を使う場合は、devshell に OCaml・dune・ocaml-lsp・ocamlformat・utop が入っています。
+
+```bash
+nix develop
+```
+
+```bash
+nix build
+```
+
+Nix を使わない場合 (Ubuntu):
 
 ```bash
 sudo apt-get install ocaml-nox ocaml-dune

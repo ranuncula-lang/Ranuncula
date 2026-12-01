@@ -58,7 +58,7 @@ let float_mod a b =
     let m = Float.abs b in
     a -. (m *. Float.floor (a /. m))
 
-(* Python の repr と同じく、往復できる最短の表記 *)
+(* 読み戻すと同じ値になる最短の表記 *)
 let roundtrip_fmt fmt x =
   let rec go p = let s = fmt p x in if p >= 17 || float_of_string s = x then s else go (p + 1) in
   go 0

@@ -4,59 +4,62 @@
 
 ## 使い方
 
-Python 3.10 以上が必要です。外部ライブラリは使いません。
+OCaml 4.14 以上と dune 3 が必要です。外部ライブラリは使いません (標準の `unix` のみ)。
 
 ```bash
-python3 -m ranuncula run examples/sample.rncl
+sudo apt-get install ocaml-nox ocaml-dune
 ```
 
 ```bash
-python3 -m ranuncula check examples/sample.rncl
+dune build
 ```
 
 ```bash
-python3 -m ranuncula -e 'fact : -> Int Int , fact : \ _ , if (= %1 0) 1 (* %1 (fact (- %1 1))) , fact 20'
+dune exec rncl -- run examples/sample.rncl
 ```
 
 ```bash
-python3 tests/run_tests.py
+dune exec rncl -- check examples/sample.rncl
 ```
 
-- `run`: 最後の式を評価して値を表示する
+```bash
+dune exec rncl -- -e 'fact : -> Int Int , fact : \ _ , if (= %1 0) 1 (* %1 (fact (- %1 1))) , fact 20'
+```
+
+```bash
+dune test
+```
+
+- `run`: 最後の式を評価して値を表示する (省略時もこれ)
 - `check`: 実行せず、ユーザー定義の型 (実装・必要な辞書を含む) を表示する
 
-## 実装言語の選定
+## 実装言語
 
-**Python 3 (依存なし) を選びました。**
+**OCaml 4.14 (dune) で実装しています。** 最初は Python で書き、同じ設計のまま OCaml に移植しました。
 
-| 候補 | 評価 |
-|---|---|
-| Python | 書き換えが最も速い。`match`/dataclass で AST と型を簡潔に書ける。遅い・再帰が深いと落ちるのが欠点 |
-| TypeScript | Python と同程度の速さで書けるが、ビルド環境が要る。利点が Python を上回らない |
-| Rust | 実行速度と安全性は最良。ただし union-find・サンクの共有に `Rc<RefCell>` が要り、仕様変更のたびの書き換えコストが大きい |
-| Haskell / OCaml | 型検査器と遅延評価に最適だが、この環境に処理系がない |
-
-選定理由:
-
-1. 仕様に未決定事項があり (下記)、意味論を試しながら変える段階である。書き換えの速さを最優先した。
-2. 最もリスクが高いのは型検査器 (Scott 符号化の直和型、型による実装の選択、辞書渡し) で、ここを短いコードで試せることが重要。
-3. 遅延評価 (サンク) と 64bit 整数のエミュレーションは Python でも素直に書ける。
-
-意味論が固まった段階で、本実装を Rust で書き直すことを想定しています。
+- 代数的データ型とパターンマッチで、AST・型・中間表現を型安全に書ける
+- 型検査器 (単一化、一般化) を書くのに向いている
+- ネイティブコードで動くので、Python 版より大幅に速い (100 万要素のリストの合計で約 4.5 秒)
 
 ## 構成
 
 | ファイル | 内容 |
 |---|---|
-| `ranuncula/lexer.py` | 字句解析 (仕様 2 章) |
-| `ranuncula/parser.py` | 構文解析。`,` の対応規則は再帰下降でそのまま実現 (仕様 3 章) |
-| `ranuncula/types.py` | 型の表現・単一化・一般化 |
-| `ranuncula/checker.py` | 型推論、型による実装の選択、辞書渡しへの変換、中間表現の生成 |
-| `ranuncula/core.py` | 中間表現 (変数は「何枠外側の何番目」で参照) |
-| `ranuncula/runtime.py` | call-by-need 評価器 (末尾呼び出しはループで処理) |
-| `ranuncula/prims.py` | 組み込み関数 (`int.add` など、private API) |
-| `ranuncula/prelude.rncl` | Bool / Maybe / Result / List / 演算子の定義 (Ranuncula で記述) |
-| `ranuncula/printer.py` | 最後の式の値を型にもとづいて表示 |
+| `src/lexer.ml` | 字句解析 (仕様 2 章) |
+| `src/parser.ml` | 構文解析。`,` の対応規則は再帰下降でそのまま実現 (仕様 3 章) |
+| `src/types.ml` | 型の表現・単一化 (巻き戻し可能)・一般化 |
+| `src/checker.ml` | 型推論、型による実装の選択、辞書渡しへの変換、中間表現の生成 |
+| `src/runtime.ml` | 中間表現と call-by-need 評価器 (変数は「何枠外側の何番目」で参照) |
+| `src/prims.ml` | 組み込み関数 (`int.add` など、private API) |
+| `src/prelude.rncl` | Bool / Maybe / Result / List / 演算子の定義 (Ranuncula で記述、ビルド時に埋め込み) |
+| `src/printer.ml` | 最後の式の値を型にもとづいて表示 |
+| `src/driver.ml` | 全体の流れと、スタック・GC の設定 |
+| `bin/main.ml` | コマンドライン (`rncl`) |
+| `tests/run_tests.ml` | `tests/cases/*.rncl` の先頭行 `;; expect:` / `;; error:` と照合 |
+
+### 深い再帰について
+遅延評価は深い再帰を使うため、`rncl` は起動時に `ulimit -s unlimited` を設定して自分自身を起動し直します。
+また OCaml 4.14 はマイナー GC のたびにスタック全体を走査し、深い再帰で GC が二乗の時間になるため、マイナーヒープを 32M ワードに広げています。
 
 ## 実装の要点
 
@@ -94,7 +97,7 @@ python3 tests/run_tests.py
 - 実装どうしの相互再帰、多相再帰 (別の型での再帰呼び出し)
 - `Array` の永続ベクタ (現在はタプルのコピーで O(n) 更新)
 - 0 除算で `Result` を返す版の関数 (名前が未決定)
-- 遅延評価による深いサンクの連鎖は Python の再帰で処理するため、10 万段程度が目安
+- 深い再帰はシステムスタックを使う (`ulimit -s` を変更できない環境では深さに上限がある)
 
 ## 組み込み関数 (private API)
 

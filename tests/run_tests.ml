@@ -1,0 +1,40 @@
+(* tests/cases/*.rncl を実行し、先頭行の `;; expect:` / `;; error:` と照合する *)
+open Ranuncula
+
+let starts_with p s = String.length s >= String.length p && String.sub s 0 (String.length p) = p
+
+let contains sub s =
+  let n = String.length sub and m = String.length s in
+  let rec go i = i + n <= m && (String.sub s i n = sub || go (i + 1)) in
+  go 0
+
+let run_case path =
+  let text = In_channel.with_open_bin path In_channel.input_all in
+  let first = List.hd (String.split_on_char '\n' text) in
+  let result =
+    match Driver.run_source (Filename.basename path) text with
+    | out -> Ok out
+    | exception Errors.Error (k, msg, pos) -> Error (Errors.render k msg pos)
+  in
+  let show = function Ok s -> "出力 " ^ s | Error e -> "エラー " ^ e in
+  if starts_with ";; expect: " first then
+    let want = String.sub first 11 (String.length first - 11) in
+    (result = Ok want, Printf.sprintf "期待 %s / 実際 %s" want (show result))
+  else if starts_with ";; error: " first then
+    let want = String.sub first 10 (String.length first - 10) in
+    ((match result with Error e -> contains want e | Ok _ -> false), Printf.sprintf "期待するエラー %s / 実際 %s" want (show result))
+  else (false, "先頭行に ;; expect: か ;; error: がありません")
+
+let () =
+  Driver.ensure_big_stack ();
+  let dir = "cases" in
+  let files = Sys.readdir dir |> Array.to_list |> List.filter (fun f -> Filename.check_suffix f ".rncl") |> List.sort compare in
+  let failed = ref 0 in
+  List.iter
+    (fun f ->
+      let ok, msg = run_case (Filename.concat dir f) in
+      if ok then Printf.printf "ok   %s\n" f
+      else (incr failed; Printf.printf "FAIL %s\n     %s\n" f msg))
+    files;
+  Printf.printf "%d/%d passed\n" (List.length files - !failed) (List.length files);
+  if !failed > 0 then exit 1

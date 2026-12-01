@@ -1,0 +1,116 @@
+(* 最後の式の値を、型にもとづいて表示する
+
+   直和型の値は関数 (Scott 符号化) なので、アームとして「どの場合が選ばれたか」を
+   記録する関数を渡して中身を取り出す。コンストラクタの名前は仕様上 Sum に現れないため、
+   トップレベルのラムダ定義を試しに呼び、各場合をそのまま作る定義を探して名前とする。 *)
+open Types
+open Runtime
+
+let arms_for d =
+  List.mapi
+    (fun j fields ->
+      if fields = [] then ready (VHit (j, []))
+      else ready (VPrim ({ pname = "<arm>"; parity = List.length fields; pfn = (fun ths -> VHit (j, ths)) }, [])))
+    d.ctors
+
+let quote s =
+  let b = Buffer.create (String.length s + 2) in
+  Buffer.add_char b '"';
+  String.iter
+    (fun c ->
+      match c with
+      | '"' -> Buffer.add_string b "\\\""
+      | '\\' -> Buffer.add_string b "\\\\"
+      | '\n' -> Buffer.add_string b "\\n"
+      | '\t' -> Buffer.add_string b "\\t"
+      | c when Char.code c < 0x20 || Char.code c = 0x7F -> Buffer.add_string b (Printf.sprintf "\\u{%X}" (Char.code c))
+      | c -> Buffer.add_char b c)
+    s;
+  Buffer.add_char b '"';
+  Buffer.contents b
+
+let is_listlike d =
+  match d.ctors with [ []; [ _; t ] ] -> (match prune t with TCon (d', _) -> d' == d | _ -> false) | _ -> false
+
+let name_cache : (decl * string option array) list ref = ref []
+
+let probe (g : Checker.gdef) k m d =
+  try
+    let v = force !globals.(g.slot) in
+    let dummies = List.init m (fun i -> ready (VDummy i)) in
+    match apply v (dummies @ arms_for d) with
+    | VHit (j, ths) when j = k && List.length ths = m ->
+        List.for_all2 (fun th i -> match force th with VDummy i' -> i = i' | _ -> false) ths (List.init m Fun.id)
+    | _ -> false
+  with _ -> false
+
+let ctor_names d =
+  match List.assq_opt d !name_cache with
+  | Some n -> n
+  | None ->
+      let names = Array.make (List.length d.ctors) None in
+      List.iter
+        (fun (g : Checker.gdef) ->
+          if g.is_lambda then
+            List.iteri
+              (fun k fields ->
+                if names.(k) = None then begin
+                  let rec peel t = function
+                    | [] -> Some (prune t)
+                    | _ :: rest -> (match prune t with TFun (_, b) -> peel b rest | _ -> None)
+                  in
+                  match peel g.gsch.sty fields with
+                  | Some (TCon (d', _)) when d' == d && probe g k (List.length fields) d -> names.(k) <- Some g.name
+                  | _ -> ()
+                end)
+              d.ctors)
+        !Checker.printable;
+      name_cache := (d, names) :: !name_cache;
+      names
+
+let select th d =
+  match apply (force th) (arms_for d) with
+  | VHit (j, ths) -> (j, ths)
+  | _ -> Errors.runtime_err "直和型の値がアームを呼びませんでした"
+
+let show_dynamic = function
+  | VInt i -> Prims.int_text i
+  | VFloat f -> Prims.float_text f
+  | VText s -> quote s
+  | _ -> "<?>"
+
+let rec show ?(nested = false) th t =
+  match prune t with
+  | TFun _ -> "<関数>"
+  | TCon (d, args) ->
+      if d == Checker.d_int || d == Checker.d_float then show_dynamic (force th)
+      else if d == Checker.d_text then show_dynamic (force th)
+      else if d == Checker.d_array then (
+        match force th with
+        | VArray a -> "#[" ^ String.concat " " (Array.to_list (Array.map (fun x -> show ~nested:true x (List.hd args)) a)) ^ "]"
+        | _ -> "<?>")
+      else if d == Checker.d_type then "<型>"
+      else if not d.is_sum then "<?>"
+      else if is_listlike d then begin
+        let elem_t = subst_params (List.hd (List.nth d.ctors 1)) args in
+        let elems = ref [] and cur = ref th and fin = ref false in
+        while not !fin do
+          match select !cur d with
+          | 0, _ -> fin := true
+          | _, [ h; tl ] -> elems := show ~nested:true h elem_t :: !elems; cur := tl
+          | _ -> fin := true
+        done;
+        "[" ^ String.concat " " (List.rev !elems) ^ "]"
+      end
+      else begin
+        let j, ths = select th d in
+        let name =
+          match (ctor_names d).(j) with Some n -> n | None -> Printf.sprintf "<%s の%d番目>" d.dname (j + 1)
+        in
+        let fts = List.map (fun f -> subst_params f args) (List.nth d.ctors j) in
+        if fts = [] then name
+        else
+          let s = name ^ " " ^ String.concat " " (List.map2 (fun x ft -> show ~nested:true x ft) ths fts) in
+          if nested then "(" ^ s ^ ")" else s
+      end
+  | _ -> show_dynamic (force th)

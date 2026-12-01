@@ -1,0 +1,23 @@
+(* コマンドライン: rncl [run|check] FILE  /  rncl [run|check] -e 'EXPR' *)
+open Ranuncula
+
+let usage = "使い方: rncl [run|check] FILE | rncl [run|check] -e EXPR"
+
+let () =
+  Driver.ensure_big_stack ();
+  let args = List.tl (Array.to_list Sys.argv) in
+  let mode, args =
+    match args with
+    | "run" :: r -> (Driver.Run, r)
+    | "check" :: r -> (Driver.Check, r)
+    | r -> (Driver.Run, r)
+  in
+  let name, text =
+    match args with
+    | [ "-e"; e ] -> ("<-e>", e)
+    | [ f ] when f <> "-h" && f <> "--help" -> (f, In_channel.with_open_bin f In_channel.input_all)
+    | _ -> prerr_endline usage; exit 2
+  in
+  match Driver.run_source ~mode name text with
+  | out -> print_endline out
+  | exception Errors.Error (k, msg, pos) -> prerr_endline (Errors.render k msg pos); exit 1

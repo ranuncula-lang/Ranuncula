@@ -1,0 +1,5 @@
+(test
+ (name run_tests)
+ (libraries ranuncula)
+ (deps
+  (glob_files cases/*.rncl)))

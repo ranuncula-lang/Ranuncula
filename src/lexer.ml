@@ -1,0 +1,96 @@
+(* 字句解析 (仕様 2 章) *)
+open Errors
+
+type tok = Sym of char | Name of string | Int of int64 | Float of float | Str of string | Eof
+type token = { tok : tok; pos : pos }
+
+let is_space c = c = ' ' || c = '\t' || c = '\n' || c = '\r'
+let is_sym c = String.contains "\\:,()" c
+let is_digit c = c >= '0' && c <= '9'
+
+let is_delim t i =
+  let c = t.[i] in
+  is_space c || is_sym c || c = '"' || (c = ';' && i + 1 < String.length t && t.[i + 1] = ';')
+
+(* ~? 数字+ (. 数字+)? *)
+let valid_number w =
+  let n = String.length w in
+  let i = ref (if n > 0 && w.[0] = '~' then 1 else 0) in
+  let digits () =
+    let s = !i in
+    while !i < n && is_digit w.[!i] do incr i done;
+    !i > s
+  in
+  digits ()
+  && (if !i < n && w.[!i] = '.' then (incr i; digits ()) else true)
+  && !i = n
+
+let read_string src start =
+  let t = src.text in
+  let n = String.length t in
+  let b = Buffer.create 16 in
+  let rec go i =
+    if i >= n then syntax_err { src; off = start } "文字列リテラルが閉じていません";
+    match t.[i] with
+    | '"' -> (i + 1, Buffer.contents b)
+    | '\\' ->
+        let bad () = syntax_err { src; off = i } "不正なエスケープです (使えるのは \\n \\t \\\" \\\\ \\u{XXXX})" in
+        if i + 1 >= n then bad ();
+        (match t.[i + 1] with
+        | 'n' -> Buffer.add_char b '\n'; go (i + 2)
+        | 't' -> Buffer.add_char b '\t'; go (i + 2)
+        | '"' -> Buffer.add_char b '"'; go (i + 2)
+        | '\\' -> Buffer.add_char b '\\'; go (i + 2)
+        | 'u' when i + 2 < n && t.[i + 2] = '{' -> (
+            match String.index_from_opt t (i + 3) '}' with
+            | Some k when k - (i + 3) >= 1 && k - (i + 3) <= 6 -> (
+                match int_of_string_opt ("0x" ^ String.sub t (i + 3) (k - i - 3)) with
+                | Some cp when Uchar.is_valid cp ->
+                    Buffer.add_utf_8_uchar b (Uchar.of_int cp);
+                    go (k + 1)
+                | _ -> bad ())
+            | _ -> bad ())
+        | _ -> bad ())
+    | c -> Buffer.add_char b c; go (i + 1)
+  in
+  go (start + 1)
+
+let tokenize src =
+  let t = src.text in
+  let n = String.length t in
+  let toks = ref [] in
+  let push tok off = toks := { tok; pos = { src; off } } :: !toks in
+  let i = ref 0 in
+  while !i < n do
+    let c = t.[!i] in
+    if is_space c then incr i
+    else if c = ';' && !i + 1 < n && t.[!i + 1] = ';' then (
+      while !i < n && t.[!i] <> '\n' do incr i done)
+    else if is_sym c then (push (Sym c) !i; incr i)
+    else if c = '"' then (
+      let j, s = read_string src !i in
+      push (Str s) !i;
+      i := j)
+    else begin
+      let j = ref !i in
+      while !j < n && not (is_delim t !j) do incr j done;
+      let w = String.sub t !i (!j - !i) in
+      let pos = { src; off = !i } in
+      if is_digit c || (c = '~' && String.length w > 1 && is_digit w.[1]) then begin
+        if not (valid_number w) then syntax_err pos (Printf.sprintf "数値リテラル `%s` の形式が正しくありません" w);
+        let neg = w.[0] = '~' in
+        let body = if neg then String.sub w 1 (String.length w - 1) else w in
+        if String.contains body '.' then
+          let v = float_of_string body in
+          push (Float (if neg then -.v else v)) !i
+        else
+          match Int64.of_string_opt ((if neg then "-" else "") ^ body) with
+          | Some v -> push (Int v) !i
+          | None -> syntax_err pos "整数リテラルが 64bit の範囲を超えています"
+      end
+      else push (Name w) !i;
+      i := !j
+    end
+  done;
+  push Eof n;
+  List.rev !toks

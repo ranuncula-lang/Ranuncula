@@ -1,0 +1,6 @@
+;; expect: 3
+;; 実装が同じ型で自分自身を直接呼ぶ
+sz : -> a Int ,
+sz : \ (List a) , %1 0 (\ _ _ , + (sz %1) (sz %2)) ,
+sz : \ Int , 1 ,
+sz (cons 1 (cons 2 (cons 3 nil)))

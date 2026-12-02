@@ -426,7 +426,7 @@ let rec commit p inst owner =
   if inst.state = `Pending then finalize_instance inst;
   let gname = (group_of p).gname in
   if inst.state = `Solving then begin
-    if not (owner == Some inst) then
+    if not (match owner with Some o -> o == inst | None -> false) then
       type_err p.ppos (Printf.sprintf "`%s` の実装どうしの相互再帰は v0.1 プロトでは未対応です" gname);
     let it, _, mapping = instantiate !level { sty = inst.ischeme.sty; cons = [] } in
     unify it p.pty;

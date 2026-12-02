@@ -1,4 +1,4 @@
-(* 糖構文の展開 (仕様 10 章)
+(* 糖構文の展開 (仕様「糖構文」)
 
    構文解析の後、型検査の前に、構文木を通常の構文へ書き換える。
    内側から順に展開し、展開で作った部分には糖構文の位置を付ける。 *)
@@ -7,7 +7,7 @@ open Parser
 
 let is_value_name n = n <> "" && not (n.[0] >= 'A' && n.[0] <= 'Z') && n <> "->"
 
-(* 展開で挿入する名前は、利用者の束縛に影響されずプレリュードを指す (仕様 10.1)。
+(* 展開で挿入する名前は、利用者の束縛に影響されずプレリュードを指す (仕様「展開の段階」)。
    `#` は識別子に含まれないので、利用者がこの名前を定義することはできない *)
 let prelude name pos = Var ("#prelude." ^ name, pos)
 
@@ -23,7 +23,7 @@ let rec expand e =
   | Lam (types, body, p) -> expand_lambda types body p
   | Sugar (None, _, p) -> syntax_err p "名前のない `#( ... )` はここでは使えません (`\\` の後ろの名前付きの引数でのみ使えます)"
   | Sugar (Some ("pipe" | "pipef" as name), items, p) -> (
-      (* 段の種類は、展開する前の形で判定する (仕様 10.5) *)
+      (* 段の種類は、展開する前の形で判定する (仕様「#pipe と #pipef」) *)
       let first = name = "pipef" in
       let stage prev st =
         match st with

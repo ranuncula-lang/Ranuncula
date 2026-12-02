@@ -1,9 +1,9 @@
 ;; expect: "[1, 2, 3] / [true]"
-;; 実装の中で別の実装を使う (仕様 7 章 規則 6)
+;; 実装の中で別の実装を使う (仕様「型による実装の選択」)
 show : -> a Text ,
 show : \ Int , int.to-text %1 ,
 show : \ Bool , %1 "true" "false" ,
-show : \ (List b) ,
+show : \ (List a) ,
   rest : \ (List _) , %1 "" (\ _ _ , + ", " (+ (show %1) (rest %2))) ,
   + "[" (+ (%1 "" (\ _ _ , + (show %1) (rest %2))) "]") ,
 + (show (cons 1 (cons 2 (cons 3 nil)))) (+ " / " (show (cons true nil)))

@@ -1,0 +1,7 @@
+;; error: 重なり合っています
+;; N5 / 仕様「型による実装の選択」: 一部だけ重なる実装 (Pair Int Int で両方に合う) も定義の時点でエラー
+Pair : \ Type Type , Sum (Fields %1 %2) ,
+f : -> a Int ,
+f : \ (Pair b Int) , 1 ,
+f : \ (Pair Int c) , 2 ,
+0

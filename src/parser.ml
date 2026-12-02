@@ -1,4 +1,4 @@
-(* 構文解析 (仕様 3 章)
+(* 構文解析 (仕様「文法」)
 
      expr    = binding , expr | apply
      binding = \ type... | name : expr

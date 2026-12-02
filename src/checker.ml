@@ -78,12 +78,12 @@ let ncodes = ref 0
 let printable : gdef list ref = ref [] (* 表示用: 辞書引数のないトップレベル定義 *)
 let report : (string * string) list ref = ref [] (* check コマンド用 *)
 let in_prelude = ref true
-let warnings : (pos * string) list ref = ref [] (* 警告 (仕様 9 章) *)
+let warnings : (pos * string) list ref = ref [] (* 警告 (仕様「診断」) *)
 
-(* 1つのトップレベル定義の中の型変数の名前 (仕様 6.4)。注釈の型変数もここに入る *)
+(* 1つのトップレベル定義の中の型変数の名前 (仕様「型変数の範囲」)。注釈の型変数もここに入る *)
 let def_vm = ref { vlevel = 1; vars = []; order = [] }
 
-(* プレリュードの定義。糖構文が挿入する名前はここを引く (仕様 10.1) *)
+(* プレリュードの定義。糖構文が挿入する名前はここを引く (仕様「展開の段階」) *)
 let prelude_globals : (string, entry) Hashtbl.t option ref = ref None
 let prelude_prefix = "#prelude."
 
@@ -100,7 +100,7 @@ let is_type_name n = n = "->" || (String.length n > 0 && n.[0] >= 'A' && n.[0] <
 let is_annotation name rhs =
   (not (is_type_name name)) && match A.first_name rhs with Some h -> is_type_name h | None -> false
 
-(* `%` の後ろが数字だけで、0 で始まるもの (`%0`, `%01`) はエラー (仕様 5.2) *)
+(* `%` の後ろが数字だけで、0 で始まるもの (`%0`, `%01`) はエラー (仕様「位置による参照」) *)
 let pct_invalid n =
   let l = String.length n in
   l > 1 && n.[0] = '%' && String.for_all (fun c -> c >= '0' && c <= '9') (String.sub n 1 (l - 1)) && n.[1] = '0'
@@ -201,7 +201,7 @@ let rec conv_type ?nparams (vm : varmap option) e =
       match pct_index name with
       | Some k -> (
           match nparams with
-          | None -> type_err pos "型の並びの中の `%n` は v0.4.0 の範囲外です (型の定義の中でのみ使えます)"
+          | None -> type_err pos "型の並びの中の `%n` は v0.5.0 の範囲外です (型の定義の中でのみ使えます)"
           | Some n ->
               if k < 1 || k > n then type_err pos (Printf.sprintf "`%s` に対応する引数がありません" name);
               TParam (k - 1))
@@ -337,7 +337,7 @@ and infer_var name pos =
       find 0 !scope
   | None -> (
       if is_type_name name then
-        type_err pos (Printf.sprintf "型の名前 `%s` を値として使うことは v0.4.0 の範囲外です" name);
+        type_err pos (Printf.sprintf "型の名前 `%s` を値として使うことは v0.5.0 の範囲外です" name);
       let rec find_local i = function
         | FBind b :: _ when b.bname = name ->
             let t =
@@ -411,7 +411,7 @@ and local_def name rhs body _pos ann =
   scope := FBind fr :: !scope;
   let t, crhs = infer rhs in
   set_level outer;
-  (* 式の中の束縛は一般化しない (仕様 6.4)。外側の型変数はそのまま共有する *)
+  (* 式の中の束縛は一般化しない (仕様「式の中の束縛の型」)。外側の型変数はそのまま共有する *)
   (match ann with
   | Some _ ->
       check_at mono t (A.pos_of rhs) (Printf.sprintf "`%s` の定義の型が注釈と一致しません" name)
@@ -456,14 +456,14 @@ let rec commit p inst owner =
   let gname = (group_of p).gname in
   if inst.state = `Solving then begin
     if not (match owner with Some o -> o == inst | None -> false) then
-      type_err p.ppos (Printf.sprintf "`%s` の実装どうしの相互再帰はできません (仕様 7 章)" gname);
+      type_err p.ppos (Printf.sprintf "`%s` の実装どうしの相互再帰はできません (仕様「型による実装の選択」)" gname);
     let it, _, mapping = instantiate !level { sty = inst.ischeme.sty; cons = [] } in
     unify it p.pty;
     List.iter2
       (fun g sk ->
         match List.assq_opt g mapping with
         | Some v when (match prune v with TRigid r -> r != sk | _ -> true) ->
-            type_err p.ppos (Printf.sprintf "`%s` の実装の中で、自分自身を別の型で呼ぶこと (多相再帰) はできません (仕様 6.5)" gname)
+            type_err p.ppos (Printf.sprintf "`%s` の実装の中で、自分自身を別の型で呼ぶこと (多相再帰) はできません (仕様「多相再帰」)" gname)
         | _ -> ())
       inst.gens inst.skolems;
     inst.self_refs <- p :: inst.self_refs;
@@ -501,7 +501,7 @@ and self_match o t =
   rollback m;
   ok
 
-(* 制約を解決する (仕様 7 章 規則 3〜5)。
+(* 制約を解決する (仕様「型による実装の選択」)。
    型が具体的なら実装を選び、型変数が残れば辞書引数に回す。辞書引数の並び [(group, ty)] を返す *)
 and solve phs deferable owner =
   let deferred = ref [] in
@@ -598,9 +598,8 @@ let process_run name ann run =
       begin_def ();
       let tn = { tgroup = group; occ = [] } in
       Hashtbl.replace globals name (GTent tn);
+      (* 分類の手順 (仕様「注釈付きの定義の分類」): 注釈の型変数を固定せず、ラムダの中の名前とも共有せずに推論する *)
       let inst_t, _, mapping = instantiate !level ann in
-      (* 注釈の型変数は定義の本体全体で同じものを指す (仕様 6.4) *)
-      List.iter (fun (g, v) -> match g.hint with Some h -> !def_vm.vars <- (h, v) :: !def_vm.vars | None -> ()) mapping;
       let t, code = infer rhs in
       check_at inst_t t (A.pos_of rhs) (Printf.sprintf "`%s` の定義の型が注釈と一致しません" name);
       let concretized =
@@ -611,7 +610,7 @@ let process_run name ann run =
         let sa = show_type ~names ann.sty in
         let st = show_type ~names inst_t in
         type_err (A.pos_of rhs)
-          (Printf.sprintf "`%s` の定義は、注釈 `%s` の型変数を同じ型だと主張しています (定義の型 `%s`)。注釈の型変数は本体の中では固定の型です" name sa st)
+          (Printf.sprintf "`%s` の定義は、注釈 `%s` の型変数を同じ型だと主張しています (定義の型 `%s`)" name sa st)
       end;
       if is_general mapping then begin
         if group.insts <> [] then
@@ -620,16 +619,27 @@ let process_run name ann run =
               Printf.sprintf "`%s` の多相の定義が、それまでの実装 %d 個をすべて置き換えます" name
                 (List.length group.insts) )
             :: !warnings;
-        (* 普通の (多相) 関数。自分への参照は単相の再帰 *)
+        (* 多相関数: 注釈の型変数を本体全体と共有し、固定の型 (剛性型変数) として検査し直す (仕様「型変数の範囲」) *)
+        begin_def ();
+        let tn = { tgroup = group; occ = [] } in
+        Hashtbl.replace globals name (GTent tn);
+        let rig = List.map (fun (g, _) -> (g, new_rigid (Option.value g.hint ~default:"a"))) mapping in
+        List.iter (fun (g, r) -> match g.hint with Some h -> !def_vm.vars <- (h, TRigid r) :: !def_vm.vars | None -> ()) rig;
+        let inst_t =
+          copy_type (function TVar v when v.level = generic -> Option.map (fun r -> TRigid r) (List.assq_opt v rig) | _ -> None) ann.sty
+        in
+        let t, code = infer rhs in
+        check_at inst_t t (A.pos_of rhs) (Printf.sprintf "`%s` の定義の型が注釈と一致しません" name);
+        (* 自分への参照は単相の再帰 *)
         List.iter
           (fun p ->
             pending := List.filter (fun q -> q != p) !pending;
             p.is_self <- true;
             unify_at p.pty inst_t p.ppos (Printf.sprintf "`%s` の再帰的な使い方の型が一致しません" name))
           tn.occ;
-        let sks = List.map (fun (_, v) -> rigidify_var v) mapping in
+        let sks = List.map snd rig in
         let deferred = solve !pending (rigid_deferable sks) None in
-        let pairs = List.combine sks (List.map fst mapping) in
+        let pairs = List.map (fun (g, r) -> (r, g)) rig in
         let cons = List.map (fun (g, ct) -> (g, replace_rigids pairs ct)) deferred in
         let k = List.length deferred in
         List.iter (fun p -> p.hole.target <- Some (self_code slot k p.hops)) tn.occ;
@@ -675,7 +685,7 @@ let process_run name ann run =
             rollback m;
             if overlap then
               type_err pos
-                (Printf.sprintf "`%s` の実装 `%s` は、既存の実装 `%s` と重なり合っています (仕様 7 章)" name
+                (Printf.sprintf "`%s` の実装 `%s` は、既存の実装 `%s` と重なり合っています (仕様「型による実装の選択」)" name
                    (show_type itype) (show_type o.ischeme.sty)))
           rest;
         group.insts <- rest @ [ inst ];

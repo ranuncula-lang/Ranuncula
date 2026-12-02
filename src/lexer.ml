@@ -1,4 +1,4 @@
-(* 字句解析 (仕様 2 章) *)
+(* 字句解析 (仕様「字句規則」) *)
 open Errors
 
 type tok = Sym of char | Name of string | Int of int64 | Float of float | Str of string | Eof

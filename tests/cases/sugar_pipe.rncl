@@ -1,5 +1,5 @@
 ;; expect: [12 7 11]
-;; 仕様 10.5: #pipe は最後の引数、#pipef は最初の引数に前の結果を渡す
+;; 仕様「#pipe と #pipef」: #pipe は最後の引数、#pipef は最初の引数に前の結果を渡す
 map : -> (-> a b) (List a) (List b) ,
 map : \ _ _ , f : %1 , %2 nil (\ _ _ , cons (f %1) (map f %2)) ,
 sum : -> (List Int) Int ,

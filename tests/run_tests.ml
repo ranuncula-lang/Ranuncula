@@ -25,7 +25,9 @@ let run_case path =
   in
   let warns = !Driver.warnings in
   let missing = List.filter (fun w -> not (List.exists (contains w) warns)) want_warnings in
-  if missing <> [] then
+  let no_warning = List.exists (fun l -> l = ";; no-warning") (String.split_on_char '\n' text) in
+  if no_warning && warns <> [] then (false, "警告が出ないはずが出ました: " ^ String.concat " / " warns)
+  else if missing <> [] then
     (false, Printf.sprintf "警告 %s が出ていません (出た警告: %s)" (String.concat ", " missing) (String.concat " / " warns))
   else if starts_with ";; expect: " first then
     let want = String.sub first 11 (String.length first - 11) in

@@ -88,7 +88,7 @@ let rec unify a b =
   | TRigid r1, TRigid r2 when r1 == r2 -> ()
   | _ -> raise Unify_fail
 
-(* 注釈 (expected) と定義の型 (actual) の照合 (仕様 6.3)。
+(* 注釈 (expected) と定義の型 (actual) の照合 (仕様「値の定義の検査」)。
    返り値の位置を辿り、注釈側の直和型を定義側の関数型と照合するときは、
    展開後の返り値の型 r を剛性型変数にする。引数の位置は使う側なので普通の単一化。 *)
 let rec unify_check expected actual =

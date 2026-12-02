@@ -2,13 +2,22 @@
 
 type mode = Run | Check
 
+(* 直前の run_source で出た警告 (表示用に整形済み、出た順) *)
+let warnings : string list ref = ref []
+
 let run_source ?(mode = Run) name text =
   Printer.name_cache := [];
   (* 構文解析 -> 糖構文の展開 -> 型検査 *)
   let load n t = Desugar.expand (Parser.parse (Errors.make_source n t)) in
   let prelude = load "prelude.rncl" Prelude_src.text in
   let user = load name text in
-  let t, main, codes = Checker.check_program prelude user in
+  warnings := [];
+  let t, main, codes =
+    Fun.protect
+      ~finally:(fun () ->
+        warnings := List.rev_map (fun (p, m) -> Errors.render Errors.Warning m (Some p)) !Checker.warnings)
+      (fun () -> Checker.check_program prelude user)
+  in
   match mode with
   | Check ->
       let lines = List.rev_map (fun (n, d) -> n ^ " : " ^ d) !Checker.report in

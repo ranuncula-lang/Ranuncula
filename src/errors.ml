@@ -9,7 +9,7 @@ let make_source name text =
 
 type pos = { src : source; off : int }
 
-type kind = Syntax | Type_err | Runtime
+type kind = Syntax | Type_err | Runtime | Warning
 
 exception Error of kind * string * pos option
 
@@ -21,6 +21,7 @@ let kind_text = function
   | Syntax -> "構文エラー"
   | Type_err -> "型エラー"
   | Runtime -> "実行時エラー"
+  | Warning -> "警告"
 
 (* 行番号 (1 始まり) と、その行の先頭バイト位置 *)
 let line_of src off =

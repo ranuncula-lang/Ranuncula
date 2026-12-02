@@ -121,13 +121,13 @@ let table : (string * (string * int * (thunk list -> value))) list =
       ( "-> Int Int (Result Int Text)", 2,
         bin (fun a b ->
             let b = int b in
-            if b = 0L then err_v (ready (VText "0 による除算"))
+            if b = 0L then err_v (ready (VText "division by zero"))
             else ok_v (ready (VInt (fst (euclid (int a) b))))) ) );
     ( "int.mod",
       ( "-> Int Int (Result Int Text)", 2,
         bin (fun a b ->
             let b = int b in
-            if b = 0L then err_v (ready (VText "0 による除算"))
+            if b = 0L then err_v (ready (VText "division by zero"))
             else ok_v (ready (VInt (snd (euclid (int a) b))))) ) );
     ("int.pow", ("-> Int Int Int", 2, ii int_pow));
     ("int.neg", ("-> Int Int", 1, fun l -> VInt (Int64.neg (int (arg l 0)))));

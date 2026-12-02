@@ -1,0 +1,6 @@
+;; error: 重なり合っています
+;; Q6 / 仕様 7 章: 一方の型が他方を含む実装は、定義の時点でエラー
+show : -> a Text ,
+show : \ (List b) , "list" ,
+show : \ (List Int) , "ints" ,
+0

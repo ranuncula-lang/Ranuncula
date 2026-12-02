@@ -1,0 +1,6 @@
+;; expect: 1
+;; Q5 / 仕様 4 章 規則 3: Sum を使わない型の定義は別名
+IntFn : -> Int Int ,
+f : IntFn ,
+f : \ _ , %1 ,
+f 1

@@ -17,7 +17,17 @@ let run_case path =
     | exception Errors.Error (k, msg, pos) -> Error (Errors.render k msg pos)
   in
   let show = function Ok s -> "出力 " ^ s | Error e -> "エラー " ^ e in
-  if starts_with ";; expect: " first then
+  (* ;; warning: で始まる行は、その文字列を含む警告が出ることを求める *)
+  let want_warnings =
+    List.filter_map
+      (fun l -> if starts_with ";; warning: " l then Some (String.sub l 12 (String.length l - 12)) else None)
+      (String.split_on_char '\n' text)
+  in
+  let warns = !Driver.warnings in
+  let missing = List.filter (fun w -> not (List.exists (contains w) warns)) want_warnings in
+  if missing <> [] then
+    (false, Printf.sprintf "警告 %s が出ていません (出た警告: %s)" (String.concat ", " missing) (String.concat " / " warns))
+  else if starts_with ";; expect: " first then
     let want = String.sub first 11 (String.length first - 11) in
     (result = Ok want, Printf.sprintf "期待 %s / 実際 %s" want (show result))
   else if starts_with ";; error: " first then

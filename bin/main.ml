@@ -18,6 +18,10 @@ let () =
     | [ f ] when f <> "-h" && f <> "--help" -> (f, In_channel.with_open_bin f In_channel.input_all)
     | _ -> prerr_endline usage; exit 2
   in
+  let show_warnings () = List.iter prerr_endline !Driver.warnings in
   match Driver.run_source ~mode name text with
-  | out -> print_endline out
-  | exception Errors.Error (k, msg, pos) -> prerr_endline (Errors.render k msg pos); exit 1
+  | out -> show_warnings (); print_endline out
+  | exception Errors.Error (k, msg, pos) ->
+      show_warnings ();
+      prerr_endline (Errors.render k msg pos);
+      exit 1

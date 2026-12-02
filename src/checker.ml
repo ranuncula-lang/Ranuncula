@@ -61,6 +61,8 @@ and tent = { tgroup : group; mutable occ : ph list }
 
 module SMap = Map.Make (String)
 
+type varmap = { vlevel : int; mutable vars : (string * ty) list; mutable order : ty list }
+
 (* ---- 状態 ---- *)
 let level = ref 0
 let scope : frame list ref = ref [] (* 先頭が一番内側 *)
@@ -76,10 +78,19 @@ let ncodes = ref 0
 let printable : gdef list ref = ref [] (* 表示用: 辞書引数のないトップレベル定義 *)
 let report : (string * string) list ref = ref [] (* check コマンド用 *)
 let in_prelude = ref true
+let warnings : (pos * string) list ref = ref [] (* 警告 (仕様 9 章) *)
+
+(* 1つのトップレベル定義の中の型変数の名前 (仕様 6.4)。注釈の型変数もここに入る *)
+let def_vm = ref { vlevel = 1; vars = []; order = [] }
+
+(* プレリュードの定義。糖構文が挿入する名前はここを引く (仕様 10.1) *)
+let prelude_globals : (string, entry) Hashtbl.t option ref = ref None
+let prelude_prefix = "#prelude."
 
 let reset () =
   level := 0; scope := []; pending := []; Hashtbl.reset globals; tenv := base_tenv;
-  codes := [||]; ncodes := 0; printable := []; report := []; in_prelude := true; clear_trail ()
+  codes := [||]; ncodes := 0; printable := []; report := []; in_prelude := true; clear_trail ();
+  warnings := []; prelude_globals := None
 
 let set_level l = level := l; unfold_level := l
 let depth () = List.length !scope - 1 (* 辞書フレーム (一番外側) までの距離 *)
@@ -89,11 +100,20 @@ let is_type_name n = n = "->" || (String.length n > 0 && n.[0] >= 'A' && n.[0] <
 let is_annotation name rhs =
   (not (is_type_name name)) && match A.first_name rhs with Some h -> is_type_name h | None -> false
 
+(* `%` の後ろが数字だけで、0 で始まるもの (`%0`, `%01`) はエラー (仕様 5.2) *)
+let pct_invalid n =
+  let l = String.length n in
+  l > 1 && n.[0] = '%' && String.for_all (fun c -> c >= '0' && c <= '9') (String.sub n 1 (l - 1)) && n.[1] = '0'
+
 let pct_index n =
   let l = String.length n in
   if l > 1 && n.[0] = '%' && String.for_all (fun c -> c >= '0' && c <= '9') (String.sub n 1 (l - 1)) then
-    int_of_string_opt (String.sub n 1 (l - 1))
+    (if n.[1] = '0' then None else int_of_string_opt (String.sub n 1 (l - 1)))
   else None
+
+let check_pct name pos =
+  if pct_invalid name then
+    type_err pos (Printf.sprintf "`%s`: `%%` の後ろは 0 で始まらない10進数で書いてください" name)
 
 let unify_at a b pos what =
   try unify a b
@@ -128,7 +148,9 @@ let add_ph group t pos =
   pending := p :: !pending;
   p
 
-let begin_def () = scope := [ FDicts ]; set_level 1; pending := []
+let begin_def () =
+  scope := [ FDicts ]; set_level 1; pending := [];
+  def_vm := { vlevel = 1; vars = []; order = [] }
 let end_def () = clear_trail (); scope := []; set_level 0; pending := []
 
 let instantiate lvl sch =
@@ -149,8 +171,6 @@ let replace_rigids pairs t =
   copy_type (function TRigid r -> (match List.assq_opt r pairs with Some v -> Some (TVar v) | None -> None) | _ -> None) t
 
 (* ---- 型の式 ---- *)
-type varmap = { vlevel : int; mutable vars : (string * ty) list; mutable order : ty list }
-
 let vm_get vm name =
   if name = "_" then (let v = new_var vm.vlevel in vm.order <- vm.order @ [ v ]; v)
   else
@@ -177,10 +197,11 @@ let type_app name args pos =
 let rec conv_type ?nparams (vm : varmap option) e =
   match e with
   | A.Var (name, pos) -> (
+      check_pct name pos;
       match pct_index name with
       | Some k -> (
           match nparams with
-          | None -> type_err pos "型の並びの中の `%n` は v0.2.0 の範囲外です (型の定義の中でのみ使えます)"
+          | None -> type_err pos "型の並びの中の `%n` は v0.4.0 の範囲外です (型の定義の中でのみ使えます)"
           | Some n ->
               if k < 1 || k > n then type_err pos (Printf.sprintf "`%s` に対応する引数がありません" name);
               TParam (k - 1))
@@ -231,7 +252,16 @@ let define_type name rhs =
             | A.App (A.Var ("Fields", _), fs, _) -> List.map (conv_type ~nparams:n None) fs
             | c -> type_err (A.pos_of c) "`Sum` の引数は `(Fields ...)` で書いてください")
           ctors
-  | _ -> tenv := SMap.add name (Alias (n, conv_type ~nparams:n None body)) !tenv);
+  | _ ->
+      let rec mentions = function
+        | A.Var (v, _) -> v = name
+        | A.App (f, args, _) -> mentions f || List.exists mentions args
+        | _ -> false
+      in
+      if mentions body then
+        type_err (A.pos_of body)
+          (Printf.sprintf "別名 `%s` が自分自身を含んでいます。再帰する型は `Sum` で定義してください" name);
+      tenv := SMap.add name (Alias (n, conv_type ~nparams:n None body)) !tenv);
   if not !in_prelude then report := (name, "型") :: !report
 
 let prim_type name sig_ =
@@ -280,8 +310,7 @@ let rec infer e =
       in
       (!tf, R.App (cf, cs))
   | A.Lam (types, body, _) ->
-      let vm = { vlevel = !level; vars = []; order = [] } in
-      let ps = List.map (conv_type (Some vm)) types in
+      let ps = List.map (conv_type (Some !def_vm)) types in
       scope := FLam ps :: !scope;
       let tb, cb = infer body in
       scope := List.tl !scope;
@@ -290,6 +319,11 @@ let rec infer e =
   | A.Sugar (_, _, pos) -> type_err pos "内部エラー: 展開されていない糖構文"
 
 and infer_var name pos =
+  check_pct name pos;
+  let plen = String.length prelude_prefix in
+  if String.length name > plen && String.sub name 0 plen = prelude_prefix then
+    infer_prelude_name (String.sub name plen (String.length name - plen)) pos
+  else
   match pct_index name with
   | Some k ->
       let rec find i = function
@@ -303,7 +337,7 @@ and infer_var name pos =
       find 0 !scope
   | None -> (
       if is_type_name name then
-        type_err pos (Printf.sprintf "型の名前 `%s` を値として使うことは v0.2.0 の範囲外です" name);
+        type_err pos (Printf.sprintf "型の名前 `%s` を値として使うことは v0.4.0 の範囲外です" name);
       let rec find_local i = function
         | FBind b :: _ when b.bname = name ->
             let t =
@@ -318,8 +352,16 @@ and infer_var name pos =
       in
       match find_local 0 !scope with
       | Some r -> r
-      | None -> (
-          match Hashtbl.find_opt globals name with
+      | None -> infer_global globals name pos)
+
+(* 糖構文が挿入した名前: プレリュードの定義を引く *)
+and infer_prelude_name name pos =
+  match !prelude_globals with
+  | Some tbl -> infer_global tbl name pos
+  | None -> infer_global globals name pos
+
+and infer_global tbl name pos =
+          match Hashtbl.find_opt tbl name with
           | Some (GDef g) ->
               let t, cons, _ = instantiate !level g.gsch in
               if cons = [] then (t, R.Global g.slot)
@@ -341,7 +383,7 @@ and infer_var name pos =
           | None -> (
               match Prims.find name with
               | Some (sig_, _, _) -> (prim_type name sig_, R.lit (Prims.value name))
-              | None -> type_err pos (Printf.sprintf "名前 `%s` は定義されていません" name))))
+              | None -> type_err pos (Printf.sprintf "名前 `%s` は定義されていません" name))
 
 (* ---- 式の中の束縛 (ローカル) ---- *)
 and infer_bind name rhs body pos =
@@ -353,22 +395,18 @@ and infer_bind name rhs body pos =
     r
   end
   else if is_annotation name rhs then begin
-    let sch = annotation_scheme rhs in
+    let ann_t = conv_type (Some !def_vm) rhs in
     match body with
     | A.Bind (n2, rhs2, body2, pos2) when n2 = name && not (is_annotation n2 rhs2) ->
-        local_def name rhs2 body2 pos2 (Some sch)
+        local_def name rhs2 body2 pos2 (Some ann_t)
     | _ -> type_err pos (Printf.sprintf "型注釈 `%s` の直後に同じ名前の定義がありません" name)
   end
   else local_def name rhs body pos None
 
-and local_def name rhs body pos ann =
+and local_def name rhs body _pos ann =
   let outer = !level in
   set_level (outer + 1);
-  let mono, inst_vars =
-    match ann with
-    | Some a -> let t, _, m = instantiate !level a in (t, m)
-    | None -> (new_var !level, [])
-  in
+  let mono = match ann with Some a -> a | None -> new_var !level in
   let fr = { bname = name; mono = Some mono; bscheme = None } in
   scope := FBind fr :: !scope;
   let t, crhs = infer rhs in
@@ -376,9 +414,7 @@ and local_def name rhs body pos ann =
   (* 式の中の束縛は一般化しない (仕様 6.4)。外側の型変数はそのまま共有する *)
   (match ann with
   | Some _ ->
-      check_at mono t (A.pos_of rhs) (Printf.sprintf "`%s` の定義の型が注釈と一致しません" name);
-      if not (is_general inst_vars) then
-        type_err pos (Printf.sprintf "`%s`: 実装の定義 (型を具体化した定義) はトップレベルに限ります" name)
+      check_at mono t (A.pos_of rhs) (Printf.sprintf "`%s` の定義の型が注釈と一致しません" name)
   | None -> unify_at mono t (A.pos_of rhs) (Printf.sprintf "`%s` の再帰的な使い方の型が一致しません" name));
   let tb, cb =
     match (ann, body) with
@@ -420,14 +456,14 @@ let rec commit p inst owner =
   let gname = (group_of p).gname in
   if inst.state = `Solving then begin
     if not (match owner with Some o -> o == inst | None -> false) then
-      type_err p.ppos (Printf.sprintf "`%s` の実装どうしの相互再帰は この処理系では未対応です" gname);
+      type_err p.ppos (Printf.sprintf "`%s` の実装どうしの相互再帰はできません (仕様 7 章)" gname);
     let it, _, mapping = instantiate !level { sty = inst.ischeme.sty; cons = [] } in
     unify it p.pty;
     List.iter2
       (fun g sk ->
         match List.assq_opt g mapping with
         | Some v when (match prune v with TRigid r -> r != sk | _ -> true) ->
-            type_err p.ppos (Printf.sprintf "`%s` の実装の中で、別の型での再帰呼び出しは この処理系では未対応です" gname)
+            type_err p.ppos (Printf.sprintf "`%s` の実装の中で、自分自身を別の型で呼ぶこと (多相再帰) はできません (仕様 6.5)" gname)
         | _ -> ())
       inst.gens inst.skolems;
     inst.self_refs <- p :: inst.self_refs;
@@ -563,9 +599,27 @@ let process_run name ann run =
       let tn = { tgroup = group; occ = [] } in
       Hashtbl.replace globals name (GTent tn);
       let inst_t, _, mapping = instantiate !level ann in
+      (* 注釈の型変数は定義の本体全体で同じものを指す (仕様 6.4) *)
+      List.iter (fun (g, v) -> match g.hint with Some h -> !def_vm.vars <- (h, v) :: !def_vm.vars | None -> ()) mapping;
       let t, code = infer rhs in
       check_at inst_t t (A.pos_of rhs) (Printf.sprintf "`%s` の定義の型が注釈と一致しません" name);
+      let concretized =
+        List.exists (fun (_, v) -> match prune v with TCon _ | TFun _ -> true | _ -> false) mapping
+      in
+      if (not (is_general mapping)) && not concretized then begin
+        let names = Hashtbl.create 8 in
+        let sa = show_type ~names ann.sty in
+        let st = show_type ~names inst_t in
+        type_err (A.pos_of rhs)
+          (Printf.sprintf "`%s` の定義は、注釈 `%s` の型変数を同じ型だと主張しています (定義の型 `%s`)。注釈の型変数は本体の中では固定の型です" name sa st)
+      end;
       if is_general mapping then begin
+        if group.insts <> [] then
+          warnings :=
+            ( pos,
+              Printf.sprintf "`%s` の多相の定義が、それまでの実装 %d 個をすべて置き換えます" name
+                (List.length group.insts) )
+            :: !warnings;
         (* 普通の (多相) 関数。自分への参照は単相の再帰 *)
         List.iter
           (fun p ->
@@ -607,7 +661,24 @@ let process_run name ann run =
         in
         if List.exists (fun o -> alpha_eq o.ischeme.sty itype) !new_insts then
           type_err pos (Printf.sprintf "`%s` の型 `%s` の実装が重複しています" name (show_type itype));
-        group.insts <- List.filter (fun o -> not (alpha_eq o.ischeme.sty itype)) group.insts @ [ inst ];
+        let rest = List.filter (fun o -> not (alpha_eq o.ischeme.sty itype)) group.insts in
+        List.iter
+          (fun o ->
+            let m = mark () in
+            let overlap =
+              try
+                let a, _, _ = instantiate 1 { sty = o.ischeme.sty; cons = [] } in
+                let b, _, _ = instantiate 1 { sty = itype; cons = [] } in
+                unify a b; true
+              with Unify_fail -> false
+            in
+            rollback m;
+            if overlap then
+              type_err pos
+                (Printf.sprintf "`%s` の実装 `%s` は、既存の実装 `%s` と重なり合っています (仕様 7 章)" name
+                   (show_type itype) (show_type o.ischeme.sty)))
+          rest;
+        group.insts <- rest @ [ inst ];
         new_insts := !new_insts @ [ inst ];
         Hashtbl.replace globals name (GGroup group)
       end)
@@ -629,6 +700,7 @@ let check_program prelude user =
   let i = ref 0 in
   while !i < n do
     let (name, rhs, pos), pre = items.(!i) in
+    if (not pre) && !prelude_globals = None then prelude_globals := Some (Hashtbl.copy globals);
     in_prelude := pre;
     if is_type_name name then (define_type name rhs; incr i)
     else if is_annotation name rhs then begin
@@ -651,6 +723,7 @@ let check_program prelude user =
     else (process_plain name rhs; incr i)
   done;
   in_prelude := false;
+  if !prelude_globals = None then prelude_globals := Some (Hashtbl.copy globals);
   begin_def ();
   let t, code = infer final in
   ignore (solve !pending (fun _ -> false) None);

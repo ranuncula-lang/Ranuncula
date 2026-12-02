@@ -7,16 +7,13 @@ open Parser
 
 let is_value_name n = n <> "" && not (n.[0] >= 'A' && n.[0] <= 'Z') && n <> "->"
 
+(* 展開で挿入する名前は、利用者の束縛に影響されずプレリュードを指す (仕様 10.1)。
+   `#` は識別子に含まれないので、利用者がこの名前を定義することはできない *)
+let prelude name pos = Var ("#prelude." ^ name, pos)
+
 let list_of pos items =
   (* 各 cons には要素の位置を付ける (型エラーをその要素の位置で報告するため) *)
-  List.fold_right (fun x acc -> App (Var ("cons", pos_of x), [ x; acc ], pos_of x)) items (Var ("nil", pos))
-
-(* #pipe / #pipef の段 *)
-let stage ~first prev st =
-  match st with
-  | App (f, args, p) -> if first then App (f, prev :: args, p) else App (f, args @ [ prev ], p)
-  | Var _ | Lam _ -> App (st, [ prev ], pos_of st)
-  | _ -> syntax_err (pos_of st) "パイプの段には、名前、`(関数 引数...)`、または `(\\ ...)` を書いてください"
+  List.fold_right (fun x acc -> App (prelude "cons" (pos_of x), [ x; acc ], pos_of x)) items (prelude "nil" pos)
 
 let rec expand e =
   match e with
@@ -25,15 +22,25 @@ let rec expand e =
   | Bind (n, rhs, body, p) -> Bind (n, expand rhs, expand body, p)
   | Lam (types, body, p) -> expand_lambda types body p
   | Sugar (None, _, p) -> syntax_err p "名前のない `#( ... )` はここでは使えません (`\\` の後ろの名前付きの引数でのみ使えます)"
+  | Sugar (Some ("pipe" | "pipef" as name), items, p) -> (
+      (* 段の種類は、展開する前の形で判定する (仕様 10.5) *)
+      let first = name = "pipef" in
+      let stage prev st =
+        match st with
+        | App (f, args, sp) ->
+            let f = expand f and args = List.map expand args in
+            if first then App (f, prev :: args, sp) else App (f, args @ [ prev ], sp)
+        | Var _ | Lam _ | Sugar _ -> App (expand st, [ prev ], pos_of st)
+        | _ -> syntax_err (pos_of st) "パイプの段には、名前、`(関数 引数...)`、`(\\ ...)`、または糖構文を書いてください"
+      in
+      match items with
+      | [] -> syntax_err p (Printf.sprintf "`#%s` には初期値が必要です" name)
+      | init :: stages -> List.fold_left stage (expand init) stages)
   | Sugar (Some name, items, p) -> (
       let items = List.map expand items in
       match name with
       | "list" -> list_of p items
-      | "array" -> App (Var ("array.of-list", p), [ list_of p items ], p)
-      | "pipe" | "pipef" -> (
-          match items with
-          | [] -> syntax_err p (Printf.sprintf "`#%s` には初期値が必要です" name)
-          | init :: stages -> List.fold_left (stage ~first:(name = "pipef")) init stages)
+      | "array" -> App (prelude "array.of-list" p, [ list_of p items ], p)
       | _ -> syntax_err p (Printf.sprintf "糖構文 `#%s` はありません (使えるのは #list #array #pipe #pipef)" name))
 
 (* \ の後ろの #(名前 型...) は、名前付きの引数1つ *)

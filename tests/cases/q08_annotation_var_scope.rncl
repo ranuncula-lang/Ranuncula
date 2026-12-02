@@ -1,0 +1,8 @@
+;; expect: 10
+;; Q8 / 仕様 6.4: 注釈の型変数は、本体の中の注釈でも同じものを指す
+sum-all : -> (List a) a a ,
+sum-all : \ _ _ ,
+  go : -> (List a) a a ,
+  go : \ _ _ , acc : %2 , %1 acc (\ _ _ , go %2 (+ acc %1)) ,
+  go %1 %2 ,
+sum-all #list(1 2 3 4) 0

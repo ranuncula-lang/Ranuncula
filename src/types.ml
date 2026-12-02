@@ -88,6 +88,18 @@ let rec unify a b =
   | TRigid r1, TRigid r2 when r1 == r2 -> ()
   | _ -> raise Unify_fail
 
+(* 注釈 (expected) と定義の型 (actual) の照合 (仕様 6.3)。
+   返り値の位置を辿り、注釈側の直和型を定義側の関数型と照合するときは、
+   展開後の返り値の型 r を剛性型変数にする。引数の位置は使う側なので普通の単一化。 *)
+let rec unify_check expected actual =
+  match (prune expected, prune actual) with
+  | TFun (a1, b1), TFun (a2, b2) -> unify a1 a2; unify_check b1 b2
+  | TCon (d, args), (TFun _ as a) when d.is_sum ->
+      let r = TRigid (new_rigid "r") in
+      let arms = List.map (fun fields -> fun_chain (List.map (fun f -> subst_params f args) fields) r) d.ctors in
+      unify_check (fun_chain arms r) a
+  | e, a -> unify e a
+
 (* ---- 走査 ---- *)
 let free_vars t =
   let acc = ref [] in

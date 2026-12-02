@@ -12,6 +12,8 @@ let true_v = prim "true" 2 (fun l -> force (arg l 0))
 let false_v = prim "false" 2 (fun l -> force (arg l 1))
 let none_v = prim "none" 2 (fun l -> force (arg l 0))
 let some_v th = prim "some" 2 (fun l -> apply (force (arg l 1)) [ th ])
+let ok_v th = prim "ok" 2 (fun l -> apply (force (arg l 0)) [ th ])
+let err_v th = prim "err" 2 (fun l -> apply (force (arg l 1)) [ th ])
 let boolean b = if b then true_v else false_v
 
 let int th = match force th with VInt i -> i | _ -> Errors.runtime_err "内部エラー: Int ではありません"
@@ -104,7 +106,12 @@ let table : (string * (string * int * (thunk list -> value))) list =
     ("int.add", ("-> Int Int Int", 2, ii Int64.add));
     ("int.sub", ("-> Int Int Int", 2, ii Int64.sub));
     ("int.mul", ("-> Int Int Int", 2, ii Int64.mul));
-    ("int.div", ("-> Int Int Int", 2, ii (fun a b -> fst (euclid a b))));
+    ( "int.div",
+      ( "-> Int Int (Result Int Text)", 2,
+        bin (fun a b ->
+            let b = int b in
+            if b = 0L then err_v (ready (VText "0 による除算"))
+            else ok_v (ready (VInt (fst (euclid (int a) b))))) ) );
     ("int.mod", ("-> Int Int Int", 2, ii (fun a b -> snd (euclid a b))));
     ("int.pow", ("-> Int Int Int", 2, ii int_pow));
     ("int.neg", ("-> Int Int", 1, fun l -> VInt (Int64.neg (int (arg l 0)))));

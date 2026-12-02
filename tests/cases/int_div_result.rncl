@@ -1,0 +1,3 @@
+;; expect: [(ok ~4) (err "0 による除算")]
+;; 0 除算で Result を返す版 (仕様 8.3)
+cons (int.div ~7 2) (cons (int.div 1 0) nil)

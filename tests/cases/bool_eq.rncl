@@ -1,0 +1,2 @@
+;; expect: [true false true]
+cons (= true true) (cons (= true false) (cons (= false false) nil))

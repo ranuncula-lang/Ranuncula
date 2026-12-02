@@ -103,6 +103,18 @@ let unify_at a b pos what =
     let sb = show_type ~names b in
     type_err pos (Printf.sprintf "%s: `%s` と `%s` が一致しません" what sa sb)
 
+let check_at expected actual pos what =
+  try unify_check expected actual
+  with Unify_fail ->
+    let names = Hashtbl.create 8 in
+    let se = show_type ~names expected in
+    let sa = show_type ~names actual in
+    let rec returns_sum t = match prune t with TFun (_, b) -> returns_sum b | TCon (d, _) -> d.is_sum | _ -> false in
+    let hint =
+      if returns_sum expected then " (直和型の値の定義では、アームを呼んだ結果の型 r をそのまま返す必要があります)" else ""
+    in
+    type_err pos (Printf.sprintf "%s: 注釈 `%s` と定義 `%s` が一致しません%s" what se sa hint)
+
 let new_slot () =
   if !ncodes >= Array.length !codes then codes := Array.append !codes (Array.make (max 16 !ncodes) None);
   incr ncodes;
@@ -363,7 +375,7 @@ and local_def name rhs body pos ann =
   set_level outer;
   (match ann with
   | Some a ->
-      unify_at mono t (A.pos_of rhs) (Printf.sprintf "`%s` の定義の型が注釈と一致しません" name);
+      check_at mono t (A.pos_of rhs) (Printf.sprintf "`%s` の定義の型が注釈と一致しません" name);
       if not (is_general inst_vars) then
         type_err pos (Printf.sprintf "`%s`: 式の中の束縛では、型による実装の選択は v0.1 プロトでは未対応です" name);
       List.iter (fun (_, v) -> ignore (rigidify_var v)) inst_vars;
@@ -548,7 +560,7 @@ let process_run name ann run =
       Hashtbl.replace globals name (GTent tn);
       let inst_t, _, mapping = instantiate !level ann in
       let t, code = infer rhs in
-      unify_at inst_t t (A.pos_of rhs) (Printf.sprintf "`%s` の定義の型が注釈と一致しません" name);
+      check_at inst_t t (A.pos_of rhs) (Printf.sprintf "`%s` の定義の型が注釈と一致しません" name);
       if is_general mapping then begin
         (* 普通の (多相) 関数。自分への参照は単相の再帰 *)
         List.iter

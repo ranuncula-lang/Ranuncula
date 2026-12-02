@@ -1,5 +1,5 @@
 {
-  description = "Ranuncula v0.1.0 prototype interpreter";
+  description = "Ranuncula v0.1.1 prototype interpreter";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
@@ -31,7 +31,7 @@
         {
           default = ocamlPackages.buildDunePackage {
             pname = "ranuncula";
-            version = "0.1.0";
+            version = "0.1.1";
             src = ./.;
             duneVersion = "3";
             doCheck = true;

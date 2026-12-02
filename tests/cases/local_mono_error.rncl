@@ -1,0 +1,6 @@
+;; error: `Int` と `Text` が一致しません
+;; 仕様 6.4: 式の中の束縛は自分自身では多相にならない
+f : \ _ ,
+  twice : \ _ , + %1 %1 ,
+  cons (int.to-text (twice 3)) (cons (twice "ab") nil) ,
+f 0

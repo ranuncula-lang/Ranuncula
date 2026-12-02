@@ -180,7 +180,7 @@ let rec conv_type ?nparams (vm : varmap option) e =
       match pct_index name with
       | Some k -> (
           match nparams with
-          | None -> type_err pos "型の中の `%n` は型の定義の中でのみ使えます (依存型は v0.1 プロトでは未対応)"
+          | None -> type_err pos "型の並びの中の `%n` は v0.1.3 の範囲外です (型の定義の中でのみ使えます)"
           | Some n ->
               if k < 1 || k > n then type_err pos (Printf.sprintf "`%s` に対応する引数がありません" name);
               TParam (k - 1))
@@ -302,7 +302,7 @@ and infer_var name pos =
       find 0 !scope
   | None -> (
       if is_type_name name then
-        type_err pos (Printf.sprintf "型の名前 `%s` を値として使うことは v0.1 プロトでは未対応です" name);
+        type_err pos (Printf.sprintf "型の名前 `%s` を値として使うことは v0.1.3 の範囲外です" name);
       let rec find_local i = function
         | FBind b :: _ when b.bname = name ->
             let t =
@@ -369,24 +369,16 @@ and local_def name rhs body pos ann =
     | None -> (new_var !level, [])
   in
   let fr = { bname = name; mono = Some mono; bscheme = None } in
-  let before = !pending in
   scope := FBind fr :: !scope;
   let t, crhs = infer rhs in
   set_level outer;
+  (* 式の中の束縛は一般化しない (仕様 6.4)。外側の型変数はそのまま共有する *)
   (match ann with
-  | Some a ->
+  | Some _ ->
       check_at mono t (A.pos_of rhs) (Printf.sprintf "`%s` の定義の型が注釈と一致しません" name);
       if not (is_general inst_vars) then
-        type_err pos (Printf.sprintf "`%s`: 式の中の束縛では、型による実装の選択は v0.1 プロトでは未対応です" name);
-      List.iter (fun (_, v) -> ignore (rigidify_var v)) inst_vars;
-      fr.bscheme <- Some a
-  | None ->
-      unify_at mono t (A.pos_of rhs) (Printf.sprintf "`%s` の再帰的な使い方の型が一致しません" name);
-      (* 未解決の制約に現れる型変数は一般化しない *)
-      List.iter (fun p -> if not (List.memq p before) then lower_levels p.pty outer) !pending;
-      generalize t outer;
-      fr.bscheme <- Some { sty = t; cons = [] });
-  fr.mono <- None;
+        type_err pos (Printf.sprintf "`%s`: 実装の定義 (型を具体化した定義) はトップレベルに限ります" name)
+  | None -> unify_at mono t (A.pos_of rhs) (Printf.sprintf "`%s` の再帰的な使い方の型が一致しません" name));
   let tb, cb =
     match (ann, body) with
     | Some _, A.Bind (n2, rhs2, body2, pos2) when n2 = name && not (is_annotation n2 rhs2) ->
@@ -427,14 +419,14 @@ let rec commit p inst owner =
   let gname = (group_of p).gname in
   if inst.state = `Solving then begin
     if not (match owner with Some o -> o == inst | None -> false) then
-      type_err p.ppos (Printf.sprintf "`%s` の実装どうしの相互再帰は v0.1 プロトでは未対応です" gname);
+      type_err p.ppos (Printf.sprintf "`%s` の実装どうしの相互再帰は この処理系では未対応です" gname);
     let it, _, mapping = instantiate !level { sty = inst.ischeme.sty; cons = [] } in
     unify it p.pty;
     List.iter2
       (fun g sk ->
         match List.assq_opt g mapping with
         | Some v when (match prune v with TRigid r -> r != sk | _ -> true) ->
-            type_err p.ppos (Printf.sprintf "`%s` の実装の中で、別の型での再帰呼び出しは v0.1 プロトでは未対応です" gname)
+            type_err p.ppos (Printf.sprintf "`%s` の実装の中で、別の型での再帰呼び出しは この処理系では未対応です" gname)
         | _ -> ())
       inst.gens inst.skolems;
     inst.self_refs <- p :: inst.self_refs;
@@ -457,42 +449,53 @@ let rec commit p inst owner =
   end
 
 (* 制約を解決する。辞書引数に回した制約の並び [(group, ty)] を返す *)
+(* 実装 o の中で、o 自身を同じ型 (固定した型変数がそのまま) で使っているか *)
+and self_match o t =
+  let m = mark () in
+  let ok =
+    try
+      let it, _, mapping = instantiate !level { sty = o.ischeme.sty; cons = [] } in
+      unify it t;
+      List.for_all2
+        (fun g sk -> match List.assq_opt g mapping with Some v -> (match prune v with TRigid r -> r == sk | _ -> false) | None -> true)
+        o.gens o.skolems
+    with Unify_fail -> false
+  in
+  rollback m;
+  ok
+
+(* 制約を解決する (仕様 7 章 規則 3〜5)。
+   型が具体的なら実装を選び、型変数が残れば辞書引数に回す。辞書引数の並び [(group, ty)] を返す *)
 and solve phs deferable owner =
-  let work = ref (List.filter (fun p -> (not p.is_self) && p.hole.target = None) (List.rev phs)) in
-  let changed = ref true in
-  while !changed do
-    changed := false;
-    List.iter
-      (fun p ->
-        if List.memq p !work then
-          match candidates (group_of p) p.pty with
-          | [ inst ] ->
-              work := List.filter (fun q -> q != p) !work;
-              work := !work @ commit p inst owner;
-              changed := true
-          | _ -> ())
-      !work
-  done;
   let deferred = ref [] in
-  List.iter
-    (fun p ->
-      let g = group_of p in
-      if deferable p.pty then begin
-        let rec find i = function
-          | (g', t) :: rest -> if g' == g && same_type t p.pty then i else find (i + 1) rest
-          | [] -> deferred := !deferred @ [ (g, p.pty) ]; i
-        in
-        let i = find 0 !deferred in
-        p.hole.target <- Some (R.Ref (p.hops, i))
-      end
-      else
-        let ty = show_type p.pty in
-        match candidates g p.pty with
-        | [] -> type_err p.ppos (Printf.sprintf "`%s` の型 `%s` に対する実装がありません" g.gname ty)
-        | cs ->
+  let rec process p =
+    let g = group_of p in
+    let t = p.pty in
+    let ty () = show_type t in
+    if free_vars t = [] && rigids t = [] then begin
+      match candidates g t with
+      | [ inst ] -> List.iter process (commit p inst owner)
+      | [] -> type_err p.ppos (Printf.sprintf "`%s` の型 `%s` に対する実装がありません" g.gname (ty ()))
+      | cs ->
+          type_err p.ppos
+            (Printf.sprintf "`%s` の型 `%s` に合う実装が %d 個あり、1つに選べません" g.gname (ty ()) (List.length cs))
+    end
+    else
+      match owner with
+      | Some o when List.memq o g.insts && self_match o t -> ignore (commit p o owner)
+      | _ ->
+          if deferable t then begin
+            let rec find i = function
+              | (g', t') :: rest -> if g' == g && same_type t' t then i else find (i + 1) rest
+              | [] -> deferred := !deferred @ [ (g, t) ]; i
+            in
+            p.hole.target <- Some (R.Ref (p.hops, find 0 !deferred))
+          end
+          else
             type_err p.ppos
-              (Printf.sprintf "`%s` の型 `%s` に合う実装が %d 個あり、1つに選べません" g.gname ty (List.length cs)))
-    !work;
+              (Printf.sprintf "`%s` の型 `%s` に型変数が残っており、実装を選べません" g.gname (ty ()))
+  in
+  List.iter process (List.filter (fun p -> (not p.is_self) && p.hole.target = None) (List.rev phs));
   !deferred
 
 and finalize_instance inst =

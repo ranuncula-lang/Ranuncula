@@ -1,0 +1,13 @@
+;; expect: [12 7 11]
+;; 仕様 10.5: #pipe は最後の引数、#pipef は最初の引数に前の結果を渡す
+map : -> (-> a b) (List a) (List b) ,
+map : \ _ _ , f : %1 , %2 nil (\ _ _ , cons (f %1) (map f %2)) ,
+sum : -> (List Int) Int ,
+sum : \ _ , %1 0 (\ _ _ , + %1 (sum %2)) ,
+double : \ _ , * %1 2 ,
+get-or : -> (Maybe a) a a ,
+get-or : \ _ _ , %1 %2 (\ _ , %1) ,
+#list(
+  #pipe(#list(1 2 3) (map double) sum)
+  #pipef((some 7) (get-or 0))
+  #pipe(5 (\ _ , * %1 2) (\ _ , + %1 1)))

@@ -4,8 +4,10 @@ type mode = Run | Check
 
 let run_source ?(mode = Run) name text =
   Printer.name_cache := [];
-  let prelude = Parser.parse (Errors.make_source "prelude.rncl" Prelude_src.text) in
-  let user = Parser.parse (Errors.make_source name text) in
+  (* 構文解析 -> 糖構文の展開 -> 型検査 *)
+  let load n t = Desugar.expand (Parser.parse (Errors.make_source n t)) in
+  let prelude = load "prelude.rncl" Prelude_src.text in
+  let user = load name text in
   let t, main, codes = Checker.check_program prelude user in
   match mode with
   | Check ->

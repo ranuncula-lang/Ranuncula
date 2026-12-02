@@ -5,7 +5,7 @@ type tok = Sym of char | Name of string | Int of int64 | Float of float | Str of
 type token = { tok : tok; pos : pos }
 
 let is_space c = c = ' ' || c = '\t' || c = '\n' || c = '\r'
-let is_sym c = String.contains "\\:,()" c
+let is_sym c = String.contains "\\:,()#" c
 let is_digit c = c >= '0' && c <= '9'
 
 let is_delim t i =

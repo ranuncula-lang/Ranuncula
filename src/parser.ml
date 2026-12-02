@@ -19,9 +19,10 @@ type expr =
   | App of expr * expr list * pos
   | Lam of expr list * expr * pos
   | Bind of string * expr * expr * pos
+  | Sugar of string option * expr list * pos (* #名前( ... ) と #( ... )。型検査の前に展開する *)
 
 let pos_of = function
-  | Var (_, p) | Num (_, p) | Str (_, p) | App (_, _, p) | Lam (_, _, p) | Bind (_, _, _, p) -> p
+  | Var (_, p) | Num (_, p) | Str (_, p) | App (_, _, p) | Lam (_, _, p) | Bind (_, _, _, p) | Sugar (_, _, p) -> p
 
 (* 式の先頭トークンが名前ならその名前 (括弧は読み飛ばす) *)
 let rec first_name = function
@@ -45,7 +46,7 @@ let parse_tokens toks =
   let next () = let t = toks.(!i) in incr i; t in
   let is_sym t c = t.tok = Sym c in
   let atom_start t =
-    match t.tok with Name _ | Int _ | Float _ | Str _ | Sym '(' -> true | _ -> false
+    match t.tok with Name _ | Int _ | Float _ | Str _ | Sym '(' | Sym '#' -> true | _ -> false
   in
   let rec parse_expr () =
     let t = peek 0 in
@@ -94,6 +95,25 @@ let parse_tokens toks =
         if is_sym c ',' then syntax_err c.pos "`,` の左に束縛以外の式があります";
         if not (is_sym c ')') then syntax_err c.pos "`)` が必要です";
         e
+    | Sym '#' ->
+        (* #、名前、( の間に空白を置いてはならない *)
+        let adjacent (a : token) (b : token) len = b.pos.off = a.pos.off + len in
+        let name, opening =
+          match ((peek 0).tok, (peek 1).tok) with
+          | Name n, Sym '(' when adjacent t (peek 0) 1 && adjacent (peek 0) (peek 1) (String.length n) ->
+              ignore (next ());
+              (Some n, next ())
+          | Sym '(', _ when adjacent t (peek 0) 1 -> (None, next ())
+          | _ -> syntax_err t.pos "`#` の直後に、空白を置かずに糖構文の名前と `(` を書いてください (例: `#list(1 2)`)"
+        in
+        ignore opening;
+        let items = ref [] in
+        while not (is_sym (peek 0) ')') do
+          if (peek 0).tok = Eof then syntax_err t.pos "糖構文の `(` に対応する `)` がありません";
+          items := parse_atom () :: !items
+        done;
+        ignore (next ());
+        Sugar (name, List.rev !items, t.pos)
     | Eof -> syntax_err t.pos "式が途中で終わっています"
     | tk -> syntax_err t.pos (Printf.sprintf "ここに `%s` は置けません (式が必要です)" (tok_text tk))
   in

@@ -180,7 +180,7 @@ let rec conv_type ?nparams (vm : varmap option) e =
       match pct_index name with
       | Some k -> (
           match nparams with
-          | None -> type_err pos "型の並びの中の `%n` は v0.1.3 の範囲外です (型の定義の中でのみ使えます)"
+          | None -> type_err pos "型の並びの中の `%n` は v0.2.0 の範囲外です (型の定義の中でのみ使えます)"
           | Some n ->
               if k < 1 || k > n then type_err pos (Printf.sprintf "`%s` に対応する引数がありません" name);
               TParam (k - 1))
@@ -287,6 +287,7 @@ let rec infer e =
       scope := List.tl !scope;
       (fun_chain ps tb, R.Lam (List.length ps, cb))
   | A.Bind (name, rhs, body, pos) -> infer_bind name rhs body pos
+  | A.Sugar (_, _, pos) -> type_err pos "内部エラー: 展開されていない糖構文"
 
 and infer_var name pos =
   match pct_index name with
@@ -302,7 +303,7 @@ and infer_var name pos =
       find 0 !scope
   | None -> (
       if is_type_name name then
-        type_err pos (Printf.sprintf "型の名前 `%s` を値として使うことは v0.1.3 の範囲外です" name);
+        type_err pos (Printf.sprintf "型の名前 `%s` を値として使うことは v0.2.0 の範囲外です" name);
       let rec find_local i = function
         | FBind b :: _ when b.bname = name ->
             let t =

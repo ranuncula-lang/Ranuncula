@@ -1,4 +1,4 @@
-;; Ranuncula v0.1.3 標準プレリュード (プロトタイプ)
+;; Ranuncula v0.2.0 標準プレリュード (プロトタイプ)
 ;; 仕様 8 章「組み込みの型と演算」と 9 章「標準の型」の内容。
 ;; ユーザーのプログラムはこの束縛の並びの内側で評価される。
 
@@ -55,7 +55,7 @@ cons : \ _ _ , h : %1 , t : %2 , \ _ _ , %2 h t ,
 ^ : \ Int Int , int.pow %1 %2 ,
 ^ : \ Float Float , float.pow %1 %2 ,
 mod : -> a a a ,
-mod : \ Int Int , int.mod %1 %2 ,
+mod : \ Int Int , int.mod %1 %2 (\ _ , %1) (\ _ , 0) ,  ;; 0 で割ると 0
 mod : \ Float Float , float.mod %1 %2 ,
 ~ : -> a a ,
 ~ : \ Int , int.neg %1 ,

@@ -1,0 +1,7 @@
+;; expect: [13 6]
+;; 仕様 10.6: \ の後ろの #(名前 型) は名前付きの引数。%k でも参照できる
+len : -> (List a) Int ,
+len : \ _ , %1 0 (\ _ _ , + 1 (len %2)) ,
+sum : \ #(xs List Int) #(acc Int) , + acc (len xs) ,
+f : \ #(xs List Int) Int , + %2 (xs 0 (\ _ _ , %1)) ,
+#list((sum #list(1 2 3) 10) (f #list(5) 1))

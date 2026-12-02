@@ -95,6 +95,17 @@ let utf8_length s =
   String.iter (fun c -> if Char.code c land 0xC0 <> 0x80 then incr n) s;
   !n
 
+(* Scott 符号化のリストの要素 (サンク) を順に取り出す *)
+let list_items th =
+  let nil_arm = ready (VHit (0, [])) in
+  let cons_arm = ready (prim "<cons>" 2 (fun l -> VHit (1, l))) in
+  let rec go th acc =
+    match apply (force th) [ nil_arm; cons_arm ] with
+    | VHit (1, [ h; t ]) -> go t (h :: acc)
+    | _ -> List.rev acc
+  in
+  go th []
+
 let bin f = fun l -> f (arg l 0) (arg l 1)
 let ii f = bin (fun a b -> VInt (f (int a) (int b)))
 let ff f = bin (fun a b -> VFloat (f (flt a) (flt b)))
@@ -112,7 +123,12 @@ let table : (string * (string * int * (thunk list -> value))) list =
             let b = int b in
             if b = 0L then err_v (ready (VText "0 による除算"))
             else ok_v (ready (VInt (fst (euclid (int a) b))))) ) );
-    ("int.mod", ("-> Int Int Int", 2, ii (fun a b -> snd (euclid a b))));
+    ( "int.mod",
+      ( "-> Int Int (Result Int Text)", 2,
+        bin (fun a b ->
+            let b = int b in
+            if b = 0L then err_v (ready (VText "0 による除算"))
+            else ok_v (ready (VInt (snd (euclid (int a) b))))) ) );
     ("int.pow", ("-> Int Int Int", 2, ii int_pow));
     ("int.neg", ("-> Int Int", 1, fun l -> VInt (Int64.neg (int (arg l 0)))));
     ("int.eq", ("-> Int Int Bool", 2, cmp int (fun a b -> Int64.equal a b)));
@@ -163,6 +179,7 @@ let table : (string * (string * int * (thunk list -> value))) list =
           if Int64.compare i 0L >= 0 && Int64.compare i (Int64.of_int (Array.length a)) < 0 then
             a.(Int64.to_int i) <- arg l 2;
           VArray a ) );
+    ("array.of-list", ("-> (List a) (Array a)", 1, fun l -> VArray (Array.of_list (list_items (arg l 0)))));
     ("array.length", ("-> (Array a) Int", 1, fun l -> VInt (Int64.of_int (Array.length (arr (arg l 0))))));
   ]
 

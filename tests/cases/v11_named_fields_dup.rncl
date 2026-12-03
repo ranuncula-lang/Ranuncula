@@ -1,0 +1,5 @@
+;; error: フィールドの名前 `x` が重複しています
+#ns(main
+  #sum(T : (c (x Int) (x Int))) ,
+  main : 1
+)

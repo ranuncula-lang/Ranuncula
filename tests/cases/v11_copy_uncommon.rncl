@@ -1,0 +1,6 @@
+;; error: フィールド `w` は型のすべてのコンストラクタに共通しないので
+#ns(main
+  #sum(Shape : (rect (name Text) (w Float) (h Float))
+               (circle (name Text) (r Float))) ,
+  main : #copy(rect (circle "c" 1.0) (w 5.0))
+)

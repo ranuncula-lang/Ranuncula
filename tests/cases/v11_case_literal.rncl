@@ -1,0 +1,8 @@
+;; expect: #list("zero" "one" "many")
+#ns(main
+  describe : \ #(n Int) ,
+    #case(n (0 , "zero")
+            (1 , "one")
+            (_ , "many")) ,
+  main : #list((describe 0) (describe 1) (describe 7))
+)

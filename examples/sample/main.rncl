@@ -1,10 +1,30 @@
-;; 仕様「付録: サンプル」(Draft 0.9.0) の main.rncl。examples/sample で rana を実行すると、このフォルダの .rncl をすべて読み込む
+;; main.rncl
 #ns(main
+  #as(util u) ,
+
   fact : -> Int Int ,
   fact : \ _ , if (= %1 0) 1 (* %1 (fact (- %1 1))) ,
+
   xs : #list(1 2 3 4) ,
-  greeting : + "hello, " "world" ,
+  p : #new(geo.three-d (x 1)
+                       (y 2)
+                       (z 3)) ,
+  q : #copy(geo.three-d p (z 0)) ,       ;; x 1、y 2、z 0
+
+  twice : \ #(s Text) ,
+    #then((text.to-int s)
+          (\ _ , ok (* %1 2))) ,
+
   fact-5 : test.eq "fact 5" (fact 5) 120 ,
   red-eq : test.eq "色" colors.red colors.red ,
-  main : + (fact 5) (+ (util.fold + 100 xs) (util.get-or (util.reduce + xs) 0))
+  p-x : test.eq "x" (geo.three-d.x p) 1 ,
+  q-eq : test.eq "copy" q (geo.three-d 1 2 0) ,
+  twice-ok : test.eq "twice" (twice "21") (ok 42) ,
+  twice-err : test.eq "twice err" (twice "a") (err "invalid number") ,
+
+  ;; 120 + 110 + 10 + 5 = 245
+  main : + (fact 5)
+           (+ (u.fold + 100 xs)
+              (+ (u.get-or (u.reduce + xs) 0)
+                 (geo.len2 q)))
 )

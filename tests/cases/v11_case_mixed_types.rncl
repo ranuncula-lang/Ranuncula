@@ -1,0 +1,5 @@
+;; error: 同じ位置に、違う型のコンストラクタ `none` と `nil` があります
+#ns(main
+  f : \ _ , #case(%1 (none , 1) (nil , 2)) ,
+  main : 1
+)

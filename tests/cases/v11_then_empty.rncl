@@ -1,0 +1,4 @@
+;; error: `#then` には最初の値が必要です
+#ns(main
+  main : #then()
+)

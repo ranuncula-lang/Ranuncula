@@ -53,6 +53,7 @@ and ph = {
 type frame =
   | FDicts
   | FLam of ty list
+  | FSLam of ty list (* 構文糖の展開で挿入した \ (利用者の %n の数え方に含めない) *)
   | FBind of bind_frame
 
 and bind_frame = { bname : string; mutable mono : ty option; mutable bscheme : scheme option }
@@ -64,7 +65,8 @@ type entry =
   | GSelf of self_mono (* 定義中の自分自身 (単相の再帰) *)
   | GGroup of group
   | GTent of tent (* 注釈付きの定義を検査中。実装か多相関数かは検査後に決まる *)
-  | GAnn of scheme (* 分類の段階: 注釈付きの名前は注釈の型だけで参照する *)
+  | GAnn of scheme (* 注釈付きの名前は注釈の型だけで参照する *)
+  | GPending (* 注釈のない名前の定義で、まだ推論していないもの *)
 
 and self_mono = { stype : ty; mutable refs : ph list }
 and tent = { tgroup : group; mutable occ : ph list }
@@ -123,7 +125,7 @@ let warnings : (pos * string) list ref = ref [] (* 警告 (仕様「診断」) *
 (* 1つのトップレベル定義の中の型変数の名前 (仕様「型変数の範囲」)。注釈の型変数もここに入る *)
 let def_vm = ref { vlevel = 1; vars = []; order = [] }
 
-(* プレリュードの定義。糖構文が挿入する名前はここを引く (仕様「展開の段階」) *)
+(* プレリュードの定義。構文糖が挿入する名前はここを引く (仕様「展開の段階」) *)
 let prelude_globals : (string, entry) Hashtbl.t option ref = ref None
 let prelude_prefix = "#prelude."
 
@@ -135,25 +137,51 @@ let user_defs : (string * int * scheme * bool) list ref = ref []
 
 let warn pos msg = if not !in_prelude then warnings := (pos, msg) :: !warnings
 
-(* 名前空間 ns から外側へ (root の手前まで) *)
-let rec lookup_chain get ns name =
+(* 名前空間 ns から外側へ (root の手前まで)。見つかった名前空間と値を返す *)
+let rec lookup_chain_ns get ns name =
   match get ns name with
-  | Some e -> Some e
-  | None -> (match ns.nparent with Some p -> lookup_chain get p name | None -> None)
+  | Some e -> Some (ns, e)
+  | None -> (match ns.nparent with Some p -> lookup_chain_ns get p name | None -> None)
 
-(* root からの完全な名前 a.b.x: 名前空間の名前を前から辿り、残りを定義の名前とする *)
-let lookup_qualified get name =
-  if not (String.contains name '.') then None
+let lookup_chain get ns name = Option.map snd (lookup_chain_ns get ns name)
+
+let root_prefix = "#root."
+let has_prefix pre s = String.length s > String.length pre && String.sub s 0 (String.length pre) = pre
+let drop_prefix pre s = String.sub s (String.length pre) (String.length s - String.length pre)
+
+(* start から子の名前空間を辿り、最後の部分を定義の名前とする (1段以上辿る場合だけ) *)
+let descend get start segs =
+  let rec go ns = function
+    | s :: (_ :: _ as rest) when Hashtbl.mem ns.nchildren s -> go (Hashtbl.find ns.nchildren s) rest
+    | [ n ] when ns != start -> Option.map (fun e -> (ns, e)) (get ns n)
+    | _ -> None
+  in
+  go start segs
+
+(* 名前を探す (仕様「名前の探索」)。式の中の束縛は呼び出し側で先に探す。
+   . を含む名前は、今の名前空間から外側へ順に、その中の名前空間を辿って探す (root からの完全な名前を含む)。
+   #root. で始まる名前は root から辿る。見つかった名前空間、値、. を含む名前で探したかを返す *)
+let lookup_name get (cur : nsenv) name =
+  if has_prefix root_prefix name then
+    Option.map (fun (ns, e) -> (ns, e, true)) (descend get !root (String.split_on_char '.' (drop_prefix root_prefix name)))
   else
-    let segs = String.split_on_char '.' name in
-    let rec go ns = function
-      | s :: (_ :: _ as rest) when Hashtbl.mem ns.nchildren s -> (
-          match go (Hashtbl.find ns.nchildren s) rest with
-          | Some e -> Some e
-          | None -> if ns == !root then None else get ns (String.concat "." (s :: rest)))
-      | segs -> if ns == !root then None else get ns (String.concat "." segs)
-    in
-    go !root segs
+    match lookup_chain_ns get cur name with
+    | Some (ns, e) when ns != !root -> Some (ns, e, false)
+    | _ when String.contains name '.' ->
+        let segs = String.split_on_char '.' name in
+        let rec up ns =
+          match descend get ns segs with
+          | Some (f, e) -> Some (f, e, true)
+          | None -> (match ns.nparent with Some p -> up p | None -> None)
+        in
+        up cur
+    | _ -> None
+
+(* 外に見せない名前 (_ で始まる名前) を、その名前空間の外から参照していないか (仕様「外に見せない名前」) *)
+let private_violation (found : nsenv) qualified name =
+  let last = match String.rindex_opt name '.' with Some k -> String.sub name (k + 1) (String.length name - k - 1) | None -> name in
+  qualified && last <> "" && last.[0] = '_'
+  && match !cur_ns with Some cur -> not (is_prefix found.npath cur.npath) | None -> false
 
 (* 初期環境の名前空間 (仕様「初期環境の名前空間」) *)
 let initial_namespaces = [ "int"; "float"; "text"; "array"; "test"; "result" ]
@@ -161,21 +189,24 @@ let initial_namespaces = [ "int"; "float"; "text"; "array"; "test"; "result" ]
 let prelude_value name =
   match !prelude_globals with Some t -> Hashtbl.find_opt t name | None -> Hashtbl.find_opt globals name
 
-(* 値の名前: 式の中の束縛 (呼び出し側で先に探す) → 名前空間を内側から → 完全な名前 → 初期環境 *)
-let resolve_value name =
+(* 利用者の名前空間が初期環境の名前空間 (int など) を隠していれば、初期環境の int.x は見えない *)
+let hidden_initial name =
+  match String.index_opt name '.' with
+  | Some k -> !cur_ns <> None && Hashtbl.mem !root.nchildren (String.sub name 0 k)
+  | None -> false
+
+(* 値の名前: 名前空間を内側から → . を含む名前 → 初期環境。見つかった名前空間と、. を含む名前で探したかも返す *)
+let resolve_value_full name =
   match !cur_ns with
-  | None -> Hashtbl.find_opt globals name
+  | None -> Option.map (fun e -> (e, None)) (Hashtbl.find_opt globals name)
   | Some ns -> (
-      let get ns n = Hashtbl.find_opt ns.ndefs n in
-      match lookup_chain get ns name with
-      | Some e -> Some e
-      | None -> (
-          match lookup_qualified get name with
-          | Some e -> Some e
-          | None ->
-              (* 利用者の名前空間が初期環境の名前空間 (int など) を隠していれば、初期環境の int.x は見えない *)
-              let first = match String.index_opt name '.' with Some k -> String.sub name 0 k | None -> "" in
-              if first <> "" && Hashtbl.mem !root.nchildren first then None else prelude_value name))
+      match lookup_name (fun ns n -> Hashtbl.find_opt ns.ndefs n) ns name with
+      | Some (f, e, q) -> Some (e, Some (f, q))
+      | None ->
+          if has_prefix root_prefix name || hidden_initial name then None
+          else Option.map (fun e -> (e, None)) (prelude_value name))
+
+let resolve_value name = Option.map fst (resolve_value_full name)
 
 (* 実装の集まり (孤児の実装を足した名前では、元の集まりのうち同じ型でないもの) *)
 let rec all_insts g =
@@ -310,18 +341,20 @@ let vm_get vm name =
         v
 
 let rec resolve_type name pos : tdef option =
+  let prelude_types () = match !prelude_tenv with Some t -> t | None -> !tenv in
+  if has_prefix prelude_prefix name then SMap.find_opt (drop_prefix prelude_prefix name) (prelude_types ())
+  else
   match SMap.find_opt name !local_types with
   | Some d -> Some d
   | None -> (
       match !cur_ns with
       | None -> SMap.find_opt name !tenv
       | Some ns -> (
-          let get ns n = Option.map (fun t -> (ns, t)) (Hashtbl.find_opt ns.ntypes n) in
-          let found = match lookup_chain get ns name with Some x -> Some x | None -> lookup_qualified get name in
-          match found with
-          | Some (_, TDone d) -> Some d
-          | Some (_, TAlias a) -> Some (force_alias name a pos)
-          | None -> SMap.find_opt name !tenv))
+          let get ns n = Hashtbl.find_opt ns.ntypes n in
+          match lookup_name get ns name with
+          | Some (_, TDone d, _) -> Some d
+          | Some (_, TAlias a, _) -> Some (force_alias name a pos)
+          | None -> if has_prefix root_prefix name then None else SMap.find_opt name !tenv))
 
 (* 別名を変換する。別名どうしが互いを含む場合はエラー (仕様「型の定義」) *)
 and force_alias name a pos =
@@ -514,8 +547,17 @@ let rec infer e =
       let tb, cb = infer body in
       scope := List.tl !scope;
       (fun_chain ps tb, R.Lam (List.length ps, cb))
+  | A.SLam (n, body, pos) ->
+      let ps = List.init n (fun _ -> new_var !level) in
+      ignore pos;
+      scope := FSLam ps :: !scope;
+      let tb, cb = infer body in
+      scope := List.tl !scope;
+      (fun_chain ps tb, R.Lam (n, cb))
   | A.Bind (name, rhs, body, pos) -> infer_bind name rhs body pos
-  | A.Sugar (_, _, pos) | A.SumDef (_, _, pos) | A.DeriveDef (_, _, pos) -> type_err pos "内部エラー: 展開されていない糖構文"
+  | A.Sugar (_, _, pos) | A.SumDef (_, _, pos) | A.DeriveDef (_, _, pos) | A.Case (_, _, pos) | A.Destr (_, _, _, pos)
+  | A.AsBind (_, _, _, _, pos) ->
+      type_err pos "内部エラー: 展開されていない構文糖"
 
 and infer_var name pos =
   check_pct name pos;
@@ -523,6 +565,16 @@ and infer_var name pos =
   let plen = String.length prelude_prefix in
   if String.length name > plen && String.sub name 0 plen = prelude_prefix then
     infer_prelude_name (String.sub name plen (String.length name - plen)) pos
+  else if has_prefix "#s" name && pct_index ("%" ^ drop_prefix "#s" name) <> None then begin
+    (* 展開で挿入した \ の引数 *)
+    let k = Option.get (pct_index ("%" ^ drop_prefix "#s" name)) in
+    let rec find i = function
+      | FSLam ts :: _ -> (List.nth ts (k - 1), R.Ref (i, k - 1))
+      | _ :: rest -> find (i + 1) rest
+      | [] -> type_err pos "内部エラー: 挿入した引数の参照"
+    in
+    find 0 !scope
+  end
   else
   match pct_index name with
   | Some k ->
@@ -552,13 +604,19 @@ and infer_var name pos =
       in
       match find_local 0 !scope with
       | Some r -> r
-      | None -> infer_entry ~user:true (resolve_value name) name pos)
+      | None -> (
+          match resolve_value_full name with
+          | Some (_, Some (f, q)) when private_violation f q name ->
+              let shown = if has_prefix root_prefix name then drop_prefix root_prefix name else name in
+              type_err pos (Printf.sprintf "`%s` は外に見せない名前 (`_` で始まる名前) なので、名前空間 `%s` の外からは参照できません" shown (String.concat "." f.npath))
+          | r -> infer_entry ~user:true (Option.map fst r) name pos))
 
-(* 糖構文が挿入した名前: 初期環境の定義を引く *)
+(* 構文糖が挿入した名前: 初期環境の定義を引く *)
 and infer_prelude_name name pos = infer_entry (prelude_value name) name pos
 
 and infer_entry ?(user = false) entry name pos =
           match entry with
+          | Some GPending -> type_err pos (Printf.sprintf "内部エラー: `%s` をまだ推論していません" name)
           | Some (GAnn sch) ->
               let t, _, _ = instantiate !level sch in
               (t, R.lit (R.VInt 0L))
@@ -590,7 +648,13 @@ and infer_entry ?(user = false) entry name pos =
               in
               match (if hidden then None else Prims.find name) with
               | Some (sig_, _, _) -> (prim_type name sig_, R.lit (Prims.value name))
-              | None -> type_err pos (Printf.sprintf "名前 `%s` は定義されていません" name))
+              | None ->
+                  let key = if has_prefix root_prefix name then drop_prefix root_prefix name else name in
+                  let suffix x = x = key || (String.length x > String.length key && String.sub x (String.length x - String.length key - 1) (String.length key + 1) = "." ^ key) in
+                  if user && List.exists suffix !Desugar.uncommon_fields then
+                    type_err pos
+                      (Printf.sprintf "取り出す関数 `%s` はありません (すべてのコンストラクタに共通するフィールドではないので作られません。`#case` を使ってください)" name)
+                  else type_err pos (Printf.sprintf "名前 `%s` は定義されていません" key))
 
 (* ---- 式の中の束縛 (ローカル) ---- *)
 and locally_bound name = List.exists (function FBind b -> b.bname = name | _ -> false) !scope
@@ -604,11 +668,6 @@ and infer_bind name rhs body pos =
     r
   end
   else if is_annotation name rhs then begin
-    (match resolve_value name with
-    | Some (GGroup g) when (not (locally_bound name)) && alpha_eq (annotation_scheme rhs).sty g.gscheme.sty ->
-        type_err pos
-          (Printf.sprintf "式の中で、実装を持つ名前 `%s` に同じ型の注釈を付け直して実装を追加することはできません" name)
-    | _ -> ());
     let ann_t = conv_type (Some !def_vm) rhs in
     match body with
     | A.Bind (n2, rhs2, body2, pos2) when n2 = name && not (is_annotation n2 rhs2) ->
@@ -659,6 +718,38 @@ let candidates g t =
       rollback m;
       ok)
     (all_insts g)
+
+(* 必要な型 t (固定した型変数も型変数とみなす) と単一化できる実装があるか *)
+let unifiable_any g t =
+  let m = mark () in
+  let ok =
+    List.exists
+      (fun inst ->
+        let m2 = mark () in
+        let r =
+          try
+            let rs = ref [] in
+            let t' =
+              copy_type
+                (function
+                  | TRigid r -> (
+                      match List.assq_opt r !rs with
+                      | Some v -> Some v
+                      | None -> let v = new_var !level in rs := (r, v) :: !rs; Some v)
+                  | _ -> None)
+                t
+            in
+            let it, _, _ = instantiate !level { sty = inst.ischeme.sty; cons = [] } in
+            unify it t';
+            true
+          with Unify_fail -> false
+        in
+        rollback m2;
+        r)
+      (all_insts g)
+  in
+  rollback m;
+  ok
 
 (* 必要な型 t が、実装の型を具体化した形になっている実装 (t の型変数は固定して照合する) *)
 let matching g t =
@@ -770,6 +861,9 @@ and solve phs deferable owner =
           r
         in
         if var_headed then begin
+          (* 辞書で受け取る使用でも、必要な型がどの実装の型とも単一化できなければエラー (仕様「実装の選択」) *)
+          if not (unifiable_any g t) then
+            type_err p.ppos (Printf.sprintf "`%s` の型 `%s` に合う実装がありません (どの実装の型とも一致しません)" g.gname (ty ()));
           if deferable t then begin
             let rec find i = function
               | (g', t') :: rest -> if g' == g && same_type t' t then i else find (i + 1) rest
@@ -854,157 +948,690 @@ let strip_prelude name =
   let pl = String.length prelude_prefix in
   if String.length name > pl && String.sub name 0 pl = prelude_prefix then String.sub name pl (String.length name - pl)
   else name
+(* ==== 名前の解決の段階の構文糖: #case、束縛での分解、#new、#copy (仕様「展開の段階」) ==== *)
 
-let process_run name ann run =
-  let name = strip_prelude name in
-  let first_pos = snd (List.hd run) in
-  let group =
-    match Hashtbl.find_opt globals name with
-    | Some (GGroup g) when alpha_eq g.gscheme.sty ann.sty ->
-        (* 同じ型の注釈: 実装の集まりを引き継いだ新しい束縛 (前の束縛は書き換えない) *)
-        g (* 0.9.0: 実装の集まりは名前に付き、追加は同じ集まりに入る *)
-    | _ ->
-        warn_hides name first_pos;
-        { gname = name; gscheme = ann; insts = [] ; gparent = None; gns = None }
-  in
-  let new_insts = ref [] in
+(* コンストラクタの情報 (#sum の定義から得る。型検査は要らない) *)
+type ctor_info = {
+  c_full : string; (* プレリュードは名前だけ、利用者は root からの完全な名前 *)
+  c_short : string; (* 表示用の名前 (最後の部分) *)
+  c_type : Desugar.sum_info;
+  c_index : int;
+  c_arity : int;
+  c_fields : string list option;
+}
+
+let ctor_tbl : (string, ctor_info) Hashtbl.t = Hashtbl.create 32
+
+let build_ctor_tbl () =
+  Hashtbl.reset ctor_tbl;
+  Hashtbl.iter
+    (fun _ (info : Desugar.sum_info) ->
+      List.iteri
+        (fun i (c, fs, names) ->
+          let short = match String.rindex_opt c '.' with Some k -> String.sub c (k + 1) (String.length c - k - 1) | None -> c in
+          Hashtbl.replace ctor_tbl c
+            { c_full = c; c_short = short; c_type = info; c_index = i; c_arity = List.length fs; c_fields = names })
+        info.si_ctors)
+    Desugar.sum_table
+
+(* 値の名前が定義されているか (展開は値の型を使わないので、名前の有無だけを見る) *)
+let ns_names : (string list * string, unit) Hashtbl.t = Hashtbl.create 64
+
+(* 式の中の束縛を除いて、名前 name をコンストラクタとして引く *)
+let lookup_ctor name : ctor_info option =
+  if has_prefix prelude_prefix name then Hashtbl.find_opt ctor_tbl (drop_prefix prelude_prefix name)
+  else
+    match !cur_ns with
+    | None -> Hashtbl.find_opt ctor_tbl name
+    | Some ns -> (
+        let get ns n = if Hashtbl.mem ns_names (ns.npath, n) then Some () else None in
+        match lookup_name get ns name with
+        | Some (f, (), _) -> (
+            match Hashtbl.find_opt ctor_tbl (full_name f.npath (match String.rindex_opt name '.' with Some k -> String.sub name (k + 1) (String.length name - k - 1) | None -> name)) with
+            | Some c when c.c_type.si_path <> None -> Some c
+            | _ -> None)
+        | None ->
+            if has_prefix root_prefix name || hidden_initial name then None
+            else
+              match Hashtbl.find_opt ctor_tbl name with Some c when c.c_type.si_path = None -> Some c | _ -> None)
+
+(* コンストラクタを、利用者の束縛に影響されずに指す名前 *)
+let ctor_ref c pos = A.Var ((if c.c_type.si_path = None then prelude_prefix else root_prefix) ^ c.c_full, pos)
+let type_ref (info : Desugar.sum_info) pos =
+  let t = A.Var ((if info.si_path = None then prelude_prefix else root_prefix) ^ info.si_full, pos) in
+  if info.si_nparams = 0 then t else A.App (t, List.init info.si_nparams (fun _ -> A.Var ("_", pos)), pos)
+
+let fresh_counter = ref 0
+let fresh base = incr fresh_counter; Printf.sprintf "#%s%d" base !fresh_counter
+
+(* パターン *)
+type pat = PWild | PVar of string * pos | PLit of A.expr | PCon of ctor_info * pat list
+
+let rec pat_text ?(top = true) = function
+  | PWild | PVar _ -> "_"
+  | PLit (A.Num (A.NInt i, _)) -> if Int64.compare i 0L < 0 then "~" ^ Int64.to_string (Int64.neg i) else Int64.to_string i
+  | PLit (A.Num (A.NFloat f, _)) -> string_of_float f
+  | PLit (A.Str (s, _)) -> "\"" ^ s ^ "\""
+  | PLit _ -> "?"
+  | PCon (c, []) -> c.c_short
+  | PCon (c, ps) ->
+      let t = String.concat " " (c.c_short :: List.map (pat_text ~top:false) ps) in
+      if top then t else "(" ^ t ^ ")"
+
+let ctor_arity_err c n pos =
+  type_err pos
+    (Printf.sprintf "コンストラクタ `%s` のフィールドは %d 個です (パターンには %d 個あります)" c.c_short c.c_arity n)
+
+(* フィールドの位置のパターン *)
+let rec conv_field_pat locals e =
+  match e with
+  | A.Var ("_", _) -> PWild
+  | A.Var (n, p) -> (
+      match if List.mem n locals then None else lookup_ctor n with
+      | Some c -> if c.c_arity <> 0 then ctor_arity_err c 0 p else PCon (c, [])
+      | None ->
+          if String.contains n '.' || not (n <> "" && ((n.[0] >= 'a' && n.[0] <= 'z') || n.[0] = '_' || n.[0] = '#')) then
+            type_err p (Printf.sprintf "パターンの `%s` はコンストラクタではありません" n);
+          PVar (n, p))
+  | A.Num _ | A.Str _ -> PLit e
+  | A.App (A.Var (n, p), args, _) -> conv_ctor_pat locals n p args
+  | e -> type_err (A.pos_of e) "パターンとして正しくありません (`_`、変数、リテラル、`(コンストラクタ パターン...)` が書けます)"
+
+and conv_ctor_pat locals n p args =
+  match if List.mem n locals then None else lookup_ctor n with
+  | Some c ->
+      if List.length args <> c.c_arity then ctor_arity_err c (List.length args) p;
+      PCon (c, List.map (conv_field_pat locals) args)
+  | None ->
+      if List.mem n locals then
+        type_err p (Printf.sprintf "パターンの `%s` は、式の中の束縛で隠されているので、コンストラクタとして使えません" n);
+      type_err p (Printf.sprintf "パターンの `%s` は `#sum` で定義したコンストラクタではありません" n)
+
+(* 最上位のパターン (#case のアーム) *)
+let conv_top_pat locals pats =
+  match pats with
+  | [ A.Var ("_", _) ] -> PWild
+  | [ (A.Num _ | A.Str _) as e ] -> PLit e
+  | [ A.Var (n, p) ] -> (
+      match if List.mem n locals then None else lookup_ctor n with
+      | Some c -> if c.c_arity <> 0 then ctor_arity_err c 0 p else PCon (c, [])
+      | None ->
+          if List.mem n locals then
+            type_err p (Printf.sprintf "パターンの `%s` は、式の中の束縛で隠されているので、コンストラクタとして使えません" n);
+          type_err p
+            (Printf.sprintf "最上位のパターンに変数 `%s` だけを書くことはできません (コンストラクタの名前の打ち間違いを防ぐため。値そのものは場合分けする値の名前で使ってください)" n))
+  | A.Var (n, p) :: args -> conv_ctor_pat locals n p args
+  | e :: _ -> type_err (A.pos_of e) "パターンとして正しくありません"
+  | [] -> assert false
+
+let rec pat_vars = function
+  | PVar (n, p) -> [ (n, p) ]
+  | PCon (_, ps) -> List.concat_map pat_vars ps
+  | _ -> []
+
+let check_dup_vars pat =
+  let seen = Hashtbl.create 8 in
   List.iter
-    (fun (rhs, pos) ->
-      let slot = new_slot () in
-      begin_def ();
-      let tn = { tgroup = group; occ = [] } in
-      Hashtbl.replace globals name (GTent tn);
-      (* 分類の手順 (仕様「注釈付きの定義の分類」): 注釈の型変数を固定せず、ラムダの中の名前とも共有せずに推論する *)
-      let inst_t, _, mapping = instantiate !level ann in
-      let t, code = infer rhs in
-      check_at inst_t t (A.pos_of rhs) (Printf.sprintf "`%s` の定義の型が注釈と一致しません" name);
-      resolve_apps ();
-      let concretized =
-        List.exists (fun (_, v) -> match prune v with TCon _ | TFun _ -> true | _ -> false) mapping
+    (fun (n, p) ->
+      if Hashtbl.mem seen n then type_err p (Printf.sprintf "1つのアームの中で、変数 `%s` を2回使っています" n);
+      Hashtbl.replace seen n ())
+    (pat_vars pat)
+
+(* ---- 漏れと届かないアーム (パターンの行列による判定) ---- *)
+let same_ctor_type pos (cs : ctor_info list) =
+  match cs with
+  | c :: rest ->
+      List.iter
+        (fun d ->
+          if d.c_type.si_full <> c.c_type.si_full then
+            type_err pos
+              (Printf.sprintf "同じ位置に、違う型のコンストラクタ `%s` と `%s` があります" c.c_short d.c_short))
+        rest
+  | [] -> ()
+
+let lit_eq a b =
+  match (a, b) with
+  | A.Num (A.NInt x, _), A.Num (A.NInt y, _) -> Int64.equal x y
+  | A.Num (A.NFloat x, _), A.Num (A.NFloat y, _) -> x = y
+  | A.Str (x, _), A.Str (y, _) -> x = y
+  | _ -> false
+
+let wild_like = function PWild | PVar _ -> true | _ -> false
+
+let specialize_ctor c rows =
+  List.filter_map
+    (function
+      | PCon (d, ps) :: rest -> if d.c_index = c.c_index && d.c_type.si_full = c.c_type.si_full then Some (ps @ rest) else None
+      | p :: rest when wild_like p -> Some (List.init c.c_arity (fun _ -> PWild) @ rest)
+      | _ :: _ -> None
+      | [] -> None)
+    rows
+
+let specialize_lit l rows =
+  List.filter_map
+    (function PLit m :: rest -> if lit_eq l m then Some rest else None | p :: rest when wild_like p -> Some rest | _ -> None)
+    rows
+
+let default_rows rows = List.filter_map (function p :: rest when wild_like p -> Some rest | _ -> None) rows
+
+let head_ctors pos rows =
+  let cs = List.filter_map (function PCon (c, _) :: _ -> Some c | _ -> None) rows in
+  let has_lit = List.exists (function PLit _ :: _ -> true | _ -> false) rows in
+  if cs <> [] && has_lit then type_err pos "同じ位置に、コンストラクタとリテラルが混ざっています";
+  same_ctor_type pos cs;
+  cs
+
+let all_ctors_of (c : ctor_info) =
+  List.filter_map (fun (n, _, _) -> Hashtbl.find_opt ctor_tbl n) c.c_type.si_ctors
+
+(* 行 q が、行の集まり rows のどれにも合わない値に合うか (仕様「漏れと、届かないアーム」) *)
+let rec useful pos rows q =
+  match q with
+  | [] -> rows = []
+  | PCon (c, ps) :: rest -> useful pos (specialize_ctor c rows) (ps @ rest)
+  | PLit l :: rest -> useful pos (specialize_lit l rows) rest
+  | _ :: rest -> (
+      let cs = head_ctors pos rows in
+      match cs with
+      | c :: _ ->
+          let all = all_ctors_of c in
+          let complete = List.for_all (fun a -> List.exists (fun d -> d.c_index = a.c_index) cs) all in
+          if complete then
+            List.exists (fun a -> useful pos (specialize_ctor a rows) (List.init a.c_arity (fun _ -> PWild) @ rest)) all
+          else useful pos (default_rows rows) rest
+      | [] -> useful pos (default_rows rows) rest)
+
+(* rows のどれにも合わない値の例 (n 個の位置の並び) *)
+let rec missing pos rows n =
+  if n = 0 then (if rows = [] then Some [] else None)
+  else
+    let cs = head_ctors pos rows in
+    match cs with
+    | c :: _ ->
+        let all = all_ctors_of c in
+        let complete = List.for_all (fun a -> List.exists (fun d -> d.c_index = a.c_index) cs) all in
+        if complete then
+          List.fold_left
+            (fun acc a ->
+              match acc with
+              | Some _ -> acc
+              | None -> (
+                  match missing pos (specialize_ctor a rows) (a.c_arity + n - 1) with
+                  | Some w ->
+                      let rec split k l = if k = 0 then ([], l) else match l with x :: r -> let a, b = split (k - 1) r in (x :: a, b) | [] -> ([], []) in
+                      let args, rest = split a.c_arity w in
+                      Some (PCon (a, args) :: rest)
+                  | None -> None))
+            None all
+        else (
+          match missing pos (default_rows rows) (n - 1) with
+          | Some w ->
+              let absent = List.find (fun a -> not (List.exists (fun d -> d.c_index = a.c_index) cs)) all in
+              Some (PCon (absent, List.init absent.c_arity (fun _ -> PWild)) :: w)
+          | None -> None)
+    | [] -> (match missing pos (default_rows rows) (n - 1) with Some w -> Some (PWild :: w) | None -> None)
+
+(* ---- 展開 ---- *)
+
+(* 名前 scrut の値を pat と照らし合わせ、合えば success、合わなければ fail (名前) を評価する式 *)
+let rec match_code scrut pat success fail pos =
+  match pat with
+  | PWild -> success
+  | PVar (n, p) -> A.Bind (n, A.Var (scrut, p), success, p)
+  | PLit l ->
+      A.App (A.Var ("#prelude.if", pos), [ A.App (A.Var ("#prelude.=", pos), [ A.Var (scrut, pos); l ], pos); success; A.Var (fail, pos) ], pos)
+  | PCon (c, ps) ->
+      let all = all_ctors_of c in
+      let arms =
+        List.map
+          (fun a ->
+            if a.c_index <> c.c_index then (if a.c_arity = 0 then A.Var (fail, pos) else A.SLam (a.c_arity, A.Var (fail, pos), pos))
+            else if a.c_arity = 0 then success
+            else
+              let names = List.map (fun _ -> fresh "m") ps in
+              let inner = List.fold_right2 (fun nm p acc -> match_code nm p acc fail pos) names ps success in
+              let body = List.fold_right (fun (k, nm) acc -> A.Bind (nm, A.Var ("#s" ^ string_of_int k, pos), acc, pos)) (List.mapi (fun i nm -> (i + 1, nm)) names) inner in
+              A.SLam (a.c_arity, body, pos))
+          all
       in
-      if (not (is_general mapping)) && not concretized then begin
-        let names = Hashtbl.create 8 in
-        let sa = show_type ~names ann.sty in
-        let st = show_type ~names inst_t in
-        type_err (A.pos_of rhs)
-          (Printf.sprintf "`%s` の定義は、注釈 `%s` の型変数を同じ型だと主張しています (定義の型 `%s`)" name sa st)
-      end;
-      if is_general mapping then begin
-        if group.insts <> [] then
-          warn pos
-            (Printf.sprintf "`%s` の多相の定義が、それまでの実装 %d 個をすべて置き換えます" name
-               (List.length group.insts));
-        (* 多相関数: 注釈の型変数を本体全体と共有し、固定の型 (剛性型変数) として検査し直す (仕様「型変数の範囲」) *)
-        begin_def ();
-        let tn = { tgroup = group; occ = [] } in
-        Hashtbl.replace globals name (GTent tn);
-        let rig = List.map (fun (g, _) -> (g, new_rigid (Option.value g.hint ~default:"a"))) mapping in
-        List.iter (fun (g, r) -> match g.hint with Some h -> !def_vm.vars <- (h, TRigid r) :: !def_vm.vars | None -> ()) rig;
-        let inst_t =
-          copy_type (function TVar v when v.level = generic -> Option.map (fun r -> TRigid r) (List.assq_opt v rig) | _ -> None) ann.sty
-        in
-        let t, code = infer rhs in
-        check_at inst_t t (A.pos_of rhs) (Printf.sprintf "`%s` の定義の型が注釈と一致しません" name);
-        resolve_apps ();
-        (* 自分への参照は単相の再帰 *)
-        List.iter
-          (fun p ->
-            pending := List.filter (fun q -> q != p) !pending;
-            p.is_self <- true;
-            unify_at p.pty inst_t p.ppos (Printf.sprintf "`%s` の再帰的な使い方の型が一致しません" name))
-          tn.occ;
-        let sks = List.map snd rig in
-        let deferred = solve !pending (rigid_deferable sks) None in
-        let pairs = List.map (fun (g, r) -> (r, g)) rig in
-        let cons = List.map (fun (g, ct) -> (g, replace_rigids pairs ct)) deferred in
-        let k = List.length deferred in
-        List.iter (fun p -> p.hole.target <- Some (self_code slot k p.hops)) tn.occ;
-        end_def ();
-        !codes.(slot) <- Some (wrap_body k code);
-        let g = { name; slot; gsch = { sty = ann.sty; cons }; is_lambda = is_lam rhs } in
-        Hashtbl.replace globals name (GDef g);
-        register g rhs
-      end
-      else begin
-        (* 型を具体化した定義: 実装として登録する *)
-        let pairs =
-          List.filter_map
-            (fun v ->
-              if v.level > 0 then begin
-                let r = new_rigid (Option.value v.hint ~default:"a") in
-                v.link <- Some (TRigid r);
-                Some (r, fresh_tvar ?hint:v.hint generic)
-              end
-              else None)
-            (free_vars inst_t)
-        in
-        let itype = replace_rigids pairs inst_t in
-        let ipending = !pending in
-        end_def ();
-        let inst =
-          { igroup = group; iderived = List.exists (fun (e, _) -> e == rhs) !Desugar.derived; islot = slot; ischeme = { sty = itype; cons = [] }; skolems = List.map fst pairs;
-            gens = List.map snd pairs; ipending; ibody = code; state = `Pending; self_refs = [] }
-        in
-        if List.exists (fun o -> alpha_eq o.ischeme.sty itype) group.insts then
-          warn pos (Printf.sprintf "`%s` の型 `%s` の実装を置き換えます" name (show_type itype));
-        let rest = List.filter (fun o -> not (alpha_eq o.ischeme.sty itype)) group.insts in
-        List.iter
-          (fun o ->
-            let m = mark () in
-            let overlap =
-              try
-                let a, _, _ = instantiate 1 { sty = o.ischeme.sty; cons = [] } in
-                let b, _, _ = instantiate 1 { sty = itype; cons = [] } in
-                unify a b; true
-              with Unify_fail -> false
+      A.App (A.Var (scrut, pos), arms, pos)
+
+(* 最上位のコンストラクタの型 (場合分けする値に付ける注釈) *)
+let first_ctor = function PCon (c, _) -> Some c | _ -> None
+
+(* 場合分けする値 v を名前に束縛し、注釈を付ける *)
+let bind_scrut v (c : ctor_info option) body_of pos =
+  let x = fresh "c" in
+  let body = body_of x in
+  match c with
+  | Some c -> A.Bind (x, type_ref c.c_type pos, A.Bind (x, v, body, pos), pos)
+  | None -> A.Bind (x, v, body, pos)
+
+let rec nexp locals e =
+  match e with
+  | A.Var _ | A.Num _ | A.Str _ -> e
+  | A.App (f, args, p) -> A.App (nexp locals f, List.map (nexp locals) args, p)
+  | A.Lam (ts, body, p) -> A.Lam (ts, nexp locals body, p)
+  | A.SLam (n, body, p) -> A.SLam (n, nexp locals body, p)
+  | A.Bind (n, rhs, body, p) ->
+      if is_type_name n || is_annotation n rhs then A.Bind (n, rhs, nexp locals body, p)
+      else let l = n :: locals in A.Bind (n, nexp l rhs, nexp l body, p)
+  | A.Case (v, arms, p) -> expand_case locals (nexp locals v) arms p
+  | A.Destr (pats, rhs, body, p) -> expand_destr locals pats (nexp locals rhs) body p
+  | A.Sugar (Some "new", items, p) -> expand_new locals items p
+  | A.Sugar (Some "copy", items, p) -> expand_copy locals items p
+  | e -> e
+
+and expand_case locals v arms p =
+  let pats =
+    List.map
+      (fun (a : A.case_arm) ->
+        let pt = conv_top_pat locals a.pat in
+        check_dup_vars pt;
+        (pt, a))
+      arms
+  in
+  (* 漏れと届かないアーム *)
+  let rows = ref [] in
+  List.iter
+    (fun (pt, (a : A.case_arm)) ->
+      if not (useful p (List.rev !rows) [ pt ]) then warn a.arm_pos "このアームには届きません (それより前のアームに先に合います)";
+      rows := [ pt ] :: !rows)
+    pats;
+  (match missing p (List.rev !rows) 1 with
+  | Some [ w ] -> type_err p (Printf.sprintf "`#case` で `%s` の場合がありません" (pat_text w))
+  | Some _ -> type_err p "`#case` で漏れている場合があります"
+  | None -> ());
+  let ctor = List.find_map (fun (pt, _) -> first_ctor pt) pats in
+  bind_scrut v ctor
+    (fun x ->
+      let fails = List.map (fun _ -> fresh "f") pats in
+      let last = List.nth fails (List.length fails - 1) in
+      (* 最後の失敗は、漏れがないので評価されない *)
+      let rec build = function
+        | [] -> assert false
+        | [ ((pt, (a : A.case_arm)), f) ] ->
+            let body = nexp (List.map fst (pat_vars pt) @ locals) a.body in
+            match_code x pt body f a.arm_pos
+        | ((pt, (a : A.case_arm)), f) :: (next :: _ as rest) ->
+            let body = nexp (List.map fst (pat_vars pt) @ locals) a.body in
+            ignore next;
+            A.Bind (f, build rest, match_code x pt body f a.arm_pos, a.arm_pos)
+      in
+      A.Bind (last, A.Var (last, p), build (List.combine pats fails), p))
+    p
+
+and expand_destr locals pats rhs body p =
+  let pt =
+    match pats with
+    | A.Var (n, np) :: args -> conv_ctor_pat locals n np args
+    | e :: _ -> type_err (A.pos_of e) "束縛での分解の左側は `(コンストラクタ パターン...)` の形で書いてください"
+    | [] -> type_err p "束縛での分解の左側は `(コンストラクタ パターン...)` の形で書いてください"
+  in
+  check_dup_vars pt;
+  let rec irrefutable = function
+    | PLit l -> type_err (A.pos_of l) "束縛での分解のパターンには、リテラルは書けません (合わないかもしれない場合は `#case` を使ってください)"
+    | PCon (c, ps) ->
+        if List.length c.c_type.si_ctors <> 1 then
+          type_err p
+            (Printf.sprintf "束縛での分解のパターンのコンストラクタ `%s` の型にはコンストラクタが %d 個あります (必ず合うパターンだけが書けます。`#case` を使ってください)"
+               c.c_short (List.length c.c_type.si_ctors));
+        List.iter irrefutable ps
+    | _ -> ()
+  in
+  irrefutable pt;
+  let vars = pat_vars pt in
+  bind_scrut rhs (first_ctor pt)
+    (fun x ->
+      (* 変数ごとに、使われたときに一度だけ取り出す *)
+      let rec only n = function
+        | PVar (m, mp) -> if m = n then PVar (m, mp) else PWild
+        | PCon (c, ps) -> PCon (c, List.map (only n) ps)
+        | q -> q
+      in
+      let body = nexp (List.map fst vars @ locals) body in
+      List.fold_right
+        (fun (n, np) acc ->
+          let f = fresh "f" in
+          let tmp = fresh "v" in
+          let extract = A.Bind (f, A.Var (f, np), match_code x (only n pt) (A.Var (n, np)) f np, np) in
+          (* 変数の名前で取り出すと、本体の外側の同じ名前と衝突しないように、一度内部の名前に入れる *)
+          A.Bind (tmp, extract, A.Bind (n, A.Var (tmp, np), acc, np), np))
+        vars body)
+    p
+
+and field_items what locals items =
+  List.map
+    (function
+      | A.App (A.Var (f, fp), args, ap), _ ->
+          let e = match args with [ x ] -> x | x :: rest -> A.App (x, rest, ap) | [] -> assert false in
+          (f, fp, nexp locals e)
+      | e, _ -> type_err (A.pos_of e) (Printf.sprintf "`#%s` のフィールドは `(フィールドの名前 式)` の形で書いてください" what))
+    items
+
+and named_ctor what locals = function
+  | (A.Var (n, np), _) -> (
+      match if List.mem n locals then None else lookup_ctor n with
+      | Some c -> (
+          match c.c_fields with
+          | Some names -> (c, names, np)
+          | None ->
+              type_err np (Printf.sprintf "`#%s` は名前付きのフィールドを持つコンストラクタにだけ使えます (`%s` のフィールドには名前がありません)" what c.c_short))
+      | None -> type_err np (Printf.sprintf "`#%s` の `%s` は `#sum` で定義したコンストラクタではありません" what n))
+  | (e, _) -> type_err (A.pos_of e) (Printf.sprintf "`#%s` の最初は、コンストラクタの名前です" what)
+
+and check_fields what c names fields =
+  let seen = Hashtbl.create 8 in
+  List.iter
+    (fun (f, fp, _) ->
+      if not (List.mem f names) then type_err fp (Printf.sprintf "コンストラクタ `%s` にフィールド `%s` はありません" c.c_short f);
+      if Hashtbl.mem seen f then type_err fp (Printf.sprintf "`#%s` でフィールド `%s` を2回指定しています" what f);
+      Hashtbl.replace seen f ())
+    fields
+
+and expand_new locals items p =
+  match items with
+  | [] -> type_err p "`#new` にはコンストラクタの名前が必要です"
+  | first :: rest ->
+      let c, names, np = named_ctor "new" locals first in
+      let fields = field_items "new" locals rest in
+      check_fields "new" c names fields;
+      let args =
+        List.map
+          (fun f ->
+            match List.find_opt (fun (g, _, _) -> g = f) fields with
+            | Some (_, _, e) -> e
+            | None -> type_err p (Printf.sprintf "`#new` でコンストラクタ `%s` のフィールド `%s` がありません" c.c_short f))
+          names
+      in
+      if args = [] then ctor_ref c np else A.App (ctor_ref c np, args, p)
+
+and expand_copy locals items p =
+  match items with
+  | first :: (v, _) :: rest ->
+      let c, names, _ = named_ctor "copy" locals first in
+      let fields = field_items "copy" locals rest in
+      check_fields "copy" c names fields;
+      List.iter
+        (fun (f, fp, _) ->
+          if List.mem (full_name (Option.value c.c_type.si_path ~default:[]) (c.c_short ^ "." ^ f)) !Desugar.uncommon_fields
+             || List.mem (c.c_full ^ "." ^ f) !Desugar.uncommon_fields
+          then
+            type_err fp
+              (Printf.sprintf "フィールド `%s` は型のすべてのコンストラクタに共通しないので (取り出す関数 `%s.%s` がないので)、`#copy` で変えられません" f c.c_short f))
+        fields;
+      let v = nexp locals v in
+      let all = all_ctors_of c in
+      bind_scrut v (Some c)
+        (fun x ->
+          let arms =
+            List.map
+              (fun a ->
+                let anames = Option.value a.c_fields ~default:[] in
+                let args =
+                  List.mapi
+                    (fun i f -> match List.find_opt (fun (g, _, _) -> g = f) fields with Some (_, _, e) -> e | None -> A.Var ("#s" ^ string_of_int (i + 1), p))
+                    anames
+                in
+                if a.c_arity = 0 then ctor_ref a p else A.SLam (a.c_arity, A.App (ctor_ref a p, args, p), p))
+              all
+          in
+          A.App (A.Var (x, p), arms, p))
+        p
+  | _ -> type_err p "`#copy` は `#copy(コンストラクタ 値 (フィールド 式)...)` の形で書いてください"
+(* ==== 宣言と実装の判別 (仕様「宣言と実装の判別」): 書かれた型だけで決める ==== *)
+
+(* 型変数 (一般化済み) の並び (重複なし、出現順) *)
+let gen_vars t =
+  let seen = ref [] in
+  let rec go t =
+    match prune t with
+    | TVar v when v.level = generic -> if not (List.memq v !seen) then seen := v :: !seen
+    | TFun (a, b) -> go a; go b
+    | TCon (_, args) -> List.iter go args
+    | _ -> ()
+  in
+  go t;
+  List.rev !seen
+
+let has_vars (s : scheme) = gen_vars s.sty <> []
+let is_concrete t = match prune t with TCon _ | TFun _ -> true | _ -> false
+
+(* 型 s が宣言の型 d を具体化した形か: `Strict (真に具体化)、`Equal (同じ型)、`No *)
+let specialization (d : scheme) (s : scheme) =
+  let m = mark () in
+  let r =
+    try
+      let dt, _, mapping = instantiate 1 d in
+      let fixed = List.map (fun v -> (v, TRigid (new_rigid "t"))) (gen_vars s.sty) in
+      let st = copy_type (function TVar v -> List.assq_opt v fixed | _ -> None) s.sty in
+      unify dt st;
+      let vs = List.map (fun (_, v) -> prune v) mapping in
+      if List.exists is_concrete vs then `Strict
+      else
+        let rs = List.filter_map (function TRigid r -> Some r.rid | _ -> None) vs in
+        if List.length rs = List.length vs && List.length (List.sort_uniq compare rs) = List.length rs then `Equal else `No
+    with Unify_fail -> `No
+  in
+  rollback m;
+  r
+
+(* ラムダの型からの照らし合わせ。実装の型が決まれば、その型 (型変数は一般化済み) を返す *)
+let lambda_match (d : scheme) rhs =
+  match rhs with
+  | A.Lam (ws, _, _) -> (
+      let m = mark () in
+      let result =
+        try
+          let dt, _, mapping = instantiate 1 d in
+          let rec params t k = if k = 0 then [] else match prune t with TFun (a, b) -> a :: params b (k - 1) | _ -> [] in
+          let ps = params dt (List.length ws) in
+          let named = ref [] in
+          let rec conv w =
+            match w with
+            | A.Var ("_", _) -> new_var 1
+            | A.Var (n, pos) when not (is_type_name n) ->
+                check_pct n pos;
+                if pct_index n <> None then type_err pos "型の並びの中の `%n` は 0.x の間は扱いません";
+                (match List.assoc_opt n !named with Some r -> TRigid r | None -> let r = new_rigid n in named := (n, r) :: !named; TRigid r)
+            | A.Var (n, pos) when n = "->" -> type_err pos "`->` には引数の型と返り値の型が必要です"
+            | A.Var (n, pos) -> type_app n [] pos
+            | A.App (A.Var ("->", _), args, pos) ->
+                if List.length args < 2 then type_err pos "`->` には引数の型と返り値の型が必要です";
+                let ts = List.map conv args in
+                let rev = List.rev ts in
+                fun_chain (List.rev (List.tl rev)) (List.hd rev)
+            | A.App (A.Var (n, _), args, pos) when is_type_name n -> type_app n (List.map conv args) pos
+            | e -> type_err (A.pos_of e) "型の式として正しくありません"
+          in
+          List.iteri (fun i p -> unify p (conv (List.nth ws i))) ps;
+          let vs = List.map (fun (_, v) -> prune v) mapping in
+          let determined = List.for_all (fun v -> match v with TVar _ -> false | _ -> true) vs in
+          if determined && List.exists is_concrete vs then begin
+            (* 実装の型: 名前で書いた型変数と、型の内側の _ は、実装の型の型変数になる *)
+            let tbl = ref [] in
+            let gen key hint =
+              match List.assoc_opt key !tbl with
+              | Some v -> Some (TVar v)
+              | None -> let v = fresh_tvar ?hint generic in tbl := (key, v) :: !tbl; Some (TVar v)
             in
-            rollback m;
-            if overlap then
-              type_err pos
-                (Printf.sprintf "`%s` の実装 `%s` は、既存の実装 `%s` と重なり合っています (仕様「型による実装の選択」)" name
-                   (show_type itype) (show_type o.ischeme.sty)))
-          rest;
-        group.insts <- rest @ [ inst ];
-        new_insts := !new_insts @ [ inst ];
-        Hashtbl.replace globals name (GGroup group)
-      end)
-    run;
-  set_level 1;
-  List.iter finalize_instance !new_insts;
-  set_level 0;
-  if not !in_prelude then
-    List.iter (fun i -> report := (name, scheme_text i.ischeme ^ "   ;; 実装") :: !report) !new_insts
+            Some
+              (copy_type
+                 (function TRigid r -> gen r.rid (Some r.rname) | TVar v -> gen (-v.vid) v.hint | _ -> None)
+                 dt)
+          end
+          else None
+        with Unify_fail -> None
+      in
+      rollback m;
+      result)
+  | _ -> None
+
+(* 定義の判別: 宣言の型 d と、定義の注釈 (あれば) から、実装の型を決める。None は名前の定義 *)
+let classify_def (d : scheme) (ann : scheme option) rhs =
+  match ann with
+  | Some a -> (
+      match specialization d a with
+      | `Strict -> Some (copy_type (fun _ -> None) a.sty)
+      | `Equal -> lambda_match d rhs
+      | `No -> None)
+  | None -> lambda_match d rhs
+
+let new_instance group itype slot derived =
+  { igroup = group; iderived = derived; islot = slot; ischeme = { sty = itype; cons = [] }; skolems = [];
+    gens = gen_vars itype; ipending = []; ibody = R.lit (R.VInt 0L); state = `Done; self_refs = [] }
+
+(* 実装の本体を検査する。実装の型の型変数は、本体全体で固定の型 (剛性型変数) とする (仕様「型変数の範囲」) *)
+let infer_instance inst rhs what =
+  begin_def ();
+  let rig = List.map (fun g -> (g, new_rigid (Option.value g.hint ~default:"a"))) inst.gens in
+  List.iter (fun (g, r) -> match g.hint with Some h -> !def_vm.vars <- (h, TRigid r) :: !def_vm.vars | None -> ()) rig;
+  let inst_t = copy_type (function TVar v -> Option.map (fun r -> TRigid r) (List.assq_opt v rig) | _ -> None) inst.ischeme.sty in
+  let t, code = infer rhs in
+  check_at inst_t t (A.pos_of rhs) what;
+  resolve_apps ();
+  inst.skolems <- List.map snd rig;
+  inst.ipending <- !pending;
+  inst.ibody <- code;
+  inst.state <- `Pending;
+  inst.self_refs <- [];
+  end_def ()
+
+(* 注釈付きの名前の定義 (多相関数)。注釈の型変数は本体全体で固定の型。slot に定義を置き、gdef を返す *)
+let infer_poly name gname (ann : scheme) rhs slot set_entry =
+  begin_def ();
+  let dummy = { gname = name; gscheme = ann; insts = []; gparent = None; gns = None } in
+  let tn = { tgroup = dummy; occ = [] } in
+  set_entry (GTent tn);
+  let _, _, mapping = instantiate !level ann in
+  let rig = List.map (fun (g, _) -> (g, new_rigid (Option.value g.hint ~default:"a"))) mapping in
+  List.iter (fun (g, r) -> match g.hint with Some h -> !def_vm.vars <- (h, TRigid r) :: !def_vm.vars | None -> ()) rig;
+  let inst_t =
+    copy_type (function TVar v when v.level = generic -> Option.map (fun r -> TRigid r) (List.assq_opt v rig) | _ -> None) ann.sty
+  in
+  let t, code = infer rhs in
+  check_at inst_t t (A.pos_of rhs) (Printf.sprintf "`%s` の定義の型が注釈と一致しません" name);
+  resolve_apps ();
+  (* 自分への参照は単相の再帰 *)
+  List.iter
+    (fun p ->
+      pending := List.filter (fun q -> q != p) !pending;
+      p.is_self <- true;
+      unify_at p.pty inst_t p.ppos (Printf.sprintf "`%s` の再帰的な使い方の型が一致しません" name))
+    tn.occ;
+  let sks = List.map snd rig in
+  let deferred = solve !pending (rigid_deferable sks) None in
+  let pairs = List.map (fun (g, r) -> (r, g)) rig in
+  let cons = List.map (fun (g, ct) -> (g, replace_rigids pairs ct)) deferred in
+  let k = List.length deferred in
+  List.iter (fun p -> p.hole.target <- Some (self_code slot k p.hops)) tn.occ;
+  end_def ();
+  !codes.(slot) <- Some (wrap_body k code);
+  let g = { name = gname; slot; gsch = { sty = ann.sty; cons }; is_lambda = is_lam rhs } in
+  set_entry (GDef g);
+  g
+
+(* 実装の重なり (仕様「一貫性」) *)
+let overlap_check name target itype pos =
+  List.iter
+    (fun o ->
+      if alpha_eq o.ischeme.sty itype then
+        type_err pos (Printf.sprintf "`%s` の型 `%s` の実装が2つあります (仕様「一貫性」)" name (show_type itype));
+      let m = mark () in
+      let overlap =
+        try
+          let a, _, _ = instantiate 1 { sty = o.ischeme.sty; cons = [] } in
+          let b, _, _ = instantiate 1 { sty = itype; cons = [] } in
+          unify a b; true
+        with Unify_fail -> false
+      in
+      rollback m;
+      if overlap then
+        type_err pos
+          (Printf.sprintf "`%s` の実装 `%s` は、実装 `%s` と重なり合っています (仕様「一貫性」)" name (show_type itype)
+             (show_type o.ischeme.sty)))
+    target
 
 let rec spine e acc = match e with A.Bind (n, rhs, body, pos) -> spine body ((n, rhs, pos) :: acc) | e -> (List.rev acc, e)
 
 (* ==== プレリュード: 束縛の並びを順に検査する ==== *)
+
+(* プレリュードの実装を登録して、すぐに検査する *)
+let prelude_instances group defs =
+  let insts =
+    List.map
+      (fun (rhs, pos, itype, derived) ->
+        let inst = new_instance group itype (new_slot ()) derived in
+        overlap_check group.gname group.insts itype pos;
+        group.insts <- group.insts @ [ inst ];
+        (inst, rhs))
+      defs
+  in
+  Hashtbl.replace globals group.gname (GGroup group);
+  List.iter (fun (inst, rhs) -> infer_instance inst rhs (Printf.sprintf "`%s` の実装の型が一致しません" group.gname)) insts;
+  set_level 1;
+  List.iter (fun (inst, _) -> finalize_instance inst) insts;
+  set_level 0
+
 let check_prelude prelude =
   reset ();
+  build_ctor_tbl ();
   let items, _ = spine prelude [] in
-  let items = Array.of_list items in
+  let items = Array.of_list (List.map (fun (n, rhs, pos) -> (strip_prelude n, rhs, pos)) items) in
   let n = Array.length items in
   let i = ref 0 in
+  let decl_of name = match Hashtbl.find_opt globals name with Some (GGroup g) -> Some g | _ -> None in
   while !i < n do
     let name, rhs, pos = items.(!i) in
     if is_type_name name then (define_type name rhs; incr i)
-    else if is_annotation name rhs then begin
-      let sch = annotation_scheme rhs in
+    else begin
+      (* 注釈と、続く同じ名前の定義の並び *)
+      let ann = if is_annotation name rhs then Some (annotation_scheme rhs) else None in
       let j = ref (!i + 1) and run = ref [] in
-      while
-        !j < n
-        &&
-        let n2, r2, _ = items.(!j) in
-        strip_prelude n2 = strip_prelude name && not (is_annotation n2 r2)
-      do
-        let _, r2, p2 = items.(!j) in
-        run := !run @ [ (r2, p2) ];
-        incr j
-      done;
-      if !run = [] then type_err pos (Printf.sprintf "型注釈 `%s` の直後に同じ名前の定義がありません" name);
-      process_run name sch !run;
-      i := !j
+      if ann = None then (run := [ (rhs, pos) ]; j := !i + 1)
+      else
+        while !j < n && (let n2, r2, _ = items.(!j) in n2 = name && not (is_annotation n2 r2)) do
+          let _, r2, p2 = items.(!j) in
+          run := !run @ [ (r2, p2) ];
+          incr j
+        done;
+      i := !j;
+      let run = List.map (fun (r, p) -> (nexp [] r, p, List.exists (fun (e, _) -> e == r) !Desugar.derived)) !run in
+      let ann_rhs = rhs in
+      match (ann, run, decl_of name) with
+      | Some a, [], prev ->
+          (* 宣言 *)
+          if not (has_vars a) then type_err pos "実装を持つ名前の宣言には型変数が必要です";
+          (match prev with Some g when alpha_eq g.gscheme.sty a.sty -> type_err pos (Printf.sprintf "`%s` は宣言済みです" name) | _ -> ());
+          Hashtbl.replace globals name (GGroup { gname = name; gscheme = a; insts = []; gparent = None; gns = None })
+      | _, _, Some g ->
+          let cls = List.map (fun (r, p, orig) -> (r, p, orig, classify_def g.gscheme ann r)) run in
+          if List.for_all (fun (_, _, _, c) -> c <> None) cls then
+            prelude_instances g (List.map (fun (r, p, d, c) -> (r, p, Option.get c, d)) cls)
+          else type_err pos (Printf.sprintf "プレリュードの `%s` の定義が実装になりません" name)
+      | Some a, _, None when has_vars a ->
+          let cls = List.map (fun (r, p, d) -> (r, p, d, lambda_match a r)) run in
+          if List.for_all (fun (_, _, _, c) -> c <> None) cls then begin
+            let g = { gname = name; gscheme = a; insts = []; gparent = None; gns = None } in
+            prelude_instances g (List.map (fun (r, p, d, c) -> (r, p, Option.get c, d)) cls)
+          end
+          else if List.for_all (fun (_, _, _, c) -> c = None) cls then begin
+            match run with
+            | [ (r, _, _) ] ->
+                let slot = new_slot () in
+                let g = infer_poly name name a r slot (fun e -> Hashtbl.replace globals name e) in
+                register g r
+            | _ -> type_err pos (Printf.sprintf "`%s` が2回定義されています" name)
+          end
+          else type_err pos (Printf.sprintf "`%s` の定義の一部だけが実装になります" name)
+      | Some a, [ (r, _, _) ], None ->
+          let slot = new_slot () in
+          let g = infer_poly name name a r slot (fun e -> Hashtbl.replace globals name e) in
+          ignore ann_rhs;
+          register g r
+      | None, [ (r, _, _) ], None -> process_plain name r
+      | _ -> type_err pos (Printf.sprintf "`%s` が2回定義されています" name)
     end
-    else (process_plain name rhs; incr i)
   done;
   in_prelude := false;
   prelude_globals := Some (Hashtbl.copy globals);
@@ -1021,40 +1648,34 @@ type plain = {
   pl_ns : nsenv;
   pl_slot : int;
   pl_id : int;
+  pl_gen : bool; (* #sum が自動で定義したもの *)
   mutable pl_def : gdef option;
 }
 
-type rdef = {
-  rd_rhs : A.expr;
-  rd_pos : pos;
-  rd_slot : int;
-  mutable rd_class : [ `Poly | `Inst of ty ];
-  mutable rd_inst : instance option;
-  mutable rd_def : gdef option;
-  rd_derived : Desugar.sum_info option;
+type poly = {
+  po_name : string;
+  po_ann : scheme;
+  po_rhs : A.expr;
+  po_ns : nsenv;
+  po_slot : int;
+  po_gen : bool;
+  mutable po_def : gdef option;
 }
 
-type run = {
-  ru_name : string; (* #prelude.名前 は初期環境の名前への実装の追加 (#derive) *)
-  ru_ann : scheme;
-  ru_pos : pos;
-  ru_defs : rdef list;
-  ru_ns : nsenv;
-  mutable ru_add : group option; (* 実装の追加なら、その名前の集まり *)
-}
+type inst_item = { ii_rhs : A.expr; ii_ns : nsenv; ii_inst : instance; ii_name : string }
 
-type item = IPlain of plain | IRun of run
-
-let item_name = function IPlain p -> p.pl_name | IRun r -> r.ru_name
+type item = IPlain of plain | IPoly of poly | IInst of inst_item | IDecl of group
 
 (* 式の中で参照している (式の中で束縛されていない) 名前 *)
 let rec free_names bound e acc =
   match e with
   | A.Var (n, _) ->
-      if List.mem n bound || n = "_" || pct_index n <> None || is_type_name n || (n <> "" && n.[0] = '#') then acc
+      if List.mem n bound || n = "_" || pct_index n <> None || is_type_name n then acc
+      else if has_prefix root_prefix n then n :: acc
+      else if n <> "" && n.[0] = '#' then acc
       else n :: acc
   | A.App (f, args, _) -> List.fold_left (fun acc a -> free_names bound a acc) (free_names bound f acc) args
-  | A.Lam (_, body, _) -> free_names bound body acc
+  | A.Lam (_, body, _) | A.SLam (_, body, _) -> free_names bound body acc
   | A.Bind (n, rhs, body, _) ->
       if is_type_name n then free_names bound body acc
       else
@@ -1094,35 +1715,8 @@ let sccs (nodes : int list) (succ : int -> int list) =
   List.iter (fun v -> if not (Hashtbl.mem index v) then visit v) nodes;
   List.rev !out
 
-(* 外側 (外側の名前空間と初期環境) で見える名前 *)
-let resolve_outer ns name =
-  let get ns n = Hashtbl.find_opt ns.ndefs n in
-  match ns.nparent with
-  | Some p when p != !root -> (match lookup_chain get p name with Some e -> Some e | None -> prelude_value name)
-  | _ -> prelude_value name
-
 (* 型の先頭の名前を定義した名前空間 (None は組み込みとプレリュード) *)
 let head_ns t = match prune t with TCon (d, _) -> d.dns | _ -> None
-
-let overlap_check name target itype pos =
-  List.iter
-    (fun o ->
-      if alpha_eq o.ischeme.sty itype then
-        type_err pos (Printf.sprintf "`%s` の型 `%s` の実装が2つあります (仕様「一貫性」)" name (show_type itype));
-      let m = mark () in
-      let overlap =
-        try
-          let a, _, _ = instantiate 1 { sty = o.ischeme.sty; cons = [] } in
-          let b, _, _ = instantiate 1 { sty = itype; cons = [] } in
-          unify a b; true
-        with Unify_fail -> false
-      in
-      rollback m;
-      if overlap then
-        type_err pos
-          (Printf.sprintf "`%s` の実装 `%s` は、実装 `%s` と重なり合っています (仕様「一貫性」)" name (show_type itype)
-             (show_type o.ischeme.sty)))
-    target
 
 let cons_text s =
   let names = Hashtbl.create 8 in
@@ -1138,6 +1732,9 @@ type result = {
 
 let check_sources ?(need_main = true) (nss : Desugar.xns list) =
   in_prelude := false;
+  warnings := !Desugar.warnings @ !warnings;
+  build_ctor_tbl ();
+  Hashtbl.reset ns_names;
   (* ---- 名前空間の木 ---- *)
   let ns_list = ref [] in
   let rec build parent (x : Desugar.xns) =
@@ -1186,7 +1783,8 @@ let check_sources ?(need_main = true) (nss : Desugar.xns list) =
                 Hashtbl.add ns.ntypes n (TDone (D d));
                 sums := (ns, d, k, body) :: !sums
             | _ -> Hashtbl.add ns.ntypes n (TAlias { an = k; abody = body; ans = ns; astate = `Todo })
-          end)
+          end
+          else if not (n <> "" && n.[0] = '#') then Hashtbl.replace ns_names (ns.npath, n) ())
         (binds x))
     ns_list;
   List.iter
@@ -1207,78 +1805,217 @@ let check_sources ?(need_main = true) (nss : Desugar.xns list) =
       cur_ns := Some ns;
       Hashtbl.iter (fun n t -> match t with TAlias a -> ignore (force_alias n a (A.pos_of a.abody)) | TDone _ -> ()) ns.ntypes)
     ns_list;
-  (* ---- 値の定義: 注釈と定義の並び (run) と、注釈のない定義 ---- *)
+  (* ---- 段階 A: 名前の解決の段階の構文糖を展開し、宣言・実装・名前の定義を書かれた型だけで判別する ---- *)
   let next_id = ref 0 in
-  let items_of (ns, x) =
-    List.iter
-      (fun (n, _, pos) ->
-        if String.contains n '.' && not (n <> "" && n.[0] = '#') then
-          type_err pos (Printf.sprintf "定義の名前 `%s` に `.` は使えません (`.` は完全な名前で名前空間を区切るときだけに使います)" n))
-      (binds x);
-    let bs = Array.of_list (List.filter (fun (n, _, _) -> not (is_type_name n)) (binds x)) in
-    let n = Array.length bs in
-    let out = ref [] in
-    let i = ref 0 in
-    while !i < n do
-      let name, rhs, pos = bs.(!i) in
-      if is_annotation name rhs then begin
-        cur_ns := Some ns;
-        let ann = annotation_scheme rhs in
-        let j = ref (!i + 1) and defs = ref [] in
-        while !j < n && (let n2, r2, _ = bs.(!j) in n2 = name && not (is_annotation n2 r2)) do
-          let _, r2, p2 = bs.(!j) in
-          defs :=
-            !defs
-            @ [ { rd_rhs = r2; rd_pos = p2; rd_slot = new_slot (); rd_class = `Poly; rd_inst = None; rd_def = None;
-                  rd_derived = Option.map snd (List.find_opt (fun (e, _) -> e == r2) !Desugar.derived) } ];
-          incr j
-        done;
-        if !defs = [] then type_err pos (Printf.sprintf "型注釈 `%s` の直後に同じ名前の定義がありません" name);
-        out := IRun { ru_name = name; ru_ann = ann; ru_pos = pos; ru_defs = !defs; ru_ns = ns; ru_add = None } :: !out;
-        i := !j
-      end
-      else begin
-        incr next_id;
-        out :=
-          IPlain { pl_name = name; pl_rhs = rhs; pl_pos = pos; pl_ns = ns; pl_slot = new_slot (); pl_id = !next_id; pl_def = None }
-          :: !out;
-        incr i
-      end
-    done;
-    List.rev !out
+  let user_insts = ref [] in
+  (* 外側 (外側の名前空間と初期環境) の、名前 name の宣言 *)
+  let rec outer_entry (ns : nsenv) name =
+    match ns.nparent with
+    | Some p when p != !root -> (
+        match Hashtbl.find_opt p.ndefs name with Some e -> Some e | None -> outer_entry p name)
+    | _ -> prelude_value name
   in
-  let ns_items = List.map (fun (ns, x) -> (ns, items_of (ns, x))) ns_list in
+  let base_group g = match g.gparent with Some p -> p | None -> g in
+  let ns_items =
+    List.map
+      (fun (ns, x) ->
+        cur_ns := Some ns;
+        List.iter
+          (fun (n, _, pos) ->
+            if (not (is_type_name n)) && String.contains n '.' && not (n <> "" && n.[0] = '#') then
+              type_err pos (Printf.sprintf "定義の名前 `%s` に `.` は使えません (`.` は完全な名前で名前空間を区切るときだけに使います)" n))
+          (binds x);
+        let bs =
+          List.filter_map
+            (fun (n, rhs, pos) ->
+              if is_type_name n then None
+              else
+                let gen = List.memq rhs !Desugar.generated in
+                let derived = List.exists (fun (e, _) -> e == rhs) !Desugar.derived in
+                let derived_info = Option.map snd (List.find_opt (fun (e, _) -> e == rhs) !Desugar.derived) in
+                let ann = if is_annotation n rhs then Some (annotation_scheme rhs) else None in
+                let rhs = if ann = None then nexp [] rhs else rhs in
+                Some (n, rhs, pos, ann, gen, derived, derived_info))
+            (binds x)
+        in
+        (* 名前ごとに、注釈と、続く定義の並び (次の同じ名前の注釈の前まで) にまとめる *)
+        let names = List.sort_uniq compare (List.map (fun (n, _, _, _, _, _, _) -> n) bs) in
+        let first_pos n = List.find_map (fun (m, _, p, _, _, _, _) -> if m = n then Some p else None) bs in
+        let names = List.sort (fun a b -> compare (Option.get (first_pos a)).off (Option.get (first_pos b)).off) names in
+        let segments n =
+          let mine = List.filter (fun (m, _, _, _, _, _, _) -> m = n) bs in
+          let rec go cur acc = function
+            | [] -> List.rev (match cur with Some c -> c :: acc | None -> acc)
+            | ((_, _, pos, Some a, _, _, _) as _b) :: rest ->
+                go (Some (Some (a, pos), [])) (match cur with Some c -> c :: acc | None -> acc) rest
+            | (_, rhs, pos, None, gen, der, di) :: rest -> (
+                match cur with
+                | Some (h, ds) -> go (Some (h, ds @ [ (rhs, pos, gen, der, di) ])) acc rest
+                | None -> go None ((None, [ (rhs, pos, gen, der, di) ]) :: acc) rest)
+          in
+          go None [] mine
+        in
+        let defined = Hashtbl.create 16 in
+        let define name pos =
+          if Hashtbl.mem defined name then
+            type_err pos (Printf.sprintf "名前空間 `%s` の中で `%s` が2回定義されています" (String.concat "." ns.npath) name);
+          Hashtbl.replace defined name ()
+        in
+        let out = ref [] in
+        let add_instance real g rhs pos itype derived_info =
+          (* 型 T: 宣言の型変数に当てはまる型 (例: show : -> a Text の \ Color なら Color) *)
+          let ts =
+            let m = mark () in
+            let a, _, mapping = instantiate 1 g.gscheme in
+            let b, _, _ = instantiate 1 { sty = itype; cons = [] } in
+            (try unify a b with Unify_fail -> ());
+            let ts = List.map (fun (_, v) -> copy_type (fun _ -> None) v) mapping in
+            rollback m;
+            ts
+          in
+          let orphan =
+            not ((match g.gns with Some dn -> is_prefix dn ns.npath | None -> false)
+                 || List.exists (fun t -> match head_ns t with Some tn -> is_prefix tn ns.npath | None -> false) ts)
+          in
+          let target =
+            if not orphan then g
+            else begin
+              (match derived_info with
+              | Some (info : Desugar.sum_info) ->
+                  warn pos
+                    (Printf.sprintf "`#derive` の実装は、型 `%s` を定義した名前空間に書いてください (ここでは孤児の実装になり、自動では選ばれません)"
+                       info.si_full)
+              | None -> ());
+              match Hashtbl.find_opt ns.ndefs real with
+              | Some (GGroup v) when (match v.gparent with Some p -> p == g | None -> false) -> v
+              | _ ->
+                  define real pos;
+                  let v = { gname = full_name ns.npath real; gscheme = g.gscheme; insts = []; gparent = Some g; gns = Some ns.npath } in
+                  Hashtbl.replace ns.ndefs real (GGroup v);
+                  v
+            end
+          in
+          overlap_check real (if orphan then target.insts else all_insts target) itype pos;
+          if orphan then
+            List.iter (fun o -> if not (alpha_eq o.ischeme.sty itype) then overlap_check real [ o ] itype pos) (all_insts g);
+          let inst = new_instance target itype (new_slot ()) (derived_info <> None) in
+          target.insts <- target.insts @ [ inst ];
+          user_insts := inst :: !user_insts;
+          out := IInst { ii_rhs = rhs; ii_ns = ns; ii_inst = inst; ii_name = real } :: !out
+        in
+        let name_def real ann rhs pos gen =
+          define real pos;
+          (match outer_entry ns real with Some e -> warn_hides_entry real pos (Some e) | None -> ());
+          match ann with
+          | Some a ->
+              Hashtbl.replace ns.ndefs real (GAnn a);
+              out := IPoly { po_name = real; po_ann = a; po_rhs = rhs; po_ns = ns; po_slot = new_slot (); po_gen = gen; po_def = None } :: !out
+          | None ->
+              Hashtbl.replace ns.ndefs real GPending;
+              incr next_id;
+              out :=
+                IPlain { pl_name = real; pl_rhs = rhs; pl_pos = pos; pl_ns = ns; pl_slot = new_slot (); pl_id = !next_id; pl_gen = gen; pl_def = None }
+                :: !out
+        in
+        List.iter
+          (fun n ->
+            let real = strip_prelude n in
+            let segs = segments n in
+            (* 1. 宣言: 定義の続かない注釈 *)
+            List.iter
+              (function
+                | Some (a, pos), [] ->
+                    if real <> n then type_err pos "内部エラー: #prelude の宣言";
+                    if not (has_vars a) then
+                      type_err pos (Printf.sprintf "実装を持つ名前 `%s` の宣言には型変数が必要です (定義の続かない型注釈は宣言になります)" real);
+                    define real pos;
+                    (match outer_entry ns real with
+                    | Some (GGroup g) when alpha_eq (base_group g).gscheme.sty a.sty ->
+                        type_err pos (Printf.sprintf "実装を持つ名前 `%s` は、同じ型ですでに宣言されています" real)
+                    | e -> warn_hides_entry real pos e);
+                    let g = { gname = full_name ns.npath real; gscheme = a; insts = []; gparent = None; gns = Some ns.npath } in
+                    Hashtbl.replace ns.ndefs real (GGroup g);
+                    out := IDecl g :: !out
+                | _ -> ())
+              segs;
+            let own_decl () =
+              match Hashtbl.find_opt ns.ndefs real with Some (GGroup g) when g.gparent = None -> Some g | _ -> None
+            in
+            let decl pos =
+              if real <> n then (
+                match prelude_value real with
+                | Some (GGroup g) -> Some g
+                | _ -> type_err pos (Printf.sprintf "`%s` は実装を持つ名前ではありません" real))
+              else
+                match own_decl () with
+                | Some g -> Some g
+                | None -> (match outer_entry ns real with Some (GGroup g) -> Some (base_group g) | _ -> None)
+            in
+            List.iter
+              (fun (head, defs) ->
+                if defs <> [] then begin
+                  let ann = Option.map fst head in
+                  let defs = List.map (fun (rhs, pos, gen, _, di) -> (rhs, pos, gen, di)) defs in
+                  let hpos = match head with Some (_, p) -> p | None -> (match defs with (_, p, _, _) :: _ -> p | [] -> assert false) in
+                  match decl hpos with
+                  | Some g ->
+                      (* 3. 実装の判別 *)
+                      List.iter
+                        (fun (rhs, pos, gen, di) ->
+                          match classify_def g.gscheme ann rhs with
+                          | Some itype -> add_instance real g rhs pos itype di
+                          | None ->
+                              if real <> n then
+                                type_err pos (Printf.sprintf "`#derive` の定義が `%s` の実装になりません" real);
+                              if own_decl () <> None then
+                                type_err pos
+                                  (Printf.sprintf "名前空間 `%s` の中で `%s` が2回定義されています (`%s` の宣言があり、この定義は実装になりません)"
+                                     (String.concat "." ns.npath) real real);
+                              name_def real ann rhs pos gen)
+                        defs
+                  | None -> (
+                      match ann with
+                      | Some a when has_vars a ->
+                          (* 2. 注釈と定義の組による宣言 *)
+                          let cls = List.map (fun (rhs, pos, gen, di) -> (rhs, pos, gen, di, lambda_match a rhs)) defs in
+                          if List.for_all (fun (_, _, _, _, c) -> c <> None) cls then begin
+                            define real (snd (Option.get head));
+                            (match outer_entry ns real with e -> warn_hides_entry real (snd (Option.get head)) e);
+                            let g = { gname = full_name ns.npath real; gscheme = a; insts = []; gparent = None; gns = Some ns.npath } in
+                            Hashtbl.replace ns.ndefs real (GGroup g);
+                            out := IDecl g :: !out;
+                            List.iter (fun (rhs, pos, _, di, c) -> add_instance real g rhs pos (Option.get c) di) cls
+                          end
+                          else if List.exists (fun (_, _, _, _, c) -> c <> None) cls then
+                            type_err (snd (Option.get head))
+                              (Printf.sprintf "`%s` の注釈に続く定義の一部だけが実装になります (すべて実装になるか、どれも実装にならないかのどちらかにしてください)" real)
+                          else List.iter (fun (rhs, pos, gen, _) -> name_def real ann rhs pos gen) defs
+                      | _ -> List.iter (fun (rhs, pos, gen, _) -> name_def real ann rhs pos gen) defs)
+                end)
+              segs)
+          names;
+        (ns, List.rev !out))
+      ns_list
+  in
   let all_items = List.concat_map snd ns_items in
   let plains = List.filter_map (function IPlain p -> Some p | _ -> None) all_items in
-  let runs = List.filter_map (function IRun r -> Some r | _ -> None) all_items in
-  (* 依存関係のための仮の表: 名前空間ごとの名前 -> 項目 *)
-  let item_tbl : (string list * string, item) Hashtbl.t = Hashtbl.create 64 in
-  List.iter
-    (fun it ->
-      let ns = match it with IPlain p -> p.pl_ns | IRun r -> r.ru_ns in
-      let key = (ns.npath, item_name it) in
-      if not (Hashtbl.mem item_tbl key) then Hashtbl.add item_tbl key it)
-    all_items;
-  let resolve_item ns name =
-    let get ns n = Hashtbl.find_opt item_tbl (ns.npath, n) in
-    match lookup_chain get ns name with Some it -> Some it | None -> lookup_qualified get name
-  in
-  (* 分類の段階のための仮の名前: 注釈付きの名前は注釈の型だけで参照する *)
-  List.iter
-    (fun r -> if not (Hashtbl.mem r.ru_ns.ndefs r.ru_name) then Hashtbl.replace r.ru_ns.ndefs r.ru_name (GAnn r.ru_ann))
-    runs;
+  let polys = List.filter_map (function IPoly p -> Some p | _ -> None) all_items in
+  let insts = List.filter_map (function IInst i -> Some i | _ -> None) all_items in
   (* 注釈のない定義の強連結成分 (依存先から順) *)
+  let plain_tbl : (string list * string, plain) Hashtbl.t = Hashtbl.create 64 in
+  List.iter (fun p -> Hashtbl.replace plain_tbl (p.pl_ns.npath, p.pl_name) p) plains;
   let by_id = Hashtbl.create 64 in
   List.iter (fun p -> Hashtbl.replace by_id p.pl_id p) plains;
   let succ id =
     let p = Hashtbl.find by_id id in
+    let get ns n = if Hashtbl.mem ns_names (ns.npath, n) then Some (Hashtbl.find_opt plain_tbl (ns.npath, n)) else None in
     List.filter_map
-      (fun n -> match resolve_item p.pl_ns n with Some (IPlain q) -> Some q.pl_id | _ -> None)
+      (fun n -> match lookup_name get p.pl_ns n with Some (_, Some q, _) -> Some q.pl_id | _ -> None)
       (free_names [] p.pl_rhs [])
   in
   let plain_sccs = List.map (List.map (Hashtbl.find by_id)) (sccs (List.map (fun p -> p.pl_id) plains) succ) in
   (* ---- 注釈のない定義のまとまりを推論する ---- *)
-  let process_plains ~solving (group : plain list) =
+  let process_plains (group : plain list) =
     begin_def ();
     let ents = List.map (fun p -> (p, { stype = new_var 1; refs = [] })) group in
     List.iter (fun (p, e) -> Hashtbl.replace p.pl_ns.ndefs p.pl_name (GSelf e)) ents;
@@ -1296,7 +2033,7 @@ let check_sources ?(need_main = true) (nss : Desugar.xns list) =
         unify_at e.stype t (A.pos_of p.pl_rhs)
           (Printf.sprintf "`%s` の再帰的な使い方の型が一致しません (直和型の値を受け取る再帰関数には型注釈が必要です)" p.pl_name))
       results;
-    let deferred = if solving then solve !pending (fun t -> List.exists (fun v -> v.level > 0) (free_vars t)) None else [] in
+    let deferred = solve !pending (fun t -> List.exists (fun v -> v.level > 0) (free_vars t)) None in
     List.iter (fun (_, _, t, _) -> generalize t 0) results;
     List.iter
       (fun (g, ct) ->
@@ -1315,230 +2052,28 @@ let check_sources ?(need_main = true) (nss : Desugar.xns list) =
       results;
     end_def ()
   in
-  (* ---- 段階 A: 分類 ---- *)
-  List.iter (process_plains ~solving:false) plain_sccs;
-  List.iter
-    (fun r ->
-      List.iter
-        (fun d ->
-          begin_def ();
-          cur_ns := Some r.ru_ns;
-          let inst_t, _, mapping = instantiate !level r.ru_ann in
-          let t, _ = infer d.rd_rhs in
-          check_at inst_t t (A.pos_of d.rd_rhs) (Printf.sprintf "`%s` の定義の型が注釈と一致しません" (strip_prelude r.ru_name));
-          resolve_apps ();
-          let concretized = List.exists (fun (_, v) -> match prune v with TCon _ | TFun _ -> true | _ -> false) mapping in
-          if is_general mapping then d.rd_class <- `Poly
-          else if concretized then begin
-            let pairs =
-              List.filter_map
-                (fun v -> if v.level > 0 then Some (v, fresh_tvar ?hint:v.hint generic) else None)
-                (free_vars inst_t)
-            in
-            d.rd_class <- `Inst (copy_type (function TVar v -> Option.map (fun g -> TVar g) (List.assq_opt v pairs) | _ -> None) inst_t)
-          end
-          else begin
-            let names = Hashtbl.create 8 in
-            let sa = show_type ~names r.ru_ann.sty in
-            let st = show_type ~names inst_t in
-            type_err (A.pos_of d.rd_rhs)
-              (Printf.sprintf "`%s` の定義は、注釈 `%s` の型変数を同じ型だと主張しています (定義の型 `%s`)" r.ru_name sa st)
-          end;
-          end_def ())
-        r.ru_defs)
-    runs;
-  (* ---- 段階 B: 名前の定義と実装の登録 ---- *)
-  List.iter (fun (ns, _) -> Hashtbl.reset ns.ndefs) ns_list;
-  let user_insts = ref [] in
-  List.iter
-    (fun (ns, items) ->
-      cur_ns := Some ns;
-      let defined = Hashtbl.create 16 in
-      let define name pos =
-        if Hashtbl.mem defined name then
-          type_err pos (Printf.sprintf "名前空間 `%s` の中で `%s` が2回定義されています" (String.concat "." ns.npath) name);
-        Hashtbl.replace defined name ()
-      in
-      let add_instance r d g =
-        let itype = match d.rd_class with `Inst t -> t | `Poly -> assert false in
-        let real = strip_prelude r.ru_name in
-        (* 型 T: 注釈の型変数に当てはまる型 (例: show : -> a Text の \ Color なら Color) *)
-        let ts =
-          let m = mark () in
-          let a, _, mapping = instantiate 1 g.gscheme in
-          let b, _, _ = instantiate 1 { sty = itype; cons = [] } in
-          (try unify a b with Unify_fail -> ());
-          let ts = List.map (fun (_, v) -> copy_type (fun _ -> None) v) mapping in
-          rollback m;
-          ts
-        in
-        let orphan =
-          not ((match g.gns with Some dn -> is_prefix dn ns.npath | None -> false)
-               || List.exists (fun t -> match head_ns t with Some tn -> is_prefix tn ns.npath | None -> false) ts)
-        in
-        let target =
-          if not orphan then g
-          else begin
-            (match d.rd_derived with
-            | Some info ->
-                warn d.rd_pos
-                  (Printf.sprintf "`#derive` の実装は、型 `%s` を定義した名前空間に書いてください (ここでは孤児の実装になり、自動では選ばれません)"
-                     info.Desugar.si_full)
-            | None -> ());
-            match Hashtbl.find_opt ns.ndefs real with
-            | Some (GGroup v) when (match v.gparent with Some p -> p == g | None -> false) -> v
-            | _ ->
-                define real d.rd_pos;
-                let v = { gname = full_name ns.npath real; gscheme = g.gscheme; insts = []; gparent = Some g; gns = Some ns.npath } in
-                Hashtbl.replace ns.ndefs real (GGroup v);
-                v
-          end
-        in
-        overlap_check real (if orphan then target.insts else all_insts target) itype d.rd_pos;
-        if orphan then
-          List.iter
-            (fun o ->
-              if not (alpha_eq o.ischeme.sty itype) then overlap_check real [ o ] itype d.rd_pos)
-            (all_insts g);
-        let inst =
-          { igroup = target; iderived = d.rd_derived <> None; islot = d.rd_slot; ischeme = { sty = itype; cons = [] }; skolems = []; gens = [];
-            ipending = []; ibody = R.lit (R.VInt 0L); state = `Done; self_refs = [] }
-        in
-        target.insts <- target.insts @ [ inst ];
-        d.rd_inst <- Some inst;
-        user_insts := inst :: !user_insts
-      in
-      List.iter
-        (function
-          | IPlain p ->
-              define p.pl_name p.pl_pos;
-              warn_hides_entry p.pl_name p.pl_pos (resolve_outer ns p.pl_name)
-          | IRun r ->
-              let real = strip_prelude r.ru_name in
-              let existing =
-                if real <> r.ru_name then prelude_value real
-                else match Hashtbl.find_opt ns.ndefs real with Some e -> Some e | None -> resolve_outer ns real
-              in
-              let add_to =
-                match existing with
-                | Some (GGroup g)
-                  when alpha_eq g.gscheme.sty r.ru_ann.sty
-                       && (real <> r.ru_name || g.gparent = None)
-                       && List.for_all (fun d -> match d.rd_class with `Inst _ -> true | `Poly -> false) r.ru_defs ->
-                    Some g
-                | _ -> None
-              in
-              match add_to with
-              | Some g ->
-                  (* 実装の追加: 名前の定義ではない *)
-                  r.ru_add <- Some g;
-                  List.iter
-                    (fun d ->
-                      match d.rd_class with
-                      | `Inst _ -> add_instance r d g
-                      | `Poly ->
-                          type_err d.rd_pos
-                            (Printf.sprintf "実装を持つ名前 `%s` への実装の追加には、型を具体化した定義が必要です" real))
-                    r.ru_defs
-              | None ->
-                  if real <> r.ru_name then type_err r.ru_pos (Printf.sprintf "`%s` は実装を持つ名前ではありません" real);
-                  define real r.ru_pos;
-                  warn_hides_entry real r.ru_pos (resolve_outer ns real);
-                  (match r.ru_defs with
-                  | { rd_class = `Poly; _ } :: rest ->
-                      List.iter (fun d -> define real d.rd_pos) rest;
-                      Hashtbl.replace ns.ndefs real (GAnn r.ru_ann)
-                  | _ ->
-                      let g = { gname = full_name ns.npath real; gscheme = r.ru_ann; insts = []; gparent = None; gns = Some ns.npath } in
-                      Hashtbl.replace ns.ndefs real (GGroup g);
-                      r.ru_add <- Some g;
-                      List.iter
-                        (fun d -> match d.rd_class with `Inst _ -> add_instance r d g | `Poly -> define real d.rd_pos)
-                        r.ru_defs))
-        items)
-    ns_items;
   (* ---- 段階 C: 実装の選択を含む検査。辞書引数が変わらなくなるまで繰り返す ---- *)
   let signature () =
     List.map (fun p -> match p.pl_def with Some g -> cons_text g.gsch | None -> "") plains
-    @ List.concat_map (fun r -> List.map (fun d -> match d.rd_def with Some g -> cons_text g.gsch | None -> "") r.ru_defs) runs
+    @ List.map (fun p -> match p.po_def with Some g -> cons_text g.gsch | None -> "") polys
     @ List.map (fun i -> cons_text i.ischeme) !user_insts
   in
-  let process_poly r d =
-    begin_def ();
-    cur_ns := Some r.ru_ns;
-    let dummy = { gname = r.ru_name; gscheme = r.ru_ann; insts = []; gparent = None; gns = None } in
-    let tn = { tgroup = dummy; occ = [] } in
-    Hashtbl.replace r.ru_ns.ndefs r.ru_name (GTent tn);
-    let _, _, mapping = instantiate !level r.ru_ann in
-    let rig = List.map (fun (g, _) -> (g, new_rigid (Option.value g.hint ~default:"a"))) mapping in
-    List.iter (fun (g, rr) -> match g.hint with Some h -> !def_vm.vars <- (h, TRigid rr) :: !def_vm.vars | None -> ()) rig;
-    let inst_t =
-      copy_type (function TVar v when v.level = generic -> Option.map (fun rr -> TRigid rr) (List.assq_opt v rig) | _ -> None) r.ru_ann.sty
-    in
-    let t, code = infer d.rd_rhs in
-    check_at inst_t t (A.pos_of d.rd_rhs) (Printf.sprintf "`%s` の定義の型が注釈と一致しません" r.ru_name);
-    resolve_apps ();
+  let rec iterate k prev =
+    List.iter process_plains plain_sccs;
     List.iter
       (fun p ->
-        pending := List.filter (fun q -> q != p) !pending;
-        p.is_self <- true;
-        unify_at p.pty inst_t p.ppos (Printf.sprintf "`%s` の再帰的な使い方の型が一致しません" r.ru_name))
-      tn.occ;
-    let sks = List.map snd rig in
-    let deferred = solve !pending (rigid_deferable sks) None in
-    let pairs = List.map (fun (g, rr) -> (rr, g)) rig in
-    let cons = List.map (fun (g, ct) -> (g, replace_rigids pairs ct)) deferred in
-    let k = List.length deferred in
-    List.iter (fun p -> p.hole.target <- Some (self_code d.rd_slot k p.hops)) tn.occ;
-    end_def ();
-    !codes.(d.rd_slot) <- Some (wrap_body k code);
-    let g = { name = full_name r.ru_ns.npath r.ru_name; slot = d.rd_slot; gsch = { sty = r.ru_ann.sty; cons }; is_lambda = is_lam d.rd_rhs } in
-    d.rd_def <- Some g;
-    Hashtbl.replace r.ru_ns.ndefs r.ru_name (GDef g)
-  in
-  let reinfer_inst r d inst =
-    begin_def ();
-    cur_ns := Some r.ru_ns;
-    let inst_t, _, _ = instantiate !level r.ru_ann in
-    let t, code = infer d.rd_rhs in
-    check_at inst_t t (A.pos_of d.rd_rhs) (Printf.sprintf "`%s` の定義の型が注釈と一致しません" (strip_prelude r.ru_name));
-    resolve_apps ();
-    let pairs =
-      List.filter_map
-        (fun v ->
-          if v.level > 0 then begin
-            let rr = new_rigid (Option.value v.hint ~default:"a") in
-            v.link <- Some (TRigid rr);
-            Some (rr, fresh_tvar ?hint:v.hint generic)
-          end
-          else None)
-        (free_vars inst_t)
-    in
-    let old_gens = inst.gens and old_cons = inst.ischeme.cons in
-    let new_gens = List.map snd pairs in
-    let carried =
-      if List.length old_gens = List.length new_gens then
-        let m = List.combine old_gens new_gens in
-        List.map (fun (g, ct) -> (g, copy_type (function TVar v -> Option.map (fun n -> TVar n) (List.assq_opt v m) | _ -> None) ct)) old_cons
-      else []
-    in
-    inst.ischeme <- { sty = replace_rigids pairs inst_t; cons = carried };
-    inst.skolems <- List.map fst pairs;
-    inst.gens <- new_gens;
-    inst.ipending <- !pending;
-    inst.ibody <- code;
-    inst.state <- `Pending;
-    inst.self_refs <- [];
-    end_def ()
-  in
-  let rec iterate k prev =
-    List.iter (process_plains ~solving:true) plain_sccs;
+        cur_ns := Some p.po_ns;
+        let g =
+          infer_poly p.po_name (full_name p.po_ns.npath p.po_name) p.po_ann p.po_rhs p.po_slot (fun e ->
+              Hashtbl.replace p.po_ns.ndefs p.po_name e)
+        in
+        p.po_def <- Some g)
+      polys;
     List.iter
-      (fun r ->
-        List.iter
-          (fun d -> match (d.rd_class, d.rd_inst) with `Poly, _ -> process_poly r d | `Inst _, Some inst -> reinfer_inst r d inst | _ -> ())
-          r.ru_defs)
-      runs;
+      (fun i ->
+        cur_ns := Some i.ii_ns;
+        infer_instance i.ii_inst i.ii_rhs (Printf.sprintf "`%s` の実装の型が一致しません" i.ii_name))
+      insts;
     set_level 1;
     List.iter finalize_instance (List.rev !user_insts);
     set_level 0;
@@ -1556,24 +2091,13 @@ let check_sources ?(need_main = true) (nss : Desugar.xns list) =
         (List.filter (fun (n, _, _) -> is_type_name n) (binds (List.assq ns ns_list)));
       List.iter
         (function
-          | IPlain p -> (
-              match p.pl_def with
-              | Some g ->
-                  user_defs := !user_defs @ [ (g.name, g.slot, g.gsch, List.memq p.pl_rhs !Desugar.generated) ];
-                  if g.gsch.cons = [] then printable := !printable @ [ g ];
-                  report := (g.name, scheme_text g.gsch) :: !report
-              | None -> ())
-          | IRun r ->
-              List.iter
-                (fun d ->
-                  match (d.rd_def, d.rd_inst) with
-                  | Some g, _ ->
-                      user_defs := !user_defs @ [ (g.name, g.slot, g.gsch, List.memq d.rd_rhs !Desugar.generated) ];
-                      if g.gsch.cons = [] then printable := !printable @ [ g ];
-                      report := (g.name, scheme_text g.gsch) :: !report
-                  | None, Some i -> report := (i.igroup.gname, scheme_text i.ischeme ^ "   ;; 実装") :: !report
-                  | _ -> ())
-                r.ru_defs)
+          | IPlain { pl_def = Some g; pl_gen = gen; _ } | IPoly { po_def = Some g; po_gen = gen; _ } ->
+              user_defs := !user_defs @ [ (g.name, g.slot, g.gsch, gen) ];
+              if g.gsch.cons = [] then printable := !printable @ [ g ];
+              report := (g.name, scheme_text g.gsch) :: !report
+          | IInst i -> report := (i.ii_inst.igroup.gname, scheme_text i.ii_inst.ischeme ^ "   ;; 実装") :: !report
+          | IDecl g -> report := (g.gname, scheme_text g.gscheme ^ "   ;; 宣言") :: !report
+          | _ -> ())
         items)
     ns_items;
   (* 警告の重複を除く *)

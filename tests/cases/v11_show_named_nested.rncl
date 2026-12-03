@@ -1,0 +1,8 @@
+;; expect: some #new(g.user (name "rei") (age 20))
+#ns(g
+  #sum(U : (user (name Text) (age Int))) ,
+  #derive(U = show)
+) ,
+#ns(main
+  main : some #new(g.user (age 20) (name "rei"))
+)

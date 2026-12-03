@@ -1,0 +1,9 @@
+;; expect: #list((ok 240) (err "invalid number") (err "negative"))
+#ns(main
+  check-age : \ Int , if (< %1 0) (err "negative") (ok %1) ,
+  months : \ #(s Text) ,
+    #then((text.to-int s)
+          check-age
+          (\ _ , ok (* %1 12))) ,
+  main : #list((months "20") (months "abc") (months "~5"))
+)

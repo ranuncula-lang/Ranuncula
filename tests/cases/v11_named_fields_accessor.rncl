@@ -1,0 +1,7 @@
+;; expect: #list("box" "c")
+#ns(main
+  #sum(Shape : (rect (name Text) (w Float) (h Float))
+               (circle (name Text) (r Float))) ,
+  s : rect "box" 2.0 3.0 ,
+  main : #list((rect.name s) (circle.name (circle "c" 1.0)))
+)

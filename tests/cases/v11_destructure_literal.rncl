@@ -1,0 +1,6 @@
+;; error: 束縛での分解のパターンには、リテラルは書けません
+#ns(main
+  #sum(P : (pair Int Int)) ,
+  g : \ _ , (pair 0 x) : %1 , x ,
+  main : 1
+)

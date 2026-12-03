@@ -1,0 +1,8 @@
+;; expect: #list(1 2 0)
+#ns(main
+  cmd : \ #(s Text) ,
+    #case(s ("quit" , 1)
+            ("help" , 2)
+            (_ , 0)) ,
+  main : #list((cmd "quit") (cmd "help") (cmd "x"))
+)

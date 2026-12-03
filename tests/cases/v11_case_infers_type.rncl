@@ -1,0 +1,8 @@
+;; expect: 3
+;; #case は場合分けする値にコンストラクタの型の注釈を付けるので、\ _ で受け取った引数も場合分けできる。%2 は get の引数
+#ns(main
+  get : \ _ _ ,
+    #case(%1 (none , %2)
+             (some x , x)) ,
+  main : get (some 3) 4
+)

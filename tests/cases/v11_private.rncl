@@ -1,0 +1,9 @@
+;; expect: 5
+#ns(util
+  sum-sq : \ Int Int , + (_sq %1) (_sq %2) ,
+  _sq : \ Int , * %1 %1 ,
+  #ns(inner y : _sq 2)
+) ,
+#ns(main
+  main : + (util.sum-sq 1 2) (- util.inner.y 4)
+)

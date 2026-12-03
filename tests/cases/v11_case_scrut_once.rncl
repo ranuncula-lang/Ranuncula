@@ -1,0 +1,8 @@
+;; expect: "3"
+#ns(main
+  f : \ _ ,
+    #case((some %1) (some 0 , "z")
+                    (some x , show x)
+                    (none , "n")) ,
+  main : f 3
+)

@@ -1,0 +1,7 @@
+;; expect: 2
+#ns(geo
+  #sum(Three-d : (three-d (x Int) (y Int) (z Int)))
+) ,
+#ns(main
+  main : geo.three-d.y (geo.three-d 1 2 3)
+)

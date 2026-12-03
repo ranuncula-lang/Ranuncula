@@ -1,0 +1,8 @@
+;; expect: #new(main.user (name "rei") (age 20) (admin false))
+#ns(main
+  #sum(User : (user (name Text) (age Int) (admin Bool))) ,
+  #derive(User = show) ,
+  main : #new(user (age + 19 1)
+                   (name "rei")
+                   (admin false))
+)

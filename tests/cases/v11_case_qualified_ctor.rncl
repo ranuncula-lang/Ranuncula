@@ -1,0 +1,9 @@
+;; expect: #list("r" "g")
+#ns(colors
+  #sum(Color : (red) (green))
+) ,
+#ns(main
+  #as(colors c) ,
+  f : \ _ , #case(%1 (colors.red , "r") (c.green , "g")) ,
+  main : #list((f colors.red) (f colors.green))
+)

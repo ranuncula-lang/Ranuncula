@@ -1,0 +1,7 @@
+;; error: 同じ名前空間の中に別名 `u` が2つあります
+#ns(util x : 5) ,
+#ns(main
+  #as(util u) ,
+  #as(util u) ,
+  main : 1
+)

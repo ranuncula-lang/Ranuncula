@@ -1,0 +1,12 @@
+;; expect: "3"
+;; warning: `describe` の新しい束縛が、実装を持つ名前 `describe` を隠します
+;; 本体の推論で引数が Int に決まるだけの定義は実装にならず、名前の定義になる (外側を隠す警告)
+#ns(main
+  describe : -> a Text ,
+  describe : \ Bool , "b" ,
+  #ns(m
+    describe : \ _ , int.to-text %1 ,
+    x : describe 3
+  ) ,
+  main : m.x
+)

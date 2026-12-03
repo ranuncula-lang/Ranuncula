@@ -50,7 +50,7 @@ let run_tests codes =
 (* sources: (ファイル名, 内容) の並び。各ソースは #ns だけからなる (仕様「ソースと root」) *)
 let run_sources ?(mode = Run) (sources : (string * string) list) =
   Printer.name_cache := [];
-  (* 構文解析 -> 糖構文の展開 -> 型検査 *)
+  (* 構文解析 -> 構文糖の展開 -> 型検査 *)
   Desugar.reset ();
   let prelude =
     Desugar.expand_program (Parser.parse ~internal:true (Errors.make_source "prelude.rncl" Prelude_src.text))

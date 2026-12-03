@@ -1,0 +1,7 @@
+;; error: 取り出す関数 `rect.w` はありません (すべてのコンストラクタに共通するフィールドではないので作られません。`#case` を使ってください)
+#ns(main
+  #sum(Shape : (rect (name Text) (w Float) (h Float))
+               (circle (name Text) (r Float))) ,
+  s : rect "box" 2.0 3.0 ,
+  main : rect.w s
+)

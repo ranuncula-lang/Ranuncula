@@ -1,0 +1,9 @@
+;; error: `main.conv` の型 `-> Text a Text` に合う実装がありません
+;; N20 (0.11.0 で決定): 辞書で受け取る使用でも、必要な型がどの実装の型とも単一化できなければ定義の時点でエラー
+#ns(main
+  conv : -> a b Text ,
+  conv : \ Int Int , "ii" ,
+  conv : \ Int Text , "it" ,
+  g : \ _ , conv "x" %1 ,
+  main : 1
+)

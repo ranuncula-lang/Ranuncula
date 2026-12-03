@@ -1,0 +1,9 @@
+;; expect: "many"
+;; warning: このアームには届きません
+#ns(main
+  count : \ #(xs (List Int)) ,
+    #case(xs (cons _ _ , "many")
+             (cons _ nil , "one")
+             (nil , "none")) ,
+  main : count #list(1)
+)

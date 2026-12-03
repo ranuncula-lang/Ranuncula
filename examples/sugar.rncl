@@ -1,4 +1,4 @@
-;; 糖構文 (仕様 10 章) の例
+;; 構文糖 (仕様 10 章) の例
 #ns(main
   map : -> (-> a b) (List a) (List b) ,
   map : \ #(f -> a b) #(xs List a) , xs nil (\ _ _ , cons (f %1) (map f %2)) ,

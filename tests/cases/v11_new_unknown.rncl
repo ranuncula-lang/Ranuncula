@@ -1,0 +1,5 @@
+;; error: コンストラクタ `c` にフィールド `z` はありません
+#ns(main
+  #sum(T : (c (x Int) (y Int))) ,
+  main : #new(c (x 1) (z 2) (y 1))
+)

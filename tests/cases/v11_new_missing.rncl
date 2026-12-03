@@ -1,0 +1,5 @@
+;; error: `#new` でコンストラクタ `c` のフィールド `y` がありません
+#ns(main
+  #sum(T : (c (x Int) (y Int))) ,
+  main : #new(c (x 1))
+)

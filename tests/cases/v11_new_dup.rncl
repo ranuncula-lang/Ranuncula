@@ -1,0 +1,5 @@
+;; error: `#new` でフィールド `x` を2回指定しています
+#ns(main
+  #sum(T : (c (x Int) (y Int))) ,
+  main : #new(c (x 1) (x 2) (y 1))
+)

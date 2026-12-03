@@ -1,0 +1,9 @@
+;; expect: 3
+;; 内側の別名は外側の同じ別名を隠す
+#ns(a x : 1) ,
+#ns(b x : 2) ,
+#ns(main
+  #as(a u) ,
+  f : #as(b u) , u.x ,
+  main : + f u.x
+)

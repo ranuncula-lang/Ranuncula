@@ -1,0 +1,7 @@
+;; expect: 5
+#ns(util x : 5) ,
+#ns(main
+  #as(util u) ,
+  #ns(sub y : u.x) ,
+  main : sub.y
+)

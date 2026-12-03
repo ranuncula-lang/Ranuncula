@@ -1,0 +1,4 @@
+;; expect: ok 1
+#ns(main
+  main : #then((ok 1))
+)

@@ -1,0 +1,9 @@
+;; expect: "ii"
+;; N20 (0.11.0 で決定): 宣言の型変数のどれか1つでも先頭が型変数なら選ばず、組全体の辞書で受け取る
+#ns(main
+  conv : -> a b Text ,
+  conv : \ Int Int , "ii" ,
+  conv : \ Int Text , "it" ,
+  f : \ _ , conv 1 %1 ,
+  main : f 2
+)

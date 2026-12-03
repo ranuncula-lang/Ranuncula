@@ -1,0 +1,5 @@
+;; error: 実装を持つ名前 `show` は、同じ型ですでに宣言されています
+#ns(main
+  show : -> a Text ,
+  main : 1
+)

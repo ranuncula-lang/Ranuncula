@@ -1,0 +1,6 @@
+;; error: 1つのアームの中で、変数 `x` を2回使っています
+#ns(main
+  #sum(P : (pair Int Int)) ,
+  f : \ _ , #case(%1 (pair x x , 1)) ,
+  main : 1
+)

@@ -1,0 +1,6 @@
+;; error: `#as` の対象 `util.x` は名前空間ではありません
+#ns(util x : 5) ,
+#ns(main
+  #as(util.x u) ,
+  main : 1
+)

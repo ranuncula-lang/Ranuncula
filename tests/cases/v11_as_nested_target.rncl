@@ -1,0 +1,6 @@
+;; expect: 1
+#ns(colors #ns(text f : 1)) ,
+#ns(main
+  #as(colors.text ct) ,
+  main : ct.f
+)

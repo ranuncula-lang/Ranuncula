@@ -1,0 +1,7 @@
+;; error: 束縛での分解のパターンのコンストラクタ `some` の型にはコンストラクタが 2 個あります
+#ns(main
+  g : \ #(m (Maybe Int)) ,
+    (some x) : m ,
+    x ,
+  main : 1
+)

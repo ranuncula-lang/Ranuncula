@@ -1,0 +1,10 @@
+;; expect: "1x"
+#ns(main
+  #sum(Pair : \ Type Type , (pair %1 %2)) ,
+  f : \ _ ,
+    q : Pair Int Text ,
+    q : pair 1 "x" ,
+    (pair a b) : q ,
+    + (show a) b ,
+  main : f 0
+)

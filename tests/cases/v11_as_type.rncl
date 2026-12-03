@@ -1,0 +1,8 @@
+;; expect: 4
+#ns(geo #sum(P : (pt Int))) ,
+#ns(main
+  #as(geo g) ,
+  f : -> g.P Int ,
+  f : \ _ , #case(%1 (g.pt x , x)) ,
+  main : f (g.pt 4)
+)

@@ -1,0 +1,5 @@
+;; expect: "x"
+#ns(main
+  #sum(Pair : \ Type Type , (pair (fst %1) (snd %2))) ,
+  main : pair.snd (pair 1 "x")
+)

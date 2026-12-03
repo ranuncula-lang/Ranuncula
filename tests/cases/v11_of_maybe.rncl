@@ -1,0 +1,4 @@
+;; expect: #list((ok 1) (err "e"))
+#ns(main
+  main : #list((result.of-maybe "e" (some 1)) (result.of-maybe "e" none))
+)

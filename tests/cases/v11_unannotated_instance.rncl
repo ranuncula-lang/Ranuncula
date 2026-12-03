@@ -1,0 +1,7 @@
+;; expect: "R"
+;; 注釈のない定義 show : \ Color , ... で実装を足せる
+#ns(main
+  #sum(Color : (red) (green)) ,
+  show : \ Color , %1 "R" "G" ,
+  main : show red
+)

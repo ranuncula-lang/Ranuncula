@@ -19,13 +19,23 @@ type expr =
   | App of expr * expr list * pos
   | Lam of expr list * expr * pos
   | Bind of string * expr * expr * pos
-  (* atom の位置の糖構文 #名前( ... ) と #( ... )。型検査の前に展開する。
+  (* atom の位置の構文糖 #名前( ... ) と #( ... )。型検査の前に展開する。
      各要素の bool は「括弧の中身が2つ以上の atom からなる関数適用」かどうか (#pipe の段の判定に使う) *)
   | Sugar of string option * (expr * bool) list * pos
-  (* 束縛の位置の糖構文 #sum(型の名前 : [\ Type... ,] (名前 atom の並び) ...) , 本体 *)
+  (* 束縛の位置の構文糖 #sum(型の名前 : [\ Type... ,] (名前 atom の並び) ...) , 本体 *)
   | SumDef of sum_def * expr * pos
-  (* 束縛の位置の糖構文 #derive(型の名前 実装を持つ名前...) , 本体 *)
+  (* 束縛の位置の構文糖 #derive(型の名前 実装を持つ名前...) , 本体 *)
   | DeriveDef of derive_def * expr * pos
+  (* #case(値 (パターン , 本体)...)。名前の解決の段階で展開する *)
+  | Case of expr * case_arm list * pos
+  (* 束縛での分解 (パターン) : 右辺 , 本体 *)
+  | Destr of expr list * expr * expr * pos
+  (* #as(名前空間 別名) , 本体 *)
+  | AsBind of string * pos * string * expr * pos
+  (* 展開で挿入した \ (利用者の %n の数え方に含めない)。引数は #s1 #s2 ... で参照する *)
+  | SLam of int * expr * pos
+
+and case_arm = { pat : expr list; body : expr; arm_pos : pos }
 
 and derive_def = { dtype : string; dtype_pos : pos; dnames : (string * pos) list }
 
@@ -38,7 +48,7 @@ and sum_def = {
 
 let pos_of = function
   | Var (_, p) | Num (_, p) | Str (_, p) | App (_, _, p) | Lam (_, _, p) | Bind (_, _, _, p) | Sugar (_, _, p)
-  | SumDef (_, _, p) | DeriveDef (_, _, p) ->
+  | SumDef (_, _, p) | DeriveDef (_, _, p) | Case (_, _, p) | Destr (_, _, _, p) | AsBind (_, _, _, _, p) | SLam (_, _, p) ->
       p
 
 (* 名前空間 #ns(名前 項目 , 項目 , ...) *)
@@ -46,6 +56,7 @@ type ns_item =
   | IBind of string * expr * pos (* 名前 : 右辺 *)
   | ISum of sum_def * pos
   | IDerive of derive_def * pos
+  | IAs of string * pos * string * pos (* #as(名前空間 別名) *)
   | INs of ns_def
 
 and ns_def = { nsname : string; nspos : pos; items : ns_item list }
@@ -92,12 +103,12 @@ let parse_tokens toks =
         ignore (next ());
         Some n
     | Sym '(', _ when adjacent t (peek 0) 1 -> ignore (next ()); None
-    | _ -> syntax_err t.pos "`#` の直後に、空白を置かずに糖構文の名前と `(` を書いてください (例: `#list(1 2)`)"
+    | _ -> syntax_err t.pos "`#` の直後に、空白を置かずに構文糖の名前と `(` を書いてください (例: `#list(1 2)`)"
   in
-  (* 束縛の位置の糖構文 #名前( の名前 *)
+  (* 束縛の位置の構文糖 #名前( の名前 *)
   let bsugar_at k =
     match ((peek k).tok, (peek (k + 1)).tok, (peek (k + 2)).tok) with
-    | Sym '#', Name n, Sym '(' when List.mem n [ "sum"; "derive"; "ns" ]
+    | Sym '#', Name n, Sym '(' when List.mem n [ "sum"; "derive"; "ns"; "as" ]
                                     && (peek (k + 1)).pos.off = (peek k).pos.off + 1
                                     && (peek (k + 2)).pos.off = (peek (k + 1)).pos.off + String.length n ->
         Some n
@@ -139,6 +150,24 @@ let parse_tokens toks =
         let body = parse_expr () in
         DeriveDef (def, body, t.pos)
     | Sym '#' when bsugar_at 0 = Some "ns" -> syntax_err t.pos "`#ns` はソースの直下か、別の `#ns` の直下にだけ置けます"
+    | Sym '#' when bsugar_at 0 = Some "as" ->
+        ignore (next ());
+        ignore (sugar_head t);
+        let target, tp, alias = parse_as t in
+        let c = peek 0 in
+        if not (is_sym c ',') then syntax_err c.pos "`#as( ... )` の後ろに `,` が必要です";
+        ignore (next ());
+        let body = parse_expr () in
+        AsBind (target, tp, alias, body, t.pos)
+    | Sym '(' when destr_ahead () ->
+        let pat = parse_pattern_paren () in
+        ignore (next ()); (* : *)
+        let rhs = parse_expr () in
+        let c = peek 0 in
+        if not (is_sym c ',') then syntax_err c.pos "束縛での分解 `( ... ) :` に対応する `,` がありません";
+        ignore (next ());
+        let body = parse_expr () in
+        Destr (pat, rhs, body, t.pos)
     | Sym '#' when is_sum_start () ->
         ignore (next ());
         ignore (sugar_head t);
@@ -212,6 +241,12 @@ let parse_tokens toks =
       | _, Some "ns" -> ignore (next ()); ignore (sugar_head s); items := INs (parse_ns s) :: !items
       | _, Some "sum" -> ignore (next ()); ignore (sugar_head s); items := ISum (parse_sum s, s.pos) :: !items
       | _, Some "derive" -> ignore (next ()); ignore (sugar_head s); items := IDerive (parse_derive s, s.pos) :: !items
+      | _, Some "as" ->
+          ignore (next ());
+          ignore (sugar_head s);
+          let target, tp, alias = parse_as s in
+          items := IAs (target, tp, alias, s.pos) :: !items
+      | Sym '(', _ when destr_ahead () -> syntax_err s.pos "束縛での分解は名前空間の直下には置けません (取り出す関数で1つずつ定義してください)"
       | Name name, _ when is_sym (peek 1) ':' ->
           if name = "_" then syntax_err s.pos "`_` は予約された記号なので、定義の名前にできません";
           if name.[0] = '%' then syntax_err s.pos (Printf.sprintf "`%s` は位置による参照なので、定義の名前にできません" name);
@@ -222,13 +257,65 @@ let parse_tokens toks =
       | Sym '\\', _ -> syntax_err s.pos "名前空間の直下には `\\` による束縛を置けません"
       | Sym ')', _ -> syntax_err s.pos "名前空間の中で、`,` の後ろに束縛がありません"
       | Eof, _ -> syntax_err t.pos "`#ns` の `(` に対応する `)` がありません"
-      | _ -> syntax_err s.pos "名前空間の中には、定義、型注釈、型の定義、`#sum`、`#derive`、`#ns` だけを置けます (最後に式は置けません)");
+      | _ -> syntax_err s.pos "名前空間の中には、定義、型注釈、型の定義、`#sum`、`#derive`、`#as`、`#ns` だけを置けます (最後に式は置けません)");
       let c = next () in
       if is_sym c ',' then item ()
       else if not (is_sym c ')') then syntax_err c.pos "名前空間の中の束縛の後ろには `,` か `)` が必要です"
     in
     if is_sym (peek 0) ')' then ignore (next ()) else item ();
     { nsname; nspos = nt.pos; items = List.rev !items }
+  (* #as(名前空間 別名) *)
+  and parse_as (t : token) =
+    let a = next () in
+    let b = next () in
+    let c = next () in
+    match (a.tok, b.tok) with
+    | Name target, Name alias when is_sym c ')' -> (target, a.pos, alias)
+    | _ -> syntax_err t.pos "`#as` は `#as(名前空間 別名)` の形で書いてください"
+  (* 今の位置の ( に対応する ) の直後が : なら、束縛での分解 *)
+  and destr_ahead () =
+    let rec go k depth =
+      let tk = peek k in
+      match tk.tok with
+      | Eof -> false
+      | Sym '(' -> go (k + 1) (depth + 1)
+      | Sym ')' -> if depth = 1 then is_sym (peek (k + 1)) ':' else go (k + 1) (depth - 1)
+      | _ -> go (k + 1) depth
+    in
+    go 0 0
+  (* ( パターンの atom の並び ) *)
+  and parse_pattern_paren () =
+    let o = next () in
+    let atoms = ref [] in
+    while not (is_sym (peek 0) ')') do
+      if (peek 0).tok = Eof then syntax_err o.pos "`(` に対応する `)` がありません";
+      atoms := parse_atom () :: !atoms
+    done;
+    ignore (next ());
+    List.rev !atoms
+  (* #case の括弧の中 (#case( の後ろから) *)
+  and parse_case (t : token) =
+    let v = parse_atom () in
+    let arms = ref [] in
+    while not (is_sym (peek 0) ')') do
+      let o = next () in
+      if o.tok = Eof then syntax_err t.pos "`#case` の `(` に対応する `)` がありません";
+      if not (is_sym o '(') then syntax_err o.pos "`#case` のアームは `(パターン , 本体)` の形で書いてください";
+      let pat = ref [] in
+      while not (is_sym (peek 0) ',') do
+        if (peek 0).tok = Eof || is_sym (peek 0) ')' then
+          syntax_err o.pos "`#case` のアームは `(パターン , 本体)` の形で書いてください (`,` がありません)";
+        pat := parse_atom () :: !pat
+      done;
+      ignore (next ());
+      let body = parse_expr () in
+      let c = next () in
+      if not (is_sym c ')') then syntax_err c.pos "`#case` のアームの `)` が必要です";
+      arms := { pat = List.rev !pat; body; arm_pos = o.pos } :: !arms
+    done;
+    ignore (next ());
+    if !arms = [] then syntax_err t.pos "`#case` にはアームが1つ以上必要です";
+    Case (v, List.rev !arms, t.pos)
   and parse_apply () =
     let head = parse_atom () in
     let args = ref [] in
@@ -259,12 +346,13 @@ let parse_tokens toks =
     | Sym '#' ->
         let name = sugar_head t in
         (match name with
-        | Some ("sum" | "derive" | "ns" as n) ->
+        | Some ("sum" | "derive" | "ns" | "as" as n) ->
             syntax_err t.pos (Printf.sprintf "`#%s` は束縛の位置にだけ置けます" n)
         | _ -> ());
+        if name = Some "case" then (parse_case t, false) else
         let items = ref [] in
         while not (is_sym (peek 0) ')') do
-          if (peek 0).tok = Eof then syntax_err t.pos "糖構文の `(` に対応する `)` がありません";
+          if (peek 0).tok = Eof then syntax_err t.pos "構文糖の `(` に対応する `)` がありません";
           items := parse_atom_flag () :: !items
         done;
         ignore (next ());

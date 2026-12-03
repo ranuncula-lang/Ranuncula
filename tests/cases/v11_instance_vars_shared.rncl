@@ -1,0 +1,12 @@
+;; expect: "l"
+;; 実装の注釈の型変数は本体と共有する (仕様「型変数の範囲」)
+#ns(main
+  d : -> a Text ,
+  d : \ Int , "i" ,
+  d : -> (List b) Text ,
+  d : \ _ ,
+    go : -> (List b) Text ,
+    go : \ _ , "l" ,
+    go %1 ,
+  main : d #list(1)
+)

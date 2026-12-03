@@ -1,0 +1,8 @@
+;; expect: "box"
+;; 同じ名前空間の中の、コンストラクタの名前空間の取り出す関数 (rect.name)
+#ns(geo
+  #sum(Shape : (rect (name Text) (w Float))) ,
+  s : rect "box" 2.0 ,
+  n : rect.name s
+) ,
+#ns(main main : geo.n)

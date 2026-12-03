@@ -1,0 +1,7 @@
+;; expect: #list(6 0)
+#ns(main
+  f : \ #(m (Maybe Int)) ,
+    #case(m (none , 0)
+            (some x , * x 2)) ,
+  main : #list((f (some 3)) (f none))
+)

@@ -1,4 +1,4 @@
-;; error: 糖構文 `#foo` はありません
+;; error: 構文糖 `#foo` はありません
 #ns(main
   main : #foo(1)
 )

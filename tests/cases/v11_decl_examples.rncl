@@ -1,0 +1,22 @@
+;; expect: "5truelist2.51iit"
+;; 仕様「宣言と実装の判別」の例
+#ns(main
+  describe : -> a Text ,
+  describe : \ Int , int.to-text %1 ,
+  describe : \ Bool , %1 "true" "false" ,
+  describe : \ (List _) , "list" ,
+
+  from-int : -> Int a ,
+  from-int : -> Int Float ,
+  from-int : \ _ , int.to-float %1 ,
+
+  id : -> a a ,
+  id : \ _ , %1 ,
+
+  conv : -> a b Text ,
+  conv : \ Int Int , "ii" ,
+  conv : \ Text b , "t" ,
+
+  main : + (describe 5) (+ (describe true) (+ (describe #list(1))
+           (+ (show (+ (from-int 2) 0.5)) (+ (show (id 1)) (+ (conv 1 2) (conv "a" true))))))
+)

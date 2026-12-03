@@ -1,0 +1,12 @@
+;; expect: main.num 7
+#ns(main
+  #sum(Expr : (num Int) (add Expr Expr) (mul Expr Expr)) ,
+  #derive(Expr = show) ,
+  simplify : \ #(e Expr) ,
+    #case(e (add (num 0) x , simplify x)
+            (add x (num 0) , simplify x)
+            (mul (num 1) x , simplify x)
+            (mul (num 0) _ , num 0)
+            (_ , e)) ,
+  main : simplify (add (num 0) (mul (num 1) (num 7)))
+)

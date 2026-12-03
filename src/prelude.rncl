@@ -1,12 +1,9 @@
-;; Ranuncula v0.5.0 標準プレリュード (プロトタイプ)
-;; 仕様「組み込みの型と演算」と「標準の型」の内容。
-;; ユーザーのプログラムはこの束縛の並びの内側で評価される。
+;; Ranuncula v0.7.0 標準プレリュード (標準実装 Rana)
+;; 仕様「組み込みの型と演算」「標準の型」「テスト」の内容。
+;; 利用者のプログラムは、この束縛の並びの内側で評価される。
 
-Bool : Sum (Fields) (Fields) ,
-true : Bool ,
-true : \ _ _ , %1 ,
-false : Bool ,
-false : \ _ _ , %2 ,
+;; ---- 標準の型 ----
+#sum(Bool : (true) (false)) ,
 
 if : -> Bool a a a ,
 if : \ _ _ _ , %1 %2 %3 ,
@@ -17,25 +14,14 @@ and : \ _ _ , %1 %2 false ,
 or : -> Bool Bool Bool ,
 or : \ _ _ , %1 true %2 ,
 
-Maybe : \ Type , Sum (Fields) (Fields %1) ,
-none : Maybe a ,
-none : \ _ _ , %1 ,
-some : -> a (Maybe a) ,
-some : \ _ , x : %1 , \ _ _ , %2 x ,
+#sum(Maybe : \ Type , (none) (some %1)) ,
 
-Result : \ Type Type , Sum (Fields %1) (Fields %2) ,
-ok : -> a (Result a e) ,
-ok : \ _ , x : %1 , \ _ _ , %1 x ,
-err : -> e (Result a e) ,
-err : \ _ , x : %1 , \ _ _ , %2 x ,
+#sum(Result : \ Type Type , (ok %1) (err %2)) ,
+
 result.then : -> (Result a e) (-> a (Result b e)) (Result b e) ,
 result.then : \ _ _ , %1 %2 err ,
 
-List : \ Type , Sum (Fields) (Fields %1 (List %1)) ,
-nil : List a ,
-nil : \ _ _ , %1 ,
-cons : -> a (List a) (List a) ,
-cons : \ _ _ , h : %1 , t : %2 , \ _ _ , %2 h t ,
+#sum(List : \ Type , (nil) (cons %1 (List %1))) ,
 
 ;; ---- 演算 (型による実装の選択) ----
 + : -> a a a ,
@@ -49,13 +35,13 @@ cons : \ _ _ , h : %1 , t : %2 , \ _ _ , %2 h t ,
 * : \ Int Int , int.mul %1 %2 ,
 * : \ Float Float , float.mul %1 %2 ,
 / : -> a a a ,
-/ : \ Int Int , int.div %1 %2 (\ _ , %1) (\ _ , 0) ,  ;; 0 で割ると 0
+/ : \ Int Int , int.div %1 %2 ,  ;; 0 で割ると 0
 / : \ Float Float , float.div %1 %2 ,
 ^ : -> a a a ,
 ^ : \ Int Int , int.pow %1 %2 ,
 ^ : \ Float Float , float.pow %1 %2 ,
 mod : -> a a a ,
-mod : \ Int Int , int.mod %1 %2 (\ _ , %1) (\ _ , 0) ,  ;; 0 で割ると 0
+mod : \ Int Int , int.mod %1 %2 ,  ;; 0 で割ると 0
 mod : \ Float Float , float.mod %1 %2 ,
 ~ : -> a a ,
 ~ : \ Int , int.neg %1 ,
@@ -85,5 +71,22 @@ mod : \ Float Float , float.mod %1 %2 ,
 
 nan : float.nan ,
 inf : float.inf ,
+
+;; ---- show ----
+show : -> a Text ,
+show : \ Int , int.to-text %1 ,
+show : \ Float , float.to-text %1 ,
+show : \ Text , + "\"" (+ %1 "\"") ,
+show : \ Bool , %1 "true" "false" ,
+
+;; ---- テスト ----
+#sum(Test : (pass) (fail Text)) ,
+
+test.check : -> Text Bool Test ,
+test.check : \ _ _ , %2 pass (fail %1) ,
+test.eq : -> Text a a Test ,
+test.eq : \ #(what Text) #(actual _) #(expected _) ,
+  if (= actual expected) pass
+    (fail (+ what (+ ": 実際 " (+ (show actual) (+ ", 期待 " (show expected)))))) ,
 
 0

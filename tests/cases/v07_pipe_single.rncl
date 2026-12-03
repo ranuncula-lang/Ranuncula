@@ -1,0 +1,3 @@
+;; expect: 3
+;; 仕様「#pipe と #pipef」: #pipe(x) は x
+#pipe(3)

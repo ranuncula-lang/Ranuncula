@@ -1,2 +1,2 @@
-;; error: `Int` と `Text` が一致しません
+;; error: `Int` の位置に `Text` の値は置けません
 + 1 "x"

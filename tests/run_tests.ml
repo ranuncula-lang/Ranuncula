@@ -11,8 +11,17 @@ let contains sub s =
 let run_case path =
   let text = In_channel.with_open_bin path In_channel.input_all in
   let first = List.hd (String.split_on_char '\n' text) in
+  let lines = String.split_on_char '\n' text in
+  (* ;; mode: test はテスト用のコマンドとして実行する *)
+  let mode = if List.mem ";; mode: test" lines then Driver.Test else Driver.Run in
+  (* ;; out: の行を並べたものが、複数行の期待する出力 *)
+  let outs =
+    List.filter_map
+      (fun l -> if starts_with ";; out: " l then Some (String.sub l 8 (String.length l - 8)) else None)
+      lines
+  in
   let result =
-    match Driver.run_source (Filename.basename path) text with
+    match Driver.run_source ~mode (Filename.basename path) text with
     | out -> Ok out
     | exception Errors.Error (k, msg, pos) -> Error (Errors.render k msg pos)
   in
@@ -29,13 +38,16 @@ let run_case path =
   if no_warning && warns <> [] then (false, "警告が出ないはずが出ました: " ^ String.concat " / " warns)
   else if missing <> [] then
     (false, Printf.sprintf "警告 %s が出ていません (出た警告: %s)" (String.concat ", " missing) (String.concat " / " warns))
+  else if outs <> [] then
+    let want = String.concat "\n" outs in
+    (result = Ok want, Printf.sprintf "期待\n%s\n実際\n%s" want (show result))
   else if starts_with ";; expect: " first then
     let want = String.sub first 11 (String.length first - 11) in
     (result = Ok want, Printf.sprintf "期待 %s / 実際 %s" want (show result))
   else if starts_with ";; error: " first then
     let want = String.sub first 10 (String.length first - 10) in
     ((match result with Error e -> contains want e | Ok _ -> false), Printf.sprintf "期待するエラー %s / 実際 %s" want (show result))
-  else (false, "先頭行に ;; expect: か ;; error: がありません")
+  else (false, "先頭行に ;; expect: か ;; error: (または ;; out: の行) がありません")
 
 let () =
   Driver.ensure_big_stack ();

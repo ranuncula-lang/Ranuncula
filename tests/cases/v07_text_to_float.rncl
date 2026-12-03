@@ -1,0 +1,3 @@
+;; expect: [(ok ~1.5) (ok 2.0) (err "invalid number")]
+;; 仕様「組み込み関数の一覧」: text.to-float は整数の形と小数の形を受け付ける
+#list((text.to-float "~1.5") (text.to-float "2") (text.to-float "1."))

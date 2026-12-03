@@ -10,17 +10,18 @@ open Errors
 module A = Parser
 module R = Runtime
 
-let d_int = { dname = "Int"; arity = 0; is_sum = false; ctors = [] }
-let d_float = { dname = "Float"; arity = 0; is_sum = false; ctors = [] }
-let d_text = { dname = "Text"; arity = 0; is_sum = false; ctors = [] }
-let d_type = { dname = "Type"; arity = 0; is_sum = false; ctors = [] }
-let d_array = { dname = "Array"; arity = 1; is_sum = false; ctors = [] }
+let d_int = { dname = "Int"; arity = 0; is_sum = false; ctors = []; cnames = [] }
+let d_float = { dname = "Float"; arity = 0; is_sum = false; ctors = []; cnames = [] }
+let d_text = { dname = "Text"; arity = 0; is_sum = false; ctors = []; cnames = [] }
+let d_type = { dname = "Type"; arity = 0; is_sum = false; ctors = []; cnames = [] }
+let d_array = { dname = "Array"; arity = 1; is_sum = false; ctors = []; cnames = [] }
 let max_depth = 64
 
 type scheme = { sty : ty; mutable cons : (group * ty) list }
 and group = { gname : string; gscheme : scheme; mutable insts : instance list }
 
 and instance = {
+  igroup : group;
   islot : int;
   ischeme : scheme; (* 制約は解決後に入る *)
   skolems : rigid list;
@@ -87,10 +88,27 @@ let def_vm = ref { vlevel = 1; vars = []; order = [] }
 let prelude_globals : (string, entry) Hashtbl.t option ref = ref None
 let prelude_prefix = "#prelude."
 
+(* プレリュードの型の環境 (テストの Test 型を引く) *)
+let prelude_tenv : tdef SMap.t option ref = ref None
+
+(* 利用者が書いたトップレベルの定義 (書かれた順): 名前、スロット、型、#sum が自動で定義したものか *)
+let user_defs : (string * int * scheme * bool) list ref = ref []
+
+let warn pos msg = if not !in_prelude then warnings := (pos, msg) :: !warnings
+
+(* 実装を持つ名前を、実装の集まりを引き継がない新しい束縛で隠す場合の警告 (仕様「型による実装の選択」) *)
+let warn_hides name pos =
+  match Hashtbl.find_opt globals name with
+  | Some (GGroup g) when g.insts <> [] ->
+      warn pos
+        (Printf.sprintf "`%s` の新しい束縛が、実装を持つ名前 `%s` を隠します (実装 %d 個は引き継がれません)" name name
+           (List.length g.insts))
+  | _ -> ()
+
 let reset () =
   level := 0; scope := []; pending := []; Hashtbl.reset globals; tenv := base_tenv;
   codes := [||]; ncodes := 0; printable := []; report := []; in_prelude := true; clear_trail ();
-  warnings := []; prelude_globals := None
+  warnings := []; prelude_globals := None; prelude_tenv := None; user_defs := []
 
 let set_level l = level := l; unfold_level := l
 let depth () = List.length !scope - 1 (* 辞書フレーム (一番外側) までの距離 *)
@@ -122,6 +140,21 @@ let unify_at a b pos what =
     let sa = show_type ~names a in
     let sb = show_type ~names b in
     type_err pos (Printf.sprintf "%s: `%s` と `%s` が一致しません" what sa sb)
+
+(* 値を型 expected の位置に置く (関数の引数) *)
+let flow_at expected actual pos what =
+  try unify_flow expected actual
+  with Unify_fail ->
+    let names = Hashtbl.create 8 in
+    let se = show_type ~names expected in
+    let sa = show_type ~names actual in
+    let hint =
+      match (prune expected, prune actual) with
+      | TCon (d, _), TFun _ when d.is_sum ->
+          " (関数型の値は、直和型の型注釈と照らし合わせた場合にだけ直和型の値になります)"
+      | _ -> ""
+    in
+    type_err pos (Printf.sprintf "%s: `%s` の位置に `%s` の値は置けません%s" what se sa hint)
 
 let check_at expected actual pos what =
   try unify_check expected actual
@@ -201,7 +234,7 @@ let rec conv_type ?nparams (vm : varmap option) e =
       match pct_index name with
       | Some k -> (
           match nparams with
-          | None -> type_err pos "型の並びの中の `%n` は v0.5.0 の範囲外です (型の定義の中でのみ使えます)"
+          | None -> type_err pos "型の並びの中の `%n` は 0.x の間は扱いません (型の定義の中でのみ使えます)"
           | Some n ->
               if k < 1 || k > n then type_err pos (Printf.sprintf "`%s` に対応する引数がありません" name);
               TParam (k - 1))
@@ -229,7 +262,11 @@ let annotation_scheme e =
   let t = conv_type (Some vm) e in
   { sty = t; cons = [] }
 
+let reserved_types = [ "Type"; "Int"; "Float"; "Text"; "Array"; "->"; "Sum"; "Fields" ]
+
 let define_type name rhs =
+  if List.mem name reserved_types then
+    type_err (A.pos_of rhs) (Printf.sprintf "初期環境の型の名前 `%s` は定義し直せません" name);
   let n, body =
     match rhs with
     | A.Lam (params, body, _) ->
@@ -242,9 +279,11 @@ let define_type name rhs =
   let head = match body with A.App (f, _, _) -> f | b -> b in
   (match head with
   | A.Var ("Sum", _) ->
-      let d = { dname = name; arity = n; is_sum = true; ctors = [] } in
+      let d = { dname = name; arity = n; is_sum = true; ctors = []; cnames = [] } in
       tenv := SMap.add name (D d) !tenv; (* 再帰的な参照のため先に登録する *)
       let ctors = match body with A.App (_, args, _) -> args | _ -> [] in
+      if ctors = [] then type_err (A.pos_of body) "`Sum` には `(Fields ...)` が1つ以上必要です";
+      d.cnames <- (match List.assq_opt rhs !Desugar.sum_ctors with Some ns -> ns | None -> []);
       d.ctors <-
         List.map
           (function
@@ -303,7 +342,7 @@ let rec infer e =
           (fun a ->
             let ta, ca = infer a in
             let p, r = expect_fun !tf (A.pos_of a) in
-            unify_at p ta (A.pos_of a) "引数の型が合いません";
+            flow_at p ta (A.pos_of a) "引数の型が合いません";
             tf := r;
             ca)
           args
@@ -316,10 +355,11 @@ let rec infer e =
       scope := List.tl !scope;
       (fun_chain ps tb, R.Lam (List.length ps, cb))
   | A.Bind (name, rhs, body, pos) -> infer_bind name rhs body pos
-  | A.Sugar (_, _, pos) -> type_err pos "内部エラー: 展開されていない糖構文"
+  | A.Sugar (_, _, pos) | A.SumDef (_, _, pos) -> type_err pos "内部エラー: 展開されていない糖構文"
 
 and infer_var name pos =
   check_pct name pos;
+  if name = "_" then type_err pos "`_` は予約された記号なので、値として使えません";
   let plen = String.length prelude_prefix in
   if String.length name > plen && String.sub name 0 plen = prelude_prefix then
     infer_prelude_name (String.sub name plen (String.length name - plen)) pos
@@ -337,7 +377,7 @@ and infer_var name pos =
       find 0 !scope
   | None -> (
       if is_type_name name then
-        type_err pos (Printf.sprintf "型の名前 `%s` を値として使うことは v0.5.0 の範囲外です" name);
+        type_err pos (Printf.sprintf "型の名前 `%s` を値として使うことは 0.x の間は扱いません" name);
       let rec find_local i = function
         | FBind b :: _ when b.bname = name ->
             let t =
@@ -386,6 +426,8 @@ and infer_global tbl name pos =
               | None -> type_err pos (Printf.sprintf "名前 `%s` は定義されていません" name))
 
 (* ---- 式の中の束縛 (ローカル) ---- *)
+and locally_bound name = List.exists (function FBind b -> b.bname = name | _ -> false) !scope
+
 and infer_bind name rhs body pos =
   if is_type_name name then begin
     let old = !tenv in
@@ -395,6 +437,11 @@ and infer_bind name rhs body pos =
     r
   end
   else if is_annotation name rhs then begin
+    (match Hashtbl.find_opt globals name with
+    | Some (GGroup g) when (not (locally_bound name)) && alpha_eq (annotation_scheme rhs).sty g.gscheme.sty ->
+        type_err pos
+          (Printf.sprintf "式の中で、実装を持つ名前 `%s` に同じ型の注釈を付け直して実装を追加することはできません" name)
+    | _ -> ());
     let ann_t = conv_type (Some !def_vm) rhs in
     match body with
     | A.Bind (n2, rhs2, body2, pos2) when n2 = name && not (is_annotation n2 rhs2) ->
@@ -403,7 +450,8 @@ and infer_bind name rhs body pos =
   end
   else local_def name rhs body pos None
 
-and local_def name rhs body _pos ann =
+and local_def name rhs body pos ann =
+  if not (locally_bound name) then warn_hides name pos;
   let outer = !level in
   set_level (outer + 1);
   let mono = match ann with Some a -> a | None -> new_var !level in
@@ -456,7 +504,7 @@ let rec commit p inst owner =
   let gname = (group_of p).gname in
   if inst.state = `Solving then begin
     if not (match owner with Some o -> o == inst | None -> false) then
-      type_err p.ppos (Printf.sprintf "`%s` の実装どうしの相互再帰はできません (仕様「型による実装の選択」)" gname);
+      type_err p.ppos (Printf.sprintf "`%s` の実装の解決が循環しています" gname);
     let it, _, mapping = instantiate !level { sty = inst.ischeme.sty; cons = [] } in
     unify it p.pty;
     List.iter2
@@ -509,7 +557,14 @@ and solve phs deferable owner =
     let g = group_of p in
     let t = p.pty in
     let ty () = show_type t in
-    if free_vars t = [] && rigids t = [] then begin
+    let own_name = match owner with Some o -> o.igroup == g && p.depth = 0 | None -> false in
+    if own_name && (match owner with Some o -> self_match o t | None -> false) then
+      ignore (commit p (Option.get owner) owner)
+    else if own_name && free_vars t = [] && rigids t = [] then
+      type_err p.ppos
+        (Printf.sprintf "実装の本体の中では、`%s` を別の具体的な型 `%s` で使えません (同じ型か、実装の型変数を含む型に限ります)"
+           g.gname (ty ()))
+    else if free_vars t = [] && rigids t = [] then begin
       match candidates g t with
       | [ inst ] -> List.iter process (commit p inst owner)
       | [] -> type_err p.ppos (Printf.sprintf "`%s` の型 `%s` に対する実装がありません" g.gname (ty ()))
@@ -556,13 +611,15 @@ let scheme_text s =
     t ^ "   ;; 必要な実装: "
     ^ String.concat ", " (List.map (fun (g, ct) -> g.gname ^ " : " ^ show_type ~names ct) s.cons)
 
-let register g =
+let register g rhs =
+  if not !in_prelude then user_defs := !user_defs @ [ (g.name, g.slot, g.gsch, List.memq rhs !Desugar.generated) ];
   if g.gsch.cons = [] then printable := !printable @ [ g ];
   if not !in_prelude then report := (g.name, scheme_text g.gsch) :: !report
 
 let is_lam = function A.Lam _ -> true | _ -> false
 
 let process_plain name rhs =
+  warn_hides name (A.pos_of rhs);
   let slot = new_slot () in
   begin_def ();
   let ent = { stype = new_var 1; refs = [] } in
@@ -583,13 +640,18 @@ let process_plain name rhs =
   !codes.(slot) <- Some (wrap_body k code);
   let g = { name; slot; gsch = { sty = t; cons = deferred }; is_lambda = is_lam rhs } in
   Hashtbl.replace globals name (GDef g);
-  register g
+  register g rhs
 
 let process_run name ann run =
+  let first_pos = snd (List.hd run) in
   let group =
     match Hashtbl.find_opt globals name with
-    | Some (GGroup g) when alpha_eq g.gscheme.sty ann.sty -> g (* 同じ注釈: 既存の実装に追加・置き換え *)
-    | _ -> { gname = name; gscheme = ann; insts = [] }
+    | Some (GGroup g) when alpha_eq g.gscheme.sty ann.sty ->
+        (* 同じ型の注釈: 実装の集まりを引き継いだ新しい束縛 (前の束縛は書き換えない) *)
+        { gname = name; gscheme = g.gscheme; insts = g.insts }
+    | _ ->
+        warn_hides name first_pos;
+        { gname = name; gscheme = ann; insts = [] }
   in
   let new_insts = ref [] in
   List.iter
@@ -614,11 +676,9 @@ let process_run name ann run =
       end;
       if is_general mapping then begin
         if group.insts <> [] then
-          warnings :=
-            ( pos,
-              Printf.sprintf "`%s` の多相の定義が、それまでの実装 %d 個をすべて置き換えます" name
-                (List.length group.insts) )
-            :: !warnings;
+          warn pos
+            (Printf.sprintf "`%s` の多相の定義が、それまでの実装 %d 個をすべて置き換えます" name
+               (List.length group.insts));
         (* 多相関数: 注釈の型変数を本体全体と共有し、固定の型 (剛性型変数) として検査し直す (仕様「型変数の範囲」) *)
         begin_def ();
         let tn = { tgroup = group; occ = [] } in
@@ -647,7 +707,7 @@ let process_run name ann run =
         !codes.(slot) <- Some (wrap_body k code);
         let g = { name; slot; gsch = { sty = ann.sty; cons }; is_lambda = is_lam rhs } in
         Hashtbl.replace globals name (GDef g);
-        register g
+        register g rhs
       end
       else begin
         (* 型を具体化した定義: 実装として登録する *)
@@ -666,11 +726,11 @@ let process_run name ann run =
         let ipending = !pending in
         end_def ();
         let inst =
-          { islot = slot; ischeme = { sty = itype; cons = [] }; skolems = List.map fst pairs;
+          { igroup = group; islot = slot; ischeme = { sty = itype; cons = [] }; skolems = List.map fst pairs;
             gens = List.map snd pairs; ipending; ibody = code; state = `Pending; self_refs = [] }
         in
-        if List.exists (fun o -> alpha_eq o.ischeme.sty itype) !new_insts then
-          type_err pos (Printf.sprintf "`%s` の型 `%s` の実装が重複しています" name (show_type itype));
+        if List.exists (fun o -> alpha_eq o.ischeme.sty itype) group.insts then
+          warn pos (Printf.sprintf "`%s` の型 `%s` の実装を置き換えます" name (show_type itype));
         let rest = List.filter (fun o -> not (alpha_eq o.ischeme.sty itype)) group.insts in
         List.iter
           (fun o ->
@@ -710,7 +770,10 @@ let check_program prelude user =
   let i = ref 0 in
   while !i < n do
     let (name, rhs, pos), pre = items.(!i) in
-    if (not pre) && !prelude_globals = None then prelude_globals := Some (Hashtbl.copy globals);
+    if (not pre) && !prelude_globals = None then begin
+      prelude_globals := Some (Hashtbl.copy globals);
+      prelude_tenv := Some !tenv
+    end;
     in_prelude := pre;
     if is_type_name name then (define_type name rhs; incr i)
     else if is_annotation name rhs then begin
@@ -733,7 +796,10 @@ let check_program prelude user =
     else (process_plain name rhs; incr i)
   done;
   in_prelude := false;
-  if !prelude_globals = None then prelude_globals := Some (Hashtbl.copy globals);
+  if !prelude_globals = None then begin
+    prelude_globals := Some (Hashtbl.copy globals);
+    prelude_tenv := Some !tenv
+  end;
   begin_def ();
   let t, code = infer final in
   ignore (solve !pending (fun _ -> false) None);

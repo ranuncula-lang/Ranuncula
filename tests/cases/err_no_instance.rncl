@@ -1,4 +1,4 @@
-;; error: `show` の型 `-> Bool Text` に対する実装がありません
-show : -> a Text ,
-show : \ Int , int.to-text %1 ,
-show true
+;; error: `describe` の型 `-> Bool Text` に対する実装がありません
+describe : -> a Text ,
+describe : \ Int , int.to-text %1 ,
+describe true

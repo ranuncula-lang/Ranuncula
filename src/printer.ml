@@ -47,6 +47,10 @@ let probe (g : Checker.gdef) k m d =
 let ctor_names d =
   match List.assq_opt d !name_cache with
   | Some n -> n
+  | None when d.cnames <> [] ->
+      let names = Array.of_list (List.map Option.some d.cnames) in
+      name_cache := (d, names) :: !name_cache;
+      names
   | None ->
       let names = Array.make (List.length d.ctors) None in
       List.iter

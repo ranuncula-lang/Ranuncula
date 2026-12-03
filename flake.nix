@@ -1,5 +1,5 @@
 {
-  description = "Ranuncula v0.5.0 prototype interpreter";
+  description = "Rana: the standard implementation of the Ranuncula language (Draft 0.7.0)";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
@@ -30,8 +30,8 @@
         let ocamlPackages = ocamlPackagesOf pkgs; in
         {
           default = ocamlPackages.buildDunePackage {
-            pname = "ranuncula";
-            version = "0.5.0";
+            pname = "rana";
+            version = "0.7.0";
             src = ./.;
             duneVersion = "3";
             doCheck = true;

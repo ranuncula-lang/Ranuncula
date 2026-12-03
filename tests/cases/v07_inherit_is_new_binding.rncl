@@ -1,0 +1,9 @@
+;; error: `describe` の型 `-> Bool Text` に対する実装がありません
+;; 仕様「束縛とスコープ」と「定義と型注釈」: 実装の追加は、引き継いだ新しい束縛。
+;; 追加より前に定義した f は、前の束縛 (Bool の実装がない) を参照し続ける
+describe : -> a Text ,
+describe : \ Int , "int" ,
+f : \ _ , describe %1 ,
+describe : -> a Text ,
+describe : \ Bool , "bool" ,
+f true

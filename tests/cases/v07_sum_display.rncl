@@ -1,0 +1,4 @@
+;; expect: [red (rgb 1 2 3)]
+;; 仕様「#sum: 直和型の定義」: コンストラクタの名前を自動で定義し、表示に使う
+#sum(Color : (red) (rgb Int Int Int)) ,
+#list(red (rgb 1 2 3))

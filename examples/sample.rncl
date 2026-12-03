@@ -1,8 +1,4 @@
-;; 仕様の「付録: サンプル」そのまま
-+ : -> a a a ,
-+ : \ Int Int , int.add %1 %2 ,
-+ : \ Text Text , text.concat %1 %2 ,
-
+;; 仕様「付録: サンプル」(Draft 0.7.0)
 get-or : -> (Maybe a) a a ,
 get-or : \ _ _ , %1 %2 (\ _ , %1) ,
 
@@ -16,7 +12,7 @@ reduce : \ _ _ , f : %1 , %2 none (\ _ _ , some (fold f %1 %2)) ,
 fact : -> Int Int ,
 fact : \ _ , if (= %1 0) 1 (* %1 (fact (- %1 1))) ,
 
-xs : cons 1 (cons 2 (cons 3 (cons 4 nil))) ,
+xs : #list(1 2 3 4) ,
 greeting : + "hello, " "world" ,    ;; "hello, world"
 
 ;; 120 + 110 + 10 = 240

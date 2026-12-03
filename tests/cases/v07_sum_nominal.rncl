@@ -1,0 +1,6 @@
+;; error: `Maybe Int` の位置に `Box Int` の値は置けません
+;; 仕様「名目的な型」: 中身の形が同じでも、別の名前の型は別の型
+#sum(Box : \ Type , (box %1)) ,
+f : -> (Maybe Int) Int ,
+f : \ _ , %1 0 (\ _ , %1) ,
+f (box 1)

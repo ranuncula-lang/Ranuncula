@@ -1,3 +1,3 @@
 ;; expect: [(ok ~4) (err "division by zero")]
-;; 0 除算で Result を返す版 (仕様「演算の規則」)
-cons (int.div ~7 2) (cons (int.div 1 0) nil)
+;; 仕様「演算の規則」: Result を返す版は int.checked-div
+#list((int.checked-div ~7 2) (int.checked-div 1 0))

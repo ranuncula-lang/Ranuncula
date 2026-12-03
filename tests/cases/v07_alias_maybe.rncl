@@ -1,0 +1,3 @@
+;; expect: some 1
+;; 仕様「型の定義」: Sum の形でない右辺は別名
+X : Maybe Int , x : X , x : (some 1) , x

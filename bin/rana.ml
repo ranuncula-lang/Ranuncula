@@ -1,7 +1,7 @@
-(* コマンドライン: rncl [run|check] FILE  /  rncl [run|check] -e 'EXPR' *)
+(* 標準実装 Rana のコマンドライン: rana [run|check|test] FILE  /  rana [run|check|test] -e 'EXPR' *)
 open Ranuncula
 
-let usage = "使い方: rncl [run|check] FILE | rncl [run|check] -e EXPR"
+let usage = "使い方: rana [run|check|test] FILE | rana [run|check|test] -e EXPR"
 
 let () =
   Driver.ensure_big_stack ();
@@ -10,6 +10,7 @@ let () =
     match args with
     | "run" :: r -> (Driver.Run, r)
     | "check" :: r -> (Driver.Check, r)
+    | "test" :: r -> (Driver.Test, r)
     | r -> (Driver.Run, r)
   in
   let name, text =
@@ -20,7 +21,10 @@ let () =
   in
   let show_warnings () = List.iter prerr_endline !Driver.warnings in
   match Driver.run_source ~mode name text with
-  | out -> show_warnings (); print_endline out
+  | out ->
+      show_warnings ();
+      print_endline out;
+      if mode = Driver.Test && !Driver.test_failed then exit 1
   | exception Errors.Error (k, msg, pos) ->
       show_warnings ();
       prerr_endline (Errors.render k msg pos);

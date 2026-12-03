@@ -14,7 +14,13 @@ type ty =
 
 and tvar = { vid : int; mutable link : ty option; mutable level : int; hint : string option }
 and rigid = { rid : int; rname : string }
-and decl = { dname : string; arity : int; is_sum : bool; mutable ctors : ty list list }
+and decl = {
+  dname : string;
+  arity : int;
+  is_sum : bool;
+  mutable ctors : ty list list;
+  mutable cnames : string list; (* #sum で付けたコンストラクタの名前 (なければ空) *)
+}
 
 type tdef = D of decl | Alias of int * ty
 
@@ -88,16 +94,28 @@ let rec unify a b =
   | TRigid r1, TRigid r2 when r1 == r2 -> ()
   | _ -> raise Unify_fail
 
+(* 値 (actual) を、その型が expected の位置に置く (関数への引数など)。
+   仕様「値の定義の検査」: 関数型の値は、直和型の型注釈と照らし合わせた場合にだけ直和型の値として扱う。
+   したがって、直和型の位置に関数型の値を置くことはできない。逆 (関数型の位置に直和型の値) は
+   直和型を1段展開して照らし合わせる (r は新しい型変数)。関数の引数の位置では向きが逆になる。 *)
+let rec unify_flow expected actual =
+  match (prune expected, prune actual) with
+  | TCon (d, _), TFun _ when d.is_sum -> raise Unify_fail
+  | TFun (a1, b1), TFun (a2, b2) -> unify_flow a2 a1; unify_flow b1 b2
+  | TCon (d1, x), TCon (d2, y) when d1 == d2 -> List.iter2 unify_flow x y
+  | e, a -> unify e a
+
 (* 注釈 (expected) と定義の型 (actual) の照合 (仕様「値の定義の検査」)。
-   返り値の位置を辿り、注釈側の直和型を定義側の関数型と照合するときは、
-   展開後の返り値の型 r を剛性型変数にする。引数の位置は使う側なので普通の単一化。 *)
+   注釈の中で直和型と照らし合わせる位置 (最上位、返り値、型の引数の中) では、
+   直和型を展開した返り値の型 r を剛性型変数にする。引数の位置は使う側なので unify_flow で照らし合わせる。 *)
 let rec unify_check expected actual =
   match (prune expected, prune actual) with
-  | TFun (a1, b1), TFun (a2, b2) -> unify a1 a2; unify_check b1 b2
+  | TFun (a1, b1), TFun (a2, b2) -> unify_flow a2 a1; unify_check b1 b2
   | TCon (d, args), (TFun _ as a) when d.is_sum ->
       let r = TRigid (new_rigid "r") in
       let arms = List.map (fun fields -> fun_chain (List.map (fun f -> subst_params f args) fields) r) d.ctors in
       unify_check (fun_chain arms r) a
+  | TCon (d1, x), TCon (d2, y) when d1 == d2 -> List.iter2 unify_check x y
   | e, a -> unify e a
 
 (* ---- 走査 ---- *)

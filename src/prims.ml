@@ -14,6 +14,10 @@ let none_v = prim "none" 2 (fun l -> force (arg l 0))
 let some_v th = prim "some" 2 (fun l -> apply (force (arg l 1)) [ th ])
 let ok_v th = prim "ok" 2 (fun l -> apply (force (arg l 0)) [ th ])
 let err_v th = prim "err" 2 (fun l -> apply (force (arg l 1)) [ th ])
+let nil_v = prim "nil" 2 (fun l -> force (arg l 0))
+let cons_v h t = prim "cons" 2 (fun l -> apply (force (arg l 1)) [ h; t ])
+let rec list_of_thunks = function [] -> nil_v | h :: t -> cons_v h (ready (list_of_thunks t))
+
 let boolean b = if b then true_v else false_v
 
 let int th = match force th with VInt i -> i | _ -> Errors.runtime_err "内部エラー: Int ではありません"
@@ -54,34 +58,36 @@ let float_div a b =
     if a = 0.0 || Float.is_nan a then Float.nan else Float.copy_sign Float.infinity a *. Float.copy_sign 1.0 b
   else a /. b
 
+(* 仕様「演算の規則」: a - |b| * floor(a / |b|) を IEEE 754 の演算で順に計算する *)
 let float_mod a b =
-  if b = 0.0 || Float.is_nan a || Float.is_nan b || Float.abs a = Float.infinity then Float.nan
-  else
-    let m = Float.abs b in
-    a -. (m *. Float.floor (a /. m))
+  let m = Float.abs b in
+  a -. (m *. Float.floor (a /. m))
 
-(* 読み戻すと同じ値になる最短の表記 *)
-let roundtrip_fmt fmt x =
-  let rec go p = let s = fmt p x in if p >= 17 || float_of_string s = x then s else go (p + 1) in
-  go 0
-
+(* 有限で 0 以上の値を、小数リテラルの形 (元の値に戻せる最短の桁数) で書く。指数表記は使わない *)
 let float_repr x =
-  let ax = Float.abs x in
-  if ax = 0.0 || (ax >= 1e-4 && ax < 1e16) then
-    let s = roundtrip_fmt (fun p x -> Printf.sprintf "%.*f" p x) x in
-    if String.contains s '.' then s else s ^ ".0"
-  else roundtrip_fmt (fun p x -> Printf.sprintf "%.*e" p x) x |> fun s ->
-    (* 1.0e+16 -> 1e+16 *)
-    match String.index_opt s 'e' with
-    | Some k ->
-        let m = String.sub s 0 k and e = String.sub s k (String.length s - k) in
-        let m = if String.contains m '.' then
-            let m = ref m in
-            while String.length !m > 0 && !m.[String.length !m - 1] = '0' do m := String.sub !m 0 (String.length !m - 1) done;
-            if !m.[String.length !m - 1] = '.' then String.sub !m 0 (String.length !m - 1) else !m
-          else m in
-        m ^ e
-    | None -> s
+  if x = 0.0 then "0.0"
+  else begin
+    (* 最短の仮数を %.*e で求める: d.ddd e±XX *)
+    let rec shortest p =
+      let s = Printf.sprintf "%.*e" p x in
+      if p >= 16 || float_of_string s = x then s else shortest (p + 1)
+    in
+    let s = shortest 0 in
+    let k = String.index s 'e' in
+    let mant = String.sub s 0 k and exp = int_of_string (String.sub s (k + 1) (String.length s - k - 1)) in
+    let digits = String.concat "" (String.split_on_char '.' mant) in
+    (* 末尾の 0 を除く (先頭の1桁は残す) *)
+    let digits =
+      let n = ref (String.length digits) in
+      while !n > 1 && digits.[!n - 1] = '0' do decr n done;
+      String.sub digits 0 !n
+    in
+    let len = String.length digits in
+    let point = exp + 1 (* 小数点より前の桁数 *) in
+    if point <= 0 then "0." ^ String.make (- point) '0' ^ digits
+    else if point >= len then digits ^ String.make (point - len) '0' ^ ".0"
+    else String.sub digits 0 point ^ "." ^ String.sub digits point (len - point)
+  end
 
 let float_text x =
   if Float.is_nan x then "nan"
@@ -90,7 +96,7 @@ let float_text x =
   else if Float.sign_bit x then "~" ^ float_repr (Float.neg x)
   else float_repr x
 
-let utf8_length s =
+let _utf8_length s =
   let n = ref 0 in
   String.iter (fun c -> if Char.code c land 0xC0 <> 0x80 then incr n) s;
   !n
@@ -106,6 +112,42 @@ let list_items th =
   in
   go th []
 
+(* 整数の形 ~?[0-9]+ と、小数の形 ~?[0-9]+.[0-9]+ (前後の空白は受け付けない) *)
+let parse_number ~allow_float s =
+  let n = String.length s in
+  let i = if n > 0 && s.[0] = '~' then 1 else 0 in
+  let is_d c = c >= '0' && c <= '9' in
+  let rec digits j = if j < n && is_d s.[j] then digits (j + 1) else j in
+  let j = digits i in
+  if j = i then None
+  else if j = n then
+    let body = String.sub s i (n - i) in
+    Some (`Int ((if i = 1 then "-" else "") ^ body))
+  else if allow_float && s.[j] = '.' then
+    let k = digits (j + 1) in
+    if k = j + 1 || k <> n then None else Some (`Float (String.sub s i (n - i), i = 1))
+  else None
+
+let invalid_number () = err_v (ready (VText "invalid number"))
+
+let text_to_int th =
+  match parse_number ~allow_float:false (txt th) with
+  | Some (`Int s) -> (match Int64.of_string_opt s with Some v -> ok_v (ready (VInt v)) | None -> invalid_number ())
+  | _ -> invalid_number ()
+
+let text_to_float th =
+  match parse_number ~allow_float:true (txt th) with
+  | Some (`Int s) -> (
+      (* 整数の形: 先頭の - を含めてそのまま小数として読む *)
+      match float_of_string_opt (s ^ ".0") with Some v -> ok_v (ready (VFloat v)) | None -> invalid_number ())
+  | Some (`Float (body, neg)) -> (
+      match float_of_string_opt body with
+      | Some v -> ok_v (ready (VFloat (if neg then -.v else v)))
+      | None -> invalid_number ())
+  | None -> invalid_number ()
+
+let in_range i n = Int64.compare i 0L >= 0 && Int64.compare i (Int64.of_int n) < 0
+
 let bin f = fun l -> f (arg l 0) (arg l 1)
 let ii f = bin (fun a b -> VInt (f (int a) (int b)))
 let ff f = bin (fun a b -> VFloat (f (flt a) (flt b)))
@@ -117,18 +159,18 @@ let table : (string * (string * int * (thunk list -> value))) list =
     ("int.add", ("-> Int Int Int", 2, ii Int64.add));
     ("int.sub", ("-> Int Int Int", 2, ii Int64.sub));
     ("int.mul", ("-> Int Int Int", 2, ii Int64.mul));
-    ( "int.div",
+    ("int.div", ("-> Int Int Int", 2, ii (fun a b -> fst (euclid a b))));
+    ("int.mod", ("-> Int Int Int", 2, ii (fun a b -> snd (euclid a b))));
+    ( "int.checked-div",
       ( "-> Int Int (Result Int Text)", 2,
         bin (fun a b ->
             let b = int b in
-            if b = 0L then err_v (ready (VText "division by zero"))
-            else ok_v (ready (VInt (fst (euclid (int a) b))))) ) );
-    ( "int.mod",
+            if b = 0L then err_v (ready (VText "division by zero")) else ok_v (ready (VInt (fst (euclid (int a) b))))) ) );
+    ( "int.checked-mod",
       ( "-> Int Int (Result Int Text)", 2,
         bin (fun a b ->
             let b = int b in
-            if b = 0L then err_v (ready (VText "division by zero"))
-            else ok_v (ready (VInt (snd (euclid (int a) b))))) ) );
+            if b = 0L then err_v (ready (VText "division by zero")) else ok_v (ready (VInt (snd (euclid (int a) b))))) ) );
     ("int.pow", ("-> Int Int Int", 2, ii int_pow));
     ("int.neg", ("-> Int Int", 1, fun l -> VInt (Int64.neg (int (arg l 0)))));
     ("int.eq", ("-> Int Int Bool", 2, cmp int (fun a b -> Int64.equal a b)));
@@ -155,30 +197,51 @@ let table : (string * (string * int * (thunk list -> value))) list =
     ("float.nan", ("Float", 0, fun _ -> VFloat Float.nan));
     ("float.inf", ("Float", 0, fun _ -> VFloat Float.infinity));
     ("text.concat", ("-> Text Text Text", 2, bin (fun a b -> VText (txt a ^ txt b))));
-    ("text.length", ("-> Text Int", 1, fun l -> VInt (Int64.of_int (utf8_length (txt (arg l 0))))));
-    (* UTF-8 のバイト順はコードポイント順と一致する *)
+    ("text.length", ("-> Text Int", 1, fun l -> VInt (Int64.of_int (Grapheme.length (txt (arg l 0))))));
+    ( "text.get",
+      ( "-> Int Text (Maybe Text)", 2,
+        bin (fun i t ->
+            let i = int i and t = txt t in
+            if Int64.compare i 0L < 0 || Int64.compare i (Int64.of_int max_int) > 0 then none_v
+            else match Grapheme.nth t (Int64.to_int i) with Some g -> some_v (ready (VText g)) | None -> none_v) ) );
+    ( "text.slice",
+      ( "-> Int Int Text (Maybe Text)", 3,
+        fun l ->
+          let a = int (arg l 0) and b = int (arg l 1) and t = txt (arg l 2) in
+          let fits x = Int64.compare x 0L >= 0 && Int64.compare x (Int64.of_int max_int) <= 0 in
+          if not (fits a && fits b) then none_v
+          else
+            match Grapheme.slice t (Int64.to_int a) (Int64.to_int b) with
+            | Some s -> some_v (ready (VText s))
+            | None -> none_v ) );
+    ( "text.code-points",
+      ( "-> Text (List Int)", 1,
+        fun l -> list_of_thunks (List.map (fun c -> ready (VInt (Int64.of_int c))) (Grapheme.code_points (txt (arg l 0)))) ) );
+    ("text.to-int", ("-> Text (Result Int Text)", 1, fun l -> text_to_int (arg l 0)));
+    ("text.to-float", ("-> Text (Result Float Text)", 1, fun l -> text_to_float (arg l 0)));
     ("text.eq", ("-> Text Text Bool", 2, cmp txt String.equal));
     ("text.lt", ("-> Text Text Bool", 2, cmp txt (fun a b -> String.compare a b < 0)));
     ("text.gt", ("-> Text Text Bool", 2, cmp txt (fun a b -> String.compare a b > 0)));
     ("text.le", ("-> Text Text Bool", 2, cmp txt (fun a b -> String.compare a b <= 0)));
     ("text.ge", ("-> Text Text Bool", 2, cmp txt (fun a b -> String.compare a b >= 0)));
     ("array.empty", ("Array a", 0, fun _ -> VArray [||]));
-    ("array.push", ("-> (Array a) a (Array a)", 2, bin (fun a x -> VArray (Array.append (arr a) [| x |]))));
+    ("array.push", ("-> a (Array a) (Array a)", 2, bin (fun x a -> VArray (Array.append (arr a) [| x |]))));
     ( "array.get",
-      ( "-> (Array a) Int (Maybe a)", 2,
-        bin (fun a i ->
-            let a = arr a and i = int i in
-            if Int64.compare i 0L >= 0 && Int64.compare i (Int64.of_int (Array.length a)) < 0 then
-              some_v a.(Int64.to_int i)
-            else none_v) ) );
+      ( "-> Int (Array a) (Maybe a)", 2,
+        bin (fun i a ->
+            let i = int i and a = arr a in
+            if in_range i (Array.length a) then some_v a.(Int64.to_int i) else none_v) ) );
     ( "array.set",
-      ( "-> (Array a) Int a (Array a)", 3,
+      ( "-> Int a (Array a) (Maybe (Array a))", 3,
         fun l ->
-          let a = arr (arg l 0) and i = int (arg l 1) in
-          let a = Array.copy a in
-          if Int64.compare i 0L >= 0 && Int64.compare i (Int64.of_int (Array.length a)) < 0 then
-            a.(Int64.to_int i) <- arg l 2;
-          VArray a ) );
+          let i = int (arg l 0) and a = arr (arg l 2) in
+          if in_range i (Array.length a) then begin
+            let a = Array.copy a in
+            a.(Int64.to_int i) <- arg l 1;
+            some_v (ready (VArray a))
+          end
+          else none_v ) );
+    ("array.to-list", ("-> (Array a) (List a)", 1, fun l -> list_of_thunks (Array.to_list (arr (arg l 0)))));
     ("array.of-list", ("-> (List a) (Array a)", 1, fun l -> VArray (Array.of_list (list_items (arg l 0)))));
     ("array.length", ("-> (Array a) Int", 1, fun l -> VInt (Int64.of_int (Array.length (arr (arg l 0))))));
   ]

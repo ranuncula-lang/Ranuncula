@@ -8,9 +8,26 @@ let is_space c = c = ' ' || c = '\t' || c = '\n' || c = '\r'
 let is_sym c = String.contains "\\:,()#" c
 let is_digit c = c >= '0' && c <= '9'
 
+(* 4つ以外の Unicode の空白文字 (White_Space) がこの位置から始まるか。始まるならそのコードポイント *)
+let unicode_space_at t i =
+  let d = String.get_utf_8_uchar t i in
+  let cp = Uchar.to_int (Uchar.utf_decode_uchar d) in
+  if Uchar.utf_decode_is_valid d
+     && (cp = 0x0B || cp = 0x0C || cp = 0x85 || cp = 0xA0 || cp = 0x1680
+        || (cp >= 0x2000 && cp <= 0x200A)
+        || cp = 0x2028 || cp = 0x2029 || cp = 0x202F || cp = 0x205F || cp = 0x3000)
+  then Some cp
+  else None
+
 let is_delim t i =
   let c = t.[i] in
   is_space c || is_sym c || c = '"' || (c = ';' && i + 1 < String.length t && t.[i + 1] = ';')
+  || unicode_space_at t i <> None
+
+(* %n: % の後ろに 0 で始まらない10進数 *)
+let valid_pct w =
+  String.length w >= 2 && w.[1] >= '1' && w.[1] <= '9'
+  && String.for_all is_digit (String.sub w 1 (String.length w - 1))
 
 (* ~? 数字+ (. 数字+)? *)
 let valid_number w =
@@ -64,6 +81,11 @@ let tokenize src =
   while !i < n do
     let c = t.[!i] in
     if is_space c then incr i
+    else if unicode_space_at t !i <> None then begin
+      let cp = Option.get (unicode_space_at t !i) in
+      syntax_err { src; off = !i }
+        (Printf.sprintf "U+%04X は空白として使えません (空白はスペース、タブ、改行、復帰の4つだけです)" cp)
+    end
     else if c = ';' && !i + 1 < n && t.[!i + 1] = ';' then (
       while !i < n && t.[!i] <> '\n' do incr i done)
     else if is_sym c then (push (Sym c) !i; incr i)
@@ -88,6 +110,8 @@ let tokenize src =
           | Some v -> push (Int v) !i
           | None -> syntax_err pos "整数リテラルが 64bit の範囲を超えています"
       end
+      else if w.[0] = '%' && not (valid_pct w) then
+        syntax_err pos (Printf.sprintf "`%s`: `%%` で始まるトークンは `%%n` (0 で始まらない10進数) の形だけです" w)
       else push (Name w) !i;
       i := !j
     end

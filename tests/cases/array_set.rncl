@@ -1,0 +1,4 @@
+;; expect: [(some #[1 99]) none]
+;; 仕様「組み込み関数の一覧」: array.set は Maybe (Array a) を返す。範囲外の位置は none
+a : array.push 20 (array.push 1 array.empty) ,
+#list((array.set 1 99 a) (array.set 2 99 a))

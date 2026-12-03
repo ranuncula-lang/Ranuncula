@@ -1,5 +1,7 @@
 ;; error: 型エラー
 ;; Q9 / 仕様「多相再帰」: 注釈のある多相関数が自分を別の型で呼ぶのは型エラー
-f : -> a Int ,
-f : \ _ , if true 0 (f (some %1)) ,
-f 1
+#ns(main
+  f : -> a Int ,
+  f : \ _ , if true 0 (f (some %1)) ,
+  main : f 1
+)

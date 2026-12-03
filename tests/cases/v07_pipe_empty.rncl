@@ -1,3 +1,5 @@
 ;; error: `#pipe` には初期値が必要です
 ;; 仕様「#pipe と #pipef」: #pipe() はエラー
-#pipe()
+#ns(main
+  main : #pipe()
+)

@@ -1,3 +1,6 @@
 ;; error: 関数ではない値 (型 `Text`) に引数を適用しています
 ;; 仕様「文字列リテラル」: "x"abc は文字列 "x" と識別子 abc
-abc : 1 , "x"abc
+#ns(main
+  abc : 1 ,
+  main : "x"abc
+)

@@ -1,0 +1,10 @@
+;; expect: #list(1 2 3)
+;; 仕様「名前」: 入れ子の名前空間の定義は m.n.x。内側からは外側の名前が見える
+#ns(m
+  x : 1 ,
+  #ns(n
+    y : + x 1 ,
+    z : + y 1
+  )
+) ,
+#ns(main main : #list(m.x m.n.y m.n.z))

@@ -1,0 +1,7 @@
+;; error: `#derive` で作れるのは `=` と `show` だけです
+;; 仕様「#derive」: = と show 以外の名前はエラー
+#ns(main
+  #sum(C : (c)) ,
+  #derive(C <) ,
+  main : 1
+)

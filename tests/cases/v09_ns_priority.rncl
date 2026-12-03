@@ -1,0 +1,7 @@
+;; expect: "mine"
+;; no-warning
+;; 仕様「名前空間の中」: 名前空間の中の名前は初期環境の同じ名前より優先される
+#ns(main
+  if : \ _ , "mine" ,
+  main : if 1
+)

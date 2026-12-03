@@ -1,0 +1,9 @@
+;; expect: #list((ast.block (ast.ret (ast.num ~1))) (ast.num 2))
+;; 仕様「型の定義」: 同じ名前空間の Sum による型は互いに参照してよい。#derive の実装も互いを使える
+#ns(ast
+  #sum(Expr : (num Int) (block Stmt)) ,
+  #sum(Stmt : (ret Expr)) ,
+  #derive(Expr = show) ,
+  #derive(Stmt = show)
+) ,
+#ns(main main : #list((ast.block (ast.ret (ast.num ~1))) (ast.num 2)))

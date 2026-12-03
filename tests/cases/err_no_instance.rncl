@@ -1,4 +1,6 @@
-;; error: `describe` の型 `-> Bool Text` に対する実装がありません
-describe : -> a Text ,
-describe : \ Int , int.to-text %1 ,
-describe true
+;; error: `main.describe` の型 `-> Bool Text` に対する実装がありません
+#ns(main
+  describe : -> a Text ,
+  describe : \ Int , int.to-text %1 ,
+  main : describe true
+)

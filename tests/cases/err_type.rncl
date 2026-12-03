@@ -1,2 +1,4 @@
 ;; error: `Int` の位置に `Text` の値は置けません
-+ 1 "x"
+#ns(main
+  main : + 1 "x"
+)

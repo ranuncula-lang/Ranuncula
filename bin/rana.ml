@@ -1,7 +1,11 @@
-(* 標準実装 Rana のコマンドライン: rana [run|check|test] FILE  /  rana [run|check|test] -e 'EXPR' *)
+(* 標準実装 Rana のコマンドライン
+
+     rana [run|check|test]             カレントディレクトリの .rncl をすべて読み込む
+     rana [run|check|test] FILE...     指定したファイルだけを読み込む
+     rana [run|check|test] -e SOURCE   ソースを直接与える *)
 open Ranuncula
 
-let usage = "使い方: rana [run|check|test] FILE | rana [run|check|test] -e EXPR"
+let usage = "使い方: rana [run|check|test] [FILE... | -e SOURCE]"
 
 let () =
   Driver.ensure_big_stack ();
@@ -13,14 +17,16 @@ let () =
     | "test" :: r -> (Driver.Test, r)
     | r -> (Driver.Run, r)
   in
-  let name, text =
+  if List.exists (fun a -> a = "-h" || a = "--help") args then (print_endline usage; exit 0);
+  let sources =
     match args with
-    | [ "-e"; e ] -> ("<-e>", e)
-    | [ f ] when f <> "-h" && f <> "--help" -> (f, In_channel.with_open_bin f In_channel.input_all)
-    | _ -> prerr_endline usage; exit 2
+    | [ "-e"; e ] -> [ ("<-e>", e) ]
+    | [] -> Driver.current_dir_sources ()
+    | files -> List.map (fun f -> (f, In_channel.with_open_bin f In_channel.input_all)) files
   in
+  if sources = [] then (prerr_endline "読み込む .rncl ファイルがありません"; prerr_endline usage; exit 2);
   let show_warnings () = List.iter prerr_endline !Driver.warnings in
-  match Driver.run_source ~mode name text with
+  match Driver.run_sources ~mode sources with
   | out ->
       show_warnings ();
       print_endline out;

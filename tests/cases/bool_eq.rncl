@@ -1,2 +1,4 @@
-;; expect: [true false true]
-cons (= true true) (cons (= true false) (cons (= false false) nil))
+;; expect: #list(true false true)
+#ns(main
+  main : cons (= true true) (cons (= true false) (cons (= false false) nil))
+)

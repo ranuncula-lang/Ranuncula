@@ -146,6 +146,28 @@ let text_to_float th =
       | None -> invalid_number ())
   | None -> invalid_number ()
 
+(* show の形式 (仕様「show の形式」) の補助 *)
+let quote_text s =
+  let b = Buffer.create (String.length s + 2) in
+  Buffer.add_char b '"';
+  String.iter
+    (fun c ->
+      match c with
+      | '"' -> Buffer.add_string b "\\\""
+      | '\\' -> Buffer.add_string b "\\\\"
+      | '\n' -> Buffer.add_string b "\\n"
+      | '\t' -> Buffer.add_string b "\\t"
+      | c when Char.code c < 0x20 || Char.code c = 0x7F -> Buffer.add_string b (Printf.sprintf "\\u{%X}" (Char.code c))
+      | c -> Buffer.add_char b c)
+    s;
+  Buffer.add_char b '"';
+  Buffer.contents b
+
+(* フィールドや要素の show を、フィールドを持つコンストラクタの値なら括弧で囲む。
+   その形は「小文字で始まり、空白を含む」(コンストラクタの名前の後にフィールドが続く) *)
+let show_field s =
+  if s <> "" && s.[0] >= 'a' && s.[0] <= 'z' && String.contains s ' ' then "(" ^ s ^ ")" else s
+
 let in_range i n = Int64.compare i 0L >= 0 && Int64.compare i (Int64.of_int n) < 0
 
 let bin f = fun l -> f (arg l 0) (arg l 1)
@@ -241,6 +263,9 @@ let table : (string * (string * int * (thunk list -> value))) list =
             some_v (ready (VArray a))
           end
           else none_v ) );
+    (* 内部名: プレリュードの show の実装だけが使う (利用者は #名前 を書けない) *)
+    ("#text.quote", ("-> Text Text", 1, fun l -> VText (quote_text (txt (arg l 0)))));
+    ("#show-field", ("-> Text Text", 1, fun l -> VText (show_field (txt (arg l 0)))));
     ("array.to-list", ("-> (Array a) (List a)", 1, fun l -> list_of_thunks (Array.to_list (arr (arg l 0)))));
     ("array.of-list", ("-> (List a) (Array a)", 1, fun l -> VArray (Array.of_list (list_items (arg l 0)))));
     ("array.length", ("-> (Array a) Int", 1, fun l -> VInt (Int64.of_int (Array.length (arr (arg l 0))))));

@@ -1,2 +1,5 @@
 ;; error: 無限ループ
-x : x , x
+#ns(main
+  x : x ,
+  main : x
+)

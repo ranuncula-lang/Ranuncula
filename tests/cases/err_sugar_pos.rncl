@@ -1,3 +1,5 @@
-;; error: err_sugar_pos.rncl:3:11: 型エラー
+;; error: err_sugar_pos.rncl:4:20: 型エラー
 ;; 展開後のエラーは元のソースの位置で報告する
-#list(1 2 "x")
+#ns(main
+  main : #list(1 2 "x")
+)

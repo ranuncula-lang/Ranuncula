@@ -1,0 +1,8 @@
+;; expect: "colors.red"
+;; 仕様「名前の探索」: 他の名前空間の型も root からの完全な名前で参照する
+#ns(colors #sum(Color : (red) (green)) , #derive(Color = show)) ,
+#ns(main
+  f : -> colors.Color Text ,
+  f : \ _ , show %1 ,
+  main : f colors.red
+)

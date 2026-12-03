@@ -1,3 +1,5 @@
-;; expect: [(ok ~4) (err "division by zero")]
+;; expect: #list((ok ~4) (err "division by zero"))
 ;; 仕様「演算の規則」: Result を返す版は int.checked-div
-#list((int.checked-div ~7 2) (int.checked-div 1 0))
+#ns(main
+  main : #list((int.checked-div ~7 2) (int.checked-div 1 0))
+)

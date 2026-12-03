@@ -1,5 +1,7 @@
-;; expect: [#[1 2 3] #[]]
+;; expect: #list(#array(1 2 3) #array())
 ;; 仕様「#array」: #array は array.of-list #list(...)
-xs : #array(1 2 3) ,
-e : -> (Array Int) (Array Int) , e : \ _ , %1 ,
-#list(xs (e #array()))
+#ns(main
+  xs : #array(1 2 3) ,
+  e : -> (Array Int) (Array Int) , e : \ _ , %1 ,
+  main : #list(xs (e #array()))
+)

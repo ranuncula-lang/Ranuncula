@@ -1,5 +1,7 @@
-;; expect: [(ok 30) (err "small")]
-check : \ _ , if (> %1 2) (ok (* %1 10)) (err "small") ,
-pair : -> (Result Int Text) (Result Int Text) (List (Result Int Text)) ,
-pair : \ _ _ , cons %1 (cons %2 nil) ,
-pair (result.then (ok 3) check) (result.then (ok 1) check)
+;; expect: #list((ok 30) (err "small"))
+#ns(main
+  check : \ _ , if (> %1 2) (ok (* %1 10)) (err "small") ,
+  pair : -> (Result Int Text) (Result Int Text) (List (Result Int Text)) ,
+  pair : \ _ _ , cons %1 (cons %2 nil) ,
+  main : pair (result.then (ok 3) check) (result.then (ok 1) check)
+)

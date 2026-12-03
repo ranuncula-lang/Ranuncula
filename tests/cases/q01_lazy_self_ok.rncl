@@ -1,4 +1,6 @@
 ;; expect: 1
 ;; Q1 / 仕様「評価」: 自分の結果を待たない遅延評価の再帰はエラーにならない
-ones : cons 1 ones ,
-ones 0 (\ _ _ , %1)
+#ns(main
+  ones : cons 1 ones ,
+  main : ones 0 (\ _ _ , %1)
+)

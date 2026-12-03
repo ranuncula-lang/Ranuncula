@@ -1,0 +1,11 @@
+;; error: 重なり合っています
+;; 仕様「一貫性」: 別の名前空間で足した実装どうしでも、重なり合えばエラー (実装の集まりはプログラム全体で1つ)
+#ns(a
+  describe : -> x Text ,
+  describe : \ (List Int) , "ints" ,
+  #ns(b
+    describe : -> x Text ,
+    describe : \ (List y) , "list"
+  )
+) ,
+#ns(main main : 1)

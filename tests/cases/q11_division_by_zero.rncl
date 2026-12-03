@@ -1,3 +1,5 @@
-;; expect: [(err "division by zero") (err "division by zero")]
+;; expect: #list((err "division by zero") (err "division by zero"))
 ;; Q11 / 仕様「演算の規則」: 0 で割った場合の失敗の理由は "division by zero"
-#list((int.checked-div 1 0) (int.checked-mod 1 0))
+#ns(main
+  main : #list((int.checked-div 1 0) (int.checked-mod 1 0))
+)

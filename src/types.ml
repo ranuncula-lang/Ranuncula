@@ -20,6 +20,7 @@ and decl = {
   is_sum : bool;
   mutable ctors : ty list list;
   mutable cnames : string list; (* #sum で付けたコンストラクタの名前 (なければ空) *)
+  mutable dns : string list option; (* 定義した名前空間 (None は組み込みとプレリュード) *)
 }
 
 type tdef = D of decl | Alias of int * ty
@@ -89,8 +90,6 @@ let rec unify a b =
   | _, TVar y -> bind y a
   | TFun (a1, b1), TFun (a2, b2) -> unify a1 a2; unify b1 b2
   | TCon (d1, x), TCon (d2, y) -> if d1 != d2 then raise Unify_fail; List.iter2 unify x y
-  | TCon (d, args), TFun _ when d.is_sum -> unify (unfold d args !unfold_level) b
-  | TFun _, TCon (d, args) when d.is_sum -> unify a (unfold d args !unfold_level)
   | TRigid r1, TRigid r2 when r1 == r2 -> ()
   | _ -> raise Unify_fail
 

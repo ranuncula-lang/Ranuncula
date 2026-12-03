@@ -1,6 +1,7 @@
-;; Ranuncula v0.7.0 標準プレリュード (標準実装 Rana)
-;; 仕様「組み込みの型と演算」「標準の型」「テスト」の内容。
-;; 利用者のプログラムは、この束縛の並びの内側で評価される。
+;; Ranuncula v0.9.0 標準プレリュード (標準実装 Rana)
+;; 仕様「組み込みの型と演算」「標準の型」「show の形式」「テスト」の内容。
+;; プレリュードは名前空間に入らず、root の外側にある。束縛の並びとして順に検査する。
+;; #名前 の形の名前は、プレリュードの中だけで使う内部名 (利用者は書けない)。
 
 ;; ---- 標準の型 ----
 #sum(Bool : (true) (false)) ,
@@ -51,7 +52,6 @@ mod : \ Float Float , float.mod %1 %2 ,
 = : \ Int Int , int.eq %1 %2 ,
 = : \ Float Float , float.eq %1 %2 ,
 = : \ Text Text , text.eq %1 %2 ,
-= : \ Bool Bool , %1 %2 (not %2) ,
 < : -> a a Bool ,
 < : \ Int Int , int.lt %1 %2 ,
 < : \ Float Float , float.lt %1 %2 ,
@@ -72,15 +72,35 @@ mod : \ Float Float , float.mod %1 %2 ,
 nan : float.nan ,
 inf : float.inf ,
 
-;; ---- show ----
+;; ---- show (仕様「show の形式」) ----
 show : -> a Text ,
 show : \ Int , int.to-text %1 ,
-show : \ Float , float.to-text %1 ,
-show : \ Text , + "\"" (+ %1 "\"") ,
-show : \ Bool , %1 "true" "false" ,
+show : \ Float , if (= %1 (~ inf)) "(~ inf)" (float.to-text %1) ,
+show : \ Text , #text.quote %1 ,
+
+;; ---- = と show の自動生成 ----
+#derive(Bool = show) ,
+#derive(Maybe = show) ,
+#derive(Result = show) ,
+#derive(List =) ,
+
+;; List の show は #list(...) の形
+#show-rest : -> (List a) Text ,
+#show-rest : \ _ , %1 "" (\ _ _ , + " " (+ (#show-field (show %1)) (#show-rest %2))) ,
+#show-elems : -> (List a) Text ,
+#show-elems : \ _ , %1 "" (\ _ _ , + (#show-field (show %1)) (#show-rest %2)) ,
+show : -> a Text ,
+show : \ (List a) , + "#list(" (+ (#show-elems %1) ")") ,
+
+;; Array の = と show
+= : -> a a Bool ,
+= : \ (Array a) (Array a) , = (array.to-list %1) (array.to-list %2) ,
+show : -> a Text ,
+show : \ (Array a) , + "#array(" (+ (#show-elems (array.to-list %1)) ")") ,
 
 ;; ---- テスト ----
 #sum(Test : (pass) (fail Text)) ,
+#derive(Test = show) ,
 
 test.check : -> Text Bool Test ,
 test.check : \ _ _ , %2 pass (fail %1) ,

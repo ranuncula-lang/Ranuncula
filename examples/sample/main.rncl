@@ -1,0 +1,10 @@
+;; 仕様「付録: サンプル」(Draft 0.9.0) の main.rncl。examples/sample で rana を実行すると、このフォルダの .rncl をすべて読み込む
+#ns(main
+  fact : -> Int Int ,
+  fact : \ _ , if (= %1 0) 1 (* %1 (fact (- %1 1))) ,
+  xs : #list(1 2 3 4) ,
+  greeting : + "hello, " "world" ,
+  fact-5 : test.eq "fact 5" (fact 5) 120 ,
+  red-eq : test.eq "色" colors.red colors.red ,
+  main : + (fact 5) (+ (util.fold + 100 xs) (util.get-or (util.reduce + xs) 0))
+)

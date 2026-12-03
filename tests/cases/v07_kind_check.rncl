@@ -1,3 +1,6 @@
 ;; error: 型 `Maybe` には引数が 1 個必要です
 ;; 仕様「種の検査」: 型注釈の型は型引数をすべて渡した型
-x : Maybe , x : 1 , 0
+#ns(main
+  x : Maybe , x : 1 ,
+  main : 0
+)

@@ -1,0 +1,11 @@
+;; expect: #list("colors.red" "R" "5")
+;; 仕様「孤児の実装」の例: 孤児の実装は自動では選ばれず、lib-a.show でだけ使える。lib-a.show は元の実装の集まりも引き継ぐ
+#ns(colors
+  #sum(Color : (red) (green)) ,
+  #derive(Color = show)
+) ,
+#ns(lib-a
+  show : -> a Text ,
+  show : \ colors.Color , %1 "R" "G"
+) ,
+#ns(main main : #list((show colors.red) (lib-a.show colors.red) (lib-a.show 5)))

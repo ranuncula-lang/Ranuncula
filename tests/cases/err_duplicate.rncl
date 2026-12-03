@@ -1,7 +1,8 @@
-;; expect: "b"
-;; warning: 実装を置き換えます
-;; 仕様「型による実装の選択」: 同じ名前と同じ型の実装は前の実装を置き換え、警告を出す
-describe : -> a Text ,
-describe : \ Int , "a" ,
-describe : \ Int , "b" ,
-describe 0
+;; error: `describe` の型 `-> Int Text` の実装が2つあります
+;; 仕様「一貫性」: 同じ名前と型の実装が2つ以上ある場合は、定義の時点でエラー
+#ns(main
+  describe : -> a Text ,
+  describe : \ Int , "a" ,
+  describe : \ Int , "b" ,
+  main : describe 0
+)

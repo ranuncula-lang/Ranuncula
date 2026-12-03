@@ -1,0 +1,6 @@
+;; expect: 1
+;; N10 / 仕様「定義と型注釈」: bottom : a は値 a を参照する値の定義
+#ns(main
+  a : 1 , bottom : a ,
+  main : bottom
+)

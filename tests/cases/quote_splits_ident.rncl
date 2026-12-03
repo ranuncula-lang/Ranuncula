@@ -1,3 +1,5 @@
 ;; expect: "ab"
 ;; 仕様「文字列リテラル」: 識別子の途中の `"` で識別子が終わる
-text.concat"a""b"
+#ns(main
+  main : text.concat"a""b"
+)

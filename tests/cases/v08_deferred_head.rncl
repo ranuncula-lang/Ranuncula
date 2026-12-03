@@ -1,0 +1,9 @@
+;; expect: #list(5 0)
+;; 仕様「値の表現」の例: %1 の判断を保留し、ms から Maybe Int と分かった時点で場合分けとする
+#ns(main
+  map : -> (-> a b) (List a) (List b) ,
+  map : \ _ _ , f : %1 , %2 nil (\ _ _ , cons (f %1) (map f %2)) ,
+  ms : List (Maybe Int) ,
+  ms : #list((some 5) none) ,
+  main : map (\ _ , %1 0 (\ _ , %1)) ms
+)

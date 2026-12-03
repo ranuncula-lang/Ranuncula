@@ -1,3 +1,5 @@
-;; expect: ["1" "1.5" "\"x\"" "true"]
+;; expect: #list("1" "1.5" "\"x\"" "true")
 ;; 仕様「show」: プレリュードは Int、Float、Text、Bool の実装を持つ (形式は処理系が定める)
-#list((show 1) (show 1.5) (show "x") (show true))
+#ns(main
+  main : #list((show 1) (show 1.5) (show "x") (show true))
+)

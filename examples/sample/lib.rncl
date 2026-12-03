@@ -1,0 +1,14 @@
+;; 仕様「付録: サンプル」(Draft 0.9.0) の lib.rncl
+#ns(util
+  get-or : -> (Maybe a) a a ,
+  get-or : \ _ _ , %1 %2 (\ _ , %1) ,
+  fold : -> (-> b a b) b (List a) b ,
+  fold : \ _ _ _ , f : %1 , acc : %2 ,
+    %3 acc (\ _ _ , fold f (f acc %1) %2) ,
+  reduce : -> (-> a a a) (List a) (Maybe a) ,
+  reduce : \ _ _ , f : %1 , %2 none (\ _ _ , some (fold f %1 %2))
+) ,
+#ns(colors
+  #sum(Color : (red) (green)) ,
+  #derive(Color = show)
+)

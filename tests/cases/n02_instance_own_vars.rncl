@@ -1,5 +1,7 @@
 ;; expect: "list"
 ;; N2 / 仕様「型変数の範囲」: 実装の定義では注釈の型変数を本体と共有しない (この a は実装自身の型変数)
-show : -> a Text ,
-show : \ (List a) , "list" ,
-show #list(1)
+#ns(main
+  show : -> a Text ,
+  show : \ (List a) , "list" ,
+  main : show #list(1)
+)

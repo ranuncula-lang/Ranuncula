@@ -1,18 +1,22 @@
 ;; mode: test
-;; out: ok   fact-5
-;; out: FAIL wrong: 2 + 2: 実際 4, 期待 5
-;; out: ok   empty
-;; out: FAIL wrong: hidden
-;; out: ;; 4 個中 2 個成功
-;; 仕様「テスト」: 型が Test のトップレベルの定義を書かれた順にすべて評価する。隠された定義も報告する。
-;; #sum のコンストラクタと、型が Test でない定義は集めない。最後の式は評価しない
-fact : -> Int Int ,
-fact : \ _ , if (= %1 0) 1 (* %1 (fact (- %1 1))) ,
-fact-5 : test.eq "fact 5" (fact 5) 120 ,
-wrong : test.eq "2 + 2" (+ 2 2) 5 ,
-empty : test.check "empty" (= (text.length "") 0) ,
-wrong : test.check "hidden" false ,
-not-a-test : 1 ,
-#sum(Mine : (mine)) ,
-x : x ,
-x
+;; out: ok   main.fact-5
+;; out: FAIL main.wrong: 2 + 2: 実際 4, 期待 5
+;; out: ok   main.empty
+;; out: ok   main.inner.nested
+;; out: ;; 4 個中 3 個成功
+;; 仕様「テストの実行」: すべての名前空間 (入れ子を含む) の、型が Test のトップレベルの定義を、完全な名前で報告する。
+;; #sum のコンストラクタと、型が Test でない定義は集めない。main.main は評価しない
+#ns(main
+  fact : -> Int Int ,
+  fact : \ _ , if (= %1 0) 1 (* %1 (fact (- %1 1))) ,
+  fact-5 : test.eq "fact 5" (fact 5) 120 ,
+  wrong : test.eq "2 + 2" (+ 2 2) 5 ,
+  empty : test.check "empty" (= (text.length "") 0) ,
+  not-a-test : 1 ,
+  #sum(Mine : (mine)) ,
+  #ns(inner
+    nested : test.check "nested" true
+  ) ,
+  x : x ,
+  main : x
+)

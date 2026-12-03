@@ -1,6 +1,8 @@
 ;; expect: 1
 ;; Q5 / 仕様「定義と型注釈」 規則 3: Sum を使わない型の定義は別名
-IntFn : -> Int Int ,
-f : IntFn ,
-f : \ _ , %1 ,
-f 1
+#ns(main
+  IntFn : -> Int Int ,
+  f : IntFn ,
+  f : \ _ , %1 ,
+  main : f 1
+)

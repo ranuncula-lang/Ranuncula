@@ -1,6 +1,8 @@
 ;; error: 重なり合っています
 ;; Q6 / 仕様「型による実装の選択」: 一方の型が他方を含む実装は、定義の時点でエラー
-show : -> a Text ,
-show : \ (List b) , "list" ,
-show : \ (List Int) , "ints" ,
-0
+#ns(main
+  show : -> a Text ,
+  show : \ (List b) , "list" ,
+  show : \ (List Int) , "ints" ,
+  main : 0
+)

@@ -1,12 +1,13 @@
 ;; テストの例 (仕様「テスト」)。rana test examples/tests.rncl で実行する
-fact : -> Int Int ,
-fact : \ _ , if (= %1 0) 1 (* %1 (fact (- %1 1))) ,
+#ns(main
+  fact : -> Int Int ,
+  fact : \ _ , if (= %1 0) 1 (* %1 (fact (- %1 1))) ,
 
-sum : -> (List Int) Int ,
-sum : \ _ , %1 0 (\ _ _ , + %1 (sum %2)) ,
+  sum : -> (List Int) Int ,
+  sum : \ _ , %1 0 (\ _ _ , + %1 (sum %2)) ,
 
-fact-5 : test.eq "fact 5 は 120" (fact 5) 120 ,
-sum-empty : test.check "空のリストの合計は 0" (= (sum #list()) 0) ,
-flag-length : test.eq "国旗の絵文字は1文字" (text.length "🇯🇵") 1 ,
-
-fact 10
+  fact-5 : test.eq "fact 5 は 120" (fact 5) 120 ,
+  sum-empty : test.check "空のリストの合計は 0" (= (sum #list()) 0) ,
+  flag-length : test.eq "国旗の絵文字は1文字" (text.length "🇯🇵") 1 ,
+  main : fact 10
+)

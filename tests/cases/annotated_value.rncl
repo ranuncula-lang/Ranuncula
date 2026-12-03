@@ -1,4 +1,6 @@
 ;; expect: 10
-x : (Maybe Int) ,
-x : (some 5) ,
-x 0 (\ _ , * %1 2)
+#ns(main
+  x : (Maybe Int) ,
+  x : (some 5) ,
+  main : x 0 (\ _ , * %1 2)
+)

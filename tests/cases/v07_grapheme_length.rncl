@@ -1,6 +1,8 @@
-;; expect: [2 2 1 1 1 1 1 2 1 0 1]
+;; expect: #list(2 2 1 1 1 1 1 2 1 0 1)
 ;; 仕様「文字列の数え方」: 書記素クラスタ (UAX #29、Unicode 18.0) で数える
 ;; 国旗2つ、国旗+RI、ZWJ の家族、e+結合アクセント、क्ष (GB9c)、क्+ZWJ+ष、ハングル音節、a+ZWJ+b、肌色付き絵文字、空、Prepend+a
-#list((text.length "🇯🇵🇺🇸") (text.length "🇯🇵🇺") (text.length "👨‍👩‍👧") (text.length "e\u{301}")
-      (text.length "क्ष") (text.length "क्\u{200D}ष") (text.length "\u{1100}\u{1161}\u{11A8}")
-      (text.length "a\u{200D}b") (text.length "👍🏽") (text.length "") (text.length "\u{600}a"))
+#ns(main
+  main : #list((text.length "🇯🇵🇺🇸") (text.length "🇯🇵🇺") (text.length "👨‍👩‍👧") (text.length "e\u{301}")
+        (text.length "क्ष") (text.length "क्\u{200D}ष") (text.length "\u{1100}\u{1161}\u{11A8}")
+        (text.length "a\u{200D}b") (text.length "👍🏽") (text.length "") (text.length "\u{600}a"))
+)

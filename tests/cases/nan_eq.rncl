@@ -1,2 +1,4 @@
 ;; expect: false
-= nan nan
+#ns(main
+  main : = nan nan
+)

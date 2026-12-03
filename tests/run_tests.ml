@@ -8,8 +8,22 @@ let contains sub s =
   let rec go i = i + n <= m && (String.sub s i n = sub || go (i + 1)) in
   go 0
 
+(* path がディレクトリなら、その中の .rncl (_ で始まるものを除く) をすべてソースとして読み込む。
+   期待する結果は main.rncl の先頭に書く *)
 let run_case path =
-  let text = In_channel.with_open_bin path In_channel.input_all in
+  let read f = In_channel.with_open_bin f In_channel.input_all in
+  let sources, text =
+    if Sys.is_directory path then
+      let files =
+        Sys.readdir path |> Array.to_list
+        |> List.filter (fun f -> Filename.check_suffix f ".rncl" && f.[0] <> '_')
+        |> List.sort compare
+      in
+      (List.map (fun f -> (f, read (Filename.concat path f))) files, read (Filename.concat path "main.rncl"))
+    else
+      let t = read path in
+      ([ (Filename.basename path, t) ], t)
+  in
   let first = List.hd (String.split_on_char '\n' text) in
   let lines = String.split_on_char '\n' text in
   (* ;; mode: test はテスト用のコマンドとして実行する *)
@@ -21,7 +35,7 @@ let run_case path =
       lines
   in
   let result =
-    match Driver.run_source ~mode (Filename.basename path) text with
+    match Driver.run_sources ~mode sources with
     | out -> Ok out
     | exception Errors.Error (k, msg, pos) -> Error (Errors.render k msg pos)
   in
@@ -52,7 +66,7 @@ let run_case path =
 let () =
   Driver.ensure_big_stack ();
   let dir = "cases" in
-  let files = Sys.readdir dir |> Array.to_list |> List.filter (fun f -> Filename.check_suffix f ".rncl") |> List.sort compare in
+  let files = Sys.readdir dir |> Array.to_list |> List.filter (fun f -> Filename.check_suffix f ".rncl" || Sys.is_directory (Filename.concat dir f)) |> List.sort compare in
   let failed = ref 0 in
   List.iter
     (fun f ->

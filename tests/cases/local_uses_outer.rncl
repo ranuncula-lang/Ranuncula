@@ -1,11 +1,13 @@
-;; expect: ["10" "abc"]
+;; expect: #list("10" "abc")
 ;; 仕様「式の中の束縛の型」 の例: 補助関数は外側の型変数と、外側が受け取った実装を使える
-sum-all : -> (List a) a a ,
-sum-all : \ _ _ ,
-  go : \ (List _) _ ,
-    acc : %2 , %1 acc (\ _ _ , go %2 (+ acc %1)) ,
-  go %1 %2 ,
-show : -> a Text ,
-show : \ Int , int.to-text %1 ,
-show : \ Text , %1 ,
-cons (show (sum-all (cons 1 (cons 2 (cons 3 (cons 4 nil)))) 0)) (cons (show (sum-all (cons "b" (cons "c" nil)) "a")) nil)
+#ns(main
+  sum-all : -> (List a) a a ,
+  sum-all : \ _ _ ,
+    go : \ (List _) _ ,
+      acc : %2 , %1 acc (\ _ _ , go %2 (+ acc %1)) ,
+    go %1 %2 ,
+  show : -> a Text ,
+  show : \ Int , int.to-text %1 ,
+  show : \ Text , %1 ,
+  main : cons (show (sum-all (cons 1 (cons 2 (cons 3 (cons 4 nil)))) 0)) (cons (show (sum-all (cons "b" (cons "c" nil)) "a")) nil)
+)

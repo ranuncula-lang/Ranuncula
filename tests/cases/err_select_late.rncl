@@ -1,6 +1,8 @@
-;; error: `f` の型 `-> Text Text` に対する実装がありません
+;; error: `main.f` の型 `-> Text Text` に対する実装がありません
 ;; g は多相のままなので、Text で呼ぶと実装がない
-f : -> a a ,
-f : \ Int , %1 ,
-g : \ _ , f %1 ,
-g "x"
+#ns(main
+  f : -> a a ,
+  f : \ Int , %1 ,
+  g : \ _ , f %1 ,
+  main : g "x"
+)

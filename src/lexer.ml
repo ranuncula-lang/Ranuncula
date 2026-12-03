@@ -1,7 +1,7 @@
 (* 字句解析 (仕様「字句規則」) *)
 open Errors
 
-type tok = Sym of char | Name of string | Int of int64 | Float of float | Str of string | Eof
+type tok = Sym of char | Name of string | Int of int64 | BigInt of string | Float of float | Str of string | Eof
 type token = { tok : tok; pos : pos }
 
 let is_space c = c = ' ' || c = '\t' || c = '\n' || c = '\r'
@@ -72,7 +72,8 @@ let read_string src start =
   in
   go (start + 1)
 
-let tokenize src =
+(* internal: プレリュード用。`#` の直後に名前が続き、その後ろが `(` でなければ、内部名 `#名前` を1つの識別子とする *)
+let tokenize ?(internal = false) src =
   let t = src.text in
   let n = String.length t in
   let toks = ref [] in
@@ -88,6 +89,15 @@ let tokenize src =
     end
     else if c = ';' && !i + 1 < n && t.[!i + 1] = ';' then (
       while !i < n && t.[!i] <> '\n' do incr i done)
+    else if internal && c = '#' && !i + 1 < n && not (is_delim t (!i + 1)) && (
+        let j = ref (!i + 1) in
+        while !j < n && not (is_delim t !j) do incr j done;
+        not (!j < n && t.[!j] = '(')) then begin
+      let j = ref (!i + 1) in
+      while !j < n && not (is_delim t !j) do incr j done;
+      push (Name (String.sub t !i (!j - !i))) !i;
+      i := !j
+    end
     else if is_sym c then (push (Sym c) !i; incr i)
     else if c = '"' then (
       let j, s = read_string src !i in
@@ -108,7 +118,7 @@ let tokenize src =
         else
           match Int64.of_string_opt ((if neg then "-" else "") ^ body) with
           | Some v -> push (Int v) !i
-          | None -> syntax_err pos "整数リテラルが 64bit の範囲を超えています"
+          | None -> push (BigInt w) !i (* 範囲外は型検査の段階で報告する (仕様「数値リテラル」) *)
       end
       else if w.[0] = '%' && not (valid_pct w) then
         syntax_err pos (Printf.sprintf "`%s`: `%%` で始まるトークンは `%%n` (0 で始まらない10進数) の形だけです" w)

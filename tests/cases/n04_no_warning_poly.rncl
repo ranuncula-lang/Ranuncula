@@ -1,8 +1,7 @@
-;; expect: "new"
+;; expect: "mine"
 ;; no-warning
-;; N4 / 仕様「型による実装の選択」: 置き換える前が普通の多相関数なら警告は出さない
-f : -> a Text ,
-f : \ _ , "old" ,
-f : -> a Text ,
-f : \ _ , "new" ,
-f 1
+;; 仕様「隠すこと」: 実装を持たない名前 (if) を隠しても警告は出さない
+#ns(main
+  if : \ _ , "mine" ,
+  main : if 1
+)

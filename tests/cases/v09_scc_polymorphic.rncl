@@ -1,0 +1,7 @@
+;; expect: #list("1" "a")
+;; 仕様「名前空間の束縛の推論」: 注釈のない定義は、互いに参照するまとまりごとに推論し、まとまりごとに多相にする
+#ns(main
+  pick : \ _ _ , if %1 %2 (again %1 %2) ,
+  again : \ _ _ , pick true %2 ,
+  main : #list((show (pick false 1)) (pick true "a"))
+)

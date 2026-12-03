@@ -1,3 +1,5 @@
-;; expect: [97 12354 127471 127477]
+;; expect: #list(97 12354 127471 127477)
 ;; 仕様「文字列の数え方」: text.code-points はコードポイントの並び
-text.code-points "aあ🇯🇵"
+#ns(main
+  main : text.code-points "aあ🇯🇵"
+)

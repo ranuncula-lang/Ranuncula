@@ -1,0 +1,3 @@
+;; expect: some (some "x")
+;; 仕様「値の表示」: main.main の値の型が show の実装を持つ場合は show と同じ形式で表示する
+#ns(main main : some (some "x"))

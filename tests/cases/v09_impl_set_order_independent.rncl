@@ -1,0 +1,11 @@
+;; expect: "bool"
+;; 仕様「実装を持つ名前と、実装の集まり」: 実装の集まりはプログラム全体で1つで、足した位置に依存しない。
+;; Bool の実装を足すより前に定義した f からも見える
+#ns(main
+  describe : -> a Text ,
+  describe : \ Int , "int" ,
+  f : \ _ , describe %1 ,
+  describe : -> a Text ,
+  describe : \ Bool , "bool" ,
+  main : f true
+)

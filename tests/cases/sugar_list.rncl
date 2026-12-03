@@ -1,5 +1,7 @@
-;; expect: [[1 2 3] [] [6 2 5]]
+;; expect: #list(#list(1 2 3) #list() #list(6 2 5))
 ;; 仕様「#list」: #list。括弧の中の各 atom が要素
-f : \ _ , + %1 1 ,
-x : 5 ,
-#list(#list(1 2 3) #list() #list((f x) 2 x))
+#ns(main
+  f : \ _ , + %1 1 ,
+  x : 5 ,
+  main : #list(#list(1 2 3) #list() #list((f x) 2 x))
+)

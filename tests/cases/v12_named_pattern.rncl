@@ -1,0 +1,9 @@
+;; expect: #list(6.0 3.0)
+#ns(main
+  #sum(Shape : (rect (name Text) (x Float) (y Float) (w Float) (h Float))
+               (circle (name Text) (x Float) (y Float) (r Float))) ,
+  area : \ #(s Shape) ,
+    #case(s (rect (w) (h) , * w h)
+            (circle (r) , * 3.0 (* r r))) ,
+  main : #list((area (rect "a" 0.0 0.0 2.0 3.0)) (area (circle "c" 0.0 0.0 1.0)))
+)

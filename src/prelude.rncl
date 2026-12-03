@@ -1,4 +1,4 @@
-;; Ranuncula v0.11.0 標準プレリュード (標準実装 Rana)
+;; Ranuncula v0.12.0 標準プレリュード (標準実装 Rana)
 ;; 仕様「組み込みの型と演算」「標準の型」「show の形式」「テスト」の内容。
 ;; プレリュードは名前空間に入らず、root の外側にある。束縛の並びとして順に検査する。
 ;; #名前 の形の名前は、プレリュードの中だけで使う内部名 (利用者は書けない)。
@@ -26,6 +26,31 @@ result.of-maybe : -> e (Maybe a) (Result a e) ,
 result.of-maybe : \ #(e _) #(m _) ,
   #case(m (none , err e)
           (some x , ok x)) ,
+
+result.map-err : -> (-> e f) (Result a e) (Result a f) ,
+result.map-err : \ #(g _) #(r _) ,
+  #case(r (ok x , ok x)
+          (err e , err (g e))) ,
+
+result.flatten : -> (Result (Result a e) e) (Result a e) ,
+result.flatten : \ #(r _) ,
+  #case(r (ok inner , inner)
+          (err e , err e)) ,
+
+maybe.then : -> (Maybe a) (-> a (Maybe b)) (Maybe b) ,
+maybe.then : \ #(m _) #(f _) ,
+  #case(m (none , none)
+          (some x , f x)) ,
+
+maybe.map : -> (-> a b) (Maybe a) (Maybe b) ,
+maybe.map : \ #(f _) #(m _) ,
+  #case(m (none , none)
+          (some x , some (f x))) ,
+
+maybe.flatten : -> (Maybe (Maybe a)) (Maybe a) ,
+maybe.flatten : \ #(m _) ,
+  #case(m (some (some x) , some x)
+          (_ , none)) ,
 
 #sum(List : \ Type , (nil) (cons %1 (List %1))) ,
 
@@ -57,23 +82,6 @@ mod : \ Float Float , float.mod %1 %2 ,
 = : \ Int Int , int.eq %1 %2 ,
 = : \ Float Float , float.eq %1 %2 ,
 = : \ Text Text , text.eq %1 %2 ,
-< : -> a a Bool ,
-< : \ Int Int , int.lt %1 %2 ,
-< : \ Float Float , float.lt %1 %2 ,
-< : \ Text Text , text.lt %1 %2 ,
-> : -> a a Bool ,
-> : \ Int Int , int.gt %1 %2 ,
-> : \ Float Float , float.gt %1 %2 ,
-> : \ Text Text , text.gt %1 %2 ,
-<= : -> a a Bool ,
-<= : \ Int Int , int.le %1 %2 ,
-<= : \ Float Float , float.le %1 %2 ,
-<= : \ Text Text , text.le %1 %2 ,
->= : -> a a Bool ,
->= : \ Int Int , int.ge %1 %2 ,
->= : \ Float Float , float.ge %1 %2 ,
->= : \ Text Text , text.ge %1 %2 ,
-
 nan : float.nan ,
 inf : float.inf ,
 
@@ -102,6 +110,86 @@ show : \ (List a) , + "#list(" (+ (#show-elems %1) ")") ,
 = : \ (Array a) (Array a) , = (array.to-list %1) (array.to-list %2) ,
 show : -> a Text ,
 show : \ (Array a) , + "#array(" (+ (#show-elems (array.to-list %1)) ")") ,
+
+;; ---- 順序 (仕様「Order と比較」) ----
+#sum(Order : (lt) (eq) (gt)) ,
+
+partial-compare : -> a a (Maybe Order) ,
+compare : -> a a Order ,
+
+;; #derive(T <) が使う、辞書順のつなぎ
+#pc-then : -> (Maybe Order) (Maybe Order) (Maybe Order) ,
+#pc-then : \ _ _ , #case(%1 (some eq , %2) (_ , %1)) ,
+#c-then : -> Order Order Order ,
+#c-then : \ _ _ , #case(%1 (eq , %2) (_ , %1)) ,
+
+#derive(Order = show <) ,
+
+partial-compare : \ Int Int , if (int.lt %1 %2) (some lt) (if (int.eq %1 %2) (some eq) (some gt)) ,
+partial-compare : \ Float Float ,
+  if (float.lt %1 %2) (some lt) (if (float.gt %1 %2) (some gt) (if (float.eq %1 %2) (some eq) none)) ,
+partial-compare : \ Text Text , if (text.lt %1 %2) (some lt) (if (text.eq %1 %2) (some eq) (some gt)) ,
+compare : \ Int Int , if (int.lt %1 %2) lt (if (int.eq %1 %2) eq gt) ,
+compare : \ Text Text , if (text.lt %1 %2) lt (if (text.eq %1 %2) eq gt) ,
+
+;; Bool は false < true (定義の順と逆なので手で書く)
+#bool-compare : -> Bool Bool Order ,
+#bool-compare : \ _ _ , if %1 (if %2 eq gt) (if %2 lt eq) ,
+partial-compare : \ Bool Bool , some (#bool-compare %1 %2) ,
+compare : \ Bool Bool , #bool-compare %1 %2 ,
+
+< : \ _ _ ,
+  #case((partial-compare %1 %2) (some lt , true)
+                                (_ , false)) ,
+> : \ _ _ ,
+  #case((partial-compare %1 %2) (some gt , true)
+                                (_ , false)) ,
+<= : \ _ _ ,
+  #case((partial-compare %1 %2) (some lt , true)
+                                (some eq , true)
+                                (_ , false)) ,
+>= : \ _ _ ,
+  #case((partial-compare %1 %2) (some gt , true)
+                                (some eq , true)
+                                (_ , false)) ,
+
+min : \ _ _ ,
+  #case((compare %1 %2) (gt , %2)
+                        (_ , %1)) ,
+max : \ _ _ ,
+  #case((compare %1 %2) (lt , %2)
+                        (_ , %1)) ,
+
+;; ---- list (安定な併合ソート) ----
+#singles : -> (List a) (List (List a)) ,
+#singles : \ _ , #case(%1 (nil , nil) (cons x r , cons (cons x nil) (#singles r))) ,
+#merge : -> (-> a a Order) (List a) (List a) (List a) ,
+#merge : \ #(f _) #(xs _) #(ys _) ,
+  #case(xs (nil , ys)
+           (cons x xr ,
+             #case(ys (nil , xs)
+                      (cons y yr ,
+                        #case((f y x) (lt , cons y (#merge f xs yr))
+                                      (_ , cons x (#merge f xr ys))))))) ,
+#merge-pairs : -> (-> a a Order) (List (List a)) (List (List a)) ,
+#merge-pairs : \ #(f _) #(ls _) ,
+  #case(ls (cons a (cons b r) , cons (#merge f a b) (#merge-pairs f r))
+           (_ , ls)) ,
+#merge-all : -> (-> a a Order) (List (List a)) (List a) ,
+#merge-all : \ #(f _) #(ls _) ,
+  #case(ls (nil , nil)
+           (cons a nil , a)
+           (_ , #merge-all f (#merge-pairs f ls))) ,
+
+list.sort-by : -> (-> a a Order) (List a) (List a) ,
+list.sort-by : \ #(f _) #(xs _) , #merge-all f (#singles xs) ,
+list.sort : -> (List a) (List a) ,
+list.sort : \ _ , list.sort-by compare %1 ,
+
+;; ---- math ----
+math.abs : -> a a ,
+math.abs : \ Int , if (int.lt %1 0) (int.neg %1) %1 ,
+math.abs : \ Float , #float.abs %1 ,
 
 ;; ---- テスト ----
 #sum(Test : (pass) (fail Text)) ,

@@ -33,7 +33,7 @@ let uncommon_fields : string list ref = ref []
 (* 利用者の名前空間の完全な名前 (#as の対象の検査に使う) *)
 let user_namespaces : string list ref = ref []
 
-let initial_namespaces = [ "int"; "float"; "text"; "array"; "test"; "result" ]
+let initial_namespaces = [ "int"; "float"; "text"; "array"; "list"; "maybe"; "result"; "math"; "test" ]
 
 let list_of pos items =
   (* 各 cons には要素の位置を付ける (型エラーをその要素の位置で報告するため) *)
@@ -158,10 +158,14 @@ let sum_table : (string, sum_info) Hashtbl.t = Hashtbl.create 16
 (* #derive で作った実装の右辺と、その型の情報 (孤児の判定と警告に使う) *)
 let derived : (expr * sum_info) list ref = ref []
 
+(* #derive(T <) が作った compare の実装の右辺 (フィールドの型が compare を持たなければ作らない) *)
+let derived_compare : expr list ref = ref []
+
 let reset () =
   sum_ctors := [];
   generated := [];
   derived := [];
+  derived_compare := [];
   warnings := [];
   uncommon_fields := [];
   user_namespaces := [];
@@ -411,7 +415,46 @@ let expand_derive ~al ~path (d : derive_def) p =
         in
         derived := (def, info) :: !derived;
         [ ("#prelude.=", ann, np); ("#prelude.=", def, np) ]
-    | other -> syntax_err np (Printf.sprintf "`#derive` で作れるのは `=` と `show` だけです (`%s` は作れません)" other)
+    | "<" ->
+        (* 順序: コンストラクタを定義の順で比べ、同じならフィールドを前から順に比べる (辞書順) *)
+        let gen fname ret lt gt eq chain =
+          let ann = App (Var ("->", p), [ Var ("a", p); Var ("a", p); ret ], p) in
+          let arm i (_, fs, _) =
+            let n = List.length fs in
+            let xf j = Var ("#x" ^ string_of_int j, p) in
+            let y_arms =
+              List.mapi
+                (fun j (_, gs, _) ->
+                  let k = List.length gs in
+                  let const c = if k = 0 then c else Lam (holes k p, c, p) in
+                  if j < i then const gt
+                  else if j > i then const lt
+                  else if k = 0 then eq
+                  else
+                    let cmps = List.init k (fun q -> app (v fname) [ xf (q + 1); pct (q + 1) p ]) in
+                    Lam (holes k p, List.fold_right (fun c acc -> app (v chain) [ c; acc ]) cmps eq, p))
+                ctors
+            in
+            let compare_y = app (Var ("#y", p)) y_arms in
+            if n = 0 then compare_y
+            else
+              Lam (holes n p,
+                   List.fold_right (fun j acc -> Bind ("#x" ^ string_of_int j, pct j p, acc, p)) (List.init n (fun j -> j + 1)) compare_y,
+                   p)
+          in
+          let body = app (Var ("#xv", p)) (List.mapi arm ctors) in
+          let def = Lam ([ self_ty (); self_ty () ], Bind ("#xv", pct 1 p, Bind ("#y", pct 2 p, body, p), p), p) in
+          derived := (def, info) :: !derived;
+          (def, [ ("#prelude." ^ fname, ann, np); ("#prelude." ^ fname, def, np) ])
+        in
+        let some x = app (v "some") [ x ] in
+        let maybe_order = App (prelude "Maybe" p, [ prelude "Order" p ], p) in
+        let _, pc = gen "partial-compare" maybe_order (some (v "lt")) (some (v "gt")) (some (v "eq")) "#pc-then" in
+        let cdef, c = gen "compare" (prelude "Order" p) (v "lt") (v "gt") (v "eq") "#c-then" in
+        (* compare は、具体的なフィールドの型がすべて compare の実装を持つ場合だけ作る (型検査で判定する) *)
+        derived_compare := cdef :: !derived_compare;
+        pc @ c
+    | other -> syntax_err np (Printf.sprintf "`#derive` で作れるのは `=`、`show`、`<` だけです (`%s` は作れません)" other)
   in
   List.concat_map one d.dnames
 

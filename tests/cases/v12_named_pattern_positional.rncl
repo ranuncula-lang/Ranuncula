@@ -1,0 +1,7 @@
+;; expect: 5
+;; 名前付きのフィールドを持つコンストラクタも、位置で書ける
+#ns(main
+  #sum(T : (c (x Int) (y Int))) ,
+  f : \ _ , #case(%1 (c _ y , y)) ,
+  main : f (c 4 5)
+)

@@ -1,0 +1,7 @@
+;; expect: "ll"
+;; N24 (0.12.0 で決定): 同じ型変数に割り当たる型の内側の _ どうしは単一化してよい
+#ns(main
+  same : -> a a Text ,
+  same : \ (List _) (List _) , "ll" ,
+  main : same #list(1) #list(2)
+)

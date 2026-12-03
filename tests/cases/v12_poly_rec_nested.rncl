@@ -1,0 +1,10 @@
+;; expect: 2
+;; 仕様「多相再帰」の例
+#ns(main
+  #sum(Nested : \ Type , (flat %1) (nest (Nested (List %1)))) ,
+  depth : -> (Nested a) Int ,
+  depth : \ #(n _) ,
+    #case(n (flat _ , 0)
+            (nest m , + 1 (depth m))) ,
+  main : depth (nest (nest (flat #list(#list(1)))))
+)

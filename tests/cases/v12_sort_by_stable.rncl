@@ -1,0 +1,8 @@
+;; expect: #list((main.pair 1 "a") (main.pair 1 "c") (main.pair 2 "b"))
+;; list.sort-by は安定な並べ替え
+#ns(main
+  #sum(P : (pair Int Text)) ,
+  #derive(P show) ,
+  key : \ #(p P) , (pair k _) : p , k ,
+  main : list.sort-by (\ _ _ , compare (key %1) (key %2)) #list((pair 2 "b") (pair 1 "a") (pair 1 "c"))
+)

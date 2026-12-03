@@ -1,0 +1,6 @@
+;; expect: 7
+;; N22: 入れ子の名前空間 int も、初期環境の名前空間 int より先に見つかる
+#ns(main
+  #ns(int add : \ _ _ , 7) ,
+  main : int.add 1 2
+)

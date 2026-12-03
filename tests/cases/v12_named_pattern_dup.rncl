@@ -1,0 +1,6 @@
+;; error: パターンでフィールド `x` を2回書いています
+#ns(main
+  #sum(T : (c (x Int) (y Int))) ,
+  f : \ _ , #case(%1 (c (x) (x a) , x)) ,
+  main : 1
+)

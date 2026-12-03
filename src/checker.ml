@@ -161,20 +161,22 @@ let descend get start segs =
 (* 名前を探す (仕様「名前の探索」)。式の中の束縛は呼び出し側で先に探す。
    . を含む名前は、今の名前空間から外側へ順に、その中の名前空間を辿って探す (root からの完全な名前を含む)。
    #root. で始まる名前は root から辿る。見つかった名前空間、値、. を含む名前で探したかを返す *)
+(* . を含む名前の最初の部分を、名前空間の名前として今の名前空間から外側へ (root まで) 探す (仕様「名前の探索」) *)
+let rec ns_owner (cur : nsenv) first =
+  if Hashtbl.mem cur.nchildren first then Some cur
+  else match cur.nparent with Some p -> ns_owner p first | None -> None
+
 let lookup_name get (cur : nsenv) name =
   if has_prefix root_prefix name then
     Option.map (fun (ns, e) -> (ns, e, true)) (descend get !root (String.split_on_char '.' (drop_prefix root_prefix name)))
+  else if String.contains name '.' then
+    let segs = String.split_on_char '.' name in
+    match ns_owner cur (List.hd segs) with
+    | Some owner -> Option.map (fun (f, e) -> (f, e, true)) (descend get owner segs)
+    | None -> None
   else
     match lookup_chain_ns get cur name with
     | Some (ns, e) when ns != !root -> Some (ns, e, false)
-    | _ when String.contains name '.' ->
-        let segs = String.split_on_char '.' name in
-        let rec up ns =
-          match descend get ns segs with
-          | Some (f, e) -> Some (f, e, true)
-          | None -> (match ns.nparent with Some p -> up p | None -> None)
-        in
-        up cur
     | _ -> None
 
 (* 外に見せない名前 (_ で始まる名前) を、その名前空間の外から参照していないか (仕様「外に見せない名前」) *)
@@ -184,16 +186,16 @@ let private_violation (found : nsenv) qualified name =
   && match !cur_ns with Some cur -> not (is_prefix found.npath cur.npath) | None -> false
 
 (* 初期環境の名前空間 (仕様「初期環境の名前空間」) *)
-let initial_namespaces = [ "int"; "float"; "text"; "array"; "test"; "result" ]
+let initial_namespaces = [ "int"; "float"; "text"; "array"; "list"; "maybe"; "result"; "math"; "test" ]
 
 let prelude_value name =
   match !prelude_globals with Some t -> Hashtbl.find_opt t name | None -> Hashtbl.find_opt globals name
 
 (* 利用者の名前空間が初期環境の名前空間 (int など) を隠していれば、初期環境の int.x は見えない *)
 let hidden_initial name =
-  match String.index_opt name '.' with
-  | Some k -> !cur_ns <> None && Hashtbl.mem !root.nchildren (String.sub name 0 k)
-  | None -> false
+  match (String.index_opt name '.', !cur_ns) with
+  | Some k, Some cur -> ns_owner cur (String.sub name 0 k) <> None
+  | _ -> false
 
 (* 値の名前: 名前空間を内側から → . を含む名前 → 初期環境。見つかった名前空間と、. を含む名前で探したかも返す *)
 let resolve_value_full name =
@@ -472,7 +474,13 @@ let define_type ?(local = false) name rhs =
 
 let prim_type name sig_ =
   let src = make_source (Printf.sprintf "<組み込み %s>" name) sig_ in
-  let sch = annotation_scheme (A.parse src) in
+  (* 組み込み関数の型の名前は、利用者の型の定義に影響されず初期環境の型を指す *)
+  let saved_ns = !cur_ns and saved_local = !local_types in
+  cur_ns := None;
+  local_types := SMap.empty;
+  let sch = (try annotation_scheme (A.parse src) with e -> cur_ns := saved_ns; local_types := saved_local; raise e) in
+  cur_ns := saved_ns;
+  local_types := saved_local;
   let t, _, _ = instantiate !level sch in
   t
 
@@ -640,12 +648,7 @@ and infer_entry ?(user = false) entry name pos =
               (t, R.Hole p.hole)
           | None -> (
               (* 利用者の名前空間が隠した初期環境の名前空間 (int など) の組み込みは見えない *)
-              let hidden =
-                user && !cur_ns <> None
-                && match String.index_opt name '.' with
-                   | Some k -> Hashtbl.mem !root.nchildren (String.sub name 0 k)
-                   | None -> false
-              in
+              let hidden = user && hidden_initial name in
               match (if hidden then None else Prims.find name) with
               | Some (sig_, _, _) -> (prim_type name sig_, R.lit (Prims.value name))
               | None ->
@@ -1026,10 +1029,12 @@ let ctor_arity_err c n pos =
 let rec conv_field_pat locals e =
   match e with
   | A.Var ("_", _) -> PWild
-  | A.Var (n, p) -> (
+  | A.Var (n, p) | A.App (A.Var (n, p), [], _) -> (
       match if List.mem n locals then None else lookup_ctor n with
       | Some c -> if c.c_arity <> 0 then ctor_arity_err c 0 p else PCon (c, [])
       | None ->
+          if List.mem n locals && lookup_ctor n <> None then
+            type_err p (Printf.sprintf "パターンの `%s` は、式の中の束縛で隠されたコンストラクタの名前なので、変数としても使えません" n);
           if String.contains n '.' || not (n <> "" && ((n.[0] >= 'a' && n.[0] <= 'z') || n.[0] = '_' || n.[0] = '#')) then
             type_err p (Printf.sprintf "パターンの `%s` はコンストラクタではありません" n);
           PVar (n, p))
@@ -1039,9 +1044,38 @@ let rec conv_field_pat locals e =
 
 and conv_ctor_pat locals n p args =
   match if List.mem n locals then None else lookup_ctor n with
-  | Some c ->
-      if List.length args <> c.c_arity then ctor_arity_err c (List.length args) p;
-      PCon (c, List.map (conv_field_pat locals) args)
+  | Some c -> (
+      match (args, c.c_fields) with
+      | A.App (A.Var (f0, _), _, _) :: _, Some fs when List.mem f0 fs ->
+          (* 名前付きのフィールドのパターン (仕様「名前付きのフィールドのパターン」) *)
+          let given =
+            List.map
+              (function
+                | A.App (A.Var (f, fp), sub, _) when List.mem f fs ->
+                    let pt =
+                      match sub with
+                      | [] -> PVar (f, fp) (* (w) は、フィールドと同じ名前の変数で受ける *)
+                      | [ x ] -> conv_field_pat locals x
+                      | x :: _ -> type_err (A.pos_of x) (Printf.sprintf "フィールド `%s` のパターンは1つだけ書いてください" f)
+                    in
+                    (f, fp, pt)
+                | A.App (A.Var (f, fp), _, _) when not (List.mem f fs) && not (String.contains f '.') && lookup_ctor f = None ->
+                    type_err fp (Printf.sprintf "コンストラクタ `%s` にフィールド `%s` はありません" c.c_short f)
+                | e ->
+                    type_err (A.pos_of e)
+                      (Printf.sprintf "コンストラクタ `%s` のパターンで、名前で書いたフィールドと位置で書いたフィールドを混ぜられません" c.c_short))
+              args
+          in
+          let seen = Hashtbl.create 8 in
+          List.iter
+            (fun (f, fp, _) ->
+              if Hashtbl.mem seen f then type_err fp (Printf.sprintf "パターンでフィールド `%s` を2回書いています" f);
+              Hashtbl.replace seen f ())
+            given;
+          PCon (c, List.map (fun f -> match List.find_opt (fun (g, _, _) -> g = f) given with Some (_, _, pt) -> pt | None -> PWild) fs)
+      | _ ->
+          if List.length args <> c.c_arity then ctor_arity_err c (List.length args) p;
+          PCon (c, List.map (conv_field_pat locals) args))
   | None ->
       if List.mem n locals then
         type_err p (Printf.sprintf "パターンの `%s` は、式の中の束縛で隠されているので、コンストラクタとして使えません" n);
@@ -1498,11 +1532,13 @@ let infer_instance inst rhs what =
   end_def ()
 
 (* 注釈付きの名前の定義 (多相関数)。注釈の型変数は本体全体で固定の型。slot に定義を置き、gdef を返す *)
-let infer_poly name gname (ann : scheme) rhs slot set_entry =
+(* poly_rec: 自分自身への参照を、注釈の型を持つ名前として参照ごとに型変数を新しくして扱う (多相再帰。
+   前の繰り返しで分かった辞書引数を使う)。false なら単相の再帰 *)
+let infer_poly ?(poly_rec = false) name gname (ann : scheme) rhs slot set_entry =
   begin_def ();
   let dummy = { gname = name; gscheme = ann; insts = []; gparent = None; gns = None } in
   let tn = { tgroup = dummy; occ = [] } in
-  set_entry (GTent tn);
+  if not poly_rec then set_entry (GTent tn);
   let _, _, mapping = instantiate !level ann in
   let rig = List.map (fun (g, _) -> (g, new_rigid (Option.value g.hint ~default:"a"))) mapping in
   List.iter (fun (g, r) -> match g.hint with Some h -> !def_vm.vars <- (h, TRigid r) :: !def_vm.vars | None -> ()) rig;
@@ -1732,6 +1768,7 @@ type result = {
 
 let check_sources ?(need_main = true) (nss : Desugar.xns list) =
   in_prelude := false;
+  let cond_rhs = ref [] and conditional = ref [] in
   warnings := !Desugar.warnings @ !warnings;
   build_ctor_tbl ();
   Hashtbl.reset ns_names;
@@ -1834,7 +1871,9 @@ let check_sources ?(need_main = true) (nss : Desugar.xns list) =
                 let derived = List.exists (fun (e, _) -> e == rhs) !Desugar.derived in
                 let derived_info = Option.map snd (List.find_opt (fun (e, _) -> e == rhs) !Desugar.derived) in
                 let ann = if is_annotation n rhs then Some (annotation_scheme rhs) else None in
+                let is_cond = List.memq rhs !Desugar.derived_compare in
                 let rhs = if ann = None then nexp [] rhs else rhs in
+                if is_cond then cond_rhs := rhs :: !cond_rhs;
                 Some (n, rhs, pos, ann, gen, derived, derived_info))
             (binds x)
         in
@@ -1842,18 +1881,38 @@ let check_sources ?(need_main = true) (nss : Desugar.xns list) =
         let names = List.sort_uniq compare (List.map (fun (n, _, _, _, _, _, _) -> n) bs) in
         let first_pos n = List.find_map (fun (m, _, p, _, _, _, _) -> if m = n then Some p else None) bs in
         let names = List.sort (fun a b -> compare (Option.get (first_pos a)).off (Option.get (first_pos b)).off) names in
+        (* 注釈は、直後に続く同じ名前の定義の並びに適用する (仕様「定義と型注釈」)。
+           定義が続かない注釈は、次の同じ名前の束縛が注釈か、同じ名前の束縛がもうない場合だけ宣言になる *)
         let segments n =
-          let mine = List.filter (fun (m, _, _, _, _, _, _) -> m = n) bs in
-          let rec go cur acc = function
-            | [] -> List.rev (match cur with Some c -> c :: acc | None -> acc)
-            | ((_, _, pos, Some a, _, _, _) as _b) :: rest ->
-                go (Some (Some (a, pos), [])) (match cur with Some c -> c :: acc | None -> acc) rest
-            | (_, rhs, pos, None, gen, der, di) :: rest -> (
-                match cur with
-                | Some (h, ds) -> go (Some (h, ds @ [ (rhs, pos, gen, der, di) ])) acc rest
-                | None -> go None ((None, [ (rhs, pos, gen, der, di) ]) :: acc) rest)
-          in
-          go None [] mine
+          let arr = Array.of_list bs in
+          let len = Array.length arr in
+          let name_of k = let m, _, _, _, _, _, _ = arr.(k) in m in
+          let consumed = Hashtbl.create 8 in
+          let out = ref [] in
+          for k = 0 to len - 1 do
+            if name_of k = n && not (Hashtbl.mem consumed k) then
+              match arr.(k) with
+              | _, _, pos, Some a, _, _, _ ->
+                  let defs = ref [] and j = ref (k + 1) in
+                  while !j < len && (match arr.(!j) with m, _, _, None, _, _, _ -> m = n | _ -> false) do
+                    let _, rhs, p2, _, gen, der, di = arr.(!j) in
+                    defs := !defs @ [ (rhs, p2, gen, der, di) ];
+                    Hashtbl.replace consumed !j ();
+                    incr j
+                  done;
+                  if !defs = [] then begin
+                    let rec next_same q = if q >= len then None else if name_of q = n then Some q else next_same (q + 1) in
+                    match next_same (k + 1) with
+                    | Some q when (match arr.(q) with _, _, _, None, _, _, _ -> true | _ -> false) ->
+                        type_err pos
+                          (Printf.sprintf "型注釈 `%s` の直後に `%s` の定義がありません (次の束縛は `%s` です)" (strip_prelude n)
+                             (strip_prelude n) (strip_prelude (name_of (k + 1))))
+                    | _ -> ()
+                  end;
+                  out := (Some (a, pos), !defs) :: !out
+              | _, rhs, pos, None, gen, der, di -> out := (None, [ (rhs, pos, gen, der, di) ]) :: !out
+          done;
+          List.rev !out
         in
         let defined = Hashtbl.create 16 in
         let define name pos =
@@ -1899,6 +1958,7 @@ let check_sources ?(need_main = true) (nss : Desugar.xns list) =
           if orphan then
             List.iter (fun o -> if not (alpha_eq o.ischeme.sty itype) then overlap_check real [ o ] itype pos) (all_insts g);
           let inst = new_instance target itype (new_slot ()) (derived_info <> None) in
+          if List.memq rhs !cond_rhs then conditional := (inst, target) :: !conditional;
           target.insts <- target.insts @ [ inst ];
           user_insts := inst :: !user_insts;
           out := IInst { ii_rhs = rhs; ii_ns = ns; ii_inst = inst; ii_name = real } :: !out
@@ -2000,6 +2060,46 @@ let check_sources ?(need_main = true) (nss : Desugar.xns list) =
   let all_items = List.concat_map snd ns_items in
   let plains = List.filter_map (function IPlain p -> Some p | _ -> None) all_items in
   let polys = List.filter_map (function IPoly p -> Some p | _ -> None) all_items in
+  (* #derive(T <) の compare: 具体的なフィールドの型がすべて compare の実装を持つ場合だけ残す (仕様「#derive」) *)
+  (match prelude_value "compare" with
+  | Some (GGroup cg) ->
+      let field_ok ft =
+        match prune ft with
+        | TVar _ -> true
+        | _ ->
+            let m = mark () in
+            let a, _, _ = instantiate 1 cg.gscheme in
+            let ok = (match prune a with TFun (p, _) -> (try unify p ft; matching cg a <> [] with Unify_fail -> false) | _ -> false) in
+            rollback m;
+            ok
+      in
+      let rec loop () =
+        let changed = ref false in
+        List.iter
+          (fun (inst, target) ->
+            if List.memq inst target.insts then
+              let fields =
+                match prune inst.ischeme.sty with
+                | TFun (t, _) -> (
+                    match prune t with
+                    | TCon (d, args) -> List.concat_map (List.map (fun f -> subst_params f args)) d.ctors
+                    | _ -> [])
+                | _ -> []
+              in
+              if not (List.for_all field_ok fields) then begin
+                target.insts <- List.filter (fun i -> i != inst) target.insts;
+                user_insts := List.filter (fun i -> i != inst) !user_insts;
+                changed := true
+              end)
+          !conditional;
+        if !changed then loop ()
+      in
+      loop ()
+  | _ -> ());
+  let all_items = List.filter (function IInst i -> List.memq i.ii_inst i.ii_inst.igroup.insts | _ -> true) all_items in
+  let ns_items =
+    List.map (fun (ns, items) -> (ns, List.filter (function IInst i -> List.memq i.ii_inst i.ii_inst.igroup.insts | _ -> true) items)) ns_items
+  in
   let insts = List.filter_map (function IInst i -> Some i | _ -> None) all_items in
   (* 注釈のない定義の強連結成分 (依存先から順) *)
   let plain_tbl : (string list * string, plain) Hashtbl.t = Hashtbl.create 64 in
@@ -2064,7 +2164,7 @@ let check_sources ?(need_main = true) (nss : Desugar.xns list) =
       (fun p ->
         cur_ns := Some p.po_ns;
         let g =
-          infer_poly p.po_name (full_name p.po_ns.npath p.po_name) p.po_ann p.po_rhs p.po_slot (fun e ->
+          infer_poly ~poly_rec:true p.po_name (full_name p.po_ns.npath p.po_name) p.po_ann p.po_rhs p.po_slot (fun e ->
               Hashtbl.replace p.po_ns.ndefs p.po_name e)
         in
         p.po_def <- Some g)

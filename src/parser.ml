@@ -289,10 +289,22 @@ let parse_tokens toks =
     let atoms = ref [] in
     while not (is_sym (peek 0) ')') do
       if (peek 0).tok = Eof then syntax_err o.pos "`(` に対応する `)` がありません";
-      atoms := parse_atom () :: !atoms
+      atoms := parse_pat_atom () :: !atoms
     done;
     ignore (next ());
     List.rev !atoms
+  (* パターンの atom。括弧で囲んだ並びは関数適用の形にし、名前1つだけの括弧 (例: `(w)`) は
+     引数のない関数適用として括弧を残す (名前付きのフィールドのパターンの省略形と区別するため) *)
+  and parse_pat_atom () =
+    if is_sym (peek 0) '(' then begin
+      let o = peek 0 in
+      match parse_pattern_paren () with
+      | [ (Var _ as v) ] -> App (v, [], o.pos)
+      | [ x ] -> x
+      | f :: args -> App (f, args, o.pos)
+      | [] -> syntax_err o.pos "空の括弧はパターンに書けません"
+    end
+    else parse_atom ()
   (* #case の括弧の中 (#case( の後ろから) *)
   and parse_case (t : token) =
     let v = parse_atom () in
@@ -305,7 +317,7 @@ let parse_tokens toks =
       while not (is_sym (peek 0) ',') do
         if (peek 0).tok = Eof || is_sym (peek 0) ')' then
           syntax_err o.pos "`#case` のアームは `(パターン , 本体)` の形で書いてください (`,` がありません)";
-        pat := parse_atom () :: !pat
+        pat := parse_pat_atom () :: !pat
       done;
       ignore (next ());
       let body = parse_expr () in

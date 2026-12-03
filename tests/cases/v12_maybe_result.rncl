@@ -1,0 +1,13 @@
+;; expect: #list("some 2" "none" "some 1" "none" "err \"3\"" "ok 1" "err 2")
+#ns(main
+  r : \ (Result Int Int) , %1 ,
+  main : #list((show (maybe.then (some 1) (\ _ , some (+ %1 1))))
+               (show (maybe.then none (\ (Int) , some %1)))
+               (show (maybe.flatten (some (some 1))))
+               (show (maybe.map (\ Int , %1) (maybe.flatten (some none))))
+               (show (result.map-err int.to-text (r (err 3))))
+               (show (result.flatten (ok (r (ok 1)))))
+               (show (result.flatten (r2 (err 2)))))
+  ,
+  r2 : \ (Result (Result Int Int) Int) , %1
+)

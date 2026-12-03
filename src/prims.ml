@@ -16,6 +16,25 @@ let ok_v th = prim "ok" 2 (fun l -> apply (force (arg l 0)) [ th ])
 let err_v th = prim "err" 2 (fun l -> apply (force (arg l 1)) [ th ])
 let nil_v = prim "nil" 2 (fun l -> force (arg l 0))
 let cons_v h t = prim "cons" 2 (fun l -> apply (force (arg l 1)) [ h; t ])
+(* Order の値 (lt eq gt の順のアームを受け取る) *)
+let order_v k = prim (match k with 0 -> "lt" | 1 -> "eq" | _ -> "gt") 3 (fun l -> force (arg l k))
+
+(* IEEE 754 の totalOrder (仕様「float.total-compare」) *)
+let total_key x = let k = Int64.bits_of_float x in if Int64.compare k 0L < 0 then Int64.logxor k Int64.max_int else k
+
+(* 最も近い整数に丸め、ちょうど中間は偶数へ (roundTiesToEven) *)
+let round_even x =
+  if Float.is_integer x || Float.is_nan x || Float.is_integer (x *. 0.0 +. 0.0) = false then x
+  else
+    let f = Float.floor x in
+    let d = x -. f in
+    let r = if d < 0.5 then f else if d > 0.5 then f +. 1.0 else if Float.rem f 2.0 = 0.0 then f else f +. 1.0 in
+    if r = 0.0 then Float.copy_sign 0.0 x else r
+
+let round_away x =
+  if Float.is_integer x || Float.is_nan x || Float.is_integer (x *. 0.0 +. 0.0) = false then x
+  else let r = Float.round x in if r = 0.0 then Float.copy_sign 0.0 x else r
+
 let rec list_of_thunks = function [] -> nil_v | h :: t -> cons_v h (ready (list_of_thunks t))
 
 let boolean b = if b then true_v else false_v
@@ -285,6 +304,21 @@ let table : (string * (string * int * (thunk list -> value))) list =
             some_v (ready (VArray a))
           end
           else none_v ) );
+    ( "float.total-compare",
+      ( "-> Float Float Order", 2,
+        bin (fun a b -> order_v (1 + compare (total_key (flt a)) (total_key (flt b)))) ) );
+    ("math.sqrt", ("-> Float Float", 1, fun l -> VFloat (Float.sqrt (flt (arg l 0)))));
+    ("math.exp", ("-> Float Float", 1, fun l -> VFloat (Float.exp (flt (arg l 0)))));
+    ("math.log", ("-> Float Float", 1, fun l -> VFloat (Float.log (flt (arg l 0)))));
+    ("math.sin", ("-> Float Float", 1, fun l -> VFloat (Float.sin (flt (arg l 0)))));
+    ("math.cos", ("-> Float Float", 1, fun l -> VFloat (Float.cos (flt (arg l 0)))));
+    ("math.tan", ("-> Float Float", 1, fun l -> VFloat (Float.tan (flt (arg l 0)))));
+    ("math.floor", ("-> Float Float", 1, fun l -> VFloat (Float.floor (flt (arg l 0)))));
+    ("math.ceil", ("-> Float Float", 1, fun l -> VFloat (Float.ceil (flt (arg l 0)))));
+    ("math.round", ("-> Float Float", 1, fun l -> VFloat (round_even (flt (arg l 0)))));
+    ("math.round-away", ("-> Float Float", 1, fun l -> VFloat (round_away (flt (arg l 0)))));
+    (* 内部名: プレリュードの math.abs の Float の実装が使う *)
+    ("#float.abs", ("-> Float Float", 1, fun l -> VFloat (Float.abs (flt (arg l 0)))));
     (* 内部名: プレリュードの show の実装だけが使う (利用者は #名前 を書けない) *)
     ("#text.quote", ("-> Text Text", 1, fun l -> VText (quote_text (txt (arg l 0)))));
     ("#show-field", ("-> Text Text", 1, fun l -> VText (show_field (txt (arg l 0)))));

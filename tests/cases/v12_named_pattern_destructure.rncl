@@ -1,0 +1,8 @@
+;; expect: "rei:ja"
+#ns(main
+  #sum(User : (user (name Text) (age Int) (lang Text))) ,
+  f : \ #(u User) ,
+    (user (name) (lang)) : u ,
+    + name (+ ":" lang) ,
+  main : f (user "rei" 20 "ja")
+)

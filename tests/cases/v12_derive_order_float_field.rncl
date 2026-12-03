@@ -1,0 +1,8 @@
+;; error: `compare` の型 `-> main.F main.F Order` に対する実装がありません
+;; Float のフィールドがあれば partial-compare だけを作る
+#ns(main
+  #sum(F : (f Float)) ,
+  #derive(F = <) ,
+  ok : < (f 1.0) (f 2.0) ,
+  main : min (f 1.0) (f 2.0)
+)

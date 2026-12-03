@@ -1,0 +1,9 @@
+;; expect: "i"
+;; N21: 宣言になる注釈に限り、直後に別の名前の束縛があってよい
+#ns(main
+  d : -> a Text ,
+  x : 1 ,
+  d : -> a Text ,
+  d : \ Int , "i" ,
+  main : d x
+)

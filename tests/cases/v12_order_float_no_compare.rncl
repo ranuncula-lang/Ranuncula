@@ -1,0 +1,5 @@
+;; error: `compare` の型 `-> Float Float Order` に対する実装がありません
+;; Float は partial-compare だけを持つ
+#ns(main
+  main : min 1.0 2.0
+)

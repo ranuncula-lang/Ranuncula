@@ -1,0 +1,4 @@
+;; expect: #list("#list(1 2 3)" "#list(\"a\" \"b\")" "#list(false true)")
+#ns(main
+  main : #list((show (list.sort #list(3 1 2))) (show (list.sort #list("b" "a"))) (show (list.sort #list(true false))))
+)

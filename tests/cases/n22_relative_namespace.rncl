@@ -1,0 +1,7 @@
+;; expect: "box"
+;; N22 (0.12.0 で決定): . を含む名前の最初の部分を、今の名前空間から外側へ順に探す
+#ns(geo
+  #sum(Shape : (rect (name Text) (w Float))) ,
+  n : rect.name (rect "box" 2.0)
+) ,
+#ns(main main : geo.n)

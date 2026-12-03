@@ -1,0 +1,6 @@
+;; error: `partial-compare`
+;; 比較できない型に < を使うと、partial-compare の実装がないことを示す
+#ns(main
+  #sum(C : (c)) ,
+  main : < c c
+)

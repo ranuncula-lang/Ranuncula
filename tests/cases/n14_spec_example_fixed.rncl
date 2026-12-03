@@ -1,0 +1,12 @@
+;; expect: "red"
+;; N14 / 仕様「実装を持つ名前と、実装の集まり」の例 (0.10.0 で #derive(Color =) を足したもの)
+#ns(colors
+  #sum(Color : (red) (green)) ,
+  #derive(Color =) ,
+  show : -> a Text ,
+  show : \ Color , %1 "red" "green"
+) ,
+#ns(main
+  t : test.eq "色" colors.red colors.red ,
+  main : show colors.red
+)

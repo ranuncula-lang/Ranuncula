@@ -1,0 +1,7 @@
+;; expect: "#list(1 2)"
+;; 仕様「実装の選択」: show (List a) はその場で List の実装を選び、show a の辞書だけを受け取る
+#ns(main
+  f : -> (List a) Text ,
+  f : \ _ , show %1 ,
+  main : f #list(1 2)
+)

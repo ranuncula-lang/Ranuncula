@@ -1,6 +1,6 @@
 # Rana
 
-言語 Ranuncula の標準実装 Rana です。言語仕様 Draft 0.9.0 (`docs/spec.typ`) に従います。コマンド名は `rana`、ソースファイルの拡張子は `.rncl` です。
+言語 Ranuncula の標準実装 Rana です。言語仕様 Draft 0.10.0 (`docs/spec.typ`) に従います。コマンド名は `rana`、ソースファイルの拡張子は `.rncl` です。
 
 ## 使い方
 

@@ -163,10 +163,32 @@ let quote_text s =
   Buffer.add_char b '"';
   Buffer.contents b
 
-(* フィールドや要素の show を、フィールドを持つコンストラクタの値なら括弧で囲む。
-   その形は「小文字で始まり、空白を含む」(コンストラクタの名前の後にフィールドが続く) *)
+(* 仕様「show の形式」の括弧の規則: show の結果を式として読んだとき、最上位が2つ以上の atom からなる
+   関数適用なら括弧で囲む。最上位の atom の数を数える (文字列と括弧の中は1つの atom) *)
 let show_field s =
-  if s <> "" && s.[0] >= 'a' && s.[0] <= 'z' && String.contains s ' ' then "(" ^ s ^ ")" else s
+  let n = String.length s in
+  let atoms = ref 0 and i = ref 0 in
+  while !i < n do
+    if s.[!i] = ' ' then incr i
+    else begin
+      incr atoms;
+      (* 1つの atom を読み飛ばす *)
+      let depth = ref 0 and fin = ref false in
+      while (not !fin) && !i < n do
+        let c = s.[!i] in
+        if c = '"' then begin
+          incr i;
+          while !i < n && s.[!i] <> '"' do if s.[!i] = '\\' then i := !i + 2 else incr i done;
+          incr i
+        end
+        else if c = '(' then (incr depth; incr i)
+        else if c = ')' then (decr depth; incr i)
+        else if c = ' ' && !depth = 0 then fin := true
+        else incr i
+      done
+    end
+  done;
+  if !atoms >= 2 then "(" ^ s ^ ")" else s
 
 let in_range i n = Int64.compare i 0L >= 0 && Int64.compare i (Int64.of_int n) < 0
 

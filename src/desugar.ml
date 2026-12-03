@@ -60,6 +60,8 @@ and expand_lambda types body p =
     List.mapi
       (fun i t ->
         match t with
+        | Sugar (None, (Var (n, np), _) :: _, _) when String.contains n '.' ->
+            syntax_err np (Printf.sprintf "名前付きの引数の名前 `%s` に `.` は使えません" n)
         | Sugar (None, (Var (n, np), _) :: rest, sp) when starts_lower n && rest <> [] ->
             named := (n, np, i + 1) :: !named;
             let ty =
@@ -114,6 +116,7 @@ let check_sum (d : sum_def) p =
     (fun (c, cp, _) ->
       if not (starts_lower c) then
         syntax_err cp (Printf.sprintf "コンストラクタの名前 `%s` は、ASCII の小文字の英字で始めてください" c);
+      if String.contains c '.' then syntax_err cp (Printf.sprintf "コンストラクタの名前 `%s` に `.` は使えません" c);
       if Hashtbl.mem seen c then syntax_err cp (Printf.sprintf "コンストラクタの名前 `%s` が重複しています" c);
       Hashtbl.replace seen c ())
     d.sctors

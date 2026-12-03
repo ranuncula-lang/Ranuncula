@@ -155,6 +155,9 @@ let lookup_qualified get name =
     in
     go !root segs
 
+(* 初期環境の名前空間 (仕様「初期環境の名前空間」) *)
+let initial_namespaces = [ "int"; "float"; "text"; "array"; "test"; "result" ]
+
 let prelude_value name =
   match !prelude_globals with Some t -> Hashtbl.find_opt t name | None -> Hashtbl.find_opt globals name
 
@@ -166,7 +169,13 @@ let resolve_value name =
       let get ns n = Hashtbl.find_opt ns.ndefs n in
       match lookup_chain get ns name with
       | Some e -> Some e
-      | None -> (match lookup_qualified get name with Some e -> Some e | None -> prelude_value name))
+      | None -> (
+          match lookup_qualified get name with
+          | Some e -> Some e
+          | None ->
+              (* 利用者の名前空間が初期環境の名前空間 (int など) を隠していれば、初期環境の int.x は見えない *)
+              let first = match String.index_opt name '.' with Some k -> String.sub name 0 k | None -> "" in
+              if first <> "" && Hashtbl.mem !root.nchildren first then None else prelude_value name))
 
 (* 実装の集まり (孤児の実装を足した名前では、元の集まりのうち同じ型でないもの) *)
 let rec all_insts g =
@@ -543,12 +552,12 @@ and infer_var name pos =
       in
       match find_local 0 !scope with
       | Some r -> r
-      | None -> infer_entry (resolve_value name) name pos)
+      | None -> infer_entry ~user:true (resolve_value name) name pos)
 
 (* 糖構文が挿入した名前: 初期環境の定義を引く *)
 and infer_prelude_name name pos = infer_entry (prelude_value name) name pos
 
-and infer_entry entry name pos =
+and infer_entry ?(user = false) entry name pos =
           match entry with
           | Some (GAnn sch) ->
               let t, _, _ = instantiate !level sch in
@@ -572,7 +581,14 @@ and infer_entry entry name pos =
               tn.occ <- p :: tn.occ;
               (t, R.Hole p.hole)
           | None -> (
-              match Prims.find name with
+              (* 利用者の名前空間が隠した初期環境の名前空間 (int など) の組み込みは見えない *)
+              let hidden =
+                user && !cur_ns <> None
+                && match String.index_opt name '.' with
+                   | Some k -> Hashtbl.mem !root.nchildren (String.sub name 0 k)
+                   | None -> false
+              in
+              match (if hidden then None else Prims.find name) with
               | Some (sig_, _, _) -> (prim_type name sig_, R.lit (Prims.value name))
               | None -> type_err pos (Printf.sprintf "名前 `%s` は定義されていません" name))
 
@@ -602,6 +618,8 @@ and infer_bind name rhs body pos =
   else local_def name rhs body pos None
 
 and local_def name rhs body pos ann =
+  if (not !in_prelude) && String.contains name '.' && not (name <> "" && name.[0] = '#') then
+    type_err pos (Printf.sprintf "束縛の名前 `%s` に `.` は使えません" name);
   if not (locally_bound name) then warn_hides name pos;
   let outer = !level in
   set_level (outer + 1);
@@ -635,6 +653,24 @@ let candidates g t =
         try
           let it, _, _ = instantiate !level { sty = inst.ischeme.sty; cons = [] } in
           unify it t;
+          true
+        with Unify_fail -> false
+      in
+      rollback m;
+      ok)
+    (all_insts g)
+
+(* 必要な型 t が、実装の型を具体化した形になっている実装 (t の型変数は固定して照合する) *)
+let matching g t =
+  List.filter
+    (fun inst ->
+      let m = mark () in
+      let ok =
+        try
+          let fixed = List.map (fun v -> (v, TRigid (new_rigid "t"))) (free_vars t) in
+          let t' = copy_type (function TVar v -> List.assq_opt v fixed | _ -> None) t in
+          let it, _, _ = instantiate !level { sty = inst.ischeme.sty; cons = [] } in
+          unify it t';
           true
         with Unify_fail -> false
       in
@@ -715,25 +751,25 @@ and solve phs deferable owner =
     let g = group_of p in
     let t = p.pty in
     let ty () = show_type t in
-    let own_name = match owner with Some o -> o.igroup == g && p.depth = 0 && not o.iderived | None -> false in
-    if own_name && (match owner with Some o -> self_match o t | None -> false) then
-      ignore (commit p (Option.get owner) owner)
-    else if own_name && free_vars t = [] && rigids t = [] then
-      type_err p.ppos
-        (Printf.sprintf "実装の本体の中では、`%s` を別の具体的な型 `%s` で使えません (同じ型か、実装の型変数を含む型に限ります)"
-           g.gname (ty ()))
-    else if free_vars t = [] && rigids t = [] then begin
-      match candidates g t with
-      | [ inst ] -> List.iter process (commit p inst owner)
-      | [] -> type_err p.ppos (Printf.sprintf "`%s` の型 `%s` に対する実装がありません" g.gname (ty ()))
-      | cs ->
-          type_err p.ppos
-            (Printf.sprintf "`%s` の型 `%s` に合う実装が %d 個あり、1つに選べません" g.gname (ty ()) (List.length cs))
-    end
-    else
-      match owner with
-      | Some o when List.memq o (all_insts g) && self_match o t -> ignore (commit p o owner)
-      | _ ->
+    match owner with
+    | Some o when List.memq o (all_insts g) && self_match o t ->
+        (* 実装の本体の中での同じ型の使用: その実装自身への再帰呼び出し *)
+        ignore (commit p o owner)
+    | _ ->
+        (* 必要な型 (注釈の型変数に当てはまる型) の先頭が型変数なら、辞書渡しで多相のままにする *)
+        let var_headed =
+          let m = mark () in
+          let a, _, mapping = instantiate !level g.gscheme in
+          let r =
+            try
+              unify a t;
+              List.exists (fun (_, v) -> match prune v with TVar _ | TRigid _ -> true | _ -> false) mapping
+            with Unify_fail -> true
+          in
+          rollback m;
+          r
+        in
+        if var_headed then begin
           if deferable t then begin
             let rec find i = function
               | (g', t') :: rest -> if g' == g && same_type t' t then i else find (i + 1) rest
@@ -741,9 +777,22 @@ and solve phs deferable owner =
             in
             p.hole.target <- Some (R.Ref (p.hops, find 0 !deferred))
           end
-          else
-            type_err p.ppos
-              (Printf.sprintf "`%s` の型 `%s` に型変数が残っており、実装を選べません" g.gname (ty ()))
+          else type_err p.ppos (Printf.sprintf "`%s` の型 `%s` に型変数が残っており、実装を選べません" g.gname (ty ()))
+        end
+        else begin
+          (* 先頭が型の名前か -> なら、型変数が残っていてもその場で選ぶ (文脈の簡約)。
+             必要な型は、実装の型を具体化した形でなければならない *)
+          match matching g t with
+          | [ inst ] -> List.iter process (commit p inst owner)
+          | [] ->
+              if candidates g t <> [] then
+                type_err p.ppos
+                  (Printf.sprintf "`%s` の型 `%s` は、どの実装の型を具体化した形にもなっていないので、実装を選べません" g.gname (ty ()))
+              else type_err p.ppos (Printf.sprintf "`%s` の型 `%s` に対する実装がありません" g.gname (ty ()))
+          | cs ->
+              type_err p.ppos
+                (Printf.sprintf "`%s` の型 `%s` に合う実装が %d 個あり、1つに選べません" g.gname (ty ()) (List.length cs))
+        end
   in
   List.iter process (List.filter (fun p -> (not p.is_self) && p.hole.target = None) (List.rev phs));
   !deferred
@@ -1101,6 +1150,12 @@ let check_sources ?(need_main = true) (nss : Desugar.xns list) =
   in
   List.iter (build !root) nss;
   let ns_list = List.rev !ns_list in
+  List.iter
+    (fun (x : Desugar.xns) ->
+      if List.mem x.xname initial_namespaces then
+        warn x.xpos
+          (Printf.sprintf "名前空間 `%s` は、初期環境の名前空間 `%s` を隠します (`%s.x` はこの名前空間の名前を指します)" x.xname x.xname x.xname))
+    nss;
   let binds (x : Desugar.xns) = List.filter_map (function Desugar.XBind (n, r, p) -> Some (n, r, p) | _ -> None) x.xitems in
   (* ---- 型の定義: 先にすべて登録して、互いに参照できるようにする ---- *)
   let sums = ref [] in
@@ -1155,6 +1210,11 @@ let check_sources ?(need_main = true) (nss : Desugar.xns list) =
   (* ---- 値の定義: 注釈と定義の並び (run) と、注釈のない定義 ---- *)
   let next_id = ref 0 in
   let items_of (ns, x) =
+    List.iter
+      (fun (n, _, pos) ->
+        if String.contains n '.' && not (n <> "" && n.[0] = '#') then
+          type_err pos (Printf.sprintf "定義の名前 `%s` に `.` は使えません (`.` は完全な名前で名前空間を区切るときだけに使います)" n))
+      (binds x);
     let bs = Array.of_list (List.filter (fun (n, _, _) -> not (is_type_name n)) (binds x)) in
     let n = Array.length bs in
     let out = ref [] in
@@ -1361,7 +1421,11 @@ let check_sources ?(need_main = true) (nss : Desugar.xns list) =
               in
               let add_to =
                 match existing with
-                | Some (GGroup g) when alpha_eq g.gscheme.sty r.ru_ann.sty && (real <> r.ru_name || g.gparent = None) -> Some g
+                | Some (GGroup g)
+                  when alpha_eq g.gscheme.sty r.ru_ann.sty
+                       && (real <> r.ru_name || g.gparent = None)
+                       && List.for_all (fun d -> match d.rd_class with `Inst _ -> true | `Poly -> false) r.ru_defs ->
+                    Some g
                 | _ -> None
               in
               match add_to with

@@ -1,0 +1,10 @@
+;; expect: "tr.node 1 (tr.more (tr.node 2 tr.empty) tr.empty)"
+;; N15 / 仕様「実装の選択」: 必要な型の先頭が型の名前なら、型変数が残っていてもその場で実装を選ぶ (文脈の簡約)。
+;; 互いに参照する多相の型 Tree と Forest にも #derive が使える
+#ns(tr
+  #sum(Tree : \ Type , (node %1 (Forest %1))) ,
+  #sum(Forest : \ Type , (empty) (more (Tree %1) (Forest %1))) ,
+  #derive(Tree = show) ,
+  #derive(Forest = show)
+) ,
+#ns(main main : show (tr.node 1 (tr.more (tr.node 2 tr.empty) tr.empty)))

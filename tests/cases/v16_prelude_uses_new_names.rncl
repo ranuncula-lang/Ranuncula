@@ -1,0 +1,5 @@
+;; expect: #list("true" "true" "false" "b")
+;; 仕様 0.16.0: プレリュードの = や < や max は、改名した組み込みの比較を使っても同じように動く
+#ns(main
+  main : #list((show (= "a" "a")) (show (< 1.0 2.0)) (show (> 1 2)) (max "a" "b"))
+)

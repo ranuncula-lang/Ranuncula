@@ -194,7 +194,7 @@ let regex_prims : (string * (string * int * (thunk list -> value))) list =
           match regex_error pat with
           | None -> Prims.ok_v (ready (VText pat))
           | Some m -> Prims.err_e (Prims.invalid_regex_e m) ) );
-    ("regex.matches", ("-> Regex Text Bool", 2, fun l -> std "matches" [ txt (a l 0); txt (a l 1) ] x_bool));
+    ("regex.matches?", ("-> Regex Text Bool", 2, fun l -> std "matches" [ txt (a l 0); txt (a l 1) ] x_bool));
     ("regex.find", ("-> Regex Text (Maybe Text)", 2, fun l -> std "find" [ txt (a l 0); txt (a l 1) ] (x_maybe XText)));
     ("regex.find-all", ("-> Regex Text (List Text)", 2, fun l -> std "find_all" [ txt (a l 0); txt (a l 1) ] (x_list XText)));
     ( "regex.groups",

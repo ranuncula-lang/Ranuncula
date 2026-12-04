@@ -1,0 +1,5 @@
+;; error: 名前 `regex.matches` は定義されていません
+;; 仕様 0.16.0: 古い名前 regex.matches は残さない
+#ns(main
+  main : regex.matches #re("a") "a"
+)

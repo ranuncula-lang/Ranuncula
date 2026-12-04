@@ -331,7 +331,7 @@ let io_table : (string * (string * (int * (thunk list -> value)))) list =
             (* UTF-8 として正しくない値は、ないものとする (N40 の仮の解釈) *)
             match Sys.getenv_opt (txt (arg l 0)) with Some v when String.is_valid_utf_8 v -> some_v (ready (VText v)) | _ -> none_v) ) );
     ("io.list-dir", ("-> Text (Io (Result (List Text) Error))", action "io.list-dir" 1 (fun l -> list_dir (txt (arg l 0)))));
-    ("io.exists", ("-> Text (Io Bool)", action "io.exists" 1 (fun l -> boolean (Sys.file_exists (txt (arg l 0))))));
+    ("io.exists?", ("-> Text (Io Bool)", action "io.exists?" 1 (fun l -> boolean (Sys.file_exists (txt (arg l 0))))));
     ("io.pure", ("-> a (Io a)", (1, fun l -> VIo (IoPure (arg l 0)))));
     ("io.then", ("-> (Io a) (-> a (Io b)) (Io b)", (2, fun l -> VIo (IoThen (arg l 0, arg l 1)))));
     ("io.all", ("-> (List (Io a)) (Io (List a))", (1, fun l -> VIo (IoAll (arg l 0)))));
@@ -364,11 +364,11 @@ let table : (string * (string * int * (thunk list -> value))) list =
             if Z.equal b Z.zero then err_e division_by_zero_e else ok_v (ready (VInt (snd (euclid (int a) b))))) ) );
     ("int.pow", ("-> Int Int Int", 2, ii int_pow));
     ("int.neg", ("-> Int Int", 1, fun l -> VInt (Z.neg (int (arg l 0)))));
-    ("int.eq", ("-> Int Int Bool", 2, cmp int (fun a b -> Z.equal a b)));
-    ("int.lt", ("-> Int Int Bool", 2, cmp int (fun a b -> Z.lt a b)));
-    ("int.gt", ("-> Int Int Bool", 2, cmp int (fun a b -> Z.gt a b)));
-    ("int.le", ("-> Int Int Bool", 2, cmp int (fun a b -> Z.leq a b)));
-    ("int.ge", ("-> Int Int Bool", 2, cmp int (fun a b -> Z.geq a b)));
+    ("int.eq?", ("-> Int Int Bool", 2, cmp int (fun a b -> Z.equal a b)));
+    ("int.lt?", ("-> Int Int Bool", 2, cmp int (fun a b -> Z.lt a b)));
+    ("int.gt?", ("-> Int Int Bool", 2, cmp int (fun a b -> Z.gt a b)));
+    ("int.le?", ("-> Int Int Bool", 2, cmp int (fun a b -> Z.leq a b)));
+    ("int.ge?", ("-> Int Int Bool", 2, cmp int (fun a b -> Z.geq a b)));
     ("int.to-text", ("-> Int Text", 1, fun l -> VText (int_text (int (arg l 0)))));
     ("int.to-float", ("-> Int Float", 1, fun l -> VFloat (Z.to_float (int (arg l 0)))));
     ("float.add", ("-> Float Float Float", 2, ff ( +. )));
@@ -378,11 +378,11 @@ let table : (string * (string * int * (thunk list -> value))) list =
     ("float.mod", ("-> Float Float Float", 2, ff float_mod));
     ("float.pow", ("-> Float Float Float", 2, ff Float.pow));
     ("float.neg", ("-> Float Float", 1, fun l -> VFloat (Float.neg (flt (arg l 0)))));
-    ("float.eq", ("-> Float Float Bool", 2, cmp flt (fun a b -> a = b)));
-    ("float.lt", ("-> Float Float Bool", 2, cmp flt (fun a b -> a < b)));
-    ("float.gt", ("-> Float Float Bool", 2, cmp flt (fun a b -> a > b)));
-    ("float.le", ("-> Float Float Bool", 2, cmp flt (fun a b -> a <= b)));
-    ("float.ge", ("-> Float Float Bool", 2, cmp flt (fun a b -> a >= b)));
+    ("float.eq?", ("-> Float Float Bool", 2, cmp flt (fun a b -> a = b)));
+    ("float.lt?", ("-> Float Float Bool", 2, cmp flt (fun a b -> a < b)));
+    ("float.gt?", ("-> Float Float Bool", 2, cmp flt (fun a b -> a > b)));
+    ("float.le?", ("-> Float Float Bool", 2, cmp flt (fun a b -> a <= b)));
+    ("float.ge?", ("-> Float Float Bool", 2, cmp flt (fun a b -> a >= b)));
     ("float.to-text", ("-> Float Text", 1, fun l -> VText (float_text (flt (arg l 0)))));
     ("float.to-int", ("-> Float Int", 1, fun l -> VInt (float_to_int (flt (arg l 0)))));
     ("float.nan", ("Float", 0, fun _ -> VFloat Float.nan));
@@ -410,11 +410,11 @@ let table : (string * (string * int * (thunk list -> value))) list =
         fun l -> list_of_thunks (List.rev (List.rev_map (fun c -> ready (VInt (Z.of_int c))) (Grapheme.code_points (txt (arg l 0))))) ) );
     ("text.to-int", ("-> Text (Result Int Error)", 1, fun l -> text_to_int (arg l 0)));
     ("text.to-float", ("-> Text (Result Float Error)", 1, fun l -> text_to_float (arg l 0)));
-    ("text.eq", ("-> Text Text Bool", 2, cmp txt String.equal));
-    ("text.lt", ("-> Text Text Bool", 2, cmp txt (fun a b -> String.compare a b < 0)));
-    ("text.gt", ("-> Text Text Bool", 2, cmp txt (fun a b -> String.compare a b > 0)));
-    ("text.le", ("-> Text Text Bool", 2, cmp txt (fun a b -> String.compare a b <= 0)));
-    ("text.ge", ("-> Text Text Bool", 2, cmp txt (fun a b -> String.compare a b >= 0)));
+    ("text.eq?", ("-> Text Text Bool", 2, cmp txt String.equal));
+    ("text.lt?", ("-> Text Text Bool", 2, cmp txt (fun a b -> String.compare a b < 0)));
+    ("text.gt?", ("-> Text Text Bool", 2, cmp txt (fun a b -> String.compare a b > 0)));
+    ("text.le?", ("-> Text Text Bool", 2, cmp txt (fun a b -> String.compare a b <= 0)));
+    ("text.ge?", ("-> Text Text Bool", 2, cmp txt (fun a b -> String.compare a b >= 0)));
     ("array.empty", ("Array a", 0, fun _ -> VArray [||]));
     ("array.push", ("-> a (Array a) (Array a)", 2, bin (fun x a -> VArray (Array.append (arr a) [| x |]))));
     ( "array.get",

@@ -1,6 +1,6 @@
 # Rana
 
-言語 Ranuncula の標準実装 Rana です。言語仕様 Draft 0.15.0 (`docs/spec.typ`) に従います。コマンド名は `rana`、ソースファイルの拡張子は `.rncl` です。
+言語 Ranuncula の標準実装 Rana です。言語仕様 Draft 0.16.0 (`docs/spec.typ`) に従います。コマンド名は `rana`、ソースファイルの拡張子は `.rncl` です。
 
 ## 使い方
 
@@ -150,7 +150,7 @@ dune test
 値の書き出しと読み込みは自前のスタックで行うので、長いリストでも OCaml のスタックを使いません。import を持たないモジュールは呼ぶたびにインスタンスを作り直し、import を持つモジュールはファイルごとに1つのインスタンスを実行の間使い続けます。モジュールが `_initialize` を公開していれば、インスタンスを作ったときに一度だけ呼びます (import を持たないモジュールでは作り直すたびに呼ぶ。N37)。trap と、型に合わない結果は実行時の失敗です。WASI の `proc_exit` は `io.exit` と同じく終了コードで終わります (wasmtime の `proc_exit` は 126 以上を trap にするので、Rana で置き換えている)。
 
 ### 正規表現
-`Regex` は組み込みの型で、中身は確かめ済みのパターンの文字列です。`regex.*` は、Rana に埋め込んだ標準の拡張 `stdext/regex.wasm` の関数を、`#extern` と同じ受け渡しの形で呼びます。`#re("...")` は構文の段階で標準の拡張の `compile` を呼んで確かめます。標準の拡張との取り決め (関数の名前 `compile` `matches` `find` `find_all` `groups` `replace` `split`、`Regex` はパターンの `Text`、`compile` は `Result Unit Text`) は仕様「正規表現」のとおりです。
+`Regex` は組み込みの型で、中身は確かめ済みのパターンの文字列です。`regex.*` は、Rana に埋め込んだ標準の拡張 `stdext/regex.wasm` の関数を、`#extern` と同じ受け渡しの形で呼びます。`#re("...")` は構文の段階で標準の拡張の `compile` を呼んで確かめます。標準の拡張との取り決め (モジュールの関数の名前 `compile` `matches` (`regex.matches?` にあたる) `find` `find_all` `groups` `replace` `split`、`Regex` はパターンの `Text`、`compile` は `Result Unit Text`) は仕様「正規表現」のとおりです。
 
 ### 字句 (仕様「コメント」「数値リテラル」)
 `;;` から同じ行の次の `;;` までが範囲のコメントで、なければ行末までです。コメントの外の `;;;` は行末までです。トークンの途中から始まるコメントはそこでトークンを区切ります (範囲のコメントの後ろは新しいトークン)。数値リテラルは `src/numlit.ml` が読み、`Float` は strtod で最も近い値に丸めます (範囲を超えれば無限大、小さすぎれば 0)。`Float` の表示は元の値に戻せる最短の桁数で、絶対値が `1e21` 以上か `1e-7` 未満なら指数表記 (`1.0e21`、`~1.5e-8`) です。
@@ -203,10 +203,10 @@ dune test
 
 仕様「組み込み関数の一覧」のとおりです。処理の対象 (文字列や配列) は最後の引数です。
 
-- 整数 (多倍長): `int.add sub mul div mod pow neg eq lt gt le ge to-text to-float checked-div checked-mod`
-- 浮動小数点数: `float.add sub mul div mod pow neg eq lt gt le ge to-text to-int nan inf total-compare`
+- 整数 (多倍長): `int.add sub mul div mod pow neg eq? lt? gt? le? ge? to-text to-float checked-div checked-mod`
+- 浮動小数点数: `float.add sub mul div mod pow neg eq? lt? gt? le? ge? to-text to-int nan inf total-compare`
 - 数学関数: `math.sqrt exp log sin cos tan floor ceil round round-away` (`math.abs` はプレリュードの実装を持つ名前)
 - 乱数: `random.seed-of int float`
-- 入出力: `io.print println eprint read-line read-all read-file write-file args exit run now monotonic seed env list-dir exists pure then all`
-- 文字列: `text.concat length eq lt gt le ge get slice code-points to-int to-float`
+- 入出力: `io.print println eprint read-line read-all read-file write-file args exit run now monotonic seed env list-dir exists? pure then all`
+- 文字列: `text.concat length eq? lt? gt? le? ge? get slice code-points to-int to-float`
 - 配列: `array.empty push get set length of-list to-list`

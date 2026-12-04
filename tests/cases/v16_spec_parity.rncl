@@ -1,0 +1,9 @@
+;; expect: #list(true false true)
+;; 仕様 0.16.0 の例: even? と odd? (利用者の名前の末尾の ?)
+#ns(parity
+  even? : \ Int , if (= %1 0) true (odd? (- %1 1)) ,
+  odd?  : \ Int , if (= %1 0) false (even? (- %1 1))
+) ,
+#ns(main
+  main : #list((parity.even? 10) (parity.even? 7) (parity.odd? 7))
+)

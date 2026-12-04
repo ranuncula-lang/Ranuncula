@@ -1,0 +1,5 @@
+;; error: 名前 `int.gt` は定義されていません
+;; 仕様 0.16.0: 古い名前 int.gt は残さない (int.gt? に改名した)
+#ns(main
+  main : int.gt 1 1
+)

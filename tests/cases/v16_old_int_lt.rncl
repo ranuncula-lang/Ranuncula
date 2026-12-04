@@ -1,0 +1,5 @@
+;; error: 名前 `int.lt` は定義されていません
+;; 仕様 0.16.0: 古い名前 int.lt は残さない (int.lt? に改名した)
+#ns(main
+  main : int.lt 1 1
+)

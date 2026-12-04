@@ -1,4 +1,4 @@
-;; Ranuncula v0.15.0 標準プレリュード (標準実装 Rana)
+;; Ranuncula v0.16.0 標準プレリュード (標準実装 Rana)
 ;; 仕様「組み込みの型と演算」「標準の型」「show の形式」「テスト」の内容。
 ;; プレリュードは名前空間に入らず、root の外側にある。束縛の並びとして順に検査する。
 ;; #名前 の形の名前は、プレリュードの中だけで使う内部名 (利用者は書けない)。
@@ -79,9 +79,9 @@ mod : \ Float Float , float.mod %1 %2 ,
 ~ : \ Float , float.neg %1 ,
 
 = : -> a a Bool ,
-= : \ Int Int , int.eq %1 %2 ,
-= : \ Float Float , float.eq %1 %2 ,
-= : \ Text Text , text.eq %1 %2 ,
+= : \ Int Int , int.eq? %1 %2 ,
+= : \ Float Float , float.eq? %1 %2 ,
+= : \ Text Text , text.eq? %1 %2 ,
 nan : float.nan ,
 inf : float.inf ,
 
@@ -125,12 +125,12 @@ compare : -> a a Order ,
 
 #derive(Order = show <) ,
 
-partial-compare : \ Int Int , if (int.lt %1 %2) (some lt) (if (int.eq %1 %2) (some eq) (some gt)) ,
+partial-compare : \ Int Int , if (int.lt? %1 %2) (some lt) (if (int.eq? %1 %2) (some eq) (some gt)) ,
 partial-compare : \ Float Float ,
-  if (float.lt %1 %2) (some lt) (if (float.gt %1 %2) (some gt) (if (float.eq %1 %2) (some eq) none)) ,
-partial-compare : \ Text Text , if (text.lt %1 %2) (some lt) (if (text.eq %1 %2) (some eq) (some gt)) ,
-compare : \ Int Int , if (int.lt %1 %2) lt (if (int.eq %1 %2) eq gt) ,
-compare : \ Text Text , if (text.lt %1 %2) lt (if (text.eq %1 %2) eq gt) ,
+  if (float.lt? %1 %2) (some lt) (if (float.gt? %1 %2) (some gt) (if (float.eq? %1 %2) (some eq) none)) ,
+partial-compare : \ Text Text , if (text.lt? %1 %2) (some lt) (if (text.eq? %1 %2) (some eq) (some gt)) ,
+compare : \ Int Int , if (int.lt? %1 %2) lt (if (int.eq? %1 %2) eq gt) ,
+compare : \ Text Text , if (text.lt? %1 %2) lt (if (text.eq? %1 %2) eq gt) ,
 
 ;; Bool は false < true (定義の順と逆なので手で書く)
 #bool-compare : -> Bool Bool Order ,
@@ -181,7 +181,7 @@ max : \ _ _ ,
 
 ;; ---- Regex (仕様「正規表現」): = はパターンの文字列で比べ、show は #re("...") の形 ----
 = : -> a a Bool ,
-= : \ Regex Regex , text.eq (#regex.pattern %1) (#regex.pattern %2) ,
+= : \ Regex Regex , text.eq? (#regex.pattern %1) (#regex.pattern %2) ,
 show : -> a Text ,
 show : \ Regex , + "#re(" (+ (#text.quote (#regex.pattern %1)) ")") ,
 
@@ -213,7 +213,7 @@ list.sort : \ _ , list.sort-by compare %1 ,
 
 ;; ---- math ----
 math.abs : -> a a ,
-math.abs : \ Int , if (int.lt %1 0) (int.neg %1) %1 ,
+math.abs : \ Int , if (int.lt? %1 0) (int.neg %1) %1 ,
 math.abs : \ Float , #float.abs %1 ,
 
 ;; ---- テスト ----

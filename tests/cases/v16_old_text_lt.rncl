@@ -1,0 +1,5 @@
+;; error: 名前 `text.lt` は定義されていません
+;; 仕様 0.16.0: 古い名前 text.lt は残さない (text.lt? に改名した)
+#ns(main
+  main : text.lt "a" "a"
+)

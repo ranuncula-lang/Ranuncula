@@ -1,4 +1,4 @@
-#set document(title: "Ranuncula 言語仕様 Draft 0.15.0")
+#set document(title: "Ranuncula 言語仕様 Draft 0.16.0")
 #set page(paper: "a4", margin: 2.2cm, numbering: "1")
 #set text(font: ("New Computer Modern", "Noto Serif CJK JP", "Noto Sans CJK JP"), lang: "ja", size: 10.5pt)
 #set heading(numbering: "1.1")
@@ -7,7 +7,7 @@
 #show raw.where(block: true): block.with(fill: luma(245), inset: 8pt, radius: 3pt, width: 100%)
 
 #align(center)[
-  #text(size: 18pt, weight: "bold")[Ranuncula 言語仕様 Draft 0.15.0]
+  #text(size: 18pt, weight: "bold")[Ranuncula 言語仕様 Draft 0.16.0]
 
   #text(size: 10pt)[(個人仕様)]
 ]
@@ -181,8 +181,8 @@ f : \ _ , y : 1 , + %1 y , main
 
 ```
 #ns(parity
-  even : \ Int , if (= %1 0) true (odd (- %1 1)) ,
-  odd  : \ Int , if (= %1 0) false (even (- %1 1))
+  even? : \ Int , if (= %1 0) true (odd? (- %1 1)) ,
+  odd?  : \ Int , if (= %1 0) false (even? (- %1 1))
 )
 ```
 
@@ -209,7 +209,7 @@ f : \ _ , x : 1 , g : \ _ , x , x : 2 , g 0
 + 最初の部分 `a` を、名前空間の名前(または `#as` の別名)として、上と同じ順に探す。つまり、今の名前空間の直下の名前空間、その外側の名前空間の直下の名前空間と順に root まで探し、最後に初期環境の名前空間を探す。
 + 見つかった名前空間から、残りの部分 `b.c` を内側へ辿る。その名前空間の中に `b.c` がなくても、外側の同じ名前の名前空間(例: 初期環境の `int`)には戻らず、エラーとする。
 
-そのため、他の名前空間の名前は root からの完全な名前(`parity.even`、`colors.text.f` など)で参照でき、同じ名前空間の中の入れ子の名前空間は、その中からの名前(例: 名前空間 `geo` の中では `rect.name`)でも参照できる。`#as` で名前空間に別名を付けた場合は、別名から始まる名前でも参照できる(「`#as`: 名前空間の別名」を参照)。`_` で始まる名前は、その名前空間の外からは参照できない(「名前空間」を参照)。
+そのため、他の名前空間の名前は root からの完全な名前(`parity.even?`、`colors.text.f` など)で参照でき、同じ名前空間の中の入れ子の名前空間は、その中からの名前(例: 名前空間 `geo` の中では `rect.name`)でも参照できる。`#as` で名前空間に別名を付けた場合は、別名から始まる名前でも参照できる(「`#as`: 名前空間の別名」を参照)。`_` で始まる名前は、その名前空間の外からは参照できない(「名前空間」を参照)。
 
 = 定義と型注釈
 
@@ -226,7 +226,7 @@ f : \ _ , x : 1 , g : \ _ , x , x : 2 , g 0
 - 右辺の先頭が小文字の名前であれば値の定義になる(例: `bottom : a` は、値 `a` を参照する値の定義である)。そのため、型が型変数だけからなる型注釈は表現できない(範囲外)。
 - 名前空間の中では、同じ名前を2回定義できない。式の中では、名前を再び定義すると前の束縛を隠す(「束縛とスコープ」を参照)。
 - 名前空間の直下の定義が、名前の定義になるか、実装を持つ名前への実装の追加になるかは、書かれた型だけで決まる(「宣言と実装の判別」を参照)。名前の定義が、外側の実装を持つ名前と同じ名前であれば、外側の名前を隠し、処理系は警告を出す(「隠すこと」を参照)。
-- 利用者が定義する名前(名前空間の中の定義、式の中の束縛、パターンの変数、`#sum` のコンストラクタとフィールド、`#( )` の引数の名前、`#as` の別名)には `.` を含められない。含めた場合はエラーとする。`.` は、名前空間の中の名前を参照する完全な名前(`parity.even` など)にだけ現れる。
+- 利用者が定義する名前(名前空間の中の定義、式の中の束縛、パターンの変数、`#sum` のコンストラクタとフィールド、`#( )` の引数の名前、`#as` の別名)には `.` を含められない。含めた場合はエラーとする。`.` は、名前空間の中の名前を参照する完全な名前(`parity.even?` など)にだけ現れる。
 
 ```
 fact : -> Int Int ,                ;; 型注釈
@@ -792,8 +792,8 @@ g : \ _ , conv "x" %1  ;; エラー: a が Text の実装がないので、b が
 - `#pipe(x)` は `x` になる。`#pipe()` はエラーとする。`#pipef` も同様である。
 
 ```
-#pipe(xs (filter even) (map double) sum)
-;; sum (map double (filter even xs))
+#pipe(xs (filter even?) (map double) sum)
+;; sum (map double (filter even? xs))
 
 #pipef(m (get-or 0))
 ;; get-or m 0
@@ -1251,7 +1251,7 @@ f : \ _ , #as(util u) , u.get-or %1 0 ,
 ```
 int.add int.sub int.mul int.div int.mod int.pow : -> Int Int Int
 int.neg                            : -> Int Int
-int.eq int.lt int.gt int.le int.ge : -> Int Int Bool
+int.eq? int.lt? int.gt? int.le? int.ge? : -> Int Int Bool
 int.to-text                        : -> Int Text
 int.to-float                       : -> Int Float
 int.checked-div int.checked-mod    : -> Int Int (Result Int Error)
@@ -1261,7 +1261,7 @@ int.checked-div int.checked-mod    : -> Int Int (Result Int Error)
 ```
 float.add float.sub float.mul float.div float.mod float.pow : -> Float Float Float
 float.neg                                    : -> Float Float
-float.eq float.lt float.gt float.le float.ge : -> Float Float Bool
+float.eq? float.lt? float.gt? float.le? float.ge? : -> Float Float Bool
 float.to-text                                : -> Float Text
 float.to-int                                 : -> Float Int
 float.nan float.inf                          : Float
@@ -1274,7 +1274,7 @@ float.total-compare                          : -> Float Float Order
 ```
 text.concat                             : -> Text Text Text
 text.length                             : -> Text Int                  ;; 書記素の数
-text.eq text.lt text.gt text.le text.ge : -> Text Text Bool
+text.eq? text.lt? text.gt? text.le? text.ge? : -> Text Text Bool
 text.get                                : -> Int Text (Maybe Text)     ;; i 番目の書記素
 text.slice                              : -> Int Int Text (Maybe Text) ;; [start, end)
 text.code-points                        : -> Text (List Int)
@@ -1592,14 +1592,14 @@ io.monotonic  : Io Int                                ;; 経過時間を測る�
 io.seed       : Io Seed                               ;; 乱数の種
 io.env        : -> Text (Io (Maybe Text))             ;; 環境変数
 io.list-dir   : -> Text (Io (Result (List Text) Error))
-io.exists     : -> Text (Io Bool)
+io.exists?    : -> Text (Io Bool)
 ```
 
 - プレリュードの型で名前付きのフィールドを持つもの(`Run`、`Pair`)も、利用者の型と同じ規則で取り出す関数を持つ(例: `run.code`、`run.out`、`run.err`)。
 - `io.monotonic` の値は、同じ実行の中で減らない。起点は処理系が定める。差だけに意味がある。
 - `io.seed` は、処理系が OS などから得た種を返す。
 - `io.list-dir` は、フォルダの中の項目の名前(パスではない)を、コードポイントの辞書順に並べて返す。`.` と `..` は含めない。
-- `io.exists` は、パスにファイルかフォルダがあるかを返す。
+- `io.exists?` は、パスにファイルかフォルダがあるかを返す。
 
 - `io.read-line` は、行の終わりの改行を含めずに返す。
 - `io.read-file` はファイルの中身を UTF-8 として読む。UTF-8 として正しくない場合、ファイルが見つからない場合、読む許可がない場合は、それぞれ `err (io-error ...)`、`err (file-not-found パス)`、`err (permission-denied パス)` を返す。
@@ -1622,7 +1622,7 @@ io.exists     : -> Text (Io Bool)
 
 ```
 regex.compile  : -> Text (Result Regex Error)
-regex.matches  : -> Regex Text Bool                         ;; 全体が合うか
+regex.matches? : -> Regex Text Bool                         ;; 全体が合うか
 regex.find     : -> Regex Text (Maybe Text)                 ;; 最初に合った部分
 regex.find-all : -> Regex Text (List Text)                  ;; 重ならない一致をすべて
 regex.groups   : -> Regex Text (Maybe (List (Maybe Text)))  ;; 最初の一致のグループ
@@ -1642,7 +1642,7 @@ regex.split    : -> Regex Text (List Text)
 ```
 r : #re("([a-z]+)@([a-z0-9.]+)") ,
 
-regex.matches r "rei@rei78.cc"               ;; true
+regex.matches? r "rei@rei78.cc"              ;; true
 regex.find r "to: rei@rei78.cc"              ;; some "rei@rei78.cc"
 regex.find-all #re("[0-9]+") "a1b22c333"     ;; #list("1" "22" "333")
 regex.groups r "rei@rei78.cc"                ;; some #list((some "rei@rei78.cc") (some "rei") (some "rei78.cc"))
@@ -1736,7 +1736,7 @@ wasm のモジュールの関数を、`#extern` で宣言して呼び出せる�
   - 公開する関数の名前は `compile`、`matches`、`find`、`find_all`、`groups`、`replace`、`split` である。
   - `Regex` の値は、パターンの `Text` として渡す。
   - `compile` は `Result Unit Text` を返す。処理系は、`err 説明` を `err (invalid-regex 説明)` に変えて `regex.compile` の結果とする。
-  - そのほかの関数の引数と返り値は、`Regex` を `Text` に置き換えた `regex.*` の型と同じである。
+  - そのほかの関数の引数と返り値は、`Regex` を `Text` に置き換えた `regex.*` の型と同じである。モジュールの関数 `matches` は `regex.matches?` にあたる(モジュールの側の名前は変えない)。
 - 標準の拡張の関数は初期環境に含まれる。処理系は、自分が対象とする仕様の版と同じ版の標準の拡張を使わなければならない。
 - 標準の拡張の結果は、配布するモジュールが定める。どの処理系も同じモジュールを動かすので、結果は処理系によらない。
 - 標準の拡張のモジュールを変えて結果が変わる場合は、仕様の版を上げるときと同じ基準で扱う(結果が変われば Minor)。
@@ -1800,6 +1800,13 @@ first-or-zero : \ #(m (Maybe (List Int))) ,
           (some xs , #case(xs (nil , 0)
                               (cons x _ , x)))) ,
 ```
+
+== 名前の `?`
+- `Bool` を返す関数の名前の末尾に `?` を付ける(例: `even?`、`regex.matches?`)。`Io Bool` を返す関数にも付ける(例: `io.exists?`)。
+- 演算子に近い名前(`=`、`<`、`>`、`<=`、`>=`、`and`、`or`、`not`)には付けない。
+- プレリュードと初期環境の関数は、この慣習に従う(組み込みの比較 `int.eq?`、`int.lt?` なども含む)。
+- `Io` を返す関数に `!` を付ける慣習は採らない。`Io` は型で分かり、`io.` の名前空間でも分かるからである。
+- `!` と `?` は、字句の規則の上では、先頭を含めて識別子のどこにでも置ける。
 
 == 取り出す関数の名前
 コンストラクタが2つ以上ある型の共通のフィールドは、最初のコンストラクタの名前で取り出す(例: `rect.name`)。
@@ -1875,7 +1882,7 @@ first-or-zero : \ #(m (Maybe (List Int))) ,
 )
 ```
 
-= v0.15.0 の範囲外
+= v0.16.0 の範囲外
 
 - プロジェクトファイル(読み込むファイルやバージョンの指定)
 - 利用者による構文糖(マクロ)の定義(やらない)
@@ -1895,6 +1902,10 @@ first-or-zero : \ #(m (Maybe (List Int))) ,
 - 複数の名前をまとめた実装の単位
 
 = 変更履歴
+
+== 0.16.0
+- 書き方の慣習に「名前の `?`」を足した。`Bool` を返す関数(`Io Bool` を含む)の名前の末尾に `?` を付ける。演算子に近い名前は除く。`!` の慣習は採らない。
+- プレリュードと初期環境の関数を慣習に合わせて改名した: `int.eq?`、`int.lt?`、`int.gt?`、`int.le?`、`int.ge?`(`float.*`、`text.*` も同じ)、`regex.matches?`、`io.exists?`。仕様の例の `even`、`odd` を `even?`、`odd?` にした。正規表現の標準の拡張のモジュールの関数名は変えない。
 
 == 0.15.0
 - コメントの規則を変えた。`;;` から同じ行の次の `;;` までを範囲のコメントとし、次の `;;` がなければ行末までとした。`;;;` を文書のためのコメント(処理系は無視する)とした。

@@ -2,5 +2,5 @@
 ;; 仕様「show の形式」: 指数表記の出力も、リテラルとして読むと元の値に戻る
 #ns(main
   x : float.div 1.0 3e30 ,
-  main : #case((text.to-float (float.to-text x)) (ok y , float.eq x y) (_ , false))
+  main : #case((text.to-float (float.to-text x)) (ok y , float.eq? x y) (_ , false))
 )

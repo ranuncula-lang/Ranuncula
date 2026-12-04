@@ -7,7 +7,7 @@
 ;; 仕様「正規表現」の例 (N31 は 0.15 で例が [a-z0-9.] に直された)
 #ns(main
   r : #re("([a-z]+)@([a-z0-9.]+)") ,
-  main : #io((io.println (show (regex.matches r "rei@rei78.cc")))
+  main : #io((io.println (show (regex.matches? r "rei@rei78.cc")))
              (\ _ , io.println (show (regex.find r "to: rei@rei78.cc")))
              (\ _ , io.println (show (regex.find-all #re("[0-9]+") "a1b22c333")))
              (\ _ , io.println (show (regex.groups r "rei@rei78.cc")))

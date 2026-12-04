@@ -4,10 +4,13 @@
 //         io.exists? は false、io.env は none。WASI などの import を持つ拡張は読み込みの段階でエラー)
 //   errorAt: [行, 列] 診断の位置 (from) も確かめる
 //   warnings: 期待する警告
-//   args: io.args に渡す引数
+//   args: io.args に渡す引数、stdin: 標準入力
+//   source: ソースを書き換える関数、maxMemoryBytes: メモリの上限 (既定 256MB)
 
 const importErr = "ブラウザ版では import を持つモジュール (WASI など) は使えません";
 const wasi = { error: importErr + " (import: wasi_snapshot_preview1." };
+// U+FFFD (Node が正しくないバイトを読み替えたもの) を、対になっていないサロゲート U+D800 にする
+const lone = (t) => t.replaceAll("\uFFFD", "\uD800");
 const na = (p) => `err (io-error "${p}: ブラウザ版では使えません")`;
 
 export const overrides = {
@@ -43,4 +46,20 @@ export const overrides = {
 
   // JS の文字列は UTF-8 として正しくない引数を持てない。対になっていないサロゲートが U+FFFD になることを確かめる
   "v17_n41_args_replacement.rncl": { args: ["a\uD800b", "x\uDC00", "ok"], out: ['#list("a�b" "x�" "ok")'] },
+
+  // UTF-8 として正しくないソース (N43): Node で読むと U+FFFD になるので、そこを対になっていないサロゲートに戻す。
+  // ブラウザ版はソースを UTF-16 で受け取るので、対になっていないサロゲートを同じくエラーにする
+  "v18_n43_invalid_in_string.rncl": { source: lone, error: "対になっていないサロゲート (U+D800)", errorAt: [4, 12] },
+  "v18_n43_invalid_in_comment.rncl": { source: lone, error: "対になっていないサロゲート (U+D800)", errorAt: [4, 15] },
+  "v18_n43_invalid_surrogate.rncl": { source: lone, error: "対になっていないサロゲート (U+D800)", errorAt: [3, 9] },
+  "v18_n43_first_invalid.rncl": { source: lone, error: "対になっていないサロゲート (U+D800)", errorAt: [4, 3] },
+  // 標準入力 (N44): JS の文字列で受け取るので、対になっていないサロゲート1つを U+FFFD 1つにする
+  "v18_n44_stdin_invalid.rncl": {
+    stdin: "a\uD800b\nx\uDC00(y\n\uDC00\uD800z\n",
+    out: ['some "a\uFFFDb"', 'some "x\uFFFD(y"', '"\uFFFD\uFFFDz\\n"'],
+  },
+
+  // 20 万要素のリストを評価のスタックに積む試験。使っているメモリはネイティブ版で約 130MB、ブラウザ版 (wasm の GC オブジェクト) で
+  // 120〜200MB あり、既定の上限 256MB に回収前のゴミが加わると「メモリが足りません」になることがある。上限を 1GB にして確かめる
+  "v14_extern_long_list.rncl": { maxMemoryBytes: 1024 * 1024 * 1024 },
 };

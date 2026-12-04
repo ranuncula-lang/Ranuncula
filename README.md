@@ -1,6 +1,6 @@
 # Rana
 
-言語 Ranuncula の標準実装 Rana です。言語仕様 Draft 0.17.1 (`docs/spec.typ`) に従います。コマンド名は `rana`、ソースファイルの拡張子は `.rncl` です。
+言語 Ranuncula の標準実装 Rana です。言語仕様 Draft 0.18.0 (`docs/spec.typ`) に従います。コマンド名は `rana`、ソースファイルの拡張子は `.rncl` です。
 
 ## 使い方
 
@@ -73,10 +73,11 @@ const r = rana.run(source, { stdin: "", args: [], maxMemoryBytes: 256 * 1024 * 1
 | `check(source)` | `{ diagnostics }` |
 | `test(source)` | `{ results: [{ name, pass, message }], diagnostics }` |
 | `tokenize(source)` | `[{ from, to, kind }]`。kind は comment、doc-comment、string、escape、number、type、sugar、positional、wildcard、private、identifier、symbol |
-| `version`、`specVersion` | `"0.17.1"`、`"Draft 0.17.1"` |
+| `version`、`specVersion` | `"0.18.0"`、`"Draft 0.18.0"` |
 
 - 診断は `{ severity: "error" | "warning", message, from, to }`。位置はソースの先頭からの UTF-16 のコード単位。位置のない診断 (実行時エラー) は `from` と `to` が 0。
 - ソースは1つだけで、名前は `main.rncl` として扱います (`#project` も読みます)。
+- 文字コード: ソースに対になっていないサロゲートがあれば、その位置で構文エラーにします (置き換えない。N43)。`args` と `stdin` の対になっていないサロゲートは、1つを U+FFFD 1つにします (N44)。`tokenize` だけは止まらないように置き換えてから切り分けます。
 - 入出力: `io.print`、`io.println`、`io.eprint` は `events` に積みます。`io.read-line` と `io.read-all` は `stdin` を、`io.args` は `args` を読みます。`io.exit` は実行を止めて `exitCode` を返します。`io.now` は `Date.now`、`io.monotonic` は `performance.now`、`io.seed` は `crypto.getRandomValues` を使います。`io.read-file`、`io.write-file`、`io.list-dir`、`io.run` は `err (io-error ...)`、`io.exists?` は `false`、`io.env` は `none` です。
 - 拡張: import を持つモジュール (WASI など) は読み込みの段階でエラーです。ファイルを読めないので、`#extern` で使えるのは正規表現の標準の拡張 (`regex.wasm`) だけです。
 - メモリの上限 (`maxMemoryBytes`、既定 256MB): JS のヒープの使用量で確かめます (Node.js は `process.memoryUsage().heapUsed`、Chrome の画面のスレッドは `performance.memory`)。使用量には回収されていないゴミも入るので、実行を始めたときの使用量を足した値を上限とし、8 回続けて (評価の 65536 歩ごとに確かめる) 超えた場合に「メモリが足りません」で終えます。使用量を測れない環境 (ブラウザの Worker) では、評価のスタックの深さ (1 段 512 バイトとする) で見積もります。この場合、深い再帰は止まりますが、スタックを使わずに大きなデータを作るプログラムは止まりません。
@@ -92,7 +93,7 @@ sh browser/build.sh dist
 sh browser/test.sh dist
 ```
 
-出力は `rana.js`、`rana_web.js` (wasm_of_ocaml の読み込み用の JS)、`code-*.wasm` (本体)、`regex.wasm`。版のタグ (`v0.17.1` の形) を push すると、CI (`.github/workflows/browser.yml`) がこれらを作り、試験し、GitHub のリリースに添付します。
+出力は `rana.js`、`rana_web.js` (wasm_of_ocaml の読み込み用の JS)、`code-*.wasm` (本体)、`regex.wasm`。版のタグ (`v0.18.0` の形) を push すると、CI (`.github/workflows/browser.yml`) がこれらを作り、試験し、GitHub のリリースに添付します。
 
 ネイティブ版と同じソースから作り、環境に依存する部分 (`src/platform/`) だけを差し替えます。ブラウザ版の多倍長整数は [ocaml-wasm/zarith_stubs_js](https://github.com/ocaml-wasm/zarith_stubs_js) の `wasm-latest` ブランチ (コミットを固定して `browser/vendor/` に取り込んだもの) で、`int` は 31 ビットです。
 

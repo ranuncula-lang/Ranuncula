@@ -219,21 +219,8 @@ let read_line_fn : (unit -> string option) ref = ref (fun () -> flush stdout; In
 let read_all_fn : (unit -> string) ref = ref (fun () -> flush stdout; In_channel.input_all stdin)
 let program_args : string list ref = ref []
 
-(* UTF-8 として正しくない部分を U+FFFD に置き換える (N41)。置き換えの単位は、
-   String.get_utf_8_uchar の「正しくない部分の最長の並び」(Unicode の推奨する方法) *)
-let utf8_lossy s =
-  if String.is_valid_utf_8 s then s
-  else begin
-    let b = Buffer.create (String.length s) in
-    let rec go i =
-      if i < String.length s then begin
-        let d = String.get_utf_8_uchar s i in
-        Buffer.add_utf_8_uchar b (Uchar.utf_decode_uchar d);
-        go (i + Uchar.utf_decode_length d)
-      end
-    in
-    go 0; Buffer.contents b
-  end
+(* UTF-8 として正しくない部分を U+FFFD に置き換える (N41、N44) *)
+let utf8_lossy = Errors.utf8_lossy
 
 (* io.args が返す引数 (N41) *)
 let visible_args () = List.map utf8_lossy !program_args
@@ -305,8 +292,9 @@ let io_table : (string * (string * (int * (thunk list -> value)))) list =
     ("io.println", ("-> Text (Io Unit)", action "io.println" 1 (fun l -> !out_fn (txt (arg l 0) ^ "\n"); unit_v)));
     ("io.eprint", ("-> Text (Io Unit)", action "io.eprint" 1 (fun l -> !err_fn (txt (arg l 0) ^ "\n"); unit_v)));
     ( "io.read-line",
-      ("Io (Maybe Text)", action "io.read-line" 0 (fun _ -> match !read_line_fn () with Some s -> some_v (ready (VText s)) | None -> none_v)) );
-    ("io.read-all", ("Io Text", action "io.read-all" 0 (fun _ -> VText (!read_all_fn ()))));
+      ("Io (Maybe Text)", action "io.read-line" 0 (fun _ -> match !read_line_fn () with Some s -> some_v (ready (VText (utf8_lossy s))) | None -> none_v)) );
+    (* 標準入力が UTF-8 として正しくない場合は、正しくない部分を U+FFFD にする (N44、0.18.0) *)
+    ("io.read-all", ("Io Text", action "io.read-all" 0 (fun _ -> VText (utf8_lossy (!read_all_fn ())))));
     ("io.read-file", ("-> Text (Io (Result Text Error))", action "io.read-file" 1 (fun l -> read_file (txt (arg l 0)))));
     ( "io.write-file",
       ("-> Text Text (Io (Result Unit Error))", action "io.write-file" 2 (fun l -> write_file (txt (arg l 0)) (txt (arg l 1)))) );

@@ -55,6 +55,37 @@ let other_error text e =
 
 let nullish : Js.Unsafe.any = Js.Unsafe.js_expr "(function (v) { return v === undefined || v === null; })"
 let is_nullish v = Js.to_bool (Js.Unsafe.fun_call nullish [| Js.Unsafe.inject v |])
+(* 最初の対になっていないサロゲートの位置 (UTF-16)。なければ -1 *)
+let js_lone_surrogate : Js.Unsafe.any =
+  Js.Unsafe.js_expr
+    {|(function (s) {
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    if (c >= 0xd800 && c <= 0xdbff) {
+      const d = i + 1 < s.length ? s.charCodeAt(i + 1) : 0;
+      if (d >= 0xdc00 && d <= 0xdfff) { i++; continue; }
+      return i;
+    }
+    if (c >= 0xdc00 && c <= 0xdfff) return i;
+  }
+  return -1;
+})|}
+
+(* ソースを受け取る。対になっていないサロゲートはエラー (仕様「ソースの文字コード」、N43) *)
+let source_text source =
+  let i = int_of_float (Js.float_of_number (Js.Unsafe.fun_call js_lone_surrogate [| Js.Unsafe.inject source |])) in
+  if i < 0 then Ok (Js.to_string source)
+  else
+    let c = int_of_float (Js.float_of_number (Js.Unsafe.meth_call source "charCodeAt" [| Js.Unsafe.inject i |])) in
+    Error
+      (Js.Unsafe.obj
+         [|
+           ("severity", Js.Unsafe.inject (Js.string "error"));
+           ("message", Js.Unsafe.inject (Js.string (Printf.sprintf "構文エラー: ソースに対になっていないサロゲート (U+%04X) があります" c)));
+           ("from", Js.Unsafe.inject i);
+           ("to", Js.Unsafe.inject (i + 1));
+         |])
+
 let get_opt o k = let v = Js.Unsafe.get o k in if is_nullish v then None else Some v
 
 (* 1回の実行の準備: 入出力を events に積み、stdin と args とメモリの上限を設定する *)
@@ -78,7 +109,11 @@ let prepare opts =
   events
 
 let run source opts =
-  let text = Js.to_string source in
+  match source_text source with
+  | Error d ->
+      Js.Unsafe.obj
+        [| ("events", js_arr []); ("exitCode", Js.Unsafe.inject 1); ("value", Js.Unsafe.inject Js.null); ("diagnostics", js_arr [ d ]) |]
+  | Ok text ->
   let events = prepare opts in
   let finish ~exit_code ~value diags =
     Js.Unsafe.obj
@@ -96,7 +131,9 @@ let run source opts =
   | exception e -> finish ~exit_code:1 ~value:None (warnings text @ [ other_error text e ])
 
 let check source =
-  let text = Js.to_string source in
+  match source_text source with
+  | Error d -> Js.Unsafe.obj [| ("diagnostics", js_arr [ d ]) |]
+  | Ok text ->
   let diags =
     match Driver.run_sources ~mode:Driver.Check [ (source_name, text) ] with
     | _ -> warnings text
@@ -106,7 +143,9 @@ let check source =
   Js.Unsafe.obj [| ("diagnostics", js_arr diags) |]
 
 let test source =
-  let text = Js.to_string source in
+  match source_text source with
+  | Error d -> Js.Unsafe.obj [| ("results", js_arr []); ("diagnostics", js_arr [ d ]) |]
+  | Ok text ->
   ignore (prepare Js.undefined);
   Driver.test_results := [];
   let results () =

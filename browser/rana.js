@@ -46,7 +46,9 @@ api.provide("#stdext/regex", regex);
 // 取り決めの外: 試験 (browser/test) が、#extern のモジュールのファイルの代わりにバイト列を与えるために使う
 export const __testing = { provide: (path, bytes) => api.provide(path, bytes) };
 
-// 対になっていないサロゲートは U+FFFD にする (Rana の Text は正しい UTF-8 だけを持つ)
+// args と stdin の対になっていないサロゲートは、1つを U+FFFD 1つにする (仕様「Io と入出力」、N44)。
+// ソースの対になっていないサロゲートは置き換えず、Rana がエラーにする (仕様「ソースの文字コード」、N43)。
+// tokenize (強調表示) だけは、止まらないように置き換えてから切り分ける (位置は変わらない)
 const wf = (s) => {
   s = String(s ?? "");
   return typeof s.toWellFormed === "function" ? s.toWellFormed() : s;
@@ -54,13 +56,13 @@ const wf = (s) => {
 
 export default {
   run: (source, options = {}) =>
-    api.run(wf(source), {
+    api.run(String(source ?? ""), {
       stdin: wf(options.stdin),
       args: (options.args ?? []).map(wf),
       maxMemoryBytes: options.maxMemoryBytes,
     }),
-  check: (source) => api.check(wf(source)),
-  test: (source) => api.test(wf(source)),
+  check: (source) => api.check(String(source ?? "")),
+  test: (source) => api.test(String(source ?? "")),
   tokenize: (source) => api.tokenize(wf(source)),
   version: api.version,
   specVersion: api.specVersion,

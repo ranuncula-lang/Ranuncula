@@ -24,7 +24,9 @@ const strip = (l) => (l.startsWith(";;; ") ? l.slice(1) : l);
 for (const f of files) {
   const ov = overrides[f] ?? {};
   if (ov.skip) { skipped.push([f, ov.skip]); continue; }
-  const text = readFileSync(join(casesDir, f), "utf8");
+  // source: ソースを書き換える関数 (UTF-8 として正しくないバイトの試験を、対になっていないサロゲートの試験にする)
+  const raw = readFileSync(join(casesDir, f), "utf8");
+  const text = ov.source ? ov.source(raw) : raw;
   const lines = text.split("\n").map(strip);
   const first = lines[0];
   const pick = (p) => lines.filter((l) => l.startsWith(p)).map((l) => l.slice(p.length));
@@ -33,6 +35,12 @@ for (const f of files) {
   let outs = ov.out ?? pick(";; out: ");
   let expect = ov.expect ?? (first.startsWith(";; expect: ") ? first.slice(11) : null);
   let error = ov.error ?? (first.startsWith(";; error: ") ? first.slice(10) : null);
+  // ネイティブ版の期待が「ファイル:行:列: 説明」なら、位置を errorAt として確かめ、説明だけを比べる
+  let autoAt = null;
+  if (!ov.error && error !== null) {
+    const m = error.match(/^([^:\s]+\.rncl):(\d+):(\d+): (.*)$/s);
+    if (m && m[1] === f) { autoAt = [Number(m[2]), Number(m[3])]; error = m[4]; }
+  }
   if (ov.out || ov.expect || ov.error) { if (!ov.out) outs = []; if (!ov.expect) expect = null; if (!ov.error) error = null; }
   const wantWarn = ov.warnings ?? pick(";; warning: ");
   const noWarn = lines.includes(";; no-warning");
@@ -49,7 +57,7 @@ for (const f of files) {
       result = { ok: ls.join("\n") };
     }
   } else {
-    const r = rana.run(text, { stdin: stdin.length ? stdin.join("\n") + "\n" : "", args: ov.args ?? [], maxMemoryBytes: 256 * 1024 * 1024 });
+    const r = rana.run(text, { stdin: ov.stdin ?? (stdin.length ? stdin.join("\n") + "\n" : ""), args: ov.args ?? [], maxMemoryBytes: ov.maxMemoryBytes ?? 256 * 1024 * 1024 });
     warns = r.diagnostics.filter((d) => d.severity === "warning").map((d) => d.message);
     const errs = r.diagnostics.filter((d) => d.severity === "error");
     let io = r.events.map((e) => (e.stream === "err" ? "[stderr] " + e.text : e.text)).join("");
@@ -68,8 +76,9 @@ for (const f of files) {
   else if (error !== null) [ok, msg] = [result.err !== undefined && result.err.includes(error), `期待するエラー ${error} / 実際 ${show(result)}`];
   else [ok, msg] = [false, "先頭行に ;; expect: か ;; error: (または ;; out: の行) がありません"];
   // errorAt: [行, 列] (列はコードポイントで数える。ネイティブ版の表示と同じ)。診断の from (UTF-16) と比べる
-  if (ok && ov.errorAt) {
-    const [ln, col] = ov.errorAt;
+  const errorAt = ov.errorAt ?? autoAt;
+  if (ok && errorAt) {
+    const [ln, col] = errorAt;
     const lineStart = text.split("\n").slice(0, ln - 1).reduce((a, l) => a + l.length + 1, 0);
     const want = lineStart + [...text.slice(lineStart)].slice(0, col - 1).join("").length;
     if (result.from !== want) [ok, msg] = [false, `エラーの位置 from ${result.from} / 期待 ${want} (${ln}:${col})`];

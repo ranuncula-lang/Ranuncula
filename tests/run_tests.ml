@@ -35,8 +35,14 @@ let run_case path =
       lines
   in
   (* ;; stdin: の行を並べたものを標準入力として与える。Io の出力は集めて結果とする *)
+  (* ;; stdin-esc: は、OCaml の文字列のエスケープ (\xff など) を書ける ;; stdin: (UTF-8 として正しくない入力のため) *)
   let stdin_lines =
-    List.filter_map (fun l -> if starts_with ";; stdin: " l then Some (String.sub l 10 (String.length l - 10)) else None) lines
+    List.filter_map
+      (fun l ->
+        if starts_with ";; stdin: " l then Some (String.sub l 10 (String.length l - 10))
+        else if starts_with ";; stdin-esc: " l then Some (Scanf.unescaped (String.sub l 14 (String.length l - 14)))
+        else None)
+      lines
   in
   Prims.set_input (String.concat "\n" stdin_lines ^ if stdin_lines = [] then "" else "\n");
   (* ;; args: の行は、プログラムの引数 (空白で区切る。OCaml の文字列のエスケープ \xff などを書ける) *)

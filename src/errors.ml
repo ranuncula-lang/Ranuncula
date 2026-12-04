@@ -50,10 +50,26 @@ let line_text src ln =
   let stop = match String.index_from_opt src.text start '\n' with Some j -> j | None -> String.length src.text in
   String.sub src.text start (stop - start)
 
+(* UTF-8 として正しくない部分を U+FFFD に置き換える。置き換えの単位は、
+   String.get_utf_8_uchar の「正しくない部分の最長の並び」(Unicode の推奨する方法) *)
+let utf8_lossy s =
+  if String.is_valid_utf_8 s then s
+  else begin
+    let b = Buffer.create (String.length s) in
+    let rec go i =
+      if i < String.length s then begin
+        let d = String.get_utf_8_uchar s i in
+        Buffer.add_utf_8_uchar b (Uchar.utf_decode_uchar d);
+        go (i + Uchar.utf_decode_length d)
+      end
+    in
+    go 0; Buffer.contents b
+  end
+
 let render kind msg pos =
   match pos with
   | None -> Printf.sprintf "%s: %s" (kind_text kind) msg
   | Some p ->
       let ln, col = linecol p in
       Printf.sprintf "%s:%d:%d: %s: %s\n  %s\n  %s^" p.src.name ln col (kind_text kind) msg
-        (line_text p.src ln) (String.make (col - 1) ' ')
+        (utf8_lossy (line_text p.src ln)) (String.make (col - 1) ' ')

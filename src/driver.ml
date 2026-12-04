@@ -52,11 +52,11 @@ let run_tests codes =
   String.concat "\n" (lines @ [ Printf.sprintf ";; %d 個中 %d 個成功" (List.length lines) passed ])
 
 (* 処理系が対象とする仕様の版 *)
-let spec_version = "0.17"
+let spec_version = "0.18"
 
 (* Rana の版と、対象とする仕様の版の表示 (ブラウザ版でも公開する) *)
-let version = "0.17.1"
-let spec_label = "Draft 0.17.1"
+let version = "0.18.0"
+let spec_label = "Draft 0.18.0"
 
 (* 実行したのが Io の main.main だったか (そのときは値を表示しない) *)
 let io_ran = ref false

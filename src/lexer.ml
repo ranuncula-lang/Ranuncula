@@ -78,9 +78,24 @@ let skip_comment src i =
         j + 2
 
 (* internal: プレリュード用。`#` の直後に名前が続き、その後ろが `(` でなければ、内部名 `#名前` を1つの識別子とする *)
+(* 最初の UTF-8 として正しくないバイトの位置 (仕様「ソースの文字コード」) *)
+let first_invalid_utf8 t =
+  let n = String.length t in
+  let rec go i =
+    if i >= n then None
+    else
+      let d = String.get_utf_8_uchar t i in
+      if Uchar.utf_decode_is_valid d then go (i + Uchar.utf_decode_length d) else Some i
+  in
+  if String.is_valid_utf_8 t then None else go 0
+
 let tokenize ?(internal = false) src =
   let t = src.text in
   let n = String.length t in
+  (* UTF-8 として正しくないソースは、コメントや文字列リテラルの中も含めてエラー (N43、0.18.0) *)
+  (match first_invalid_utf8 t with
+  | Some i -> syntax_err { src; off = i } (Printf.sprintf "ソースが UTF-8 として正しくありません (0x%02X のバイト)" (Char.code t.[i]))
+  | None -> ());
   let toks = ref [] in
   let push tok off = toks := { tok; pos = { src; off } } :: !toks in
   let i = ref 0 in

@@ -33,7 +33,7 @@ let uncommon_fields : string list ref = ref []
 (* 利用者の名前空間の完全な名前 (#as の対象の検査に使う) *)
 let user_namespaces : string list ref = ref []
 
-let initial_namespaces = [ "int"; "float"; "text"; "array"; "list"; "maybe"; "result"; "math"; "test" ]
+let initial_namespaces = [ "int"; "float"; "text"; "array"; "list"; "maybe"; "result"; "math"; "io"; "test" ]
 
 let list_of pos items =
   (* 各 cons には要素の位置を付ける (型エラーをその要素の位置で報告するため) *)
@@ -100,6 +100,11 @@ let rec expand ?(al = []) e =
       match List.map (fun (x, _) -> ex x) items with
       | [] -> syntax_err p "`#then` には最初の値が必要です"
       | r :: stages -> List.fold_left (fun acc st -> App (prelude "result.then" (pos_of st), [ acc; st ], pos_of st)) r stages)
+  | Sugar (Some "io", items, p) -> (
+      (* 仕様「#io」: 段を左から順に io.then でつなぐ *)
+      match List.map (fun (x, _) -> ex x) items with
+      | [] -> syntax_err p "`#io` には最初の値が必要です"
+      | r :: stages -> List.fold_left (fun acc st -> App (prelude "io.then" (pos_of st), [ acc; st ], pos_of st)) r stages)
   | Sugar (Some ("new" | "copy" as name), items, p) ->
       (* 名前の解決の段階で展開する *)
       Sugar (Some name, List.map (fun (x, b) -> (ex x, b)) items, p)
@@ -110,7 +115,7 @@ let rec expand ?(al = []) e =
       | "array" -> App (prelude "array.of-list" p, [ list_of p items ], p)
       | _ ->
           syntax_err p
-            (Printf.sprintf "構文糖 `#%s` はありません (使えるのは #list #array #pipe #pipef #then #case #new #copy)" name))
+            (Printf.sprintf "構文糖 `#%s` はありません (使えるのは #list #array #pipe #pipef #then #io #case #new #copy)" name))
 
 (* \ の後ろの #(名前 型...) は、名前付きの引数1つ *)
 and expand_lambda ~al types body p =
@@ -479,7 +484,7 @@ let rec expand_program e =
   | e -> expand e
 
 (* 名前空間 (展開後): 束縛の並びと入れ子の名前空間 *)
-type xitem = XBind of string * expr * pos | XNs of xns
+type xitem = XBind of string * expr * pos | XNs of xns | XDeprecated of string * pos * string
 and xns = { xname : string; xpath : string list; xpos : pos; xitems : xitem list }
 
 (* ソースの名前空間を展開する。#derive は型を後から探すので、先にすべての #sum を登録する *)
@@ -542,6 +547,7 @@ let expand_sources (nss : ns_def list) : xns list =
                   accs
           | IDerive (d, p) -> List.map (fun (n, r, bp) -> XBind (n, r, bp)) (expand_derive ~al ~path:(Some path) d p)
           | IAs _ -> []
+          | IDeprecated (n, p, d) -> [ XDeprecated (n, p, d) ]
           | INs n -> [ XNs (go al path n) ])
         ns.items
     in

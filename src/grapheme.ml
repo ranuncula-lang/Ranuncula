@@ -66,8 +66,8 @@ let clusters s : (int * int) list =
     let bounds = ref [ 0 ] in
     (* GB11: ExtPict Extend* の並びの中か *)
     let in_ep = ref false in
-    (* GB9c: Consonant [Extend Linker]* の並びの中か、その中に Linker があったか *)
-    let in_cons = ref false and seen_linker = ref false in
+    (* GB9c (Unicode 18.0): Linker の後に InCB=Extend だけが続いている状態か *)
+    let after_linker = ref false in
     (* GB12/13: 直前まで続く RI の数 *)
     let ri_run = ref 0 in
     let update i =
@@ -76,11 +76,7 @@ let clusters s : (int * int) list =
       (* ZWJ の直前の状態を GB11 のために残す *)
       let ep_before = !in_ep in
       in_ep := is_ext_pict cp || (p = Extend && !in_ep);
-      (match incb_of cp with
-      | IConsonant -> in_cons := true; seen_linker := false
-      | ILinker when !in_cons -> seen_linker := true
-      | IExtend when !in_cons -> ()
-      | _ -> in_cons := false; seen_linker := false);
+      (match incb_of cp with ILinker -> after_linker := true | IExtend -> () | _ -> after_linker := false);
       ri_run := if p = RI then !ri_run + 1 else 0;
       ep_before
     in
@@ -101,7 +97,7 @@ let clusters s : (int * int) list =
         else if cur = Extend || cur = ZWJ then true (* GB9 *)
         else if cur = SpacingMark then true (* GB9a *)
         else if prev = Prepend then true (* GB9b *)
-        else if incb_of cp = IConsonant && !in_cons && !seen_linker then true (* GB9c *)
+        else if incb_of cp = IConsonant && !after_linker then true (* GB9c *)
         else if !ep_zwj && is_ext_pict cp then true (* GB11 *)
         else if prev = RI && cur = RI && !ri_run mod 2 = 1 then true (* GB12, GB13 *)
         else false (* GB999 *)

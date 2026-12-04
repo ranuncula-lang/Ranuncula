@@ -1,7 +1,7 @@
 (* 字句解析 (仕様「字句規則」) *)
 open Errors
 
-type tok = Sym of char | Name of string | Int of int64 | BigInt of string | Float of float | Str of string | Eof
+type tok = Sym of char | Name of string | Int of Z.t | Float of float | Str of string | Eof
 type token = { tok : tok; pos : pos }
 
 let is_space c = c = ' ' || c = '\t' || c = '\n' || c = '\r'
@@ -116,9 +116,7 @@ let tokenize ?(internal = false) src =
           let v = float_of_string body in
           push (Float (if neg then -.v else v)) !i
         else
-          match Int64.of_string_opt ((if neg then "-" else "") ^ body) with
-          | Some v -> push (Int v) !i
-          | None -> push (BigInt w) !i (* 範囲外は型検査の段階で報告する (仕様「数値リテラル」) *)
+          push (Int (Z.of_string ((if neg then "-" else "") ^ body))) !i
       end
       else if w.[0] = '%' && not (valid_pct w) then
         syntax_err pos (Printf.sprintf "`%s`: `%%` で始まるトークンは `%%n` (0 で始まらない10進数) の形だけです" w)

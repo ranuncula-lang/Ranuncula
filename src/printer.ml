@@ -10,7 +10,7 @@ let arms_for d =
   List.mapi
     (fun j fields ->
       if fields = [] then ready (VHit (j, []))
-      else ready (VPrim ({ pname = "<arm>"; parity = List.length fields; pfn = (fun ths -> VHit (j, ths)) }, [])))
+      else ready (VPrim ({ pname = "<arm>"; parity = List.length fields; pstrict = []; pfn = (fun ths -> VHit (j, ths)) }, [])))
     d.ctors
 
 let quote s =

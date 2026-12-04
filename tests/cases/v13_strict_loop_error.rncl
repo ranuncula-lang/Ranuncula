@@ -1,0 +1,6 @@
+;; error: 無限ループ
+;; 仕様「strict」: 1つ目の引数は評価する
+#ns(main
+  x : x ,
+  main : strict x 5
+)

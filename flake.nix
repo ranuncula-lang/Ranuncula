@@ -1,5 +1,5 @@
 {
-  description = "Rana: the standard implementation of the Ranuncula language (Draft 0.12.0)";
+  description = "Rana: the standard implementation of the Ranuncula language (Draft 0.13.0)";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
@@ -19,6 +19,7 @@
               ocamlPackages.ocaml
               ocamlPackages.dune_3
               ocamlPackages.findlib
+              ocamlPackages.zarith
               ocamlPackages.ocaml-lsp
               ocamlPackages.ocamlformat
               ocamlPackages.utop
@@ -31,9 +32,10 @@
         {
           default = ocamlPackages.buildDunePackage {
             pname = "rana";
-            version = "0.12.0";
+            version = "0.13.0";
             src = ./.;
             duneVersion = "3";
+            buildInputs = [ ocamlPackages.zarith ];
             doCheck = true;
           };
         });

@@ -1,0 +1,4 @@
+;; error: `#project` に項目 `version` はありません
+;; 仕様「#project」: 知らない項目はエラー
+#project((version "1")) ,
+#ns(main main : 1)

@@ -1,0 +1,8 @@
+;; expect: 6
+;; no-warning
+;; 仕様「#deprecated」: 同じ名前空間の中からの参照では警告しない
+#ns(main
+  old : \ Int , * %1 2 ,
+  #deprecated(old "new を使ってください") ,
+  main : old 3
+)

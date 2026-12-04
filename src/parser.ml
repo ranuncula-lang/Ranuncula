@@ -10,7 +10,7 @@
 open Errors
 open Lexer
 
-type num = NInt of int64 | NBig of string | NFloat of float
+type num = NInt of Z.t | NFloat of float
 
 type expr =
   | Var of string * pos
@@ -57,9 +57,14 @@ type ns_item =
   | ISum of sum_def * pos
   | IDerive of derive_def * pos
   | IAs of string * pos * string * pos (* #as(名前空間 別名) *)
+  | IDeprecated of string * pos * string (* #deprecated(名前 "説明") *)
   | INs of ns_def
 
 and ns_def = { nsname : string; nspos : pos; items : ns_item list }
+
+(* #project((項目 値) ...) の値: 文字列か、文字列の #list *)
+type pvalue = PText of string | PList of string list
+type project = { pitems : (string * pvalue * pos) list; ppos : pos }
 
 (* 式の先頭トークンが名前ならその名前 (括弧は読み飛ばす) *)
 let rec first_name = function
@@ -71,8 +76,7 @@ let rec first_name = function
 let tok_text = function
   | Sym c -> String.make 1 c
   | Name s -> s
-  | Int i -> Int64.to_string i
-  | BigInt s -> s
+  | Int i -> Z.to_string i
   | Float f -> string_of_float f
   | Str s -> "\"" ^ s ^ "\""
   | Eof -> "終端"
@@ -84,7 +88,7 @@ let parse_tokens toks =
   let next () = let t = toks.(!i) in incr i; t in
   let is_sym t c = t.tok = Sym c in
   let atom_start t =
-    match t.tok with Name _ | Int _ | BigInt _ | Float _ | Str _ | Sym '(' | Sym '#' -> true | _ -> false
+    match t.tok with Name _ | Int _ | Float _ | Str _ | Sym '(' | Sym '#' -> true | _ -> false
   in
   (* 直前に終わった parse_apply が2つ以上の atom を読んだか *)
   let last_multi = ref false in
@@ -108,7 +112,7 @@ let parse_tokens toks =
   (* 束縛の位置の構文糖 #名前( の名前 *)
   let bsugar_at k =
     match ((peek k).tok, (peek (k + 1)).tok, (peek (k + 2)).tok) with
-    | Sym '#', Name n, Sym '(' when List.mem n [ "sum"; "derive"; "ns"; "as" ]
+    | Sym '#', Name n, Sym '(' when List.mem n [ "sum"; "derive"; "ns"; "as"; "deprecated"; "project" ]
                                     && (peek (k + 1)).pos.off = (peek k).pos.off + 1
                                     && (peek (k + 2)).pos.off = (peek (k + 1)).pos.off + String.length n ->
         Some n
@@ -150,6 +154,8 @@ let parse_tokens toks =
         let body = parse_expr () in
         DeriveDef (def, body, t.pos)
     | Sym '#' when bsugar_at 0 = Some "ns" -> syntax_err t.pos "`#ns` はソースの直下か、別の `#ns` の直下にだけ置けます"
+    | Sym '#' when bsugar_at 0 = Some "deprecated" -> syntax_err t.pos "`#deprecated` は名前空間の直下にだけ置けます"
+    | Sym '#' when bsugar_at 0 = Some "project" -> syntax_err t.pos "`#project` はソースの直下にだけ置けます"
     | Sym '#' when bsugar_at 0 = Some "as" ->
         ignore (next ());
         ignore (sugar_head t);
@@ -246,6 +252,16 @@ let parse_tokens toks =
           ignore (sugar_head s);
           let target, tp, alias = parse_as s in
           items := IAs (target, tp, alias, s.pos) :: !items
+      | _, Some "deprecated" ->
+          ignore (next ());
+          ignore (sugar_head s);
+          let a = next () in
+          let b = next () in
+          let c = next () in
+          (match (a.tok, b.tok) with
+          | Name n, Str d when is_sym c ')' -> items := IDeprecated (n, a.pos, d) :: !items
+          | _ -> syntax_err s.pos "`#deprecated` は `#deprecated(名前 \"説明\")` の形で書いてください")
+      | _, Some "project" -> syntax_err s.pos "`#project` はソースの直下にだけ置けます"
       | Sym '(', _ when destr_ahead () -> syntax_err s.pos "束縛での分解は名前空間の直下には置けません (取り出す関数で1つずつ定義してください)"
       | Name name, _ when is_sym (peek 1) ':' ->
           if name = "_" then syntax_err s.pos "`_` は予約された記号なので、定義の名前にできません";
@@ -257,7 +273,7 @@ let parse_tokens toks =
       | Sym '\\', _ -> syntax_err s.pos "名前空間の直下には `\\` による束縛を置けません"
       | Sym ')', _ -> syntax_err s.pos "名前空間の中で、`,` の後ろに束縛がありません"
       | Eof, _ -> syntax_err t.pos "`#ns` の `(` に対応する `)` がありません"
-      | _ -> syntax_err s.pos "名前空間の中には、定義、型注釈、型の定義、`#sum`、`#derive`、`#as`、`#ns` だけを置けます (最後に式は置けません)");
+      | _ -> syntax_err s.pos "名前空間の中には、定義、型注釈、型の定義、`#sum`、`#derive`、`#as`、`#deprecated`、`#ns` だけを置けます (最後に式は置けません)");
       let c = next () in
       if is_sym c ',' then item ()
       else if not (is_sym c ')') then syntax_err c.pos "名前空間の中の束縛の後ろには `,` か `)` が必要です"
@@ -346,7 +362,6 @@ let parse_tokens toks =
     match t.tok with
     | Name n -> (Var (n, t.pos), false)
     | Int v -> (Num (NInt v, t.pos), false)
-    | BigInt s -> (Num (NBig s, t.pos), false)
     | Float v -> (Num (NFloat v, t.pos), false)
     | Str s -> (Str (s, t.pos), false)
     | Sym '(' ->
@@ -358,7 +373,7 @@ let parse_tokens toks =
     | Sym '#' ->
         let name = sugar_head t in
         (match name with
-        | Some ("sum" | "derive" | "ns" | "as" as n) ->
+        | Some ("sum" | "derive" | "ns" | "as" | "deprecated" | "project" as n) ->
             syntax_err t.pos (Printf.sprintf "`#%s` は束縛の位置にだけ置けます" n)
         | _ -> ());
         if name = Some "case" then (parse_case t, false) else
@@ -379,23 +394,59 @@ let parse_tokens toks =
     if t.tok <> Eof then syntax_err t.pos (Printf.sprintf "予期しないトークン `%s` です" (tok_text t.tok));
     `Expr e
   in
-  (* ソース: #ns(...) を , で区切って並べたもの (仕様「文法」) *)
+  (* #project((項目 値) ...) の括弧の中 (#project( の後ろから)。値はリテラルだけ *)
+  let parse_project (t : token) =
+    let items = ref [] in
+    let str () = match (next ()) with { tok = Str s; _ } -> s | k -> syntax_err k.pos "`#project` の値には文字列か、文字列の `#list` だけを書けます" in
+    while not (is_sym (peek 0) ')') do
+      let o = next () in
+      if not (is_sym o '(') then syntax_err o.pos "`#project` の中は `(項目の名前 値)` の並びで書いてください";
+      let nt = next () in
+      let name = match nt.tok with Name n -> n | _ -> syntax_err nt.pos "`#project` の項目の名前がありません" in
+      if not (List.mem name [ "spec"; "sources"; "entry" ]) then
+        syntax_err nt.pos (Printf.sprintf "`#project` に項目 `%s` はありません (使えるのは spec sources entry)" name);
+      if List.exists (fun (n, _, _) -> n = name) !items then syntax_err nt.pos (Printf.sprintf "`#project` の項目 `%s` が重複しています" name);
+      let v =
+        match (peek 0).tok with
+        | Str _ -> PText (str ())
+        | Sym '#' ->
+            let h = next () in
+            if sugar_head h <> Some "list" then syntax_err h.pos "`#project` の値には文字列か、文字列の `#list` だけを書けます";
+            let l = ref [] in
+            while not (is_sym (peek 0) ')') do l := str () :: !l done;
+            ignore (next ());
+            PList (List.rev !l)
+        | _ -> syntax_err (peek 0).pos "`#project` の値には文字列か、文字列の `#list` だけを書けます"
+      in
+      let c = next () in
+      if not (is_sym c ')') then syntax_err c.pos "`#project` の項目は `(項目の名前 値)` の形で書いてください";
+      items := (name, v, nt.pos) :: !items
+    done;
+    ignore (next ());
+    { pitems = List.rev !items; ppos = t.pos }
+  in
+  (* ソース: #ns(...) と #project(...) を , で区切って並べたもの (仕様「文法」) *)
   let source () =
-    let nss = ref [] in
+    let nss = ref [] and projs = ref [] in
     let rec one () =
       let s = peek 0 in
-      if bsugar_at 0 <> Some "ns" then
-        syntax_err s.pos "ソースの直下には `#ns( ... )` だけを置けます";
-      ignore (next ());
-      ignore (sugar_head s);
-      nss := parse_ns s :: !nss;
+      (match bsugar_at 0 with
+      | Some "ns" ->
+          ignore (next ());
+          ignore (sugar_head s);
+          nss := parse_ns s :: !nss
+      | Some "project" ->
+          ignore (next ());
+          ignore (sugar_head s);
+          projs := parse_project s :: !projs
+      | _ -> syntax_err s.pos "ソースの直下には `#ns( ... )` と `#project( ... )` だけを置けます");
       let c = next () in
       if is_sym c ',' then one ()
       else if c.tok <> Eof then syntax_err c.pos "`#ns( ... )` の後ろには `,` か、ソースの終わりが必要です"
     in
-    if (peek 0).tok = Eof then syntax_err (peek 0).pos "ソースには `#ns( ... )` が1つ以上必要です";
+    if (peek 0).tok = Eof then syntax_err (peek 0).pos "ソースには `#ns( ... )` か `#project( ... )` が1つ以上必要です";
     one ();
-    `Source (List.rev !nss)
+    `Source (List.rev !nss, List.rev !projs)
   in
   (expr_program, source)
 
@@ -403,6 +454,8 @@ let parse ?(internal = false) src =
   let toks = tokenize ~internal src in
   match (fst (parse_tokens toks)) () with `Expr e -> e | _ -> assert false
 
-let parse_source src =
+let parse_source_full src =
   let toks = tokenize src in
-  match (snd (parse_tokens toks)) () with `Source nss -> nss | _ -> assert false
+  match (snd (parse_tokens toks)) () with `Source r -> r | _ -> assert false
+
+let parse_source src = fst (parse_source_full src)

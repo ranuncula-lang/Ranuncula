@@ -1,5 +1,5 @@
-;; expect: err "invalid number"
-;; N11 / 仕様「組み込み関数の一覧」: Int の範囲に収まらない整数の形の文字列は err "invalid number"
+;; expect: ok 99999999999999999999
+;; 0.13.0: Int は多倍長なので、整数の形であれば桁数によらず ok
 #ns(main
   main : text.to-int "99999999999999999999"
 )

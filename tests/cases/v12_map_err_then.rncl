@@ -1,7 +1,7 @@
-;; expect: #list((ok 50) (err (main.bad-input "invalid number")) (err (main.math-error "division by zero")))
+;; expect: #list((ok 50) (err (main.bad-input invalid-number)) (err (main.math-error division-by-zero)))
 #ns(main
-  #sum(AppError : (bad-input Text)
-                  (math-error Text)) ,
+  #sum(AppError : (bad-input Error)
+                  (math-error Error)) ,
   #derive(AppError = show) ,
   ratio : \ #(s Text) ,
     #then((result.map-err bad-input (text.to-int s))

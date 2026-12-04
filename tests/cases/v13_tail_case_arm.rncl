@@ -1,0 +1,9 @@
+;; expect: 200000
+;; 仕様「末尾の位置」: #case で選ばれたアームの本体の評価は末尾の位置
+#ns(main
+  count : \ #(l (List Int)) #(k Int) ,
+    #case(l (nil , k)
+            (cons _ r , strict k (count r (+ k 1)))) ,
+  build : \ #(n Int) #(acc (List Int)) , strict acc (if (= n 0) acc (build (- n 1) (cons n acc))) ,
+  main : count (build 200000 nil) 0
+)

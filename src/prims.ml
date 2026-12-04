@@ -5,19 +5,38 @@
    直和型の値は Scott 符号化なので、OCaml 側でもアームを選ぶ関数として作る。 *)
 open Runtime
 
-let prim pname parity pfn = VPrim ({ pname; parity; pfn }, [])
+let prim ?(strict = true) pname parity pfn =
+  VPrim ({ pname; parity; pstrict = (if strict then List.init parity Fun.id else []); pfn }, [])
+
 let arg l i = List.nth l i
 
-let true_v = prim "true" 2 (fun l -> force (arg l 0))
-let false_v = prim "false" 2 (fun l -> force (arg l 1))
-let none_v = prim "none" 2 (fun l -> force (arg l 0))
-let some_v th = prim "some" 2 (fun l -> apply (force (arg l 1)) [ th ])
-let ok_v th = prim "ok" 2 (fun l -> apply (force (arg l 0)) [ th ])
-let err_v th = prim "err" 2 (fun l -> apply (force (arg l 1)) [ th ])
-let nil_v = prim "nil" 2 (fun l -> force (arg l 0))
-let cons_v h t = prim "cons" 2 (fun l -> apply (force (arg l 1)) [ h; t ])
+(* 直和型の値は Scott 符号化: n 個のアームを受け取り、k 番目のアームにフィールドを渡す関数 *)
+let ctor_v n k fields =
+  if fields = [] then VClo (n, Ref (0, k), Nil, [])
+  else VClo (n, App (Ref (0, k), List.mapi (fun i _ -> Ref (1, i)) fields), Fr (Array.of_list fields, Nil), [])
+
+let true_v = ctor_v 2 0 []
+let false_v = ctor_v 2 1 []
+let none_v = ctor_v 2 0 []
+let some_v th = ctor_v 2 1 [ th ]
+let ok_v th = ctor_v 2 0 [ th ]
+let err_v th = ctor_v 2 1 [ th ]
+let nil_v = ctor_v 2 0 []
+let cons_v h t = ctor_v 2 1 [ h; t ]
+let unit_v = ctor_v 1 0 []
 (* Order の値 (lt eq gt の順のアームを受け取る) *)
-let order_v k = prim (match k with 0 -> "lt" | 1 -> "eq" | _ -> "gt") 3 (fun l -> force (arg l k))
+let order_v k = ctor_v 3 k []
+
+(* Error の値 (仕様「Error」のコンストラクタの順) *)
+let invalid_number_e = ctor_v 5 0 []
+let division_by_zero_e = ctor_v 5 1 []
+let file_not_found_e path = ctor_v 5 2 [ ready (VText path) ]
+let permission_denied_e path = ctor_v 5 3 [ ready (VText path) ]
+let io_error_e msg = ctor_v 5 4 [ ready (VText msg) ]
+let err_e e = err_v (ready e)
+
+(* Run の値 *)
+let run_v code out err = ctor_v 1 0 [ ready (VInt (Z.of_int code)); ready (VText out); ready (VText err) ]
 
 (* IEEE 754 の totalOrder (仕様「float.total-compare」) *)
 let total_key x = let k = Int64.bits_of_float x in if Int64.compare k 0L < 0 then Int64.logxor k Int64.max_int else k
@@ -35,7 +54,7 @@ let round_away x =
   if Float.is_integer x || Float.is_nan x || Float.is_integer (x *. 0.0 +. 0.0) = false then x
   else let r = Float.round x in if r = 0.0 then Float.copy_sign 0.0 x else r
 
-let rec list_of_thunks = function [] -> nil_v | h :: t -> cons_v h (ready (list_of_thunks t))
+let list_of_thunks l = List.fold_left (fun acc h -> cons_v h (ready acc)) nil_v (List.rev l)
 
 let boolean b = if b then true_v else false_v
 
@@ -44,32 +63,22 @@ let flt th = match force th with VFloat f -> f | _ -> Errors.runtime_err "内部
 let txt th = match force th with VText s -> s | _ -> Errors.runtime_err "内部エラー: Text ではありません"
 let arr th = match force th with VArray a -> a | _ -> Errors.runtime_err "内部エラー: Array ではありません"
 
-(* ---- Int (64bit、溢れは折り返し) ---- *)
-let euclid a b =
-  if b = 0L then (0L, 0L)
-  else
-    let r = Int64.rem a b in
-    let r = if Int64.compare r 0L < 0 then (if Int64.compare b 0L > 0 then Int64.add r b else Int64.sub r b) else r in
-    (Int64.div (Int64.sub a r) b, r)
+(* ---- Int (多倍長) ---- *)
+(* 仕様「演算の規則」: 剰余は 0 以上 |b| 未満。0 で割ると 0 *)
+let euclid a b = if Z.equal b Z.zero then (Z.zero, Z.zero) else Z.ediv_rem a b
 
-let rec int_pow a e =
-  if Int64.compare e 0L < 0 then 0L
-  else if e = 0L then 1L
-  else
-    let h = int_pow a (Int64.shift_right_logical e 1) in
-    let h2 = Int64.mul h h in
-    if Int64.logand e 1L = 1L then Int64.mul h2 a else h2
+let int_pow a e =
+  if Z.sign e < 0 then Z.zero
+  else if Z.equal a Z.zero then (if Z.sign e = 0 then Z.one else Z.zero)
+  else if Z.equal a Z.one then Z.one
+  else if Z.equal a Z.minus_one then (if Z.is_even e then Z.one else Z.minus_one)
+  else if not (Z.fits_int e) || Z.to_int e > 1 lsl 40 then Runtime.out_of_memory ()
+  else Z.pow a (Z.to_int e)
 
-let int_text i =
-  if i = Int64.min_int then "~9223372036854775808"
-  else if Int64.compare i 0L < 0 then "~" ^ Int64.to_string (Int64.neg i)
-  else Int64.to_string i
+let int_text i = if Z.sign i < 0 then "~" ^ Z.to_string (Z.neg i) else Z.to_string i
 
-let float_to_int x =
-  if Float.is_nan x then 0L
-  else if x >= 9.223372036854775807e18 then Int64.max_int
-  else if x <= -9.223372036854775808e18 then Int64.min_int
-  else Int64.of_float x
+(* 有限の値は 0 の方向に切り捨て、nan と無限大は 0 (仕様「演算の規則」) *)
+let float_to_int x = if Float.is_nan x || Float.is_integer (x *. 0.0 +. 0.0) = false then Z.zero else Z.of_float x
 
 (* ---- Float ---- *)
 let float_div a b =
@@ -123,7 +132,7 @@ let _utf8_length s =
 (* Scott 符号化のリストの要素 (サンク) を順に取り出す *)
 let list_items th =
   let nil_arm = ready (VHit (0, [])) in
-  let cons_arm = ready (prim "<cons>" 2 (fun l -> VHit (1, l))) in
+  let cons_arm = ready (prim ~strict:false "<cons>" 2 (fun l -> VHit (1, l))) in
   let rec go th acc =
     match apply (force th) [ nil_arm; cons_arm ] with
     | VHit (1, [ h; t ]) -> go t (h :: acc)
@@ -147,11 +156,11 @@ let parse_number ~allow_float s =
     if k = j + 1 || k <> n then None else Some (`Float (String.sub s i (n - i), i = 1))
   else None
 
-let invalid_number () = err_v (ready (VText "invalid number"))
+let invalid_number () = err_e invalid_number_e
 
 let text_to_int th =
   match parse_number ~allow_float:false (txt th) with
-  | Some (`Int s) -> (match Int64.of_string_opt s with Some v -> ok_v (ready (VInt v)) | None -> invalid_number ())
+  | Some (`Int s) -> ok_v (ready (VInt (Z.of_string s)))
   | _ -> invalid_number ()
 
 let text_to_float th =
@@ -209,7 +218,104 @@ let show_field s =
   done;
   if !atoms >= 2 then "(" ^ s ^ ")" else s
 
-let in_range i n = Int64.compare i 0L >= 0 && Int64.compare i (Int64.of_int n) < 0
+(* ---- 入出力 (仕様「Io と入出力」) ----
+   入出力の関数は、実行する処理 (action) を持つ Io の値を返すだけで、何も起こさない。
+   実行は Io_exec が main.main の値を解釈して行う。 *)
+exception Exit_code of int
+
+let out_fn : (string -> unit) ref = ref print_string
+let err_fn : (string -> unit) ref = ref (fun s -> flush stdout; prerr_string s; flush stderr)
+let read_line_fn : (unit -> string option) ref = ref (fun () -> flush stdout; In_channel.input_line stdin)
+let read_all_fn : (unit -> string) ref = ref (fun () -> flush stdout; In_channel.input_all stdin)
+let program_args : string list ref = ref []
+
+(* 標準入力の代わりに文字列を読む (テスト用) *)
+let set_input s =
+  let pos = ref 0 in
+  read_line_fn :=
+    (fun () ->
+      if !pos >= String.length s then None
+      else
+        let e = match String.index_from_opt s !pos '\n' with Some e -> e | None -> String.length s in
+        let l = String.sub s !pos (e - !pos) in
+        pos := e + 1;
+        Some l);
+  read_all_fn := (fun () -> let r = if !pos >= String.length s then "" else String.sub s !pos (String.length s - !pos) in pos := String.length s; r)
+
+(* 引数を評価せずに受け取り、実行する処理を持つ Io の値を返す関数 *)
+let action aname parity arun = (parity, fun args -> VIo (IoAct ({ aname; arun }, args)))
+
+let unix_error_e path = function
+  | Unix.ENOENT | Unix.ENOTDIR -> file_not_found_e path
+  | Unix.EACCES | Unix.EPERM | Unix.EROFS -> permission_denied_e path
+  | e -> io_error_e (path ^ ": " ^ Unix.error_message e)
+
+let read_file path =
+  match In_channel.with_open_bin path In_channel.input_all with
+  | s -> if String.is_valid_utf_8 s then ok_v (ready (VText s)) else err_e (io_error_e (path ^ ": UTF-8 として正しくありません"))
+  | exception Sys_error _ -> (
+      match Unix.close (Unix.openfile path [ Unix.O_RDONLY ] 0) with
+      | () -> err_e (io_error_e (path ^ ": 読めません"))
+      | exception Unix.Unix_error (e, _, _) -> err_e (unix_error_e path e))
+
+let write_file path content =
+  match Unix.openfile path [ Unix.O_WRONLY; Unix.O_CREAT; Unix.O_TRUNC ] 0o644 with
+  | fd ->
+      Fun.protect ~finally:(fun () -> Unix.close fd) (fun () ->
+          let b = Bytes.unsafe_of_string content in
+          let rec go o = if o < Bytes.length b then go (o + Unix.write fd b o (Bytes.length b - o)) in
+          go 0);
+      ok_v (ready unit_v)
+  | exception Unix.Unix_error (e, _, _) -> err_e (unix_error_e path e)
+
+(* 別のプログラムを起動し、終わるのを待つ。入出力は一時ファイルを通す *)
+let run_program prog args input =
+  let tin = Filename.temp_file "rana" ".in" and tout = Filename.temp_file "rana" ".out" and terr = Filename.temp_file "rana" ".err" in
+  Out_channel.with_open_bin tin (fun oc -> output_string oc input);
+  let cleanup () = List.iter (fun f -> try Sys.remove f with _ -> ()) [ tin; tout; terr ] in
+  Fun.protect ~finally:cleanup (fun () ->
+      let fi = Unix.openfile tin [ Unix.O_RDONLY ] 0 in
+      let fo = Unix.openfile tout [ Unix.O_WRONLY; Unix.O_TRUNC ] 0o600 in
+      let fe = Unix.openfile terr [ Unix.O_WRONLY; Unix.O_TRUNC ] 0o600 in
+      flush stdout;
+      let started = try Ok (Unix.create_process prog (Array.of_list (prog :: args)) fi fo fe) with Unix.Unix_error (e, _, _) -> Error e in
+      List.iter Unix.close [ fi; fo; fe ];
+      match started with
+      | Error e -> err_e (unix_error_e prog e)
+      | Ok pid ->
+          let _, st = Unix.waitpid [] pid in
+          let code = match st with Unix.WEXITED c -> c | Unix.WSIGNALED s | Unix.WSTOPPED s -> 128 + abs s in
+          let rd f = In_channel.with_open_bin f In_channel.input_all in
+          ok_v (ready (run_v code (rd tout) (rd terr))))
+
+let io_table : (string * (string * (int * (thunk list -> value)))) list =
+  [
+    ("io.print", ("-> Text (Io Unit)", action "io.print" 1 (fun l -> !out_fn (txt (arg l 0)); unit_v)));
+    ("io.println", ("-> Text (Io Unit)", action "io.println" 1 (fun l -> !out_fn (txt (arg l 0) ^ "\n"); unit_v)));
+    ("io.eprint", ("-> Text (Io Unit)", action "io.eprint" 1 (fun l -> !err_fn (txt (arg l 0) ^ "\n"); unit_v)));
+    ( "io.read-line",
+      ("Io (Maybe Text)", action "io.read-line" 0 (fun _ -> match !read_line_fn () with Some s -> some_v (ready (VText s)) | None -> none_v)) );
+    ("io.read-all", ("Io Text", action "io.read-all" 0 (fun _ -> VText (!read_all_fn ()))));
+    ("io.read-file", ("-> Text (Io (Result Text Error))", action "io.read-file" 1 (fun l -> read_file (txt (arg l 0)))));
+    ( "io.write-file",
+      ("-> Text Text (Io (Result Unit Error))", action "io.write-file" 2 (fun l -> write_file (txt (arg l 0)) (txt (arg l 1)))) );
+    ( "io.args",
+      ("Io (List Text)", action "io.args" 0 (fun _ -> list_of_thunks (List.map (fun a -> ready (VText a)) !program_args))) );
+    ( "io.exit",
+      ( "-> Int (Io a)",
+        action "io.exit" 1 (fun l -> let c = int (arg l 0) in (* 0 から 255 の外の値は、OS に渡すと別の値に化けるので 1 とする (処理系の定め) *)
+                                  raise (Exit_code (if Z.geq c Z.zero && Z.leq c (Z.of_int 255) then Z.to_int c else 1))) ) );
+    ( "io.run",
+      ( "-> Text (List Text) Text (Io (Result Run Error))",
+        action "io.run" 3 (fun l ->
+            let args = List.map txt (list_items (arg l 1)) in
+            run_program (txt (arg l 0)) args (txt (arg l 2))) ) );
+    ("io.pure", ("-> a (Io a)", (1, fun l -> VIo (IoPure (arg l 0)))));
+    ("io.then", ("-> (Io a) (-> a (Io b)) (Io b)", (2, fun l -> VIo (IoThen (arg l 0, arg l 1)))));
+    ("io.all", ("-> (List (Io a)) (Io (List a))", (1, fun l -> VIo (IoAll (arg l 0)))));
+  ]
+
+let in_range i n = Z.sign i >= 0 && Z.lt i (Z.of_int n)
 
 let bin f = fun l -> f (arg l 0) (arg l 1)
 let ii f = bin (fun a b -> VInt (f (int a) (int b)))
@@ -219,30 +325,30 @@ let cmp conv f = bin (fun a b -> boolean (f (conv a) (conv b)))
 (* 名前: (型, 引数の数, 実装)。引数の数 0 は定数 (実装は引数を見ない) *)
 let table : (string * (string * int * (thunk list -> value))) list =
   [
-    ("int.add", ("-> Int Int Int", 2, ii Int64.add));
-    ("int.sub", ("-> Int Int Int", 2, ii Int64.sub));
-    ("int.mul", ("-> Int Int Int", 2, ii Int64.mul));
+    ("int.add", ("-> Int Int Int", 2, ii Z.add));
+    ("int.sub", ("-> Int Int Int", 2, ii Z.sub));
+    ("int.mul", ("-> Int Int Int", 2, ii Z.mul));
     ("int.div", ("-> Int Int Int", 2, ii (fun a b -> fst (euclid a b))));
     ("int.mod", ("-> Int Int Int", 2, ii (fun a b -> snd (euclid a b))));
     ( "int.checked-div",
-      ( "-> Int Int (Result Int Text)", 2,
+      ( "-> Int Int (Result Int Error)", 2,
         bin (fun a b ->
             let b = int b in
-            if b = 0L then err_v (ready (VText "division by zero")) else ok_v (ready (VInt (fst (euclid (int a) b))))) ) );
+            if Z.equal b Z.zero then err_e division_by_zero_e else ok_v (ready (VInt (fst (euclid (int a) b))))) ) );
     ( "int.checked-mod",
-      ( "-> Int Int (Result Int Text)", 2,
+      ( "-> Int Int (Result Int Error)", 2,
         bin (fun a b ->
             let b = int b in
-            if b = 0L then err_v (ready (VText "division by zero")) else ok_v (ready (VInt (snd (euclid (int a) b))))) ) );
+            if Z.equal b Z.zero then err_e division_by_zero_e else ok_v (ready (VInt (snd (euclid (int a) b))))) ) );
     ("int.pow", ("-> Int Int Int", 2, ii int_pow));
-    ("int.neg", ("-> Int Int", 1, fun l -> VInt (Int64.neg (int (arg l 0)))));
-    ("int.eq", ("-> Int Int Bool", 2, cmp int (fun a b -> Int64.equal a b)));
-    ("int.lt", ("-> Int Int Bool", 2, cmp int (fun a b -> Int64.compare a b < 0)));
-    ("int.gt", ("-> Int Int Bool", 2, cmp int (fun a b -> Int64.compare a b > 0)));
-    ("int.le", ("-> Int Int Bool", 2, cmp int (fun a b -> Int64.compare a b <= 0)));
-    ("int.ge", ("-> Int Int Bool", 2, cmp int (fun a b -> Int64.compare a b >= 0)));
+    ("int.neg", ("-> Int Int", 1, fun l -> VInt (Z.neg (int (arg l 0)))));
+    ("int.eq", ("-> Int Int Bool", 2, cmp int (fun a b -> Z.equal a b)));
+    ("int.lt", ("-> Int Int Bool", 2, cmp int (fun a b -> Z.lt a b)));
+    ("int.gt", ("-> Int Int Bool", 2, cmp int (fun a b -> Z.gt a b)));
+    ("int.le", ("-> Int Int Bool", 2, cmp int (fun a b -> Z.leq a b)));
+    ("int.ge", ("-> Int Int Bool", 2, cmp int (fun a b -> Z.geq a b)));
     ("int.to-text", ("-> Int Text", 1, fun l -> VText (int_text (int (arg l 0)))));
-    ("int.to-float", ("-> Int Float", 1, fun l -> VFloat (Int64.to_float (int (arg l 0)))));
+    ("int.to-float", ("-> Int Float", 1, fun l -> VFloat (Z.to_float (int (arg l 0)))));
     ("float.add", ("-> Float Float Float", 2, ff ( +. )));
     ("float.sub", ("-> Float Float Float", 2, ff ( -. )));
     ("float.mul", ("-> Float Float Float", 2, ff ( *. )));
@@ -260,28 +366,28 @@ let table : (string * (string * int * (thunk list -> value))) list =
     ("float.nan", ("Float", 0, fun _ -> VFloat Float.nan));
     ("float.inf", ("Float", 0, fun _ -> VFloat Float.infinity));
     ("text.concat", ("-> Text Text Text", 2, bin (fun a b -> VText (txt a ^ txt b))));
-    ("text.length", ("-> Text Int", 1, fun l -> VInt (Int64.of_int (Grapheme.length (txt (arg l 0))))));
+    ("text.length", ("-> Text Int", 1, fun l -> VInt (Z.of_int (Grapheme.length (txt (arg l 0))))));
     ( "text.get",
       ( "-> Int Text (Maybe Text)", 2,
         bin (fun i t ->
             let i = int i and t = txt t in
-            if Int64.compare i 0L < 0 || Int64.compare i (Int64.of_int max_int) > 0 then none_v
-            else match Grapheme.nth t (Int64.to_int i) with Some g -> some_v (ready (VText g)) | None -> none_v) ) );
+            if Z.sign i < 0 || not (Z.fits_int i) then none_v
+            else match Grapheme.nth t (Z.to_int i) with Some g -> some_v (ready (VText g)) | None -> none_v) ) );
     ( "text.slice",
       ( "-> Int Int Text (Maybe Text)", 3,
         fun l ->
           let a = int (arg l 0) and b = int (arg l 1) and t = txt (arg l 2) in
-          let fits x = Int64.compare x 0L >= 0 && Int64.compare x (Int64.of_int max_int) <= 0 in
+          let fits x = Z.sign x >= 0 && Z.fits_int x in
           if not (fits a && fits b) then none_v
           else
-            match Grapheme.slice t (Int64.to_int a) (Int64.to_int b) with
+            match Grapheme.slice t (Z.to_int a) (Z.to_int b) with
             | Some s -> some_v (ready (VText s))
             | None -> none_v ) );
     ( "text.code-points",
       ( "-> Text (List Int)", 1,
-        fun l -> list_of_thunks (List.map (fun c -> ready (VInt (Int64.of_int c))) (Grapheme.code_points (txt (arg l 0)))) ) );
-    ("text.to-int", ("-> Text (Result Int Text)", 1, fun l -> text_to_int (arg l 0)));
-    ("text.to-float", ("-> Text (Result Float Text)", 1, fun l -> text_to_float (arg l 0)));
+        fun l -> list_of_thunks (List.rev (List.rev_map (fun c -> ready (VInt (Z.of_int c))) (Grapheme.code_points (txt (arg l 0))))) ) );
+    ("text.to-int", ("-> Text (Result Int Error)", 1, fun l -> text_to_int (arg l 0)));
+    ("text.to-float", ("-> Text (Result Float Error)", 1, fun l -> text_to_float (arg l 0)));
     ("text.eq", ("-> Text Text Bool", 2, cmp txt String.equal));
     ("text.lt", ("-> Text Text Bool", 2, cmp txt (fun a b -> String.compare a b < 0)));
     ("text.gt", ("-> Text Text Bool", 2, cmp txt (fun a b -> String.compare a b > 0)));
@@ -293,14 +399,14 @@ let table : (string * (string * int * (thunk list -> value))) list =
       ( "-> Int (Array a) (Maybe a)", 2,
         bin (fun i a ->
             let i = int i and a = arr a in
-            if in_range i (Array.length a) then some_v a.(Int64.to_int i) else none_v) ) );
+            if in_range i (Array.length a) then some_v a.(Z.to_int i) else none_v) ) );
     ( "array.set",
       ( "-> Int a (Array a) (Maybe (Array a))", 3,
         fun l ->
           let i = int (arg l 0) and a = arr (arg l 2) in
           if in_range i (Array.length a) then begin
             let a = Array.copy a in
-            a.(Int64.to_int i) <- arg l 1;
+            a.(Z.to_int i) <- arg l 1;
             some_v (ready (VArray a))
           end
           else none_v ) );
@@ -324,13 +430,23 @@ let table : (string * (string * int * (thunk list -> value))) list =
     ("#show-field", ("-> Text Text", 1, fun l -> VText (show_field (txt (arg l 0)))));
     ("array.to-list", ("-> (Array a) (List a)", 1, fun l -> list_of_thunks (Array.to_list (arr (arg l 0)))));
     ("array.of-list", ("-> (List a) (Array a)", 1, fun l -> VArray (Array.of_list (list_items (arg l 0)))));
-    ("array.length", ("-> (Array a) Int", 1, fun l -> VInt (Int64.of_int (Array.length (arr (arg l 0))))));
+    (* strict a b: a を弱頭部正規形まで評価してから b を返す (b は末尾の位置で評価する) *)
+    ("strict", ("-> a b b", 2, fun l -> VTail (arg l 1)));
+    ("array.length", ("-> (Array a) Int", 1, fun l -> VInt (Z.of_int (Array.length (arr (arg l 0))))));
   ]
+
+(* 呼ぶ前に評価しない引数の位置 (それ以外の引数は正格) *)
+let lazy_args = [ ("array.push", [ 0 ]); ("array.set", [ 1 ]); ("strict", [ 1 ]) ]
+
+let table = table @ List.map (fun (n, (t, (k, f))) -> (n, (t, k, f))) io_table
+let io_names = List.map fst io_table
 
 let find name = List.assoc_opt name table
 
 let value name =
   match find name with
   | Some (_, 0, f) -> f []
-  | Some (_, n, f) -> prim name n f
+  | Some (_, n, f) ->
+      let lz = if List.mem name io_names then List.init n Fun.id else Option.value ~default:[] (List.assoc_opt name lazy_args) in
+      VPrim ({ pname = name; parity = n; pstrict = List.filter (fun i -> not (List.mem i lz)) (List.init n Fun.id); pfn = f }, [])
   | None -> raise Not_found

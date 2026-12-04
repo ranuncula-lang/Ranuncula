@@ -1,0 +1,14 @@
+;; out: a
+;; out: b
+;; out: c
+;; out: #list(1 2)
+;; 仕様「Io と入出力」: 入出力の順序は io.then でつないだ順。同じ値を2回つないでよい。捨てた値は実行しない
+#ns(main
+  b : io.println "b" ,
+  unused : io.println "never" ,
+  main : #io((io.println "a")
+             (\ _ , b)
+             (\ _ , io.println "c")
+             (\ _ , io.all #list((io.pure 1) (io.pure 2)))
+             (\ _ , io.println (show %1)))
+)

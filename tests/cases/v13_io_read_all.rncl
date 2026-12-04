@@ -1,0 +1,7 @@
+;; out: "x\ny\n"
+;; stdin: x
+;; stdin: y
+;; 仕様「Io と入出力」: io.read-all は標準入力の残りをすべて読む
+#ns(main
+  main : #io(io.read-all (\ _ , io.println (show %1)))
+)

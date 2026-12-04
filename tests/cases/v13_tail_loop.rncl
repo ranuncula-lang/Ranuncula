@@ -1,0 +1,8 @@
+;; expect: 300000
+;; 仕様「末尾の位置」の例: strict で累積の引数を評価してから末尾で呼ぶ
+#ns(main
+  loop : \ #(n Int) #(acc Int) ,
+    next : + acc 1 ,
+    strict next (if (= n 0) acc (loop (- n 1) next)) ,
+  main : loop 300000 0
+)

@@ -1,0 +1,7 @@
+;; out: [exit 1]
+;; 仕様「Io と入出力」: 入力の終わりなら io.read-line は none
+#ns(main
+  main : #io(io.read-line
+             (\ _ , #case(%1 (some name , io.println name)
+                             (none , io.exit 1))))
+)

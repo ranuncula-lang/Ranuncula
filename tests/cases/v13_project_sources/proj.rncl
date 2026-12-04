@@ -1,0 +1,7 @@
+#project((spec "0.13")
+         (sources #list("src"
+                        "lib/**"
+                        "tools/_gen.rncl"))) ,
+#ns(p
+  base : 1
+)

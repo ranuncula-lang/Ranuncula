@@ -1,6 +1,6 @@
 (library
  (name ranuncula)
- (libraries unix))
+ (libraries unix zarith))
 
 (rule
  (target prelude_src.ml)

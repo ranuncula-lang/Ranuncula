@@ -14,12 +14,9 @@ let run_case path =
   let read f = In_channel.with_open_bin f In_channel.input_all in
   let sources, text =
     if Sys.is_directory path then
-      let files =
-        Sys.readdir path |> Array.to_list
-        |> List.filter (fun f -> Filename.check_suffix f ".rncl" && f.[0] <> '_')
-        |> List.sort compare
-      in
-      (List.map (fun f -> (f, read (Filename.concat path f))) files, read (Filename.concat path "main.rncl"))
+      (* ディレクトリはプロジェクトのフォルダとして読む (仕様「読み込むソース」) *)
+      let srcs = try Driver.project_sources path with Errors.Error (k, m, p) -> [ ("#error", Errors.render k m p) ] in
+      (srcs, read (Filename.concat path "main.rncl"))
     else
       let t = read path in
       ([ (Filename.basename path, t) ], t)
@@ -34,10 +31,26 @@ let run_case path =
       (fun l -> if starts_with ";; out: " l then Some (String.sub l 8 (String.length l - 8)) else None)
       lines
   in
+  (* ;; stdin: の行を並べたものを標準入力として与える。Io の出力は集めて結果とする *)
+  let stdin_lines =
+    List.filter_map (fun l -> if starts_with ";; stdin: " l then Some (String.sub l 10 (String.length l - 10)) else None) lines
+  in
+  Prims.set_input (String.concat "\n" stdin_lines ^ if stdin_lines = [] then "" else "\n");
+  let buf = Buffer.create 64 in
+  Prims.out_fn := Buffer.add_string buf;
+  Prims.err_fn := (fun s -> Buffer.add_string buf ("[stderr] " ^ s));
+  let io_out () =
+    let s = Buffer.contents buf in
+    if String.length s > 0 && s.[String.length s - 1] = '\n' then String.sub s 0 (String.length s - 1) else s
+  in
   let result =
-    match Driver.run_sources ~mode sources with
-    | out -> Ok out
-    | exception Errors.Error (k, msg, pos) -> Error (Errors.render k msg pos)
+    match sources with
+    | [ ("#error", e) ] -> Error e
+    | _ -> (
+        match Driver.run_sources ~mode sources with
+        | out -> Ok (if !Driver.io_ran then io_out () else out)
+        | exception Prims.Exit_code c -> Ok (let o = io_out () in (if o = "" then "" else o ^ "\n") ^ Printf.sprintf "[exit %d]" c)
+        | exception Errors.Error (k, msg, pos) -> Error (Errors.render k msg pos))
   in
   let show = function Ok s -> "出力 " ^ s | Error e -> "エラー " ^ e in
   (* ;; warning: で始まる行は、その文字列を含む警告が出ることを求める *)
@@ -64,7 +77,7 @@ let run_case path =
   else (false, "先頭行に ;; expect: か ;; error: (または ;; out: の行) がありません")
 
 let () =
-  Driver.ensure_big_stack ();
+  Driver.setup_memory ();
   let dir = "cases" in
   let files = Sys.readdir dir |> Array.to_list |> List.filter (fun f -> Filename.check_suffix f ".rncl" || Sys.is_directory (Filename.concat dir f)) |> List.sort compare in
   let failed = ref 0 in

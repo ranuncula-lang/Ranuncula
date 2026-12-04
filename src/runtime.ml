@@ -3,7 +3,17 @@
    変数は名前ではなく「何枠外側のフレームの何番目か」(Ref) で参照する。
    フレームはラムダの引数、`:` の束縛、トップレベル定義の辞書引数のいずれか。
    引数はすべてサンクとして渡し、一度計算した値はサンクに保存して共有する。
-   末尾位置の適用は OCaml の末尾呼び出しになるので、スタックを消費しない。 *)
+
+   評価器は「この後に何をするか」(継続のフレーム) を OCaml のスタックではなく自前の配列に積む。
+   配列が足りなくなったら、フィボナッチ数列の次の大きさの配列に写して伸ばす。
+   そのため、末尾でない再帰の深さは使えるメモリだけで決まる (仕様「再帰の深さ」)。
+
+   末尾の位置 (仕様「末尾の位置」):
+   - 関数適用はフレームを積まずに本体の評価へ移る。
+   - サンクの評価は、計算後に値を保存する更新フレームを積む。積む直前のフレームが
+     更新フレームなら、新しいサンクを直前のサンクへの転送 (Ind) にして積まない。
+     末尾で評価されるサンクの値は外側のサンクの値と同じなので、意味は変わらない。
+     これで、`if` や `#case` が返したアームの評価の連鎖が一定の記憶で動く。 *)
 
 type code =
   | Lit of lit
@@ -19,18 +29,32 @@ and lit = { v : value; mutable th : thunk option }
 and hole = { mutable target : code option }
 
 and value =
-  | VInt of int64
+  | VInt of Z.t
   | VFloat of float
   | VText of string
   | VArray of thunk array
   | VClo of int * code * env * thunk list
   | VPrim of prim * thunk list
+  | VIo of io
   | VHit of int * thunk list (* 表示用: 選ばれたアーム *)
   | VDummy of int (* 表示用: 試し呼びの引数 *)
+  | VTail of thunk (* 組み込み関数の結果: このサンクを末尾の位置で評価して続ける *)
 
-and prim = { pname : string; parity : int; pfn : thunk list -> value }
+(* 入出力の説明 (仕様「Io と入出力」)。実行は Io_exec が行う。
+   IoAct は「何をするか」を action として持つので、組み込みの入出力と同じ形で
+   新しい種類の処理 (外部の関数の呼び出しなど) を足せる *)
+and io =
+  | IoPure of thunk
+  | IoThen of thunk * thunk
+  | IoAll of thunk
+  | IoAct of action * thunk list
+
+and action = { aname : string; arun : thunk list -> value }
+
+(* pstrict: 呼ぶ前に弱頭部正規形まで評価しておく引数の位置 *)
+and prim = { pname : string; parity : int; pstrict : int list; pfn : thunk list -> value }
 and thunk = { mutable st : tstate }
-and tstate = Delayed of code * env | Evaluating | Done of value
+and tstate = Delayed of code * env | Evaluating | Ind of thunk | Done of value
 and env = Nil | Fr of thunk array * env
 
 let globals : thunk array ref = ref [||]
@@ -47,60 +71,173 @@ let rec lookup env h =
 let rec split n l = if n = 0 then ([], l) else match l with x :: r -> let a, b = split (n - 1) r in (x :: a, b) | [] -> ([], [])
 
 let not_fn () = Errors.runtime_err "関数ではない値に引数を適用しようとしました"
+let loop_err () = Errors.runtime_err "値の計算が自分自身の結果を必要としています (無限ループ)"
 
-let rec force t =
-  match t.st with
-  | Done v -> v
-  | Evaluating -> Errors.runtime_err "値の計算が自分自身の結果を必要としています (無限ループ)"
-  | Delayed (c, e) -> (
-      t.st <- Evaluating;
-      match eval c e with
-      | v -> t.st <- Done v; v
-      | exception ex -> t.st <- Delayed (c, e); raise ex)
+(* ---- メモリの上限 (仕様「再帰の深さ」: 利用者が変えられる上限。0 は上限なし) ---- *)
+let max_memory = ref 0
+let out_of_memory () = Errors.runtime_err "メモリが足りません"
 
-and delay c env =
+let check_memory () =
+  if !max_memory > 0 then begin
+    let words = (Gc.quick_stat ()).Gc.heap_words in
+    if words / 1024 * (Sys.word_size / 8) > !max_memory / 1024 then out_of_memory ()
+  end
+
+(* ---- 継続のスタック ---- *)
+type frame =
+  | KNone
+  | KUpdate of thunk * code * env (* サンクの値を保存する。失敗したら元に戻すために code と env を持つ *)
+  | KApply of thunk list (* 値に残りの引数を適用する *)
+  | KPrim of prim * thunk list * int (* 組み込み関数の i 番目の引数を評価中 *)
+
+let stk = ref (Array.make 1597 KNone)
+let fib_prev = ref 987
+let sp = ref 0
+let base = ref 0
+
+(* フィボナッチ数列の次の大きさの配列に写す *)
+let grow () =
+  let n = Array.length !stk in
+  let m = n + !fib_prev in
+  fib_prev := n;
+  check_memory ();
+  let a = try Array.make m KNone with Out_of_memory | Invalid_argument _ -> out_of_memory () in
+  Array.blit !stk 0 a 0 n;
+  stk := a
+
+let push f =
+  if !sp >= Array.length !stk then grow ();
+  Array.unsafe_set !stk !sp f;
+  incr sp
+
+let steps = ref 0
+
+let rec is_ready th = match th.st with Done _ -> true | Ind t -> is_ready t | _ -> false
+
+let dummy_thunk = ready (VInt Z.zero)
+
+let delay c env =
   match c with
   | Ref (h, i) -> (lookup env h).(i)
   | Global s -> !globals.(s)
   | Lit l -> (match l.th with Some t -> t | None -> let t = ready l.v in l.th <- Some t; t)
-  | Hole h -> delay (target h) env
+  | Lam (n, body) -> ready (VClo (n, body, env, []))
   | _ -> { st = Delayed (c, env) }
 
-and eval c env =
+let rec ev c env =
+  incr steps;
+  if !steps land 0xFFFF = 0 then check_memory ();
   match c with
-  | Lit l -> l.v
-  | Ref (h, i) -> force (lookup env h).(i)
-  | Global s -> force !globals.(s)
-  | Lam (n, body) -> VClo (n, body, env, [])
-  | Enter body -> eval body (Fr ([||], Nil))
+  | Lit l -> ret l.v
+  | Ref (h, i) -> fth (lookup env h).(i)
+  | Global s -> fth !globals.(s)
+  | Lam (n, body) -> ret (VClo (n, body, env, []))
+  | Enter body -> ev body (Fr ([||], Nil))
   | Bind (rhs, body) ->
-      let vals = [| ready (VInt 0L) |] in
+      let vals = [| dummy_thunk |] in
       let fr = Fr (vals, env) in
       vals.(0) <- { st = Delayed (rhs, fr) };
-      eval body fr
+      ev body fr
   | App (f, args) ->
-      let fv = eval f env in
-      apply fv (List.map (fun a -> delay a env) args)
-  | Hole h -> eval (target h) env
+      let ths = List.map (fun a -> delay a env) args in
+      (match f with
+      | Global s -> (match !globals.(s).st with Done fv -> app fv ths | _ -> push (KApply ths); ev f env)
+      | _ -> push (KApply ths); ev f env)
+  | Hole h -> ev (target h) env
 
-and apply f args =
+(* サンクを末尾の位置で評価する *)
+and fth th =
+  match th.st with
+  | Done v -> ret v
+  | Ind t -> fth t
+  | Evaluating -> loop_err ()
+  | Delayed (c, e) ->
+      (if !sp > !base then
+         match Array.unsafe_get !stk (!sp - 1) with
+         | KUpdate (t0, _, _) -> th.st <- Ind t0
+         | _ -> push (KUpdate (th, c, e)); th.st <- Evaluating
+       else (push (KUpdate (th, c, e)); th.st <- Evaluating));
+      ev c e
+
+and ret v =
+  if !sp = !base then v
+  else begin
+    decr sp;
+    let f = Array.unsafe_get !stk !sp in
+    Array.unsafe_set !stk !sp KNone;
+    match f with
+    | KUpdate (t, _, _) -> t.st <- Done v; ret v
+    | KApply args -> app v args
+    | KPrim (p, args, i) -> primk p args (i + 1)
+    | KNone -> Errors.runtime_err "内部エラー: 空の継続"
+  end
+
+and app f args =
   match args with
-  | [] -> f
+  | [] -> ret f
   | _ -> (
       match f with
       | VClo (n, body, cenv, have) ->
-          let need = n - List.length have in
-          if List.length args < need then VClo (n, body, cenv, have @ args)
+          let nh = List.length have and na = List.length args in
+          if nh + na < n then ret (VClo (n, body, cenv, have @ args))
+          else if nh + na = n then ev body (Fr (Array.of_list (have @ args), cenv))
           else
-            let now, rest = split need args in
-            let fr = Fr (Array.of_list (have @ now), cenv) in
-            if rest = [] then eval body fr else apply (eval body fr) rest
+            let now, rest = split (n - nh) args in
+            push (KApply rest);
+            ev body (Fr (Array.of_list (have @ now), cenv))
       | VPrim (p, have) ->
-          let need = p.parity - List.length have in
-          if List.length args < need then VPrim (p, have @ args)
+          let nh = List.length have and na = List.length args in
+          if nh + na < p.parity then ret (VPrim (p, have @ args))
+          else if nh + na = p.parity then primk p (have @ args) 0
           else
-            let now, rest = split need args in
-            apply (p.pfn (have @ now)) rest
+            let now, rest = split (p.parity - nh) args in
+            push (KApply rest);
+            primk p (have @ now) 0
       | _ -> not_fn ())
 
-let load_globals codes = globals := Array.map (fun c -> { st = Delayed (c, Nil) }) codes
+(* 組み込み関数: 正格な引数を i 番目から順に評価してから呼ぶ *)
+and primk p args i =
+  let rec next = function
+    | [] -> None
+    | j :: r -> if j >= i && not (is_ready (List.nth args j)) then Some j else next r
+  in
+  match next p.pstrict with
+  | Some j -> push (KPrim (p, args, j)); fth (List.nth args j)
+  | None -> (match p.pfn args with VTail th -> fth th | v -> ret v)
+
+(* OCaml の側から評価器を呼ぶ。スタックの今の位置を底として、そこまで戻ったら値を返す。
+   失敗したら、評価中だったサンクを元に戻す *)
+let run_from f =
+  let saved = !base in
+  base := !sp;
+  match f () with
+  | v -> base := saved; v
+  | exception e ->
+      for k = !sp - 1 downto !base do
+        (match Array.unsafe_get !stk k with KUpdate (t, c, en) -> t.st <- Delayed (c, en) | _ -> ());
+        Array.unsafe_set !stk k KNone
+      done;
+      sp := !base;
+      base := saved;
+      let e = match e with Out_of_memory -> (try out_of_memory () with e' -> e') | e -> e in
+      raise e
+
+let rec force t =
+  match t.st with
+  | Done v -> v
+  | Ind t' -> (match t'.st with Done v -> t.st <- Done v; v | _ -> force t')
+  | _ -> run_from (fun () -> fth t)
+
+let apply f args = match args with [] -> f | _ -> run_from (fun () -> app f args)
+let eval c env = run_from (fun () -> ev c env)
+
+(* 評価が終わった後のスタックを小さく戻す *)
+let reset_stack () =
+  stk := Array.make 1597 KNone;
+  fib_prev := 987;
+  sp := 0;
+  base := 0
+
+let load_globals codes =
+  reset_stack ();
+  globals := Array.map (fun c -> { st = Delayed (c, Nil) }) codes

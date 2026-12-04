@@ -1,0 +1,7 @@
+;; expect: true
+;; N26 (0.13.0 で決定): 仕様の例 #case((partial-compare %1 %2) ...)
+#ns(main
+  lt? : \ _ _ , #case((partial-compare %1 %2) (some lt , true)
+                                              (_ , false)) ,
+  main : lt? 1 2
+)

@@ -1,0 +1,5 @@
+;; error: `#case` のアームは `(パターン , 本体)` の形で書いてください
+;; N26 (0.13.0 で決定): #case の最初の atom が値。関数適用は括弧で囲む
+#ns(main
+  main : #case(partial-compare 1 2 (some lt , true) (_ , false))
+)

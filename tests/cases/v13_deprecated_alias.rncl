@@ -1,0 +1,11 @@
+;; expect: 1
+;; warning: util.one は非推奨です。
+;; 仕様「#deprecated」: #as の別名を通した参照でも警告する
+#ns(util
+  one : 1 ,
+  #deprecated(one "使わないでください")
+) ,
+#ns(main
+  #as(util u) ,
+  main : u.one
+)

@@ -1,0 +1,6 @@
+;; expect: #list("unit" "true" "eq" "some eq" "false" "io-error \"x\"" "file-not-found \"a\"")
+;; 0.13.0: Unit は = show < を、Error は = show を持つ
+#ns(main
+  main : #list((show unit) (show (= unit unit)) (show (compare unit unit)) (show (partial-compare unit unit))
+               (show (= invalid-number division-by-zero)) (show (io-error "x")) (show (file-not-found "a")))
+)

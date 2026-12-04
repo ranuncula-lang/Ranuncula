@@ -1,0 +1,5 @@
+;; expect: 1
+;; warning: `#project` の spec "0.12" は、Rana が対象とする仕様の版 0.13 と違います
+;; 仕様「#project」: Major か Minor が違えば警告
+#project((spec "0.12")) ,
+#ns(main main : 1)

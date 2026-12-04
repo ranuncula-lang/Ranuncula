@@ -1,0 +1,5 @@
+;; error: show
+;; 仕様「組み込み関数の一覧」: Io a は show を持たない
+#ns(main
+  main : show (io.pure 1)
+)

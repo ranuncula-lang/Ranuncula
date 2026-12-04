@@ -1,4 +1,4 @@
-;; Ranuncula v0.12.0 標準プレリュード (標準実装 Rana)
+;; Ranuncula v0.13.0 標準プレリュード (標準実装 Rana)
 ;; 仕様「組み込みの型と演算」「標準の型」「show の形式」「テスト」の内容。
 ;; プレリュードは名前空間に入らず、root の外側にある。束縛の並びとして順に検査する。
 ;; #名前 の形の名前は、プレリュードの中だけで使う内部名 (利用者は書けない)。
@@ -159,6 +159,20 @@ min : \ _ _ ,
 max : \ _ _ ,
   #case((compare %1 %2) (lt , %2)
                         (_ , %1)) ,
+
+;; ---- Unit、Error、Run (仕様「Unit」「Error」「Io と入出力」) ----
+#sum(Unit : (unit)) ,
+#derive(Unit = show <) ,
+
+#sum(Error : (invalid-number)
+             (division-by-zero)
+             (file-not-found Text)
+             (permission-denied Text)
+             (io-error Text)) ,
+#derive(Error = show) ,
+
+#sum(Run : (run (code Int) (out Text) (err Text))) ,
+#derive(Run = show) ,
 
 ;; ---- list (安定な併合ソート) ----
 #singles : -> (List a) (List (List a)) ,

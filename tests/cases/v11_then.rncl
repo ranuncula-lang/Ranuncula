@@ -1,9 +1,9 @@
-;; expect: #list((ok 240) (err "invalid number") (err "negative"))
+;; expect: #list((ok 200) (err invalid-number) (err division-by-zero))
+;; 仕様「#then」の例 (0.13.0)
 #ns(main
-  check-age : \ Int , if (< %1 0) (err "negative") (ok %1) ,
-  months : \ #(s Text) ,
+  per-month : \ #(s Text) ,
     #then((text.to-int s)
-          check-age
-          (\ _ , ok (* %1 12))) ,
-  main : #list((months "20") (months "abc") (months "~5"))
+          (int.checked-div 1200)
+          (\ _ , ok (* %1 2))) ,
+  main : #list((per-month "12") (per-month "abc") (per-month "0"))
 )

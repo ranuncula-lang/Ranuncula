@@ -1,0 +1,5 @@
+;; error: `#deprecated` は名前空間の直下にだけ置けます
+;; 仕様「構文糖」: #deprecated は名前空間の直下にだけ置ける
+#ns(main
+  main : x : 1 , #deprecated(x "a") , x
+)

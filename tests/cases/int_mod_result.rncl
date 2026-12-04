@@ -1,4 +1,4 @@
-;; expect: #list((ok 1) (err "division by zero"))
+;; expect: #list((ok 1) (err division-by-zero))
 ;; 仕様「演算の規則」: int.checked-mod は Result を返す
 #ns(main
   main : #list((int.checked-mod ~7 2) (int.checked-mod 1 0))

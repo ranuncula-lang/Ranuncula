@@ -1,0 +1,6 @@
+;; out: before
+;; out: [exit 3]
+;; 仕様「Io と入出力」: io.exit を実行すると、残りの入出力は実行しない
+#ns(main
+  main : #io((io.println "before") (\ _ , io.exit 3) (\ _ , io.println "after"))
+)

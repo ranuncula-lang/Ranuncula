@@ -1,0 +1,13 @@
+;; expect: #list(0 ~1 5)
+;; 仕様「Error」の例: 失敗の種類をコンストラクタで分ける
+#ns(main
+  f : \ #(s Text) ,
+    #case((text.to-int s) (ok n , n)
+                          (err invalid-number , 0)
+                          (err _ , ~1)) ,
+  g : \ #(r (Result Int Error)) ,
+    #case(r (ok n , n)
+            (err invalid-number , 0)
+            (err _ , ~1)) ,
+  main : #list((f "x") (g (int.checked-div 1 0)) (f "5"))
+)

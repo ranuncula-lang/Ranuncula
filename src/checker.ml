@@ -15,6 +15,7 @@ let d_float = { dname = "Float"; arity = 0; is_sum = false; ctors = []; cnames =
 let d_text = { dname = "Text"; arity = 0; is_sum = false; ctors = []; cnames = []; dns = None }
 let d_type = { dname = "Type"; arity = 0; is_sum = false; ctors = []; cnames = []; dns = None }
 let d_array = { dname = "Array"; arity = 1; is_sum = false; ctors = []; cnames = []; dns = None }
+let d_io = { dname = "Io"; arity = 1; is_sum = false; ctors = []; cnames = []; dns = None }
 let max_depth = 64
 
 type scheme = { sty : ty; mutable cons : (group * ty) list }
@@ -112,7 +113,7 @@ let full_name path n = String.concat "." (path @ [ n ])
 let is_prefix pre l = let rec go a b = match (a, b) with [], _ -> true | x :: a, y :: b when x = y -> go a b | _ -> false in go pre l
 
 let base_tenv =
-  List.fold_left (fun m d -> SMap.add d.dname (D d) m) SMap.empty [ d_int; d_float; d_text; d_type; d_array ]
+  List.fold_left (fun m d -> SMap.add d.dname (D d) m) SMap.empty [ d_int; d_float; d_text; d_type; d_array; d_io ]
 
 let tenv = ref base_tenv
 let codes : R.code option array ref = ref [||]
@@ -166,7 +167,23 @@ let rec ns_owner (cur : nsenv) first =
   if Hashtbl.mem cur.nchildren first then Some cur
   else match cur.nparent with Some p -> ns_owner p first | None -> None
 
-let lookup_name get (cur : nsenv) name =
+(* 非推奨の名前 (仕様「#deprecated」): (名前空間のパス, 名前) -> 説明 *)
+let deprecated : (string list * string, string) Hashtbl.t = Hashtbl.create 8
+
+(* 非推奨の名前を、その名前空間の外から参照していれば警告する *)
+let warn_deprecated pos (cur : nsenv) (found : nsenv) name =
+  let last = match String.rindex_opt name '.' with Some k -> String.sub name (k + 1) (String.length name - k - 1) | None -> name in
+  match Hashtbl.find_opt deprecated (found.npath, last) with
+  | Some desc when not (is_prefix found.npath cur.npath) ->
+      warnings := (pos, Printf.sprintf "%s は非推奨です。%s" (full_name found.npath last) desc) :: !warnings
+  | _ -> ()
+
+let rec lookup_name ?pos get (cur : nsenv) name =
+  let r = lookup_name_raw get cur name in
+  (match (r, pos) with Some (f, _, _), Some p -> warn_deprecated p cur f name | _ -> ());
+  r
+
+and lookup_name_raw get (cur : nsenv) name =
   if has_prefix root_prefix name then
     Option.map (fun (ns, e) -> (ns, e, true)) (descend get !root (String.split_on_char '.' (drop_prefix root_prefix name)))
   else if String.contains name '.' then
@@ -186,7 +203,7 @@ let private_violation (found : nsenv) qualified name =
   && match !cur_ns with Some cur -> not (is_prefix found.npath cur.npath) | None -> false
 
 (* 初期環境の名前空間 (仕様「初期環境の名前空間」) *)
-let initial_namespaces = [ "int"; "float"; "text"; "array"; "list"; "maybe"; "result"; "math"; "test" ]
+let initial_namespaces = [ "int"; "float"; "text"; "array"; "list"; "maybe"; "result"; "math"; "io"; "test" ]
 
 let prelude_value name =
   match !prelude_globals with Some t -> Hashtbl.find_opt t name | None -> Hashtbl.find_opt globals name
@@ -198,11 +215,11 @@ let hidden_initial name =
   | _ -> false
 
 (* 値の名前: 名前空間を内側から → . を含む名前 → 初期環境。見つかった名前空間と、. を含む名前で探したかも返す *)
-let resolve_value_full name =
+let resolve_value_full ?pos name =
   match !cur_ns with
   | None -> Option.map (fun e -> (e, None)) (Hashtbl.find_opt globals name)
   | Some ns -> (
-      match lookup_name (fun ns n -> Hashtbl.find_opt ns.ndefs n) ns name with
+      match lookup_name ?pos (fun ns n -> Hashtbl.find_opt ns.ndefs n) ns name with
       | Some (f, e, q) -> Some (e, Some (f, q))
       | None ->
           if has_prefix root_prefix name || hidden_initial name then None
@@ -230,7 +247,7 @@ let reset () =
   level := 0; scope := []; pending := []; Hashtbl.reset globals; tenv := base_tenv;
   root := new_ns [] None; cur_ns := None; local_types := SMap.empty;
   codes := [||]; ncodes := 0; printable := []; report := []; in_prelude := true; clear_trail ();
-  warnings := []; prelude_globals := None; prelude_tenv := None; user_defs := []
+  warnings := []; Hashtbl.reset deprecated; prelude_globals := None; prelude_tenv := None; user_defs := []
 
 let set_level l = level := l; unfold_level := l
 let depth () = List.length !scope - 1 (* 辞書フレーム (一番外側) までの距離 *)
@@ -353,7 +370,7 @@ let rec resolve_type name pos : tdef option =
       | None -> SMap.find_opt name !tenv
       | Some ns -> (
           let get ns n = Hashtbl.find_opt ns.ntypes n in
-          match lookup_name get ns name with
+          match lookup_name ~pos get ns name with
           | Some (_, TDone d, _) -> Some d
           | Some (_, TAlias a, _) -> Some (force_alias name a pos)
           | None -> if has_prefix root_prefix name then None else SMap.find_opt name !tenv))
@@ -425,7 +442,7 @@ let annotation_scheme e =
   let t = conv_type (Some vm) e in
   { sty = t; cons = [] }
 
-let reserved_types = [ "Type"; "Int"; "Float"; "Text"; "Array"; "->"; "Sum"; "Fields" ]
+let reserved_types = [ "Type"; "Int"; "Float"; "Text"; "Array"; "Io"; "->"; "Sum"; "Fields" ]
 
 let define_type ?(local = false) name rhs =
   let add name d =
@@ -540,7 +557,6 @@ let rec infer e =
   match e with
   | A.Var (name, pos) -> infer_var name pos
   | A.Num (A.NInt i, _) -> (TCon (d_int, []), R.lit (R.VInt i))
-  | A.Num (A.NBig s, pos) -> type_err pos (Printf.sprintf "整数リテラル `%s` は Int の範囲 (64bit) に収まりません" s)
   | A.Num (A.NFloat f, _) -> (TCon (d_float, []), R.lit (R.VFloat f))
   | A.Str (s, _) -> (TCon (d_text, []), R.lit (R.VText s))
   | A.App (f, args, _) ->
@@ -613,7 +629,7 @@ and infer_var name pos =
       match find_local 0 !scope with
       | Some r -> r
       | None -> (
-          match resolve_value_full name with
+          match resolve_value_full ~pos name with
           | Some (_, Some (f, q)) when private_violation f q name ->
               let shown = if has_prefix root_prefix name then drop_prefix root_prefix name else name in
               type_err pos (Printf.sprintf "`%s` は外に見せない名前 (`_` で始まる名前) なので、名前空間 `%s` の外からは参照できません" shown (String.concat "." f.npath))
@@ -627,7 +643,7 @@ and infer_entry ?(user = false) entry name pos =
           | Some GPending -> type_err pos (Printf.sprintf "内部エラー: `%s` をまだ推論していません" name)
           | Some (GAnn sch) ->
               let t, _, _ = instantiate !level sch in
-              (t, R.lit (R.VInt 0L))
+              (t, R.lit (R.VInt Z.zero))
           | Some (GDef g) ->
               let t, cons, _ = instantiate !level g.gsch in
               if cons = [] then (t, R.Global g.slot)
@@ -981,14 +997,14 @@ let build_ctor_tbl () =
 let ns_names : (string list * string, unit) Hashtbl.t = Hashtbl.create 64
 
 (* 式の中の束縛を除いて、名前 name をコンストラクタとして引く *)
-let lookup_ctor name : ctor_info option =
+let lookup_ctor ?pos name : ctor_info option =
   if has_prefix prelude_prefix name then Hashtbl.find_opt ctor_tbl (drop_prefix prelude_prefix name)
   else
     match !cur_ns with
     | None -> Hashtbl.find_opt ctor_tbl name
     | Some ns -> (
         let get ns n = if Hashtbl.mem ns_names (ns.npath, n) then Some () else None in
-        match lookup_name get ns name with
+        match lookup_name ?pos get ns name with
         | Some (f, (), _) -> (
             match Hashtbl.find_opt ctor_tbl (full_name f.npath (match String.rindex_opt name '.' with Some k -> String.sub name (k + 1) (String.length name - k - 1) | None -> name)) with
             | Some c when c.c_type.si_path <> None -> Some c
@@ -1012,7 +1028,7 @@ type pat = PWild | PVar of string * pos | PLit of A.expr | PCon of ctor_info * p
 
 let rec pat_text ?(top = true) = function
   | PWild | PVar _ -> "_"
-  | PLit (A.Num (A.NInt i, _)) -> if Int64.compare i 0L < 0 then "~" ^ Int64.to_string (Int64.neg i) else Int64.to_string i
+  | PLit (A.Num (A.NInt i, _)) -> Prims.int_text i
   | PLit (A.Num (A.NFloat f, _)) -> string_of_float f
   | PLit (A.Str (s, _)) -> "\"" ^ s ^ "\""
   | PLit _ -> "?"
@@ -1030,7 +1046,7 @@ let rec conv_field_pat locals e =
   match e with
   | A.Var ("_", _) -> PWild
   | A.Var (n, p) | A.App (A.Var (n, p), [], _) -> (
-      match if List.mem n locals then None else lookup_ctor n with
+      match if List.mem n locals then None else lookup_ctor ~pos:p n with
       | Some c -> if c.c_arity <> 0 then ctor_arity_err c 0 p else PCon (c, [])
       | None ->
           if List.mem n locals && lookup_ctor n <> None then
@@ -1043,7 +1059,7 @@ let rec conv_field_pat locals e =
   | e -> type_err (A.pos_of e) "パターンとして正しくありません (`_`、変数、リテラル、`(コンストラクタ パターン...)` が書けます)"
 
 and conv_ctor_pat locals n p args =
-  match if List.mem n locals then None else lookup_ctor n with
+  match if List.mem n locals then None else lookup_ctor ~pos:p n with
   | Some c -> (
       match (args, c.c_fields) with
       | A.App (A.Var (f0, _), _, _) :: _, Some fs when List.mem f0 fs ->
@@ -1054,7 +1070,12 @@ and conv_ctor_pat locals n p args =
                 | A.App (A.Var (f, fp), sub, _) when List.mem f fs ->
                     let pt =
                       match sub with
-                      | [] -> PVar (f, fp) (* (w) は、フィールドと同じ名前の変数で受ける *)
+                      | [] ->
+                          (* (w) は、フィールドと同じ名前の変数で受ける。w がコンストラクタとして見えていればエラー *)
+                          if (not (List.mem f locals)) && lookup_ctor f <> None then
+                            type_err fp
+                              (Printf.sprintf "`(%s)`: `%s` はコンストラクタの名前なので省略形は使えません。`(%s 別の名前)` と書いてください" f f f);
+                          PVar (f, fp)
                       | [ x ] -> conv_field_pat locals x
                       | x :: _ -> type_err (A.pos_of x) (Printf.sprintf "フィールド `%s` のパターンは1つだけ書いてください" f)
                     in
@@ -1087,7 +1108,7 @@ let conv_top_pat locals pats =
   | [ A.Var ("_", _) ] -> PWild
   | [ (A.Num _ | A.Str _) as e ] -> PLit e
   | [ A.Var (n, p) ] -> (
-      match if List.mem n locals then None else lookup_ctor n with
+      match if List.mem n locals then None else lookup_ctor ~pos:p n with
       | Some c -> if c.c_arity <> 0 then ctor_arity_err c 0 p else PCon (c, [])
       | None ->
           if List.mem n locals then
@@ -1125,7 +1146,7 @@ let same_ctor_type pos (cs : ctor_info list) =
 
 let lit_eq a b =
   match (a, b) with
-  | A.Num (A.NInt x, _), A.Num (A.NInt y, _) -> Int64.equal x y
+  | A.Num (A.NInt x, _), A.Num (A.NInt y, _) -> Z.equal x y
   | A.Num (A.NFloat x, _), A.Num (A.NFloat y, _) -> x = y
   | A.Str (x, _), A.Str (y, _) -> x = y
   | _ -> false
@@ -1345,7 +1366,7 @@ and field_items what locals items =
 
 and named_ctor what locals = function
   | (A.Var (n, np), _) -> (
-      match if List.mem n locals then None else lookup_ctor n with
+      match if List.mem n locals then None else lookup_ctor ~pos:np n with
       | Some c -> (
           match c.c_fields with
           | Some names -> (c, names, np)
@@ -1513,7 +1534,7 @@ let classify_def (d : scheme) (ann : scheme option) rhs =
 
 let new_instance group itype slot derived =
   { igroup = group; iderived = derived; islot = slot; ischeme = { sty = itype; cons = [] }; skolems = [];
-    gens = gen_vars itype; ipending = []; ibody = R.lit (R.VInt 0L); state = `Done; self_refs = [] }
+    gens = gen_vars itype; ipending = []; ibody = R.lit (R.VInt Z.zero); state = `Done; self_refs = [] }
 
 (* 実装の本体を検査する。実装の型の型変数は、本体全体で固定の型 (剛性型変数) とする (仕様「型変数の範囲」) *)
 let infer_instance inst rhs what =
@@ -1766,7 +1787,7 @@ type result = {
   all_codes : R.code array;
 }
 
-let check_sources ?(need_main = true) (nss : Desugar.xns list) =
+let check_sources ?(need_main = true) ?(entry = "main.main") (nss : Desugar.xns list) =
   in_prelude := false;
   let cond_rhs = ref [] and conditional = ref [] in
   warnings := !Desugar.warnings @ !warnings;
@@ -1823,6 +1844,20 @@ let check_sources ?(need_main = true) (nss : Desugar.xns list) =
           end
           else if not (n <> "" && n.[0] = '#') then Hashtbl.replace ns_names (ns.npath, n) ())
         (binds x))
+    ns_list;
+  (* ---- #deprecated: 同じ名前空間の直下の定義、型、コンストラクタでなければエラー ---- *)
+  List.iter
+    (fun (ns, (x : Desugar.xns)) ->
+      List.iter
+        (function
+          | Desugar.XDeprecated (n, pos, desc) ->
+              if not (Hashtbl.mem ns.ntypes n || Hashtbl.mem ns_names (ns.npath, n)) then
+                type_err pos (Printf.sprintf "`#deprecated`: 名前空間 `%s` の直下に `%s` がありません" (String.concat "." ns.npath) n);
+              if Hashtbl.mem deprecated (ns.npath, n) then
+                type_err pos (Printf.sprintf "`#deprecated`: `%s` に `#deprecated` が2回置かれています" n);
+              Hashtbl.replace deprecated (ns.npath, n) desc
+          | _ -> ())
+        x.xitems)
     ns_list;
   List.iter
     (fun (ns, d, k, body) ->
@@ -2204,22 +2239,31 @@ let check_sources ?(need_main = true) (nss : Desugar.xns list) =
   warnings := List.sort_uniq compare !warnings;
   (* ---- エントリポイント main.main ---- *)
   let main =
-    match Hashtbl.find_opt !root.nchildren "main" with
-    | Some ns -> (match Hashtbl.find_opt ns.ndefs "main" with Some (GDef g) -> Some g | _ -> None)
-    | None -> None
+    let parts = String.split_on_char '.' entry in
+    let rec go ns = function
+      | [ x ] -> (match Hashtbl.find_opt ns.ndefs x with Some (GDef g) -> Some g | _ -> None)
+      | x :: r -> (match Hashtbl.find_opt ns.nchildren x with Some ns -> go ns r | None -> None)
+      | [] -> None
+    in
+    go !root parts
   in
   let main_ty, main_code, show_code =
     match main with
     | None ->
         if need_main then
-          raise (Error (Type_err, "エントリポイント `main.main` (名前空間 `main` の中の `main`) がありません", None));
+          raise
+            (Error
+               ( Type_err,
+                 (if entry = "main.main" then "エントリポイント `main.main` (名前空間 `main` の中の `main`) がありません"
+                  else Printf.sprintf "エントリポイント `%s` がありません" entry),
+                 None ));
         (None, None, None)
     | Some g ->
         if g.gsch.cons <> [] then
           raise
             (Error
                ( Type_err,
-                 Printf.sprintf "エントリポイント `main.main` で型変数が残り、実装を選べません (必要な実装: %s)" (cons_text g.gsch),
+                 Printf.sprintf "エントリポイント `%s` で型変数が残り、実装を選べません (必要な実装: %s)" entry (cons_text g.gsch),
                  None ));
         let t, _, _ = instantiate 0 g.gsch in
         (* show の実装があれば、その形式で表示する *)
@@ -2229,7 +2273,7 @@ let check_sources ?(need_main = true) (nss : Desugar.xns list) =
             begin_def ();
             cur_ns := Some !root;
             let pos = { src = Errors.make_source "<main>" ""; off = 0 } in
-            let _, code = infer (A.App (A.Var ("#prelude.show", pos), [ A.Var ("main.main", pos) ], pos)) in
+            let _, code = infer (A.App (A.Var ("#prelude.show", pos), [ A.Var ("#root." ^ entry, pos) ], pos)) in
             resolve_apps ();
             ignore (solve !pending (fun _ -> false) None);
             end_def ();
@@ -2239,5 +2283,5 @@ let check_sources ?(need_main = true) (nss : Desugar.xns list) =
         (Some t, Some (R.Global g.slot), show_code)
   in
   cur_ns := None;
-  let codes = Array.init !ncodes (fun k -> match !codes.(k) with Some c -> c | None -> R.Enter (R.lit (R.VInt 0L))) in
+  let codes = Array.init !ncodes (fun k -> match !codes.(k) with Some c -> c | None -> R.Enter (R.lit (R.VInt Z.zero))) in
   { main_ty; main_code; show_code; all_codes = codes }

@@ -1,5 +1,13 @@
 (test
  (name run_tests)
+ (modules run_tests)
  (libraries ranuncula)
  (deps
   (source_tree cases)))
+
+(test
+ (name grapheme_test)
+ (modules grapheme_test)
+ (libraries ranuncula)
+ (deps
+  (source_tree unicode)))

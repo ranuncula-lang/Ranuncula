@@ -20,7 +20,7 @@
   p-x : test.eq "x" (geo.three-d.x p) 1 ,
   q-eq : test.eq "copy" q (geo.three-d 1 2 0) ,
   twice-ok : test.eq "twice" (twice "21") (ok 42) ,
-  twice-err : test.eq "twice err" (twice "a") (err "invalid number") ,
+  twice-err : test.eq "twice err" (twice "a") (err invalid-number) ,
 
   ;; 120 + 110 + 10 + 5 = 245
   main : + (fact 5)

@@ -126,21 +126,40 @@ fn call_in<T>(store: &mut Store<T>, inst: &Instance, fname: &str, args: &[u8]) -
     Ok(out)
 }
 
+/// モジュールが _initialize を公開していれば呼ぶ
+fn initialize<T>(store: &mut Store<T>, inst: &Instance) -> Result<(), Fail> {
+    if let Ok(init) = inst.get_typed_func::<(), ()>(&mut *store, "_initialize") {
+        init.call(&mut *store, ()).map_err(fail)?;
+    }
+    Ok(())
+}
+
 fn call(h: &mut Host, fname: &str, args: &[u8]) -> Result<Vec<u8>, Fail> {
     if !h.has_imports {
         // import を持たない: 呼ぶたびに読み込んだ直後の状態から始める
         let mut store = Store::new(engine(), ());
         let inst = Instance::new(&mut store, &h.module, &[]).map_err(fail)?;
+        initialize(&mut store, &inst)?;
         call_in(&mut store, &inst, fname, args)
     } else {
         if h.io.is_none() {
             let mut linker: Linker<WasiP1Ctx> = Linker::new(engine());
             p1::add_to_linker_sync(&mut linker, |t| t).map_err(fail)?;
+            // wasmtime の proc_exit は 126 以上を trap にするが、仕様では終了コードとして扱う
+            // (0〜255 の外は処理系の側で 1 にする)。u32 の値をそのまま i32 として渡す
+            linker.allow_shadowing(true);
+            linker
+                .func_wrap("wasi_snapshot_preview1", "proc_exit", |code: i32| -> wasmtime::Result<()> {
+                    Err(wasmtime_wasi::I32Exit(code).into())
+                })
+                .map_err(fail)?;
             let mut b = WasiCtxBuilder::new();
             b.inherit_stdio().inherit_args().inherit_env();
             b.preopened_dir(".", ".", FsPerms::ReadWrite).map_err(fail)?;
             let mut store = Store::new(engine(), b.build_p1());
             let inst = linker.instantiate(&mut store, &h.module).map_err(fail)?;
+            // インスタンスを作ったときに一度だけ _initialize を呼ぶ (仕様「拡張」)
+            initialize(&mut store, &inst)?;
             h.io = Some((store, inst));
         }
         let (store, inst) = h.io.as_mut().unwrap();

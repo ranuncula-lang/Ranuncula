@@ -1,0 +1,6 @@
+;; out: [exit 200]
+;; N36 (0.15 で決定): 拡張の中の proc_exit は、その終了コードでプログラムを終える (126 以上も)
+#ns(main
+  #extern(quit (-> Unit (Io Unit)) "wasm_modules/ext_wasi.wasm" "quit_mid") ,
+  main : #io((quit unit) (\ _ , io.println "not reached"))
+)

@@ -1,5 +1,5 @@
-;; error: 名前 `run.code` は定義されていません
-;; N28 (仮の解釈): プレリュードの Run の取り出す関数 run.code は作らない (run は初期環境の名前空間にない)
+;; expect: 3
+;; N28 (0.15 で決定): プレリュードの Run も取り出す関数を持つ。run は初期環境の名前空間
 #ns(main
-  main : run.code (run 0 "" "")
+  main : run.code (run 3 "" "")
 )

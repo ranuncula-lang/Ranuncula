@@ -1,0 +1,7 @@
+;; out: 101
+;; out: 102
+;; N35 (0.15 で決定): 関数でない Io a の型で宣言でき、Io が実行されるたびに呼ぶ
+#ns(main
+  #extern(tick (Io Int) "wasm_modules/ext_wasi.wasm" "count") ,
+  main : #io(tick (\ _ , io.println (show %1)) (\ _ , tick) (\ _ , io.println (show %1)))
+)

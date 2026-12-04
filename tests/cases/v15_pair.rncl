@@ -1,0 +1,6 @@
+;; expect: #list("#new(pair (fst 1) (snd \"x\"))" "1" "\"x\"" "true" "true" "false")
+;; 仕様「Pair」: 取り出す関数 pair.fst と pair.snd、show、=、<
+#ns(main
+  p : pair 1 "x" ,
+  main : #list((show p) (show (pair.fst p)) (show (pair.snd p)) (show (= p (pair 1 "x"))) (show (< (pair 1 2) (pair 1 3))) (show (< (pair 2 0) (pair 1 9))))
+)

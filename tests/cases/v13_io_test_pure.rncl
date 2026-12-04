@@ -1,6 +1,6 @@
 ;; mode: test
 ;; out: ok   main.t
-;; out: ;; 1 個中 1 個成功
+;;; out: ;; 1 個中 1 個成功
 ;; 仕様「テスト」: テストは純粋な値。Io の値を作っても実行はしない
 #ns(main
   p : io.println "x" ,

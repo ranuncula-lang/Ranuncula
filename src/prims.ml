@@ -92,7 +92,8 @@ let float_mod a b =
   let m = Float.abs b in
   a -. (m *. Float.floor (a /. m))
 
-(* 有限で 0 以上の値を、小数リテラルの形 (元の値に戻せる最短の桁数) で書く。指数表記は使わない *)
+(* 有限で 0 以上の値を、元の値に戻せる最短の桁数で書く (仕様「show の形式」)。
+   1e21 以上か 1e-7 未満 (0 を除く) なら指数表記 (仮数は小数点を含む形)、それ以外は小数の形 *)
 let float_repr x =
   if x = 0.0 then "0.0"
   else begin
@@ -112,10 +113,14 @@ let float_repr x =
       String.sub digits 0 !n
     in
     let len = String.length digits in
-    let point = exp + 1 (* 小数点より前の桁数 *) in
-    if point <= 0 then "0." ^ String.make (- point) '0' ^ digits
-    else if point >= len then digits ^ String.make (point - len) '0' ^ ".0"
-    else String.sub digits 0 point ^ "." ^ String.sub digits point (len - point)
+    if x >= 1e21 || x < 1e-7 then
+      let frac = if len = 1 then "0" else String.sub digits 1 (len - 1) in
+      Printf.sprintf "%c.%se%s" digits.[0] frac (if exp < 0 then "-" ^ string_of_int (- exp) else string_of_int exp)
+    else
+      let point = exp + 1 (* 小数点より前の桁数 *) in
+      if point <= 0 then "0." ^ String.make (- point) '0' ^ digits
+      else if point >= len then digits ^ String.make (point - len) '0' ^ ".0"
+      else String.sub digits 0 point ^ "." ^ String.sub digits point (len - point)
   end
 
 let float_text x =
@@ -141,38 +146,20 @@ let list_items th =
   in
   go th []
 
-(* 整数の形 ~?[0-9]+ と、小数の形 ~?[0-9]+.[0-9]+ (前後の空白は受け付けない) *)
-let parse_number ~allow_float s =
-  let n = String.length s in
-  let i = if n > 0 && s.[0] = '~' then 1 else 0 in
-  let is_d c = c >= '0' && c <= '9' in
-  let rec digits j = if j < n && is_d s.[j] then digits (j + 1) else j in
-  let j = digits i in
-  if j = i then None
-  else if j = n then
-    let body = String.sub s i (n - i) in
-    Some (`Int ((if i = 1 then "-" else "") ^ body))
-  else if allow_float && s.[j] = '.' then
-    let k = digits (j + 1) in
-    if k = j + 1 || k <> n then None else Some (`Float (String.sub s i (n - i), i = 1))
-  else None
-
 let invalid_number () = err_e invalid_number_e
 
+(* 仕様「text.to-int」「text.to-float」: 数値リテラルと同じ形 (前後の空白は受け付けない) *)
 let text_to_int th =
-  match parse_number ~allow_float:false (txt th) with
-  | Some (`Int s) -> ok_v (ready (VInt (Z.of_string s)))
+  match Numlit.parse (txt th) with
+  | Some (Numlit.Int z) -> ok_v (ready (VInt z))
   | _ -> invalid_number ()
 
 let text_to_float th =
-  match parse_number ~allow_float:true (txt th) with
-  | Some (`Int s) -> (
-      (* 整数の形: 先頭の - を含めてそのまま小数として読む *)
-      match float_of_string_opt (s ^ ".0") with Some v -> ok_v (ready (VFloat v)) | None -> invalid_number ())
-  | Some (`Float (body, neg)) -> (
-      match float_of_string_opt body with
-      | Some v -> ok_v (ready (VFloat (if neg then -.v else v)))
-      | None -> invalid_number ())
+  match Numlit.parse (txt th) with
+  | Some (Numlit.Int z) ->
+      (* 10 進数の文字列にして strtod で読むと、最も近い Float に丸められる *)
+      (match float_of_string_opt (Z.to_string z) with Some v -> ok_v (ready (VFloat v)) | None -> invalid_number ())
+  | Some (Numlit.Float f) -> ok_v (ready (VFloat f))
   | None -> invalid_number ()
 
 (* show の形式 (仕様「show の形式」) の補助 *)
@@ -243,6 +230,16 @@ let set_input s =
         Some l);
   read_all_fn := (fun () -> let r = if !pos >= String.length s then "" else String.sub s !pos (String.length s - !pos) in pos := String.length s; r)
 
+external monotonic_ns : unit -> int64 = "rana_monotonic_ns"
+
+(* Pair と Seed の値 *)
+let pair_v a b = ctor_v 1 0 [ a; b ]
+let seed_v s = VText (Xoshiro.to_bytes s)
+let seed th = Xoshiro.of_bytes (txt th)
+
+(* 終了コード: 0 から 255 の外の値 (負の値を含む) は 1 (仕様「io.exit」「拡張」) *)
+let exit_code c = if Z.geq c Z.zero && Z.leq c (Z.of_int 255) then Z.to_int c else 1
+
 (* 引数を評価せずに受け取り、実行する処理を持つ Io の値を返す関数 *)
 let action aname parity arun = (parity, fun args -> VIo (IoAct ({ aname; arun }, args)))
 
@@ -250,6 +247,21 @@ let unix_error_e path = function
   | Unix.ENOENT | Unix.ENOTDIR -> file_not_found_e path
   | Unix.EACCES | Unix.EPERM | Unix.EROFS -> permission_denied_e path
   | e -> io_error_e (path ^ ": " ^ Unix.error_message e)
+
+(* io.list-dir: 項目の名前をコードポイントの辞書順 (UTF-8 のバイト列の順と同じ) に並べる *)
+let list_dir path =
+  if Sys.file_exists path && not (Sys.is_directory path) then err_e (io_error_e (path ^ ": フォルダではありません"))
+  else
+  match Sys.readdir path with
+  | a ->
+      let names = List.sort String.compare (Array.to_list a) in
+      (* Text は UTF-8 なので、UTF-8 として正しくない名前があれば失敗とする (N40 の仮の解釈) *)
+      if not (List.for_all String.is_valid_utf_8 names) then err_e (io_error_e (path ^ ": UTF-8 として正しくない名前があります"))
+      else ok_v (ready (list_of_thunks (List.map (fun n -> ready (VText n)) names)))
+  | exception Sys_error _ -> (
+      match Unix.opendir path with
+      | d -> Unix.closedir d; err_e (io_error_e (path ^ ": 読めません"))
+      | exception Unix.Unix_error (e, _, _) -> err_e (unix_error_e path e))
 
 let read_file path =
   match In_channel.with_open_bin path In_channel.input_all with
@@ -304,13 +316,22 @@ let io_table : (string * (string * (int * (thunk list -> value)))) list =
       ("Io (List Text)", action "io.args" 0 (fun _ -> list_of_thunks (List.map (fun a -> ready (VText a)) !program_args))) );
     ( "io.exit",
       ( "-> Int (Io a)",
-        action "io.exit" 1 (fun l -> let c = int (arg l 0) in (* 0 から 255 の外の値は、OS に渡すと別の値に化けるので 1 とする (処理系の定め) *)
-                                  raise (Exit_code (if Z.geq c Z.zero && Z.leq c (Z.of_int 255) then Z.to_int c else 1))) ) );
+        action "io.exit" 1 (fun l -> raise (Exit_code (exit_code (int (arg l 0))))) ) );
     ( "io.run",
       ( "-> Text (List Text) Text (Io (Result Run Error))",
         action "io.run" 3 (fun l ->
             let args = List.map txt (list_items (arg l 1)) in
             run_program (txt (arg l 0)) args (txt (arg l 2))) ) );
+    ("io.now", ("Io Int", action "io.now" 0 (fun _ -> VInt (Z.of_float (Float.floor (Unix.gettimeofday () *. 1000.0))))));
+    ("io.monotonic", ("Io Int", action "io.monotonic" 0 (fun _ -> VInt (Z.of_int64 (monotonic_ns ())))));
+    ("io.seed", ("Io Seed", action "io.seed" 0 (fun _ -> seed_v (Xoshiro.from_os ()))));
+    ( "io.env",
+      ( "-> Text (Io (Maybe Text))",
+        action "io.env" 1 (fun l ->
+            (* UTF-8 として正しくない値は、ないものとする (N40 の仮の解釈) *)
+            match Sys.getenv_opt (txt (arg l 0)) with Some v when String.is_valid_utf_8 v -> some_v (ready (VText v)) | _ -> none_v) ) );
+    ("io.list-dir", ("-> Text (Io (Result (List Text) Error))", action "io.list-dir" 1 (fun l -> list_dir (txt (arg l 0)))));
+    ("io.exists", ("-> Text (Io Bool)", action "io.exists" 1 (fun l -> boolean (Sys.file_exists (txt (arg l 0))))));
     ("io.pure", ("-> a (Io a)", (1, fun l -> VIo (IoPure (arg l 0)))));
     ("io.then", ("-> (Io a) (-> a (Io b)) (Io b)", (2, fun l -> VIo (IoThen (arg l 0, arg l 1)))));
     ("io.all", ("-> (List (Io a)) (Io (List a))", (1, fun l -> VIo (IoAll (arg l 0)))));
@@ -433,6 +454,17 @@ let table : (string * (string * int * (thunk list -> value))) list =
     ("array.of-list", ("-> (List a) (Array a)", 1, fun l -> VArray (Array.of_list (list_items (arg l 0)))));
     (* strict a b: a を弱頭部正規形まで評価してから b を返す (b は末尾の位置で評価する) *)
     ("strict", ("-> a b b", 2, fun l -> VTail (arg l 1)));
+    ("random.seed-of", ("-> Int Seed", 1, fun l -> seed_v (Xoshiro.seed_of (int (arg l 0)))));
+    ( "random.int",
+      ( "-> Int Int Seed (Pair Int Seed)", 3,
+        fun l ->
+          let v, s = Xoshiro.int (int (arg l 0)) (int (arg l 1)) (seed (arg l 2)) in
+          pair_v (ready (VInt v)) (ready (seed_v s)) ) );
+    ( "random.float",
+      ( "-> Seed (Pair Float Seed)", 1,
+        fun l ->
+          let v, s = Xoshiro.float (seed (arg l 0)) in
+          pair_v (ready (VFloat v)) (ready (seed_v s)) ) );
     ("array.length", ("-> (Array a) Int", 1, fun l -> VInt (Z.of_int (Array.length (arr (arg l 0))))));
   ]
 

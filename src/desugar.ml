@@ -33,7 +33,7 @@ let uncommon_fields : string list ref = ref []
 (* 利用者の名前空間の完全な名前 (#as の対象の検査に使う) *)
 let user_namespaces : string list ref = ref []
 
-let initial_namespaces = [ "int"; "float"; "text"; "array"; "list"; "maybe"; "result"; "math"; "io"; "regex"; "test" ]
+let initial_namespaces = [ "int"; "float"; "text"; "array"; "list"; "maybe"; "result"; "math"; "io"; "random"; "regex"; "test"; "run"; "pair" ]
 
 let list_of pos items =
   (* 各 cons には要素の位置を付ける (型エラーをその要素の位置で報告するため) *)
@@ -491,7 +491,10 @@ let rec expand_program e =
   | SumDef (d, body, p) ->
       let d = expand_sum_fields d in
       register_sum ~path:None d;
-      binds_to_expr (fst (expand_sum ~path:None d p)) (expand_program body)
+      (* 取り出す関数は、コンストラクタの名前の名前空間 (run、pair など) の名前 `c.f` として置く *)
+      let binds, accs = expand_sum ~path:None d p in
+      let accs = List.concat_map (fun (c, abinds) -> List.map (fun (f, r, bp) -> (c ^ "." ^ f, r, bp)) abinds) accs in
+      binds_to_expr (binds @ accs) (expand_program body)
   | DeriveDef (d, body, p) -> binds_to_expr (expand_derive ~al:[] ~path:None d p) (expand_program body)
   | e -> expand e
 

@@ -1,0 +1,5 @@
+;; error: =
+;; 仕様「乱数」: Seed は = を持たない
+#ns(main
+  main : = (random.seed-of 0) (random.seed-of 0)
+)

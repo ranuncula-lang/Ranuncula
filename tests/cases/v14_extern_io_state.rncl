@@ -1,5 +1,5 @@
-;; out: 3
-;; 仕様「純粋さ」「import」: import を持つモジュールは Io を返す型で宣言し、その Io の実行時に呼ぶ (N32: インスタンスは使い続ける)
+;; out: 103
+;; 仕様「拡張」: import を持つモジュールは1つのインスタンスを使い続ける (N32 で決定)。_initialize が最初に一度だけ呼ばれ、数え始めは 100
 #ns(main
   #extern(count (-> Unit (Io Int)) "wasm_modules/ext_wasi.wasm" "count") ,
   main : #io((count unit) (\ _ , count unit) (\ _ , count unit) (\ _ , io.println (show %1)))

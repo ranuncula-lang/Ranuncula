@@ -1,0 +1,6 @@
+;; out: #list(true true false)
+;; 仕様「Io と入出力」 (パスはテストを動かすフォルダ tests からの相対パス): io.exists はファイルかフォルダがあるかを返す
+#ns(main
+  main : #io((io.all #list((io.exists "cases/v15_io_exists.rncl") (io.exists "cases/wasm_modules") (io.exists "no_such_file_15")))
+             (\ _ , io.println (show %1)))
+)

@@ -1,5 +1,5 @@
-;; error: 型は関数型にしてください
-;; 仕様「宣言」: 型は関数型
+;; error: 型は関数型か、関数でない `Io a` の型にしてください
+;; 仕様「宣言」: 型は関数型か、関数でない Io a の型 (Io を含まない定数はエラー)
 #ns(main
   #extern(x Int "wasm_modules/ext_pure.wasm" "echo") ,
   main : x

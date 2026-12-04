@@ -1,0 +1,7 @@
+;; expect: #list(1 1 579038549799593319021983997219 7)
+;; 仕様「乱数」: random.int lo hi (lo > hi なら入れ替える)。2^64 を超える範囲は k 個の値を上位から並べる。
+;; 範囲が1つなら lo
+#ns(main
+  main : #list((pair.fst (random.int 1 6 (random.seed-of 42))) (pair.fst (random.int 6 1 (random.seed-of 42)))
+               (pair.fst (random.int 0 (int.pow 2 100) (random.seed-of 7))) (pair.fst (random.int 7 7 (random.seed-of 1))))
+)

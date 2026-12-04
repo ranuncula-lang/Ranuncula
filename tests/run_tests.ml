@@ -23,8 +23,9 @@ let run_case path =
   in
   (* #extern のモジュールのファイルは、プロジェクトのフォルダ (1つのファイルなら cases) からの相対パス *)
   Extern.base_dir := (if Sys.is_directory path then path else Filename.dirname path);
-  let first = List.hd (String.split_on_char '\n' text) in
-  let lines = String.split_on_char '\n' text in
+  (* 指示の行は `;; ` か `;;; ` で始める (中に `;;` を含む指示は、行末までのコメントになる `;;;` で書く) *)
+  let lines = List.map (fun l -> if starts_with ";;; " l then String.sub l 1 (String.length l - 1) else l) (String.split_on_char '\n' text) in
+  let first = List.hd lines in
   (* ;; mode: test はテスト用のコマンドとして実行する *)
   let mode = if List.mem ";; mode: test" lines then Driver.Test else Driver.Run in
   (* ;; out: の行を並べたものが、複数行の期待する出力 *)
@@ -59,11 +60,11 @@ let run_case path =
   let want_warnings =
     List.filter_map
       (fun l -> if starts_with ";; warning: " l then Some (String.sub l 12 (String.length l - 12)) else None)
-      (String.split_on_char '\n' text)
+      lines
   in
   let warns = !Driver.warnings in
   let missing = List.filter (fun w -> not (List.exists (contains w) warns)) want_warnings in
-  let no_warning = List.exists (fun l -> l = ";; no-warning") (String.split_on_char '\n' text) in
+  let no_warning = List.exists (fun l -> l = ";; no-warning") lines in
   if no_warning && warns <> [] then (false, "警告が出ないはずが出ました: " ^ String.concat " / " warns)
   else if missing <> [] then
     (false, Printf.sprintf "警告 %s が出ていません (出た警告: %s)" (String.concat ", " missing) (String.concat " / " warns))

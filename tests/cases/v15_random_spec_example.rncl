@@ -1,0 +1,8 @@
+;; out: ok
+;; 仕様「乱数」の例: io.seed で種を得て、1 から 6 の値を出す (値は実行ごとに違うので範囲だけ確かめる)
+#ns(main
+  main : #io(io.seed
+             (\ _ , r : random.int 1 6 %1 ,
+                    v : pair.fst r ,
+                    io.println (if (and (>= v 1) (<= v 6)) "ok" "ng")))
+)

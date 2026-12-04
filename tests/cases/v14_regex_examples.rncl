@@ -4,7 +4,7 @@
 ;; out: some #list((some "rei@rei78.cc") (some "rei") (some "rei78.cc"))
 ;; out: "a#b#"
 ;; out: true
-;; 仕様「正規表現」の例。N31: 仕様の r は [a-z.] で数字に合わないので、ここでは [a-z0-9.] にしている
+;; 仕様「正規表現」の例 (N31 は 0.15 で例が [a-z0-9.] に直された)
 #ns(main
   r : #re("([a-z]+)@([a-z0-9.]+)") ,
   main : #io((io.println (show (regex.matches r "rei@rei78.cc")))

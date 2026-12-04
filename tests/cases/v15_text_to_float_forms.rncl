@@ -1,0 +1,5 @@
+;; expect: #list((ok 100.0) (ok ~0.0015) (ok 255.0) (ok 1000.5) (ok 1.0e21) (err invalid-number) (err invalid-number))
+;; 仕様「text.to-float」: 整数の形 (16 進数などを含む)、小数の形、指数表記を受け付ける
+#ns(main
+  main : #list((text.to-float "1e2") (text.to-float "~1.5e-3") (text.to-float "0xff") (text.to-float "1_000.5") (text.to-float "1e21") (text.to-float "1E2") (text.to-float "1e+2"))
+)

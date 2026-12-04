@@ -1,0 +1,5 @@
+;; error: show
+;; 仕様「乱数」: Seed は = と show を持たない
+#ns(main
+  main : show (random.seed-of 0)
+)

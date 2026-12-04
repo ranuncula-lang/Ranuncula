@@ -1,6 +1,6 @@
 # Rana
 
-言語 Ranuncula の標準実装 Rana です。言語仕様 Draft 0.14.0 (`docs/spec.typ`) に従います。コマンド名は `rana`、ソースファイルの拡張子は `.rncl` です。
+言語 Ranuncula の標準実装 Rana です。言語仕様 Draft 0.15.0 (`docs/spec.typ`) に従います。コマンド名は `rana`、ソースファイルの拡張子は `.rncl` です。
 
 ## 使い方
 
@@ -61,7 +61,9 @@ dune test
 
 | ファイル | 内容 |
 |---|---|
-| `src/lexer.ml` | 字句解析 (仕様「字句規則」) |
+| `src/lexer.ml` | 字句解析 (仕様「字句規則」。範囲のコメントと `;;;` を含む) |
+| `src/numlit.ml` | 数値リテラルの形 (10 進数、16 進数、2 進数、桁の区切り、指数表記)。字句解析と `text.to-int` / `text.to-float` が共有する |
+| `src/xoshiro.ml` | 乱数の生成器 xoshiro256\*\* と SplitMix64、`random.int` の棄却の手順 (仕様「乱数」) |
 | `src/parser.ml` | 構文解析。`,` の対応規則は再帰下降でそのまま実現 (仕様「文法」) |
 | `src/desugar.ml` | 構文の段階の構文糖の展開 (`#list` `#array` `#pipe` `#pipef` `#then` `#io` `#re` `#( )` `#sum` `#derive` `#deprecated` `#extern` と名前空間 `#ns`) と、`#as` の別名の置き換え (仕様「構文糖」) |
 | `src/types.ml` | 型の表現・単一化 (巻き戻し可能)・一般化 |
@@ -70,6 +72,7 @@ dune test
 | `src/io_exec.ml` | `main.main` の `Io` の値を解釈して入出力を実行する |
 | `src/extern.ml` | wasm の拡張の値の受け渡し (仕様「受け渡しの形」)、`#extern` の関数の値、標準の拡張 (正規表現) の関数 `regex.*` |
 | `src/wasm.ml`、`src/wasm_stubs.c` | `wasmhost` を呼ぶ C のスタブと、その OCaml の包み |
+| `src/sys_stubs.c` | `io.monotonic` の時計 (`clock_gettime(CLOCK_MONOTONIC)`) |
 | `wasmhost/` | wasmtime と wasmtime-wasi (WASI 0.1) を包み、モジュールの読み込みと関数の呼び出しを C の関数として公開する Rust のライブラリ |
 | `stdext/regex/`、`stdext/regex.wasm` | 標準の拡張: 正規表現 (Rust の `regex` を包んだ wasm32 のモジュール)。`regex.wasm` はビルド時に Rana に埋め込む。`stdext/build.sh` で作り直す |
 | `tests/ext/` | テスト用の wasm のモジュールのソース (`tests/ext/build.sh` で `tests/cases/wasm_modules/` に作る) |
@@ -81,6 +84,7 @@ dune test
 | `src/driver.ml` | 全体の流れ、読み込むソースと `#project`、テストの実行、メモリの上限と GC の設定 |
 | `bin/rana.ml` | コマンドライン (`rana`) |
 | `tests/run_tests.ml` | `tests/cases/*.rncl` を実行して期待する結果と照合する |
+| `tests/random_test.ml` | 乱数の生成器を、公開されている参照の値 (xoshiro256\*\*、SplitMix64) と比べる |
 | `tests/grapheme_test.ml` | Unicode 18.0 の公式の試験データ `tests/unicode/GraphemeBreakTest.txt` の全件で書記素の分割を確かめる |
 
 ## 実装の要点
@@ -122,7 +126,7 @@ dune test
 `.` を含む名前 `a.b.c` は、最初の部分 `a` を名前空間の名前として今の名前空間から外側へ (root まで) 探し、見つかった名前空間から残りを辿ります (同じ名前空間の中の `rect.name` も引ける)。見つかった名前空間に残りがなければエラーで、外側の同じ名前の名前空間 (初期環境の `int` など) には戻りません。利用者の名前空間に `a` がなければ初期環境の名前空間を探します。`#as` の別名は構文の段階で `#root.完全な名前` (初期環境の名前空間なら `#prelude.名前`) に置き換えます。`_` で始まる名前は、`.` を含む名前で名前空間の外から引いた場合にエラーにします。
 
 ### 初期環境の名前空間
-`int.add` などは、初期環境の名前空間 `int` `float` `text` `array` `list` `maybe` `result` `math` `io` `regex` `test` の中の名前として扱います。root に同じ名前の利用者の名前空間があればそちらを優先して警告を出し、初期環境の同じ名前空間の名前 (組み込み関数を含む) は利用者のプログラムから見えなくなります。プレリュードと構文糖が挿入する名前は、初期環境を指し続けます。
+`int.add` などは、初期環境の名前空間 `int` `float` `text` `array` `list` `maybe` `result` `math` `io` `random` `regex` `test` `run` `pair` の中の名前として扱います。root に同じ名前の利用者の名前空間があればそちらを優先して警告を出し、初期環境の同じ名前空間の名前 (組み込み関数を含む) は利用者のプログラムから見えなくなります。プレリュードと構文糖が挿入する名前は、初期環境を指し続けます。
 
 ### 評価器 (仕様「評価」)
 引数はサンクとして渡す遅延評価 (call-by-need) です。評価器は「この後に何をするか」(継続のフレーム) を OCaml のスタックではなく自前の配列に積み、足りなくなったらフィボナッチ数列の次の大きさの配列に写して伸ばします。そのため OS のスタックの大きさ (8MB など) に関係なく、末尾でない再帰の深さは使えるメモリだけで決まります。上限に達すると「メモリが足りません」で止まります。
@@ -141,10 +145,18 @@ dune test
 - 型は具体的な関数型で、引数と返り値は `Int` `Float` `Text` と `#sum` の型だけ (再帰する型は、受け渡しの形の型を循環させて表す)。`Io` は返り値の一番外側だけ。
 - モジュールを wasmtime で読み込み、import が WASI 0.1 (`wasi_snapshot_preview1`) だけか、import があれば返り値が `Io` か、関数と `alloc` を公開しているかを確かめる。
 
-値の書き出しと読み込みは自前のスタックで行うので、長いリストでも OCaml のスタックを使いません。import を持たないモジュールは呼ぶたびにインスタンスを作り直し、import を持つモジュールは1つのインスタンスを実行の間使い続けます。trap と、型に合わない結果は実行時の失敗です。WASI の `proc_exit` は `io.exit` と同じく終了コードで終わります。
+関数でない `Io a` の型 (例: `(Io Int)`) でも宣言でき、その `Io` を実行したときに、引数を空のバイト列にして呼びます。
+
+値の書き出しと読み込みは自前のスタックで行うので、長いリストでも OCaml のスタックを使いません。import を持たないモジュールは呼ぶたびにインスタンスを作り直し、import を持つモジュールはファイルごとに1つのインスタンスを実行の間使い続けます。モジュールが `_initialize` を公開していれば、インスタンスを作ったときに一度だけ呼びます (import を持たないモジュールでは作り直すたびに呼ぶ。N37)。trap と、型に合わない結果は実行時の失敗です。WASI の `proc_exit` は `io.exit` と同じく終了コードで終わります (wasmtime の `proc_exit` は 126 以上を trap にするので、Rana で置き換えている)。
 
 ### 正規表現
-`Regex` は組み込みの型で、中身は確かめ済みのパターンの文字列です。`regex.*` は、Rana に埋め込んだ標準の拡張 `stdext/regex.wasm` の関数を、`#extern` と同じ受け渡しの形で呼びます。`#re("...")` は構文の段階で標準の拡張の `compile` を呼んで確かめます。
+`Regex` は組み込みの型で、中身は確かめ済みのパターンの文字列です。`regex.*` は、Rana に埋め込んだ標準の拡張 `stdext/regex.wasm` の関数を、`#extern` と同じ受け渡しの形で呼びます。`#re("...")` は構文の段階で標準の拡張の `compile` を呼んで確かめます。標準の拡張との取り決め (関数の名前 `compile` `matches` `find` `find_all` `groups` `replace` `split`、`Regex` はパターンの `Text`、`compile` は `Result Unit Text`) は仕様「正規表現」のとおりです。
+
+### 字句 (仕様「コメント」「数値リテラル」)
+`;;` から同じ行の次の `;;` までが範囲のコメントで、なければ行末までです。コメントの外の `;;;` は行末までです。トークンの途中から始まるコメントはそこでトークンを区切ります (範囲のコメントの後ろは新しいトークン)。数値リテラルは `src/numlit.ml` が読み、`Float` は strtod で最も近い値に丸めます (範囲を超えれば無限大、小さすぎれば 0)。`Float` の表示は元の値に戻せる最短の桁数で、絶対値が `1e21` 以上か `1e-7` 未満なら指数表記 (`1.0e21`、`~1.5e-8`) です。
+
+### 乱数
+`Seed` は組み込みの型で、中身は xoshiro256\*\* の状態 (4 つの 64 ビットの値) です。`random.seed-of n` は `n mod 2^64` を SplitMix64 に与えて状態を作ります。`random.int` は仕様の手順 (64 ビットの値を `k` 個、最初のものを上位として並べ、`2^(64k)` 以下で最大の `n` の倍数以上なら取り直す) で決めます。`io.seed` は `/dev/urandom` の 32 バイトを状態にします。
 
 ### 文字列
 長さと位置は書記素クラスタ (UAX #29、Unicode 18.0) で数えます。属性の表は npm パッケージ `@unicode/unicode-18.0.0` のデータから `tools/gen_unicode.py` で生成しました (パッケージのコードは実行せず、符号化された範囲だけを読む)。Unicode 18.0 の公式の試験データ (`tests/unicode/GraphemeBreakTest.txt`、853 件) をすべて通ります。
@@ -156,13 +168,15 @@ dune test
 | 読み込むソース | 仕様「読み込むソース」のとおり。拡張としてファイルの指定と `-e` (このときは、名前が `proj.rncl` か `main.rncl` のファイルの `#project` の `spec` と `entry` だけを読む) |
 | `show` を持たない値の表示 | 関数は `<関数>`、直和型はコンストラクタの完全な名前、リストの形の型は `[1 2]` |
 | メモリの上限 | 既定は物理メモリの半分 (分からなければ 4GB)。`--max-memory` か `RANA_MAX_MEMORY` で変える |
-| `#extern` のモジュールのファイルの基準 | プロジェクトのフォルダ (ファイルや `-e` を指定したときはカレントディレクトリ) |
+| プロジェクトのフォルダ (`sources` と `#extern` のパスの基準) | 起動したフォルダ。ファイルや `-e` を指定して起動した場合も、起動したフォルダ |
 | WASI の import | wasmtime-wasi の preview1。標準入出力・引数・環境変数を引き継ぎ、カレントディレクトリを `.` として開く |
 | `Io` のない宣言のモジュールの状態を戻す方法 | 呼ぶたびにインスタンスを作り直す。結果は覚えない |
 | `io.args` の範囲 | コマンドラインの `--` の後ろの引数 |
 | `io.run` のプログラムの探し方 | `PATH` から探す (`execvp` と同じ) |
 | `io-error` の説明 | パスと OS のエラーの説明 |
-| 実行時の失敗の終了コード | 1。`io.exit` の値が 0〜255 の外なら 1 (N30) |
+| 実行時の失敗の終了コード | 1 |
+| `io.monotonic` の起点 | OS の `CLOCK_MONOTONIC` の起点 |
+| `io.seed` の種 | `/dev/urandom` の 32 バイト (読めなければ時刻) |
 | 実装の探索の深さの上限 | 64 |
 | 警告の表示と抑制 | 標準エラー出力に出す。抑制する方法はまだない |
 | `test.eq` の失敗の理由 | `説明: 実際 X, 期待 Y` (`X` と `Y` は `show` の結果) |
@@ -170,10 +184,11 @@ dune test
 
 ## 仕様への問い
 
-仕様に書かれていないこと、2通りに読めることは、再現プログラム付きの「仕様への問い」として仕様側に報告しています。決定が返ったものは `tests/cases/` (`qNN_*`、`nNN_*`、`v07_*`、`v08_*`、`v09_*`、`v11_*`、`v12_*`、`v13_*`、`v14_*` など) にテストとして追加しています。
+仕様に書かれていないこと、2通りに読めることは、再現プログラム付きの「仕様への問い」として仕様側に報告しています。決定が返ったものは `tests/cases/` (`qNN_*`、`nNN_*`、`v07_*`、`v08_*`、`v09_*`、`v11_*`、`v12_*`、`v13_*`、`v14_*`、`v15_*` など) にテストとして追加しています。
 
 テストの書き方:
 - 1つのファイル、またはディレクトリ (プロジェクトのフォルダとして読み込む。期待する結果は `main.rncl` に書く)
+- 指示の行は `;; ` で始める。指示の中に `;;` を含む場合は、行末までのコメントになる `;;; ` で始める
 - 先頭行の `;; expect: 値` (表示される値) か `;; error: 文字列` (エラーにその文字列を含む)
 - `;; warning: 文字列` (その警告が出る)、`;; no-warning` (警告が出ない)
 - `;; mode: test` と `;; out: 行` の並び (テスト用のコマンドの出力)
@@ -181,7 +196,7 @@ dune test
 
 ## 範囲外・未対応のもの
 
-- 仕様で範囲外とされたもの (型を値として使うこと、型注釈のない関数の多相再帰など)
+- 仕様で範囲外とされたもの (型を値として使うこと、暦とタイムゾーンなど)
 - `Array` の永続ベクタ (現在は配列のコピーで O(n) 更新。意味は仕様どおり)
 
 ## 組み込み関数 (private API)
@@ -191,5 +206,7 @@ dune test
 - 整数 (多倍長): `int.add sub mul div mod pow neg eq lt gt le ge to-text to-float checked-div checked-mod`
 - 浮動小数点数: `float.add sub mul div mod pow neg eq lt gt le ge to-text to-int nan inf total-compare`
 - 数学関数: `math.sqrt exp log sin cos tan floor ceil round round-away` (`math.abs` はプレリュードの実装を持つ名前)
+- 乱数: `random.seed-of int float`
+- 入出力: `io.print println eprint read-line read-all read-file write-file args exit run now monotonic seed env list-dir exists pure then all`
 - 文字列: `text.concat length eq lt gt le ge get slice code-points to-int to-float`
 - 配列: `array.empty push get set length of-list to-list`

@@ -1,0 +1,6 @@
+;; expect: #list("3" "\"o\"" "\"e\"")
+;; 仕様「Io と入出力」: プレリュードの Run も取り出す関数 run.code、run.out、run.err を持つ
+#ns(main
+  r : run 3 "o" "e" ,
+  main : #list((show (run.code r)) (show (run.out r)) (show (run.err r)))
+)

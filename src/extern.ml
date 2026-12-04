@@ -137,13 +137,14 @@ let call_module (m : Wasm.t) what fname (args : (thunk * xty) list) ret =
       with Mismatch | Invalid_argument _ ->
         Errors.runtime_err (Printf.sprintf "wasm の関数 %s が返したバイト列が、宣言の型に合いません" what))
   | Wasm.Trap msg -> Errors.runtime_err (Printf.sprintf "wasm の関数 %s の実行が止まりました (trap): %s" what msg)
-  | Wasm.Exit c -> raise (Prims.Exit_code c)
+  | Wasm.Exit c -> raise (Prims.Exit_code (Prims.exit_code (Z.of_int c)))
 
 (* #extern で宣言した関数の値。すべての引数がそろったときに呼ぶ (Io を返すなら、その Io の実行時に呼ぶ) *)
 let extern_value (m : Wasm.t) what fname (arg_tys : xty list) (ret : xty) ~io =
   let run args = call_module m what fname (List.combine args arg_tys) ret in
   let pfn args = if io then VIo (IoAct ({ aname = what; arun = run }, args)) else run args in
-  VPrim ({ pname = what; parity = List.length arg_tys; pstrict = []; pfn }, [])
+  if arg_tys = [] then pfn [] (* 関数でない Io a *)
+  else VPrim ({ pname = what; parity = List.length arg_tys; pstrict = []; pfn }, [])
 
 (* モジュールは、ファイルごとに1回だけ読み込む (import を持つモジュールのインスタンスも1つ) *)
 let base_dir = ref "."

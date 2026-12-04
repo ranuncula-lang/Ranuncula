@@ -45,3 +45,30 @@ pub extern "C" fn say(p: i32, n: i32) -> i32 {
     out.flush().unwrap();
     ret(vec![0, 0, 0, 0])
 }
+
+/// インスタンスを作ったときに一度だけ呼ばれる (仕様「拡張」)。count の数え始めを 100 にする
+#[no_mangle]
+pub extern "C" fn _initialize() {
+    unsafe { COUNT += 100 }
+}
+
+/// 引数のバイト列の長さを Int で返す (関数でない Io Int の宣言で、引数が空であることを確かめる)
+#[no_mangle]
+pub extern "C" fn arglen(_p: i32, n: i32) -> i32 {
+    let mut o = vec![0u8];
+    o.extend_from_slice(&4u32.to_le_bytes());
+    o.extend_from_slice(&(n as u32).to_le_bytes());
+    ret(o)
+}
+
+/// 終了コード 200 で終える (WASI の proc_exit)
+#[no_mangle]
+pub extern "C" fn quit_mid(_p: i32, _n: i32) -> i32 {
+    std::process::exit(200)
+}
+
+/// 終了コード 300 (0〜255 の外) で終える
+#[no_mangle]
+pub extern "C" fn quit_big(_p: i32, _n: i32) -> i32 {
+    std::process::exit(300)
+}

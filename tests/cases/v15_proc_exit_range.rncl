@@ -1,0 +1,6 @@
+;; out: [exit 1]
+;; 仕様「拡張」: proc_exit の終了コードの範囲の扱いは io.exit と同じ (300 は 1)
+#ns(main
+  #extern(quit (-> Unit (Io Unit)) "wasm_modules/ext_wasi.wasm" "quit_big") ,
+  main : quit unit
+)

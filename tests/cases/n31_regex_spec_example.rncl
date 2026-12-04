@@ -1,0 +1,8 @@
+;; out: true
+;; out: some "rei@rei78.cc"
+;; N31 (0.15 で決定): 直された仕様の例は、そのまま true と some "rei@rei78.cc" になる
+#ns(main
+  email : #re("([a-z]+)@([a-z0-9.]+)") ,
+  main : #io((io.println (show (regex.matches email "rei@rei78.cc")))
+             (\ _ , io.println (show (regex.find email "to: rei@rei78.cc"))))
+)

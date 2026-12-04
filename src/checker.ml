@@ -17,6 +17,7 @@ let d_type = { dname = "Type"; arity = 0; is_sum = false; ctors = []; cnames = [
 let d_array = { dname = "Array"; arity = 1; is_sum = false; ctors = []; cnames = []; dns = None }
 let d_io = { dname = "Io"; arity = 1; is_sum = false; ctors = []; cnames = []; dns = None }
 let d_regex = { dname = "Regex"; arity = 0; is_sum = false; ctors = []; cnames = []; dns = None }
+let d_seed = { dname = "Seed"; arity = 0; is_sum = false; ctors = []; cnames = []; dns = None }
 let max_depth = 64
 
 type scheme = { sty : ty; mutable cons : (group * ty) list }
@@ -114,7 +115,7 @@ let full_name path n = String.concat "." (path @ [ n ])
 let is_prefix pre l = let rec go a b = match (a, b) with [], _ -> true | x :: a, y :: b when x = y -> go a b | _ -> false in go pre l
 
 let base_tenv =
-  List.fold_left (fun m d -> SMap.add d.dname (D d) m) SMap.empty [ d_int; d_float; d_text; d_type; d_array; d_io; d_regex ]
+  List.fold_left (fun m d -> SMap.add d.dname (D d) m) SMap.empty [ d_int; d_float; d_text; d_type; d_array; d_io; d_regex; d_seed ]
 
 let tenv = ref base_tenv
 let codes : R.code option array ref = ref [||]
@@ -204,7 +205,7 @@ let private_violation (found : nsenv) qualified name =
   && match !cur_ns with Some cur -> not (is_prefix found.npath cur.npath) | None -> false
 
 (* 初期環境の名前空間 (仕様「初期環境の名前空間」) *)
-let initial_namespaces = [ "int"; "float"; "text"; "array"; "list"; "maybe"; "result"; "math"; "io"; "regex"; "test" ]
+let initial_namespaces = Desugar.initial_namespaces
 
 let prelude_value name =
   match !prelude_globals with Some t -> Hashtbl.find_opt t name | None -> Hashtbl.find_opt globals name
@@ -476,8 +477,9 @@ let infer_extern k pos =
       if vm.order <> [] then type_err epos "`#extern`: 型は具体的な型にしてください (型変数を含む型は使えません)";
       let rec peel t = match prune t with TFun (a, b) -> let ps, r = peel b in (a :: ps, r) | r -> ([], r) in
       let params, ret = peel t in
-      if params = [] then type_err epos "`#extern`: 型は関数型にしてください";
       let io, ret = match prune ret with TCon (d, [ r ]) when d == d_io -> (true, r) | r -> (false, r) in
+      (* 関数でない型は Io a だけ (実行した時点で、引数を空のバイト列にして呼ぶ) *)
+      if params = [] && not io then type_err epos "`#extern`: 型は関数型か、関数でない `Io a` の型にしてください";
       let xs = List.map (xty_of epos) params and xr = xty_of epos ret in
       let path = if Filename.is_relative file then Filename.concat !Extern.base_dir file else file in
       let m = match Extern.load_module ~shown:file path with Ok m -> m | Error e -> type_err epos ("`#extern`: " ^ e) in
@@ -501,7 +503,7 @@ let annotation_scheme e =
   let t = conv_type (Some vm) e in
   { sty = t; cons = [] }
 
-let reserved_types = [ "Type"; "Int"; "Float"; "Text"; "Array"; "Io"; "Regex"; "->"; "Sum"; "Fields" ]
+let reserved_types = [ "Type"; "Int"; "Float"; "Text"; "Array"; "Io"; "Regex"; "Seed"; "->"; "Sum"; "Fields" ]
 
 let define_type ?(local = false) name rhs =
   let add name d =

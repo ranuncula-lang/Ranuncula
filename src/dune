@@ -3,7 +3,7 @@
  (libraries unix zarith)
  (foreign_stubs
   (language c)
-  (names wasm_stubs))
+  (names wasm_stubs sys_stubs))
  (foreign_archives rana_wasm)
  (c_library_flags
   (-lgcc_s -lutil -lrt -lpthread -lm -ldl)))

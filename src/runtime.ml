@@ -77,10 +77,21 @@ let loop_err () = Errors.runtime_err "値の計算が自分自身の結果を必
 let max_memory = ref 0
 let out_of_memory () = Errors.runtime_err "メモリが足りません"
 
+let over_count = ref 0
+
+(* 使っている量を測れない環境 (ブラウザの Worker など。Sysio.heap_kb が None) での見積もり (KB)。
+   評価のスタックの深さから見積もる (継続のスタックの定義の後で設定する) *)
+let estimate_kb : (unit -> int) ref = ref (fun () -> 0)
+
 let check_memory () =
   if !max_memory > 0 then begin
-    let words = (Gc.quick_stat ()).Gc.heap_words in
-    if words / 1024 * (Sys.word_size / 8) > !max_memory / 1024 then out_of_memory ()
+    (* Sysio.over_limit_checks 回続けて超えたら失敗にする (ネイティブ版は 1 回) *)
+    let kb = match Sysio.heap_kb () with Some kb -> kb | None -> !estimate_kb () in
+    match kb with
+    | kb when kb > !max_memory / 1024 ->
+        incr over_count;
+        if !over_count >= Sysio.over_limit_checks then (over_count := 0; out_of_memory ())
+    | _ -> over_count := 0
   end
 
 (* ---- 継続のスタック ---- *)
@@ -94,6 +105,9 @@ let stk = ref (Array.make 1597 KNone)
 let fib_prev = ref 987
 let sp = ref 0
 let base = ref 0
+
+(* 1 段あたり 512 バイト (Node.js で、深い再帰の JS のヒープの増え方を測った値に近いもの) *)
+let () = estimate_kb := fun () -> !sp / 2
 
 (* フィボナッチ数列の次の大きさの配列に写す *)
 let grow () =

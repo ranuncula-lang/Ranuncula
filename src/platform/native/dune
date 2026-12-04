@@ -1,0 +1,33 @@
+; ネイティブ版: 拡張は wasmtime (wasmhost、Rust)、入出力は Unix
+(library
+ (name rana_platform_native)
+ (implements rana_platform)
+ (libraries unix)
+ (private_modules stdext_regex)
+ (foreign_stubs
+  (language c)
+  (names wasm_stubs sys_stubs))
+ (foreign_archives rana_wasm)
+ (c_library_flags
+  (-lgcc_s -lutil -lrt -lpthread -lm -ldl)))
+
+; 正規表現の標準の拡張 (stdext/regex.wasm) を埋め込む
+(rule
+ (target stdext_regex.ml)
+ (deps ../../../tools/embed.ml ../../../stdext/regex.wasm)
+ (action
+  (with-stdout-to
+   %{target}
+   (run %{ocaml} ../../../tools/embed.ml ../../../stdext/regex.wasm))))
+
+; wasm の拡張を動かす部分 (wasmhost、Rust) を cargo でビルドする。
+; cargo の出力はリポジトリの _cargo に置き、ビルドの間で使い回す
+(rule
+ (targets librana_wasm.a dllrana_wasm.so)
+ (deps
+  (source_tree ../../../wasmhost))
+ (action
+  (progn
+   (run cargo build --release --quiet --manifest-path ../../../wasmhost/Cargo.toml --target-dir %{env:RANA_CARGO_TARGET=../../../../../_cargo})
+   (run cp %{env:RANA_CARGO_TARGET=../../../../../_cargo}/release/librana_wasm.a librana_wasm.a)
+   (run cp %{env:RANA_CARGO_TARGET=../../../../../_cargo}/release/librana_wasm.so dllrana_wasm.so))))

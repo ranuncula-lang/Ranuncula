@@ -1,0 +1,75 @@
+(* 入出力のうち環境に依存するもの: ネイティブ版 (Unix) *)
+
+type error = Not_found | Denied | Other of string
+
+external monotonic_ns : unit -> int64 = "rana_monotonic_ns"
+
+let now_ms () = Unix.gettimeofday () *. 1000.0
+
+let random_bytes n = try Some (In_channel.with_open_bin "/dev/urandom" (fun ic -> really_input_string ic n)) with _ -> None
+
+let getenv = Sys.getenv_opt
+let environment () = Array.to_list (Unix.environment ())
+
+let unix_error path = function
+  | Unix.ENOENT | Unix.ENOTDIR -> Not_found
+  | Unix.EACCES | Unix.EPERM | Unix.EROFS -> Denied
+  | e -> Other (path ^ ": " ^ Unix.error_message e)
+
+let list_dir path =
+  if Sys.file_exists path && not (Sys.is_directory path) then Error (Other (path ^ ": フォルダではありません"))
+  else
+    match Sys.readdir path with
+    | a -> Ok (Array.to_list a)
+    | exception Sys_error _ -> (
+        match Unix.opendir path with
+        | d -> Unix.closedir d; Error (Other (path ^ ": 読めません"))
+        | exception Unix.Unix_error (e, _, _) -> Error (unix_error path e))
+
+let read_file path =
+  match In_channel.with_open_bin path In_channel.input_all with
+  | s -> Ok s
+  | exception Sys_error _ -> (
+      match Unix.close (Unix.openfile path [ Unix.O_RDONLY ] 0) with
+      | () -> Error (Other (path ^ ": 読めません"))
+      | exception Unix.Unix_error (e, _, _) -> Error (unix_error path e))
+
+let write_file path content =
+  match Unix.openfile path [ Unix.O_WRONLY; Unix.O_CREAT; Unix.O_TRUNC ] 0o644 with
+  | fd ->
+      Fun.protect ~finally:(fun () -> Unix.close fd) (fun () ->
+          let b = Bytes.unsafe_of_string content in
+          let rec go o = if o < Bytes.length b then go (o + Unix.write fd b o (Bytes.length b - o)) in
+          go 0);
+      Ok ()
+  | exception Unix.Unix_error (e, _, _) -> Error (unix_error path e)
+
+let exists = Sys.file_exists
+
+(* 入出力は一時ファイルを通す *)
+let run_program prog args input =
+  let tin = Filename.temp_file "rana" ".in" and tout = Filename.temp_file "rana" ".out" and terr = Filename.temp_file "rana" ".err" in
+  Out_channel.with_open_bin tin (fun oc -> output_string oc input);
+  let cleanup () = List.iter (fun f -> try Sys.remove f with _ -> ()) [ tin; tout; terr ] in
+  Fun.protect ~finally:cleanup (fun () ->
+      let fi = Unix.openfile tin [ Unix.O_RDONLY ] 0 in
+      let fo = Unix.openfile tout [ Unix.O_WRONLY; Unix.O_TRUNC ] 0o600 in
+      let fe = Unix.openfile terr [ Unix.O_WRONLY; Unix.O_TRUNC ] 0o600 in
+      flush stdout;
+      let started = try Ok (Unix.create_process prog (Array.of_list (prog :: args)) fi fo fe) with Unix.Unix_error (e, _, _) -> Error e in
+      List.iter Unix.close [ fi; fo; fe ];
+      match started with
+      | Error e -> Error (unix_error prog e)
+      | Ok pid ->
+          let _, st = Unix.waitpid [] pid in
+          let code = match st with Unix.WEXITED c -> c | Unix.WSIGNALED s | Unix.WSTOPPED s -> 128 + abs s in
+          let rd f = In_channel.with_open_bin f In_channel.input_all in
+          Ok (code, rd tout, rd terr))
+
+let read_module path = match In_channel.with_open_bin path In_channel.input_all with s -> Ok s | exception Sys_error e -> Error e
+
+let stdext_regex () = Stdext_regex.data
+
+let heap_kb () = Some ((Gc.quick_stat ()).Gc.heap_words / 1024 * (Sys.word_size / 8))
+let provide _ _ = ()
+let over_limit_checks = 1

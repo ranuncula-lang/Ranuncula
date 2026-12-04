@@ -73,7 +73,9 @@ let int_pow a e =
   else if Z.equal a Z.zero then (if Z.sign e = 0 then Z.one else Z.zero)
   else if Z.equal a Z.one then Z.one
   else if Z.equal a Z.minus_one then (if Z.is_even e then Z.one else Z.minus_one)
-  else if not (Z.fits_int e) || Z.to_int e > 1 lsl 40 then Runtime.out_of_memory ()
+  (* 上限は 2^40 (Z で比べる。int が 31 ビットのブラウザ版では 1 lsl 40 を作れない)。
+     |a| >= 2 で指数が int に収まらない場合 (ブラウザ版の 2^30 以上) も、結果は大きすぎる *)
+  else if Z.gt e (Z.shift_left Z.one 40) || not (Z.fits_int e) then Runtime.out_of_memory ()
   else Z.pow a (Z.to_int e)
 
 let int_text i = if Z.sign i < 0 then "~" ^ Z.to_string (Z.neg i) else Z.to_string i
@@ -238,10 +240,10 @@ let visible_args () = List.map utf8_lossy !program_args
 
 (* io.env が some を返す環境変数の一覧 ("名前=値"。N41: WASI の拡張に渡す) *)
 let visible_env () =
-  Array.to_list (Unix.environment ())
+  Sysio.environment ()
   |> List.filter (fun kv ->
          String.is_valid_utf_8 kv
-         && match String.index_opt kv '=' with Some k -> Sys.getenv_opt (String.sub kv 0 k) = Some (String.sub kv (k + 1) (String.length kv - k - 1)) | None -> false)
+         && match String.index_opt kv '=' with Some k -> Sysio.getenv (String.sub kv 0 k) = Some (String.sub kv (k + 1) (String.length kv - k - 1)) | None -> false)
 
 (* 標準入力の代わりに文字列を読む (テスト用) *)
 let set_input s =
@@ -256,7 +258,6 @@ let set_input s =
         Some l);
   read_all_fn := (fun () -> let r = if !pos >= String.length s then "" else String.sub s !pos (String.length s - !pos) in pos := String.length s; r)
 
-external monotonic_ns : unit -> int64 = "rana_monotonic_ns"
 
 (* Pair と Seed の値 *)
 let pair_v a b = ctor_v 1 0 [ a; b ]
@@ -269,63 +270,34 @@ let exit_code c = if Z.geq c Z.zero && Z.leq c (Z.of_int 255) then Z.to_int c el
 (* 引数を評価せずに受け取り、実行する処理を持つ Io の値を返す関数 *)
 let action aname parity arun = (parity, fun args -> VIo (IoAct ({ aname; arun }, args)))
 
-let unix_error_e path = function
-  | Unix.ENOENT | Unix.ENOTDIR -> file_not_found_e path
-  | Unix.EACCES | Unix.EPERM | Unix.EROFS -> permission_denied_e path
-  | e -> io_error_e (path ^ ": " ^ Unix.error_message e)
+let sys_error_e path = function
+  | Sysio.Not_found -> file_not_found_e path
+  | Sysio.Denied -> permission_denied_e path
+  | Sysio.Other m -> io_error_e m
 
 (* io.list-dir: 項目の名前をコードポイントの辞書順 (UTF-8 のバイト列の順と同じ) に並べる *)
 let list_dir path =
-  if Sys.file_exists path && not (Sys.is_directory path) then err_e (io_error_e (path ^ ": フォルダではありません"))
-  else
-  match Sys.readdir path with
-  | a ->
-      let names = List.sort String.compare (Array.to_list a) in
+  match Sysio.list_dir path with
+  | Ok a ->
+      let names = List.sort String.compare a in
       (* Text は UTF-8 なので、UTF-8 として正しくない名前があれば失敗とする (N40、0.17.0 で明記) *)
       if not (List.for_all String.is_valid_utf_8 names) then err_e (io_error_e (path ^ ": UTF-8 として正しくない名前があります"))
       else ok_v (ready (list_of_thunks (List.map (fun n -> ready (VText n)) names)))
-  | exception Sys_error _ -> (
-      match Unix.opendir path with
-      | d -> Unix.closedir d; err_e (io_error_e (path ^ ": 読めません"))
-      | exception Unix.Unix_error (e, _, _) -> err_e (unix_error_e path e))
+  | Error e -> err_e (sys_error_e path e)
 
 let read_file path =
-  match In_channel.with_open_bin path In_channel.input_all with
-  | s -> if String.is_valid_utf_8 s then ok_v (ready (VText s)) else err_e (io_error_e (path ^ ": UTF-8 として正しくありません"))
-  | exception Sys_error _ -> (
-      match Unix.close (Unix.openfile path [ Unix.O_RDONLY ] 0) with
-      | () -> err_e (io_error_e (path ^ ": 読めません"))
-      | exception Unix.Unix_error (e, _, _) -> err_e (unix_error_e path e))
+  match Sysio.read_file path with
+  | Ok s -> if String.is_valid_utf_8 s then ok_v (ready (VText s)) else err_e (io_error_e (path ^ ": UTF-8 として正しくありません"))
+  | Error e -> err_e (sys_error_e path e)
 
 let write_file path content =
-  match Unix.openfile path [ Unix.O_WRONLY; Unix.O_CREAT; Unix.O_TRUNC ] 0o644 with
-  | fd ->
-      Fun.protect ~finally:(fun () -> Unix.close fd) (fun () ->
-          let b = Bytes.unsafe_of_string content in
-          let rec go o = if o < Bytes.length b then go (o + Unix.write fd b o (Bytes.length b - o)) in
-          go 0);
-      ok_v (ready unit_v)
-  | exception Unix.Unix_error (e, _, _) -> err_e (unix_error_e path e)
+  match Sysio.write_file path content with Ok () -> ok_v (ready unit_v) | Error e -> err_e (sys_error_e path e)
 
-(* 別のプログラムを起動し、終わるのを待つ。入出力は一時ファイルを通す *)
+(* 別のプログラムを起動し、終わるのを待つ *)
 let run_program prog args input =
-  let tin = Filename.temp_file "rana" ".in" and tout = Filename.temp_file "rana" ".out" and terr = Filename.temp_file "rana" ".err" in
-  Out_channel.with_open_bin tin (fun oc -> output_string oc input);
-  let cleanup () = List.iter (fun f -> try Sys.remove f with _ -> ()) [ tin; tout; terr ] in
-  Fun.protect ~finally:cleanup (fun () ->
-      let fi = Unix.openfile tin [ Unix.O_RDONLY ] 0 in
-      let fo = Unix.openfile tout [ Unix.O_WRONLY; Unix.O_TRUNC ] 0o600 in
-      let fe = Unix.openfile terr [ Unix.O_WRONLY; Unix.O_TRUNC ] 0o600 in
-      flush stdout;
-      let started = try Ok (Unix.create_process prog (Array.of_list (prog :: args)) fi fo fe) with Unix.Unix_error (e, _, _) -> Error e in
-      List.iter Unix.close [ fi; fo; fe ];
-      match started with
-      | Error e -> err_e (unix_error_e prog e)
-      | Ok pid ->
-          let _, st = Unix.waitpid [] pid in
-          let code = match st with Unix.WEXITED c -> c | Unix.WSIGNALED s | Unix.WSTOPPED s -> 128 + abs s in
-          let rd f = In_channel.with_open_bin f In_channel.input_all in
-          ok_v (ready (run_v code (rd tout) (rd terr))))
+  match Sysio.run_program prog args input with
+  | Ok (code, out, err) -> ok_v (ready (run_v code out err))
+  | Error e -> err_e (sys_error_e prog e)
 
 let io_table : (string * (string * (int * (thunk list -> value)))) list =
   [
@@ -348,16 +320,16 @@ let io_table : (string * (string * (int * (thunk list -> value)))) list =
         action "io.run" 3 (fun l ->
             let args = List.map txt (list_items (arg l 1)) in
             run_program (txt (arg l 0)) args (txt (arg l 2))) ) );
-    ("io.now", ("Io Int", action "io.now" 0 (fun _ -> VInt (Z.of_float (Float.floor (Unix.gettimeofday () *. 1000.0))))));
-    ("io.monotonic", ("Io Int", action "io.monotonic" 0 (fun _ -> VInt (Z.of_int64 (monotonic_ns ())))));
+    ("io.now", ("Io Int", action "io.now" 0 (fun _ -> VInt (Z.of_float (Float.floor (Sysio.now_ms ()))))));
+    ("io.monotonic", ("Io Int", action "io.monotonic" 0 (fun _ -> VInt (Z.of_int64 (Sysio.monotonic_ns ())))));
     ("io.seed", ("Io Seed", action "io.seed" 0 (fun _ -> seed_v (Xoshiro.from_os ()))));
     ( "io.env",
       ( "-> Text (Io (Maybe Text))",
         action "io.env" 1 (fun l ->
             (* UTF-8 として正しくない値は、ないものとする (N40、0.17.0 で明記) *)
-            match Sys.getenv_opt (txt (arg l 0)) with Some v when String.is_valid_utf_8 v -> some_v (ready (VText v)) | _ -> none_v) ) );
+            match Sysio.getenv (txt (arg l 0)) with Some v when String.is_valid_utf_8 v -> some_v (ready (VText v)) | _ -> none_v) ) );
     ("io.list-dir", ("-> Text (Io (Result (List Text) Error))", action "io.list-dir" 1 (fun l -> list_dir (txt (arg l 0)))));
-    ("io.exists?", ("-> Text (Io Bool)", action "io.exists?" 1 (fun l -> boolean (Sys.file_exists (txt (arg l 0))))));
+    ("io.exists?", ("-> Text (Io Bool)", action "io.exists?" 1 (fun l -> boolean (Sysio.exists (txt (arg l 0))))));
     ("io.pure", ("-> a (Io a)", (1, fun l -> VIo (IoPure (arg l 0)))));
     ("io.then", ("-> (Io a) (-> a (Io b)) (Io b)", (2, fun l -> VIo (IoThen (arg l 0, arg l 1)))));
     ("io.all", ("-> (List (Io a)) (Io (List a))", (1, fun l -> VIo (IoAll (arg l 0)))));

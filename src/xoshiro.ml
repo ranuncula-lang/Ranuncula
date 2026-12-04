@@ -14,10 +14,17 @@ let splitmix64 (x : int64 ref) =
   let z = Int64.mul (Int64.logxor z (Int64.shift_right_logical z 27)) 0x94d049bb133111ebL in
   Int64.logxor z (Int64.shift_right_logical z 31)
 
+(* 64 ビットの符号なしの値と Z の変換。Z.to_int64_unsigned と Z.of_int64_unsigned は
+   ブラウザ版の多倍長整数 (zarith_stubs_js) にないので、符号付きの変換で書く *)
+let two64 = Z.shift_left Z.one 64
+let two63 = Z.shift_left Z.one 63
+let u64_of_z r = Z.to_int64 (if Z.geq r two63 then Z.sub r two64 else r) (* 0 <= r < 2^64 *)
+let z_of_u64 x = if Int64.compare x 0L >= 0 then Z.of_int64 x else Z.add (Z.of_int64 x) two64
+
 (* random.seed-of n: n を 2^64 で割った余りを SplitMix64 に与えて、状態の4つの値を順に作る *)
 let seed_of (n : Z.t) : state =
-  let r = Z.erem n (Z.shift_left Z.one 64) in
-  let x = ref (Z.to_int64_unsigned r) in
+  let r = Z.erem n two64 in
+  let x = ref (u64_of_z r) in
   Array.init 4 (fun _ -> splitmix64 x)
 
 (* xoshiro256**: 次の値と次の状態 (状態は書き換えずに新しく作る) *)
@@ -33,7 +40,6 @@ let next (s : state) : int64 * state =
   s.(3) <- rotl s.(3) 45;
   (result, s)
 
-let z_of_u64 x = Z.of_int64_unsigned x
 
 (* random.int lo hi: 仕様「乱数」の手順 (64 ビットの値を k 個並べ、棄却する) *)
 let int lo hi s =
@@ -64,7 +70,8 @@ let of_bytes str : state = Array.init 4 (fun i -> String.get_int64_le str (8 * i
 (* io.seed: OS の乱数から状態を作る。すべて 0 の状態は使えないので避ける *)
 let from_os () : state =
   let s =
-    try In_channel.with_open_bin "/dev/urandom" (fun ic -> of_bytes (really_input_string ic 32))
-    with _ -> seed_of (Z.of_float (Unix.gettimeofday () *. 1e6))
+    match Sysio.random_bytes 32 with
+    | Some b -> of_bytes b
+    | None -> seed_of (Z.of_float (Sysio.now_ms () *. 1e3))
   in
   if Array.for_all (fun v -> v = 0L) s then seed_of Z.zero else s

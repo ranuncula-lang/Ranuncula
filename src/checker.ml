@@ -270,7 +270,7 @@ let pct_invalid n =
 let pct_index n =
   let l = String.length n in
   if l > 1 && n.[0] = '%' && String.for_all (fun c -> c >= '0' && c <= '9') (String.sub n 1 (l - 1)) then
-    (if n.[1] = '0' then None else int_of_string_opt (String.sub n 1 (l - 1)))
+    (if n.[1] = '0' then None else Numlit.saturating_nat (String.sub n 1 (l - 1)))
   else None
 
 let check_pct name pos =
@@ -483,15 +483,15 @@ let infer_extern k pos =
       let xs = List.map (xty_of epos) params and xr = xty_of epos ret in
       let path = if Filename.is_relative file then Filename.concat !Extern.base_dir file else file in
       let m = match Extern.load_module ~shown:file path with Ok m -> m | Error e -> type_err epos ("`#extern`: " ^ e) in
-      (match List.filter (fun (mn, _) -> mn <> "wasi_snapshot_preview1") m.Wasm.imports with
+      (match List.filter (fun (mn, _) -> mn <> "wasi_snapshot_preview1") (Wasm.imports m) with
       | (mn, n) :: _ ->
           type_err epos (Printf.sprintf "`#extern`: モジュール `%s` の import `%s.%s` は用意できません (用意できるのは WASI 0.1 の import)" file mn n)
       | [] -> ());
-      if m.Wasm.imports <> [] && not io then
+      if Wasm.imports m <> [] && not io then
         type_err epos
           (Printf.sprintf "`#extern`: モジュール `%s` は import を持つので、`%s` は返り値が Io の型で宣言してください" file full);
       List.iter
-        (fun f -> if not (List.mem f m.Wasm.exports) then type_err epos (Printf.sprintf "`#extern`: モジュール `%s` は関数 `%s` を公開していません" file f))
+        (fun f -> if not (List.mem f (Wasm.exports m)) then type_err epos (Printf.sprintf "`#extern`: モジュール `%s` は関数 `%s` を公開していません" file f))
         [ fname; "alloc" ];
       let r = (t, R.lit (Extern.extern_value m full fname xs xr ~io)) in
       ignore pos;

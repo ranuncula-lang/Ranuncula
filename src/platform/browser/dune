@@ -1,0 +1,9 @@
+; ブラウザ版: 拡張は JS の WebAssembly API (同期の Module と Instance。Worker の中で動く前提)、
+; 入出力は playground との取り決めのとおり。js_of_ocaml がない環境ではビルドしない
+(library
+ (name rana_platform_browser)
+ (implements rana_platform)
+ (optional)
+ (libraries js_of_ocaml)
+ (preprocess
+  (pps js_of_ocaml-ppx)))

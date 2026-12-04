@@ -1,0 +1,63 @@
+# ブラウザ版 (wasm_of_ocaml) を作り、Node.js で試験する。
+# 版のタグ (v0.17.1 の形) を push したときは、GitHub のリリースに成果物を添付する。
+name: browser
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: ocaml/setup-ocaml@v3
+        with:
+          ocaml-compiler: "4.14"
+
+      # wasm_of_ocaml は binaryen (wasm-opt など) を使う。apt のものは古いので npm のものを入れる
+      - name: binaryen と GMP
+        run: |
+          npm install -g binaryen@123.0.0
+          sudo apt-get update
+          sudo apt-get install -y libgmp-dev
+
+      - name: OCaml のパッケージ
+        run: >
+          opam install -y --assume-depexts
+          dune.3.25.0 zarith.1.14
+          js_of_ocaml.6.5.0 js_of_ocaml-ppx.6.5.0 wasm_of_ocaml-compiler.6.5.0
+
+      - name: ビルド
+        run: opam exec -- sh browser/build.sh dist
+
+      - name: 試験 (Node.js)
+        run: opam exec -- sh browser/test.sh dist
+
+      - name: 大きさ
+        run: ls -l dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rana-browser
+          path: dist/
+
+      - name: リリースに添付する
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/rana.js
+            dist/rana_web.js
+            dist/code-*.wasm
+            dist/regex.wasm

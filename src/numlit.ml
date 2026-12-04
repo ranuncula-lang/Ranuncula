@@ -67,3 +67,14 @@ let parse s =
                 in
                 (* 指数がとても大きい場合も strtod が正しく丸める (溢れは無限大、小さすぎれば 0) *)
                 Option.map (fun f -> Float (sign_f f)) (float_of_string_opt txt))
+
+(* 10 進数の数字の並びを int にする。int に収まらない値は max_int にする (%n の n など、
+   範囲を調べるためだけに使う値。int の幅がネイティブ版 63 ビット、ブラウザ版 31 ビットと
+   違っても、同じ結果になるようにする) *)
+let saturating_nat s =
+  if s = "" || not (String.for_all (fun c -> c >= '0' && c <= '9') s) then None
+  else
+    Some
+      (String.fold_left
+         (fun acc c -> let d = Char.code c - 48 in if acc > (max_int - d) / 10 then max_int else (acc * 10) + d)
+         0 s)

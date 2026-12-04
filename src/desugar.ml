@@ -268,7 +268,7 @@ let expand_sum ~path (d : sum_def) p =
   let rec subst e =
     match e with
     | Var (n, vp) when String.length n > 1 && n.[0] = '%' -> (
-        match int_of_string_opt (String.sub n 1 (String.length n - 1)) with
+        match Numlit.saturating_nat (String.sub n 1 (String.length n - 1)) with
         | Some k when k >= 1 && k <= nparams -> Var (tvar k, vp)
         | _ -> e)
     | App (f, args, ap) -> App (subst f, List.map subst args, ap)

@@ -1,0 +1,5 @@
+; 処理系の環境に依存する部分 (拡張を動かす部分と入出力)。実装はネイティブ (native/) とブラウザ (browser/) の2つ
+(library
+ (name rana_platform)
+ (wrapped false)
+ (virtual_modules wasm sysio))

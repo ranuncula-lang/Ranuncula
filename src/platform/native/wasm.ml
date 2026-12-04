@@ -1,4 +1,4 @@
-(* wasm のモジュールを読み込んで関数を呼ぶ (wasmhost の薄い包み) *)
+(* wasm のモジュールを読み込んで関数を呼ぶ: ネイティブ版 (wasmhost の薄い包み) *)
 
 external load_raw : string -> (nativeint, string) result = "rana_wasm_load"
 external imports_raw : nativeint -> string = "rana_wasm_imports"
@@ -18,6 +18,9 @@ let load bytes =
         List.map (fun l -> match String.index_opt l '\t' with Some k -> (String.sub l 0 k, String.sub l (k + 1) (String.length l - k - 1)) | None -> (l, "")) (lines (imports_raw h))
       in
       Ok { handle = h; imports; exports = lines (exports_raw h) }
+
+let imports m = m.imports
+let exports m = m.exports
 
 type outcome = Done of string | Trap of string | Exit of int
 

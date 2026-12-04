@@ -57,6 +57,45 @@ dune test
 
 警告は標準エラー出力に `ファイル:行:列: 警告: ...` の形で出します。
 
+## ブラウザ版
+
+playground が読み込む wasm 版です。wasm_of_ocaml で作り、ES モジュール `rana.js` の default export から使います。
+
+```js
+import rana from "./rana.js";
+const r = rana.run(source, { stdin: "", args: [], maxMemoryBytes: 256 * 1024 * 1024 });
+// r = { events: [{ stream: "out" | "err", text }], exitCode, value, diagnostics }
+```
+
+| 関数 | 結果 |
+|---|---|
+| `run(source, { stdin, args, maxMemoryBytes })` | `{ events, exitCode, value, diagnostics }`。`value` は `main.main` が `Io` でない場合の表示、`Io` なら `null` |
+| `check(source)` | `{ diagnostics }` |
+| `test(source)` | `{ results: [{ name, pass, message }], diagnostics }` |
+| `tokenize(source)` | `[{ from, to, kind }]`。kind は comment、doc-comment、string、escape、number、type、sugar、positional、wildcard、private、identifier、symbol |
+| `version`、`specVersion` | `"0.17.1"`、`"Draft 0.17.1"` |
+
+- 診断は `{ severity: "error" | "warning", message, from, to }`。位置はソースの先頭からの UTF-16 のコード単位。位置のない診断 (実行時エラー) は `from` と `to` が 0。
+- ソースは1つだけで、名前は `main.rncl` として扱います (`#project` も読みます)。
+- 入出力: `io.print`、`io.println`、`io.eprint` は `events` に積みます。`io.read-line` と `io.read-all` は `stdin` を、`io.args` は `args` を読みます。`io.exit` は実行を止めて `exitCode` を返します。`io.now` は `Date.now`、`io.monotonic` は `performance.now`、`io.seed` は `crypto.getRandomValues` を使います。`io.read-file`、`io.write-file`、`io.list-dir`、`io.run` は `err (io-error ...)`、`io.exists?` は `false`、`io.env` は `none` です。
+- 拡張: import を持つモジュール (WASI など) は読み込みの段階でエラーです。ファイルを読めないので、`#extern` で使えるのは正規表現の標準の拡張 (`regex.wasm`) だけです。
+- メモリの上限 (`maxMemoryBytes`、既定 256MB): JS のヒープの使用量で確かめます (Node.js は `process.memoryUsage().heapUsed`、Chrome の画面のスレッドは `performance.memory`)。使用量には回収されていないゴミも入るので、実行を始めたときの使用量を足した値を上限とし、8 回続けて (評価の 65536 歩ごとに確かめる) 超えた場合に「メモリが足りません」で終えます。使用量を測れない環境 (ブラウザの Worker) では、評価のスタックの深さ (1 段 512 バイトとする) で見積もります。この場合、深い再帰は止まりますが、スタックを使わずに大きなデータを作るプログラムは止まりません。
+- 同期の `WebAssembly.Module` で拡張を読み込むので、Worker の中で動かす前提です。
+
+作り方と試験 (OCaml 4.14、dune 3.20 以降、js_of_ocaml と js_of_ocaml-ppx と wasm_of_ocaml-compiler 6.5.0、zarith、binaryen、Node.js 22 以降):
+
+```bash
+sh browser/build.sh dist
+```
+
+```bash
+sh browser/test.sh dist
+```
+
+出力は `rana.js`、`rana_web.js` (wasm_of_ocaml の読み込み用の JS)、`code-*.wasm` (本体)、`regex.wasm`。版のタグ (`v0.17.1` の形) を push すると、CI (`.github/workflows/browser.yml`) がこれらを作り、試験し、GitHub のリリースに添付します。
+
+ネイティブ版と同じソースから作り、環境に依存する部分 (`src/platform/`) だけを差し替えます。ブラウザ版の多倍長整数は [ocaml-wasm/zarith_stubs_js](https://github.com/ocaml-wasm/zarith_stubs_js) の `wasm-latest` ブランチ (コミットを固定して `browser/vendor/` に取り込んだもの) で、`int` は 31 ビットです。
+
 ## 構成
 
 | ファイル | 内容 |
@@ -71,8 +110,11 @@ dune test
 | `src/runtime.ml` | 中間表現と call-by-need 評価器。継続を自前の配列のスタックに積む (変数は「何枠外側の何番目」で参照) |
 | `src/io_exec.ml` | `main.main` の `Io` の値を解釈して入出力を実行する |
 | `src/extern.ml` | wasm の拡張の値の受け渡し (仕様「受け渡しの形」)、`#extern` の関数の値、標準の拡張 (正規表現) の関数 `regex.*` |
-| `src/wasm.ml`、`src/wasm_stubs.c` | `wasmhost` を呼ぶ C のスタブと、その OCaml の包み |
-| `src/sys_stubs.c` | `io.monotonic` の時計 (`clock_gettime(CLOCK_MONOTONIC)`) |
+| `src/highlight.ml` | 強調表示のための字句の切り分け (ブラウザ版の `tokenize`。エラーで止まらない) |
+| `src/platform/` | 環境に依存する部分の差し替え口 (dune の virtual library `rana_platform`)。`wasm.mli` (拡張の読み込みと呼び出し) と `sysio.mli` (時計、乱数、環境変数、ファイル、`io.run`、メモリの使用量) |
+| `src/platform/native/` | ネイティブ版の実装。`wasm.ml` と `wasm_stubs.c` (`wasmhost` を呼ぶ C のスタブ)、`sysio.ml` (Unix)、`sys_stubs.c` (`io.monotonic` の時計)。正規表現の標準の拡張を埋め込む |
+| `src/platform/browser/` | ブラウザ版の実装。拡張は JS の WebAssembly API、入出力は playground との取り決めのとおり |
+| `browser/` | ブラウザ版 (wasm_of_ocaml) の入口 `rana_web.ml`、ES モジュール `rana.js`、`build.sh`、`test.sh`、Node.js で動かす試験 (`browser/test/`)、多倍長整数のための `vendor/zarith_stubs_js` |
 | `wasmhost/` | wasmtime と wasmtime-wasi (WASI 0.1) を包み、モジュールの読み込みと関数の呼び出しを C の関数として公開する Rust のライブラリ |
 | `stdext/regex/`、`stdext/regex.wasm` | 標準の拡張: 正規表現 (Rust の `regex` を包んだ wasm32 のモジュール)。`regex.wasm` はビルド時に Rana に埋め込む。`stdext/build.sh` で作り直す |
 | `tests/ext/` | テスト用の wasm のモジュールのソース (`tests/ext/build.sh` で `tests/cases/wasm_modules/` に作る) |

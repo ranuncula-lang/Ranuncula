@@ -1,18 +1,18 @@
 (test
  (name run_tests)
  (modules run_tests)
- (libraries ranuncula unix)
+ (libraries ranuncula rana_platform_native unix)
  (deps
   (source_tree cases)))
 
 (test
  (name grapheme_test)
  (modules grapheme_test)
- (libraries ranuncula)
+ (libraries ranuncula rana_platform_native)
  (deps
   (source_tree unicode)))
 
 (test
  (name random_test)
  (modules random_test)
- (libraries ranuncula zarith))
+ (libraries ranuncula rana_platform_native zarith))

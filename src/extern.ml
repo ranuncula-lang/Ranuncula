@@ -71,6 +71,9 @@ let decode (ty : xty) (bytes : string) : value =
   let need k = if k < 0 || !pos + k > n then raise Mismatch in
   let u32 () =
     need 4;
+    (* 2^30 以上の値は、int が 31 ビットのブラウザ版では負になる。長さや番号としては
+       どの環境でも大きすぎる (ネイティブ版でも合わない) ので、その場で合わないものとする *)
+    if Sys.int_size <= 32 && Char.code bytes.[!pos + 3] >= 0x40 then raise Mismatch;
     let v = ref 0 in
     for i = 3 downto 0 do v := (!v lsl 8) lor Char.code bytes.[!pos + i] done;
     pos := !pos + 4;
@@ -155,9 +158,9 @@ let load_module ?(shown = "") path =
   match Hashtbl.find_opt modules path with
   | Some m -> Ok m
   | None -> (
-      match In_channel.with_open_bin path In_channel.input_all with
-      | exception Sys_error _ -> Error (Printf.sprintf "モジュールのファイル `%s` が読めません" shown)
-      | bytes -> (
+      match Sysio.read_module path with
+      | Error _ -> Error (Printf.sprintf "モジュールのファイル `%s` が読めません" shown)
+      | Ok bytes -> (
           match Wasm.load bytes with
           | Ok m ->
               (* WASI の拡張には、io.args と io.env で見えるものと同じ引数と環境変数を渡す。
@@ -167,7 +170,7 @@ let load_module ?(shown = "") path =
           | Error e -> Error (Printf.sprintf "モジュールのファイル `%s` を wasm として読み込めません: %s" shown e)))
 
 (* ---- 標準の拡張: 正規表現 (仕様「正規表現」) ---- *)
-let regex_module = lazy (match Wasm.load Stdext_regex.data with Ok m -> m | Error e -> failwith ("標準の拡張 regex を読み込めません: " ^ e))
+let regex_module = lazy (match Wasm.load (Sysio.stdext_regex ()) with Ok m -> m | Error e -> failwith ("標準の拡張 regex を読み込めません: " ^ e))
 
 let sum name ctors = let s = { sname = name; sctors = [||] } in s.sctors <- ctors; s
 let x_bool = XSum (sum "Bool" [| []; [] |])

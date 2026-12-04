@@ -5,8 +5,12 @@ type mode = Run | Check | Test
 (* Test モードで失敗したテストがあったか *)
 let test_failed = ref false
 
-(* 直前の run_source で出た警告 (表示用に整形済み、出た順) *)
+(* 直前の run_source で出た警告 (表示用に整形済み、出た順) と、位置と文 *)
 let warnings : string list ref = ref []
+let warning_list : (Errors.pos * string) list ref = ref []
+
+(* 直前の Test の結果: 名前、成功したか、失敗の説明 (ブラウザ版で使う) *)
+let test_results : (string * bool * string) list ref = ref []
 
 (* 仕様「テストの実行」: 利用者が書いたトップレベルの定義のうち、型がプレリュードの Test のものを
    書かれた順にすべて評価する。#sum が自動で定義したコンストラクタは除く。最後の式は評価しない *)
@@ -23,26 +27,26 @@ let run_tests codes =
   in
   let tests = List.filter (fun (_, _, s, gen) -> (not gen) && is_test s) !Checker.user_defs in
   test_failed := false;
-  let lines =
+  let results =
     List.map
       (fun (name, slot, _, _) ->
         match test_decl with
-        | None -> "FAIL " ^ name ^ ": Test 型がありません"
+        | None -> (name, false, "Test 型がありません")
         | Some td -> (
             match Printer.select !Runtime.globals.(slot) td with
-            | 0, _ -> "ok   " ^ name
+            | 0, _ -> (name, true, "")
             | _, [ reason ] ->
-                test_failed := true;
                 let r = match Runtime.force reason with Runtime.VText s -> s | _ -> "?" in
-                "FAIL " ^ name ^ ": " ^ r
-            | _ -> test_failed := true; "FAIL " ^ name
-            | exception Errors.Error (k, msg, pos) ->
-                test_failed := true;
-                "FAIL " ^ name ^ ": " ^ Errors.render k msg pos
-            | exception (Stack_overflow | Out_of_memory) ->
-                test_failed := true;
-                "FAIL " ^ name ^ ": メモリが足りません"))
+                (name, false, r)
+            | _ -> (name, false, "")
+            | exception Errors.Error (k, msg, pos) -> (name, false, Errors.render k msg pos)
+            | exception (Stack_overflow | Out_of_memory) -> (name, false, "メモリが足りません")))
       tests
+  in
+  test_results := results;
+  if List.exists (fun (_, ok, _) -> not ok) results then test_failed := true;
+  let lines =
+    List.map (fun (name, ok, m) -> if ok then "ok   " ^ name else if m = "" then "FAIL " ^ name else "FAIL " ^ name ^ ": " ^ m) results
   in
   let passed = List.length (List.filter (fun l -> String.length l >= 2 && String.sub l 0 2 = "ok") lines) in
   String.concat "\n" (lines @ [ Printf.sprintf ";; %d 個中 %d 個成功" (List.length lines) passed ])
@@ -88,7 +92,8 @@ let run_sources ?(mode = Run) ?(project_files = [ "proj.rncl"; "main.rncl" ]) (s
   let result =
     Fun.protect
       ~finally:(fun () ->
-        warnings := List.rev_map (fun (p, m) -> Errors.render Errors.Warning m (Some p)) (!Checker.warnings @ !extra))
+        warning_list := List.rev (!Checker.warnings @ !extra);
+        warnings := List.map (fun (p, m) -> Errors.render Errors.Warning m (Some p)) !warning_list)
       (fun () ->
         Checker.check_prelude prelude;
         let parsed = List.map (fun (n, t) -> (n, Parser.parse_source_full (Errors.make_source n t))) sources in
@@ -243,7 +248,8 @@ let default_max_memory () =
   in
   match Sys.getenv_opt "RANA_MAX_MEMORY" with
   | Some s -> (match parse_size s with Some v -> v | None -> 0)
-  | None -> Option.value ~default:(4 * 1024 * 1024 * 1024) from_meminfo
+  (* 4 GiB は 31 ビットの int (ブラウザ版) に収まらないので、そこでは max_int にする *)
+  | None -> Option.value ~default:(if Sys.int_size > 33 then 4 * 1024 * 1024 * 1024 else max_int) from_meminfo
 
 let setup_memory () =
   Runtime.max_memory := default_max_memory ();

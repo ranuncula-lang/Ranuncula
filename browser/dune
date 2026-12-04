@@ -1,0 +1,11 @@
+; ブラウザ版 (wasm_of_ocaml)。browser/build.sh が、この bytecode の実行ファイルを wasm にする。
+; js_of_ocaml がない環境でもネイティブ版を作れるように、プロファイル browser のときだけビルドする
+; (dune build --profile browser browser/rana_web.bc)
+(executable
+ (name rana_web)
+ (modes byte)
+ (enabled_if
+  (= %{profile} browser))
+ (libraries ranuncula rana_platform_browser js_of_ocaml zarith)
+ (preprocess
+  (pps js_of_ocaml-ppx)))

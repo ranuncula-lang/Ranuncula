@@ -1,0 +1,6 @@
+;; error: 受け渡せるのは Int、Float、Text と #sum で定義した型の値だけです (`Array Int` は使えません)
+;; 仕様「宣言」: Array を含む型はエラー
+#ns(main
+  #extern(echo (-> (Array Int) Int) "wasm_modules/ext_pure.wasm" "echo") ,
+  main : 1
+)

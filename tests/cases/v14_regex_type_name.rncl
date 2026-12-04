@@ -1,0 +1,6 @@
+;; error: 初期環境の型の名前 `Regex` は定義し直せません
+;; 仕様「正規表現」: Regex は組み込みの型
+#ns(main
+  #sum(Regex : (r)) ,
+  main : 1
+)

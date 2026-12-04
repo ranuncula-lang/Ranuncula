@@ -1,0 +1,6 @@
+;; expect: #list("false" "some \"rei@rei\"")
+;; N31: 仕様の例のとおりの r では、標準の拡張 (Rust の regex) の結果は matches が false、find が "rei@rei"
+#ns(main
+  r : #re("([a-z]+)@([a-z.]+)") ,
+  main : #list((show (regex.matches r "rei@rei78.cc")) (show (regex.find r "to: rei@rei78.cc")))
+)

@@ -1,0 +1,6 @@
+;; error: wasm の関数 main.boom の実行が止まりました (trap)
+;; 仕様「失敗」: trap は実行時の失敗
+#ns(main
+  #extern(boom (-> Unit Int) "wasm_modules/ext_pure.wasm" "boom") ,
+  main : boom unit
+)

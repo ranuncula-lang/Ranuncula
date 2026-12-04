@@ -33,7 +33,7 @@ let uncommon_fields : string list ref = ref []
 (* 利用者の名前空間の完全な名前 (#as の対象の検査に使う) *)
 let user_namespaces : string list ref = ref []
 
-let initial_namespaces = [ "int"; "float"; "text"; "array"; "list"; "maybe"; "result"; "math"; "io"; "test" ]
+let initial_namespaces = [ "int"; "float"; "text"; "array"; "list"; "maybe"; "result"; "math"; "io"; "regex"; "test" ]
 
 let list_of pos items =
   (* 各 cons には要素の位置を付ける (型エラーをその要素の位置で報告するため) *)
@@ -105,6 +105,14 @@ let rec expand ?(al = []) e =
       match List.map (fun (x, _) -> ex x) items with
       | [] -> syntax_err p "`#io` には最初の値が必要です"
       | r :: stages -> List.fold_left (fun acc st -> App (prelude "io.then" (pos_of st), [ acc; st ], pos_of st)) r stages)
+  | Sugar (Some "re", items, p) -> (
+      (* 仕様「#re」: 構文の段階で標準の拡張の compile で確かめる *)
+      match items with
+      | [ (Str (pat, sp), _) ] -> (
+          match Extern.regex_error pat with
+          | Some m -> syntax_err sp (Printf.sprintf "正しくない正規表現です (invalid-regex): %s" m)
+          | None -> App (prelude "#regex.checked" p, [ Str (pat, sp) ], p))
+      | _ -> syntax_err p "`#re` の括弧の中は文字列リテラル1つにしてください")
   | Sugar (Some ("new" | "copy" as name), items, p) ->
       (* 名前の解決の段階で展開する *)
       Sugar (Some name, List.map (fun (x, b) -> (ex x, b)) items, p)
@@ -115,7 +123,7 @@ let rec expand ?(al = []) e =
       | "array" -> App (prelude "array.of-list" p, [ list_of p items ], p)
       | _ ->
           syntax_err p
-            (Printf.sprintf "構文糖 `#%s` はありません (使えるのは #list #array #pipe #pipef #then #io #case #new #copy)" name))
+            (Printf.sprintf "構文糖 `#%s` はありません (使えるのは #list #array #pipe #pipef #then #io #re #case #new #copy)" name))
 
 (* \ の後ろの #(名前 型...) は、名前付きの引数1つ *)
 and expand_lambda ~al types body p =
@@ -166,7 +174,11 @@ let derived : (expr * sum_info) list ref = ref []
 (* #derive(T <) が作った compare の実装の右辺 (フィールドの型が compare を持たなければ作らない) *)
 let derived_compare : expr list ref = ref []
 
+(* #extern の宣言: 番号 -> (型の式、モジュールのファイル、関数名、名前、位置)。値は名前 #extern:番号 で引く *)
+let externs : (int * (expr * string * string * string * pos)) list ref = ref []
+
 let reset () =
+  externs := [];
   sum_ctors := [];
   generated := [];
   derived := [];
@@ -548,6 +560,10 @@ let expand_sources (nss : ns_def list) : xns list =
           | IDerive (d, p) -> List.map (fun (n, r, bp) -> XBind (n, r, bp)) (expand_derive ~al ~path:(Some path) d p)
           | IAs _ -> []
           | IDeprecated (n, p, d) -> [ XDeprecated (n, p, d) ]
+          | IExtern (n, ty, file, fn, p) ->
+              let k = List.length !externs in
+              externs := (k, (expand ~al ty, file, fn, String.concat "." (path @ [ n ]), p)) :: !externs;
+              [ XBind (n, Var ("#extern:" ^ string_of_int k, p), p) ]
           | INs n -> [ XNs (go al path n) ])
         ns.items
     in

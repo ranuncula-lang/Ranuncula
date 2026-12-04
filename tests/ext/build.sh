@@ -1,0 +1,11 @@
+#!/bin/sh
+# テスト用の wasm のモジュール (tests/cases/wasm_modules) を作り直す。
+#   rustup target add wasm32-unknown-unknown wasm32-wasip1
+set -e
+cd "$(dirname "$0")"
+T=../../_cargo
+(cd pure && cargo build --release --target wasm32-unknown-unknown --target-dir $T)
+(cd envimport && cargo build --release --target wasm32-unknown-unknown --target-dir $T)
+(cd wasi && cargo build --release --target wasm32-wasip1 --target-dir $T)
+cp $T/wasm32-unknown-unknown/release/ext_pure.wasm $T/wasm32-unknown-unknown/release/ext_envimport.wasm \
+   $T/wasm32-wasip1/release/ext_wasi.wasm ../cases/wasm_modules/

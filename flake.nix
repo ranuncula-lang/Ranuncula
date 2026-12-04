@@ -1,5 +1,5 @@
 {
-  description = "Rana: the standard implementation of the Ranuncula language (Draft 0.13.0)";
+  description = "Rana: the standard implementation of the Ranuncula language (Draft 0.14.0)";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
@@ -20,6 +20,9 @@
               ocamlPackages.dune_3
               ocamlPackages.findlib
               ocamlPackages.zarith
+              # wasm の拡張を動かす部分 (wasmhost、wasmtime) を作る
+              pkgs.cargo
+              pkgs.rustc
               ocamlPackages.ocaml-lsp
               ocamlPackages.ocamlformat
               ocamlPackages.utop
@@ -32,10 +35,14 @@
         {
           default = ocamlPackages.buildDunePackage {
             pname = "rana";
-            version = "0.13.0";
+            version = "0.14.0";
             src = ./.;
             duneVersion = "3";
             buildInputs = [ ocamlPackages.zarith ];
+            # wasmhost (Rust) は dune の規則の中で cargo が作る。依存する crate は Cargo.lock から用意する
+            cargoDeps = pkgs.rustPlatform.importCargoLock { lockFile = ./wasmhost/Cargo.lock; };
+            cargoRoot = "wasmhost";
+            nativeBuildInputs = [ pkgs.cargo pkgs.rustc pkgs.rustPlatform.cargoSetupHook ];
             doCheck = true;
           };
         });

@@ -1,0 +1,6 @@
+;; error: wasm の関数 main.junk が返したバイト列が、宣言の型に合いません
+;; 仕様「失敗」: 返されたバイト列が宣言の型に合わない場合も実行時の失敗
+#ns(main
+  #extern(junk (-> Unit Text) "wasm_modules/ext_pure.wasm" "junk") ,
+  main : junk unit
+)

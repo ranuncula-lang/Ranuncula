@@ -1,0 +1,7 @@
+;; out: done
+;; 仕様「宣言」: 返り値が Io の関数は、その Io が実行された時点で呼ぶ (捨てた Io では呼ばない)
+#ns(main
+  #extern(count (-> Unit (Io Int)) "wasm_modules/ext_wasi.wasm" "count") ,
+  unused : count unit ,
+  main : #io((count unit) (\ _ , io.println "done"))
+)

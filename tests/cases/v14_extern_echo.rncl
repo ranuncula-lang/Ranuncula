@@ -1,0 +1,15 @@
+;; expect: #list("~1267650600228229401496703205376" "0" "~2.5" "main.named \"あ\" #list(1 ~2 300000000000000000000)" "main.rect 3 4" "#list((some \"x\") none)" "true" "a")
+;; 仕様「受け渡しの形」: Int、Float、Text、#sum の値 (List、Maybe、Bool、利用者の型) を、受け取ったまま返す関数で往復させる
+#ns(main
+  #sum(Shape : (circle Float) (rect Int Int) (named Text (List Int))) ,
+  #derive(Shape = show) ,
+  #extern(echo-int (-> Int Int) "wasm_modules/ext_pure.wasm" "echo") ,
+  #extern(echo-float (-> Float Float) "wasm_modules/ext_pure.wasm" "echo") ,
+  #extern(echo-shape (-> Shape Shape) "wasm_modules/ext_pure.wasm" "echo") ,
+  #extern(echo-list (-> (List (Maybe Text)) (List (Maybe Text))) "wasm_modules/ext_pure.wasm" "echo") ,
+  #extern(echo-bool (-> Bool Bool) "wasm_modules/ext_pure.wasm" "echo") ,
+  #extern(first (-> Text Text Text) "wasm_modules/ext_pure.wasm" "first") ,
+  main : #list((show (echo-int (~ (^ 2 100)))) (show (echo-int 0)) (show (echo-float ~2.5))
+               (show (echo-shape (named "あ" #list(1 ~2 300000000000000000000)))) (show (echo-shape (rect 3 4)))
+               (show (echo-list #list((some "x") none))) (show (echo-bool true)) (first "a" "b"))
+)

@@ -1,0 +1,6 @@
+;; error: 正しくない正規表現です (invalid-regex)
+;; 仕様「#re」: 構文の段階で確かめ、正しくなければその位置でエラー
+#ns(main
+  bad : #re("[a-z") ,
+  main : 1
+)

@@ -1,0 +1,5 @@
+;; expect: #list("#re(\"[0-9]+\")" "true" "false" "ok #re(\"a\")")
+;; 仕様「正規表現」: Regex の = はパターンの文字列で比べ、show は #re("...") の形
+#ns(main
+  main : #list((show #re("[0-9]+")) (show (= #re("a") #re("a"))) (show (= #re("a") #re("(?:a)"))) (show (regex.compile "a")))
+)

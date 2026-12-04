@@ -1,0 +1,8 @@
+;; expect: "hi"
+;; 仕様「宣言」: 宣言した名前は、名前空間の中の名前として使える (例: crypto.sha256)
+#ns(ext
+  #extern(echo (-> Text Text) "wasm_modules/ext_pure.wasm" "echo")
+) ,
+#ns(main
+  main : ext.echo "hi"
+)

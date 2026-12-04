@@ -16,6 +16,7 @@ let d_text = { dname = "Text"; arity = 0; is_sum = false; ctors = []; cnames = [
 let d_type = { dname = "Type"; arity = 0; is_sum = false; ctors = []; cnames = []; dns = None }
 let d_array = { dname = "Array"; arity = 1; is_sum = false; ctors = []; cnames = []; dns = None }
 let d_io = { dname = "Io"; arity = 1; is_sum = false; ctors = []; cnames = []; dns = None }
+let d_regex = { dname = "Regex"; arity = 0; is_sum = false; ctors = []; cnames = []; dns = None }
 let max_depth = 64
 
 type scheme = { sty : ty; mutable cons : (group * ty) list }
@@ -113,7 +114,7 @@ let full_name path n = String.concat "." (path @ [ n ])
 let is_prefix pre l = let rec go a b = match (a, b) with [], _ -> true | x :: a, y :: b when x = y -> go a b | _ -> false in go pre l
 
 let base_tenv =
-  List.fold_left (fun m d -> SMap.add d.dname (D d) m) SMap.empty [ d_int; d_float; d_text; d_type; d_array; d_io ]
+  List.fold_left (fun m d -> SMap.add d.dname (D d) m) SMap.empty [ d_int; d_float; d_text; d_type; d_array; d_io; d_regex ]
 
 let tenv = ref base_tenv
 let codes : R.code option array ref = ref [||]
@@ -203,7 +204,7 @@ let private_violation (found : nsenv) qualified name =
   && match !cur_ns with Some cur -> not (is_prefix found.npath cur.npath) | None -> false
 
 (* 初期環境の名前空間 (仕様「初期環境の名前空間」) *)
-let initial_namespaces = [ "int"; "float"; "text"; "array"; "list"; "maybe"; "result"; "math"; "io"; "test" ]
+let initial_namespaces = [ "int"; "float"; "text"; "array"; "list"; "maybe"; "result"; "math"; "io"; "regex"; "test" ]
 
 let prelude_value name =
   match !prelude_globals with Some t -> Hashtbl.find_opt t name | None -> Hashtbl.find_opt globals name
@@ -437,12 +438,70 @@ let rec conv_type ?nparams (vm : varmap option) e =
 
 let () = conv_type_ref := fun n body -> conv_type ~nparams:n None body
 
+(* ---- #extern (仕様「拡張」) ---- *)
+let extern_cache : (int, ty * R.code) Hashtbl.t = Hashtbl.create 4
+let reset_externs () = Hashtbl.reset extern_cache; Hashtbl.reset Extern.modules
+
+(* 受け渡せる型 (Int、Float、Text、#sum で定義した型) を、受け渡しの形の型にする *)
+let xty_of pos t =
+  let seen = ref [] in
+  let rec go depth t =
+    if depth > 200 then type_err pos "`#extern`: 型の入れ子が深すぎます";
+    match prune t with
+    | TCon (d, []) when d == d_int -> Extern.XInt
+    | TCon (d, []) when d == d_float -> Extern.XFloat
+    | TCon (d, []) when d == d_text -> Extern.XText
+    | TCon (d, args) as t when d.is_sum -> (
+        let key = show_type t in
+        match List.assoc_opt key !seen with
+        | Some s -> Extern.XSum s
+        | None ->
+            let s = { Extern.sname = key; sctors = [||] } in
+            seen := (key, s) :: !seen;
+            s.sctors <- Array.of_list (List.map (List.map (fun f -> go (depth + 1) (subst_params f args))) d.ctors);
+            Extern.XSum s)
+    | t ->
+        type_err pos
+          (Printf.sprintf "`#extern`: 受け渡せるのは Int、Float、Text と #sum で定義した型の値だけです (`%s` は使えません)" (show_type t))
+  in
+  go 0 t
+
+let infer_extern k pos =
+  match Hashtbl.find_opt extern_cache k with
+  | Some r -> r
+  | None ->
+      let ty_e, file, fname, full, epos = List.assoc k !Desugar.externs in
+      let vm = { vlevel = 1; vars = []; order = [] } in
+      let t = conv_type (Some vm) ty_e in
+      if vm.order <> [] then type_err epos "`#extern`: 型は具体的な型にしてください (型変数を含む型は使えません)";
+      let rec peel t = match prune t with TFun (a, b) -> let ps, r = peel b in (a :: ps, r) | r -> ([], r) in
+      let params, ret = peel t in
+      if params = [] then type_err epos "`#extern`: 型は関数型にしてください";
+      let io, ret = match prune ret with TCon (d, [ r ]) when d == d_io -> (true, r) | r -> (false, r) in
+      let xs = List.map (xty_of epos) params and xr = xty_of epos ret in
+      let path = if Filename.is_relative file then Filename.concat !Extern.base_dir file else file in
+      let m = match Extern.load_module ~shown:file path with Ok m -> m | Error e -> type_err epos ("`#extern`: " ^ e) in
+      (match List.filter (fun (mn, _) -> mn <> "wasi_snapshot_preview1") m.Wasm.imports with
+      | (mn, n) :: _ ->
+          type_err epos (Printf.sprintf "`#extern`: モジュール `%s` の import `%s.%s` は用意できません (用意できるのは WASI 0.1 の import)" file mn n)
+      | [] -> ());
+      if m.Wasm.imports <> [] && not io then
+        type_err epos
+          (Printf.sprintf "`#extern`: モジュール `%s` は import を持つので、`%s` は返り値が Io の型で宣言してください" file full);
+      List.iter
+        (fun f -> if not (List.mem f m.Wasm.exports) then type_err epos (Printf.sprintf "`#extern`: モジュール `%s` は関数 `%s` を公開していません" file f))
+        [ fname; "alloc" ];
+      let r = (t, R.lit (Extern.extern_value m full fname xs xr ~io)) in
+      ignore pos;
+      Hashtbl.replace extern_cache k r;
+      r
+
 let annotation_scheme e =
   let vm = { vlevel = generic; vars = []; order = [] } in
   let t = conv_type (Some vm) e in
   { sty = t; cons = [] }
 
-let reserved_types = [ "Type"; "Int"; "Float"; "Text"; "Array"; "Io"; "->"; "Sum"; "Fields" ]
+let reserved_types = [ "Type"; "Int"; "Float"; "Text"; "Array"; "Io"; "Regex"; "->"; "Sum"; "Fields" ]
 
 let define_type ?(local = false) name rhs =
   let add name d =
@@ -589,6 +648,7 @@ and infer_var name pos =
   let plen = String.length prelude_prefix in
   if String.length name > plen && String.sub name 0 plen = prelude_prefix then
     infer_prelude_name (String.sub name plen (String.length name - plen)) pos
+  else if has_prefix "#extern:" name then infer_extern (int_of_string (drop_prefix "#extern:" name)) pos
   else if has_prefix "#s" name && pct_index ("%" ^ drop_prefix "#s" name) <> None then begin
     (* 展開で挿入した \ の引数 *)
     let k = Option.get (pct_index ("%" ^ drop_prefix "#s" name)) in
@@ -1632,6 +1692,7 @@ let prelude_instances group defs =
 
 let check_prelude prelude =
   reset ();
+  reset_externs ();
   build_ctor_tbl ();
   let items, _ = spine prelude [] in
   let items = Array.of_list (List.map (fun (n, rhs, pos) -> (strip_prelude n, rhs, pos)) items) in

@@ -58,6 +58,7 @@ type ns_item =
   | IDerive of derive_def * pos
   | IAs of string * pos * string * pos (* #as(名前空間 別名) *)
   | IDeprecated of string * pos * string (* #deprecated(名前 "説明") *)
+  | IExtern of string * expr * string * string * pos (* #extern(名前 (型) "モジュールのファイル" "関数名") *)
   | INs of ns_def
 
 and ns_def = { nsname : string; nspos : pos; items : ns_item list }
@@ -112,7 +113,7 @@ let parse_tokens toks =
   (* 束縛の位置の構文糖 #名前( の名前 *)
   let bsugar_at k =
     match ((peek k).tok, (peek (k + 1)).tok, (peek (k + 2)).tok) with
-    | Sym '#', Name n, Sym '(' when List.mem n [ "sum"; "derive"; "ns"; "as"; "deprecated"; "project" ]
+    | Sym '#', Name n, Sym '(' when List.mem n [ "sum"; "derive"; "ns"; "as"; "deprecated"; "extern"; "project" ]
                                     && (peek (k + 1)).pos.off = (peek k).pos.off + 1
                                     && (peek (k + 2)).pos.off = (peek (k + 1)).pos.off + String.length n ->
         Some n
@@ -155,6 +156,7 @@ let parse_tokens toks =
         DeriveDef (def, body, t.pos)
     | Sym '#' when bsugar_at 0 = Some "ns" -> syntax_err t.pos "`#ns` はソースの直下か、別の `#ns` の直下にだけ置けます"
     | Sym '#' when bsugar_at 0 = Some "deprecated" -> syntax_err t.pos "`#deprecated` は名前空間の直下にだけ置けます"
+    | Sym '#' when bsugar_at 0 = Some "extern" -> syntax_err t.pos "`#extern` は名前空間の直下にだけ置けます"
     | Sym '#' when bsugar_at 0 = Some "project" -> syntax_err t.pos "`#project` はソースの直下にだけ置けます"
     | Sym '#' when bsugar_at 0 = Some "as" ->
         ignore (next ());
@@ -261,6 +263,20 @@ let parse_tokens toks =
           (match (a.tok, b.tok) with
           | Name n, Str d when is_sym c ')' -> items := IDeprecated (n, a.pos, d) :: !items
           | _ -> syntax_err s.pos "`#deprecated` は `#deprecated(名前 \"説明\")` の形で書いてください")
+      | _, Some "extern" ->
+          ignore (next ());
+          ignore (sugar_head s);
+          let form () = syntax_err s.pos "`#extern` は `#extern(名前 (型) \"モジュールのファイル\" \"関数名\")` の形で書いてください" in
+          let a = next () in
+          let name = match a.tok with Name n -> n | _ -> form () in
+          if (peek 0).tok = Eof || is_sym (peek 0) ')' then form ();
+          let ty = parse_atom () in
+          let f = next () in
+          let g = next () in
+          let c = next () in
+          (match (f.tok, g.tok) with
+          | Str file, Str fn when is_sym c ')' -> items := IExtern (name, ty, file, fn, a.pos) :: !items
+          | _ -> form ())
       | _, Some "project" -> syntax_err s.pos "`#project` はソースの直下にだけ置けます"
       | Sym '(', _ when destr_ahead () -> syntax_err s.pos "束縛での分解は名前空間の直下には置けません (取り出す関数で1つずつ定義してください)"
       | Name name, _ when is_sym (peek 1) ':' ->
@@ -273,7 +289,7 @@ let parse_tokens toks =
       | Sym '\\', _ -> syntax_err s.pos "名前空間の直下には `\\` による束縛を置けません"
       | Sym ')', _ -> syntax_err s.pos "名前空間の中で、`,` の後ろに束縛がありません"
       | Eof, _ -> syntax_err t.pos "`#ns` の `(` に対応する `)` がありません"
-      | _ -> syntax_err s.pos "名前空間の中には、定義、型注釈、型の定義、`#sum`、`#derive`、`#as`、`#deprecated`、`#ns` だけを置けます (最後に式は置けません)");
+      | _ -> syntax_err s.pos "名前空間の中には、定義、型注釈、型の定義、`#sum`、`#derive`、`#as`、`#deprecated`、`#extern`、`#ns` だけを置けます (最後に式は置けません)");
       let c = next () in
       if is_sym c ',' then item ()
       else if not (is_sym c ')') then syntax_err c.pos "名前空間の中の束縛の後ろには `,` か `)` が必要です"
@@ -373,7 +389,7 @@ let parse_tokens toks =
     | Sym '#' ->
         let name = sugar_head t in
         (match name with
-        | Some ("sum" | "derive" | "ns" | "as" | "deprecated" | "project" as n) ->
+        | Some ("sum" | "derive" | "ns" | "as" | "deprecated" | "extern" | "project" as n) ->
             syntax_err t.pos (Printf.sprintf "`#%s` は束縛の位置にだけ置けます" n)
         | _ -> ());
         if name = Some "case" then (parse_case t, false) else

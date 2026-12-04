@@ -1,0 +1,6 @@
+;; out: 3
+;; 仕様「純粋さ」「import」: import を持つモジュールは Io を返す型で宣言し、その Io の実行時に呼ぶ (N32: インスタンスは使い続ける)
+#ns(main
+  #extern(count (-> Unit (Io Int)) "wasm_modules/ext_wasi.wasm" "count") ,
+  main : #io((count unit) (\ _ , count unit) (\ _ , count unit) (\ _ , io.println (show %1)))
+)

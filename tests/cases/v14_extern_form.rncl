@@ -1,0 +1,6 @@
+;; error: `#extern` は `#extern(名前 (型) "モジュールのファイル" "関数名")` の形で書いてください
+;; 仕様「#extern」: 書き方
+#ns(main
+  #extern(f (-> Int Int) "wasm_modules/ext_pure.wasm") ,
+  main : 1
+)

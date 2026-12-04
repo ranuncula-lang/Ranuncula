@@ -28,11 +28,12 @@ let unit_v = ctor_v 1 0 []
 let order_v k = ctor_v 3 k []
 
 (* Error の値 (仕様「Error」のコンストラクタの順) *)
-let invalid_number_e = ctor_v 5 0 []
-let division_by_zero_e = ctor_v 5 1 []
-let file_not_found_e path = ctor_v 5 2 [ ready (VText path) ]
-let permission_denied_e path = ctor_v 5 3 [ ready (VText path) ]
-let io_error_e msg = ctor_v 5 4 [ ready (VText msg) ]
+let invalid_number_e = ctor_v 6 0 []
+let division_by_zero_e = ctor_v 6 1 []
+let file_not_found_e path = ctor_v 6 2 [ ready (VText path) ]
+let permission_denied_e path = ctor_v 6 3 [ ready (VText path) ]
+let io_error_e msg = ctor_v 6 4 [ ready (VText msg) ]
+let invalid_regex_e msg = ctor_v 6 5 [ ready (VText msg) ]
 let err_e e = err_v (ready e)
 
 (* Run の値 *)
@@ -441,7 +442,10 @@ let lazy_args = [ ("array.push", [ 0 ]); ("array.set", [ 1 ]); ("strict", [ 1 ])
 let table = table @ List.map (fun (n, (t, (k, f))) -> (n, (t, k, f))) io_table
 let io_names = List.map fst io_table
 
-let find name = List.assoc_opt name table
+(* ほかのモジュール (Extern) が足す組み込み関数 *)
+let extra : (string * (string * int * (thunk list -> value))) list ref = ref []
+
+let find name = match List.assoc_opt name table with Some x -> Some x | None -> List.assoc_opt name !extra
 
 let value name =
   match find name with

@@ -21,6 +21,8 @@ let run_case path =
       let t = read path in
       ([ (Filename.basename path, t) ], t)
   in
+  (* #extern のモジュールのファイルは、プロジェクトのフォルダ (1つのファイルなら cases) からの相対パス *)
+  Extern.base_dir := (if Sys.is_directory path then path else Filename.dirname path);
   let first = List.hd (String.split_on_char '\n' text) in
   let lines = String.split_on_char '\n' text in
   (* ;; mode: test はテスト用のコマンドとして実行する *)
@@ -79,7 +81,7 @@ let run_case path =
 let () =
   Driver.setup_memory ();
   let dir = "cases" in
-  let files = Sys.readdir dir |> Array.to_list |> List.filter (fun f -> Filename.check_suffix f ".rncl" || Sys.is_directory (Filename.concat dir f)) |> List.sort compare in
+  let files = Sys.readdir dir |> Array.to_list |> List.filter (fun f -> Filename.check_suffix f ".rncl" || Sys.file_exists (Filename.concat (Filename.concat dir f) "main.rncl")) |> List.sort compare in
   let failed = ref 0 in
   List.iter
     (fun f ->

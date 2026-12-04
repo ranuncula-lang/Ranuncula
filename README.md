@@ -1,13 +1,13 @@
 # Rana
 
-言語 Ranuncula の標準実装 Rana です。言語仕様 Draft 0.13.0 (`docs/spec.typ`) に従います。コマンド名は `rana`、ソースファイルの拡張子は `.rncl` です。
+言語 Ranuncula の標準実装 Rana です。言語仕様 Draft 0.14.0 (`docs/spec.typ`) に従います。コマンド名は `rana`、ソースファイルの拡張子は `.rncl` です。
 
 ## 使い方
 
-OCaml 4.14 以上、dune 3、多倍長整数のための zarith が必要です (ほかは標準の `unix` のみ)。
+OCaml 4.14 以上、dune 3、多倍長整数のための zarith、wasm の拡張を動かすための Rust (cargo) が必要です。ビルドの中で cargo が `wasmhost/` (wasmtime を包んだライブラリ) を作り、Rana に静的にリンクします。初回のビルドでは crates.io から依存する crate を取得し、時間がかかります (数分)。cargo の出力はリポジトリの `_cargo/` に置きます。
 4.14.1 と 5.5.2 で動作を確認しています。
 
-Nix を使う場合は、devshell に OCaml・dune・zarith・ocaml-lsp・ocamlformat・utop が入っています。
+Nix を使う場合は、devshell に OCaml・dune・zarith・cargo・rustc・ocaml-lsp・ocamlformat・utop が入っています。
 
 ```bash
 nix develop
@@ -20,7 +20,7 @@ nix build
 Nix を使わない場合 (Ubuntu):
 
 ```bash
-sudo apt-get install ocaml-nox ocaml-dune libzarith-ocaml-dev
+sudo apt-get install ocaml-nox ocaml-dune libzarith-ocaml-dev cargo
 ```
 
 ```bash
@@ -63,11 +63,16 @@ dune test
 |---|---|
 | `src/lexer.ml` | 字句解析 (仕様「字句規則」) |
 | `src/parser.ml` | 構文解析。`,` の対応規則は再帰下降でそのまま実現 (仕様「文法」) |
-| `src/desugar.ml` | 構文の段階の構文糖の展開 (`#list` `#array` `#pipe` `#pipef` `#then` `#io` `#( )` `#sum` `#derive` `#deprecated` と名前空間 `#ns`) と、`#as` の別名の置き換え (仕様「構文糖」) |
+| `src/desugar.ml` | 構文の段階の構文糖の展開 (`#list` `#array` `#pipe` `#pipef` `#then` `#io` `#re` `#( )` `#sum` `#derive` `#deprecated` `#extern` と名前空間 `#ns`) と、`#as` の別名の置き換え (仕様「構文糖」) |
 | `src/types.ml` | 型の表現・単一化 (巻き戻し可能)・一般化 |
 | `src/checker.ml` | 名前空間と名前の探索、名前の解決の段階の構文糖の展開 (`#case` `#new` `#copy`、束縛での分解、漏れと届かないアームの検査)、宣言と実装の判別、型推論、型による実装の選択 (孤児の判定を含む)、辞書渡しへの変換、中間表現の生成 |
 | `src/runtime.ml` | 中間表現と call-by-need 評価器。継続を自前の配列のスタックに積む (変数は「何枠外側の何番目」で参照) |
 | `src/io_exec.ml` | `main.main` の `Io` の値を解釈して入出力を実行する |
+| `src/extern.ml` | wasm の拡張の値の受け渡し (仕様「受け渡しの形」)、`#extern` の関数の値、標準の拡張 (正規表現) の関数 `regex.*` |
+| `src/wasm.ml`、`src/wasm_stubs.c` | `wasmhost` を呼ぶ C のスタブと、その OCaml の包み |
+| `wasmhost/` | wasmtime と wasmtime-wasi (WASI 0.1) を包み、モジュールの読み込みと関数の呼び出しを C の関数として公開する Rust のライブラリ |
+| `stdext/regex/`、`stdext/regex.wasm` | 標準の拡張: 正規表現 (Rust の `regex` を包んだ wasm32 のモジュール)。`regex.wasm` はビルド時に Rana に埋め込む。`stdext/build.sh` で作り直す |
+| `tests/ext/` | テスト用の wasm のモジュールのソース (`tests/ext/build.sh` で `tests/cases/wasm_modules/` に作る) |
 | `src/prims.ml` | 組み込み関数 (`int.add` など、private API) と入出力の処理 |
 | `src/grapheme.ml` | 書記素クラスタへの分割 (UAX #29) |
 | `src/unicode_data.ml` | Unicode 18.0 の文字属性の表 (生成ファイル。`tools/gen_unicode.py` で作る) |
@@ -117,7 +122,7 @@ dune test
 `.` を含む名前 `a.b.c` は、最初の部分 `a` を名前空間の名前として今の名前空間から外側へ (root まで) 探し、見つかった名前空間から残りを辿ります (同じ名前空間の中の `rect.name` も引ける)。見つかった名前空間に残りがなければエラーで、外側の同じ名前の名前空間 (初期環境の `int` など) には戻りません。利用者の名前空間に `a` がなければ初期環境の名前空間を探します。`#as` の別名は構文の段階で `#root.完全な名前` (初期環境の名前空間なら `#prelude.名前`) に置き換えます。`_` で始まる名前は、`.` を含む名前で名前空間の外から引いた場合にエラーにします。
 
 ### 初期環境の名前空間
-`int.add` などは、初期環境の名前空間 `int` `float` `text` `array` `list` `maybe` `result` `math` `io` `test` の中の名前として扱います。root に同じ名前の利用者の名前空間があればそちらを優先して警告を出し、初期環境の同じ名前空間の名前 (組み込み関数を含む) は利用者のプログラムから見えなくなります。プレリュードと構文糖が挿入する名前は、初期環境を指し続けます。
+`int.add` などは、初期環境の名前空間 `int` `float` `text` `array` `list` `maybe` `result` `math` `io` `regex` `test` の中の名前として扱います。root に同じ名前の利用者の名前空間があればそちらを優先して警告を出し、初期環境の同じ名前空間の名前 (組み込み関数を含む) は利用者のプログラムから見えなくなります。プレリュードと構文糖が挿入する名前は、初期環境を指し続けます。
 
 ### 評価器 (仕様「評価」)
 引数はサンクとして渡す遅延評価 (call-by-need) です。評価器は「この後に何をするか」(継続のフレーム) を OCaml のスタックではなく自前の配列に積み、足りなくなったらフィボナッチ数列の次の大きさの配列に写して伸ばします。そのため OS のスタックの大きさ (8MB など) に関係なく、末尾でない再帰の深さは使えるメモリだけで決まります。上限に達すると「メモリが足りません」で止まります。
@@ -130,6 +135,17 @@ dune test
 ### 入出力
 `Io a` の値は、`io.pure`、`io.then`、`io.all` と、処理 (`action`: 名前と、実行する関数) を持つ `IoAct` からなる説明です。`io.println` などは `IoAct` を返すだけで何も起こしません。`main.main` の型が `Io` のとき、`src/io_exec.ml` が値を先頭から解釈し、続きをリストに積みながら実行します (`io.then` の繰り返しも一定の記憶)。新しい種類の処理 (外部の関数の呼び出しなど) は、`IoAct` を返す組み込み関数を足すだけで、解釈する側を変えずに加えられます。
 
+### wasm の拡張 (仕様「拡張」)
+`#extern(名前 (型) "ファイル" "関数名")` は、構文の段階で内部名 `#extern:番号` の定義に展開し、型検査の段階で次を確かめてから、組み込み関数と同じ形の値にします。
+
+- 型は具体的な関数型で、引数と返り値は `Int` `Float` `Text` と `#sum` の型だけ (再帰する型は、受け渡しの形の型を循環させて表す)。`Io` は返り値の一番外側だけ。
+- モジュールを wasmtime で読み込み、import が WASI 0.1 (`wasi_snapshot_preview1`) だけか、import があれば返り値が `Io` か、関数と `alloc` を公開しているかを確かめる。
+
+値の書き出しと読み込みは自前のスタックで行うので、長いリストでも OCaml のスタックを使いません。import を持たないモジュールは呼ぶたびにインスタンスを作り直し、import を持つモジュールは1つのインスタンスを実行の間使い続けます。trap と、型に合わない結果は実行時の失敗です。WASI の `proc_exit` は `io.exit` と同じく終了コードで終わります。
+
+### 正規表現
+`Regex` は組み込みの型で、中身は確かめ済みのパターンの文字列です。`regex.*` は、Rana に埋め込んだ標準の拡張 `stdext/regex.wasm` の関数を、`#extern` と同じ受け渡しの形で呼びます。`#re("...")` は構文の段階で標準の拡張の `compile` を呼んで確かめます。
+
 ### 文字列
 長さと位置は書記素クラスタ (UAX #29、Unicode 18.0) で数えます。属性の表は npm パッケージ `@unicode/unicode-18.0.0` のデータから `tools/gen_unicode.py` で生成しました (パッケージのコードは実行せず、符号化された範囲だけを読む)。Unicode 18.0 の公式の試験データ (`tests/unicode/GraphemeBreakTest.txt`、853 件) をすべて通ります。
 
@@ -140,6 +156,9 @@ dune test
 | 読み込むソース | 仕様「読み込むソース」のとおり。拡張としてファイルの指定と `-e` (このときは、名前が `proj.rncl` か `main.rncl` のファイルの `#project` の `spec` と `entry` だけを読む) |
 | `show` を持たない値の表示 | 関数は `<関数>`、直和型はコンストラクタの完全な名前、リストの形の型は `[1 2]` |
 | メモリの上限 | 既定は物理メモリの半分 (分からなければ 4GB)。`--max-memory` か `RANA_MAX_MEMORY` で変える |
+| `#extern` のモジュールのファイルの基準 | プロジェクトのフォルダ (ファイルや `-e` を指定したときはカレントディレクトリ) |
+| WASI の import | wasmtime-wasi の preview1。標準入出力・引数・環境変数を引き継ぎ、カレントディレクトリを `.` として開く |
+| `Io` のない宣言のモジュールの状態を戻す方法 | 呼ぶたびにインスタンスを作り直す。結果は覚えない |
 | `io.args` の範囲 | コマンドラインの `--` の後ろの引数 |
 | `io.run` のプログラムの探し方 | `PATH` から探す (`execvp` と同じ) |
 | `io-error` の説明 | パスと OS のエラーの説明 |
@@ -151,7 +170,7 @@ dune test
 
 ## 仕様への問い
 
-仕様に書かれていないこと、2通りに読めることは、再現プログラム付きの「仕様への問い」として仕様側に報告しています。決定が返ったものは `tests/cases/` (`qNN_*`、`nNN_*`、`v07_*`、`v08_*`、`v09_*`、`v11_*`、`v12_*`、`v13_*` など) にテストとして追加しています。
+仕様に書かれていないこと、2通りに読めることは、再現プログラム付きの「仕様への問い」として仕様側に報告しています。決定が返ったものは `tests/cases/` (`qNN_*`、`nNN_*`、`v07_*`、`v08_*`、`v09_*`、`v11_*`、`v12_*`、`v13_*`、`v14_*` など) にテストとして追加しています。
 
 テストの書き方:
 - 1つのファイル、またはディレクトリ (プロジェクトのフォルダとして読み込む。期待する結果は `main.rncl` に書く)

@@ -1,0 +1,16 @@
+;; out: true
+;; out: some "rei@rei78.cc"
+;; out: #list("1" "22" "333")
+;; out: some #list((some "rei@rei78.cc") (some "rei") (some "rei78.cc"))
+;; out: "a#b#"
+;; out: true
+;; 仕様「正規表現」の例。N31: 仕様の r は [a-z.] で数字に合わないので、ここでは [a-z0-9.] にしている
+#ns(main
+  r : #re("([a-z]+)@([a-z0-9.]+)") ,
+  main : #io((io.println (show (regex.matches r "rei@rei78.cc")))
+             (\ _ , io.println (show (regex.find r "to: rei@rei78.cc")))
+             (\ _ , io.println (show (regex.find-all #re("[0-9]+") "a1b22c333")))
+             (\ _ , io.println (show (regex.groups r "rei@rei78.cc")))
+             (\ _ , io.println (show (regex.replace #re("[0-9]") "#" "a1b2")))
+             (\ _ , io.println (show (#case((regex.compile "[a-z") (err (invalid-regex _) , true) (_ , false))))))
+)

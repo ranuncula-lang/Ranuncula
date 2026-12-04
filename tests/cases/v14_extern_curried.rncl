@@ -1,0 +1,7 @@
+;; expect: #list("a" "c")
+;; 仕様「宣言」: 宣言した関数はカリー化された普通の関数
+#ns(main
+  #extern(first (-> Text Text Text) "wasm_modules/ext_pure.wasm" "first") ,
+  f : first "a" ,
+  main : #list((f "b") (first "c" "d"))
+)

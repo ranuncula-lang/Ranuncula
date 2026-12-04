@@ -1,0 +1,6 @@
+;; error: 型は関数型にしてください
+;; 仕様「宣言」: 型は関数型
+#ns(main
+  #extern(x Int "wasm_modules/ext_pure.wasm" "echo") ,
+  main : x
+)

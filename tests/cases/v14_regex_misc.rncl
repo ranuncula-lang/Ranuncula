@@ -1,0 +1,11 @@
+;; expect: #list("some #list((some \"b\") none (some \"b\"))" "#list(\"a\" \"b\" \"c\")" "true" "false" "\"x-y\"" "none" "#list()")
+;; 仕様「正規表現」: 合わなかったグループは none。(?i) はパターンの中に書く。matches は全体が合うか。$1 でグループを参照する
+#ns(main
+  main : #list((show (regex.groups #re("(a)|(b)") "b"))
+               (show (regex.split #re(",\\s*") "a, b,c"))
+               (show (regex.matches #re("(?i)abc") "ABC"))
+               (show (regex.matches #re("a") "ab"))
+               (show (regex.replace #re("(\\w)(\\w)") "$1-$2" "xy"))
+               (show (regex.find #re("z") "abc"))
+               (show (regex.find-all #re("z") "abc")))
+)

@@ -1,0 +1,208 @@
+(* wasm の拡張 (仕様「拡張」) の値の受け渡しと、標準の拡張 (正規表現) の関数
+
+   値は仕様「受け渡しの形」のバイト列にしてモジュールとやりとりする。
+   長いリストでも OCaml のスタックを使わないように、書き出しと読み込みは自前のスタックで行う。 *)
+open Runtime
+
+(* 受け渡す値の型。#sum の型は再帰するので、コンストラクタのフィールドの型は後から入れる *)
+type xty = XInt | XFloat | XText | XSum of xsum
+and xsum = { sname : string; mutable sctors : xty list array }
+
+(* ---- 書き出し ---- *)
+let w_u32 b v =
+  for i = 0 to 3 do Buffer.add_char b (Char.chr ((v lsr (8 * i)) land 0xFF)) done
+
+let arms (s : xsum) =
+  List.init (Array.length s.sctors) (fun k ->
+      let n = List.length s.sctors.(k) in
+      if n = 0 then ready (VHit (k, []))
+      else ready (VPrim ({ pname = "<arm>"; parity = n; pstrict = []; pfn = (fun l -> VHit (k, l)) }, [])))
+
+let select (s : xsum) th =
+  match apply (force th) (arms s) with
+  | VHit (k, fields) -> (k, fields)
+  | _ -> Errors.runtime_err "内部エラー: 直和型の値がアームを呼びませんでした"
+
+let encode (vals : (thunk * xty) list) =
+  let b = Buffer.create 64 in
+  let stack = ref vals in
+  while !stack <> [] do
+    match !stack with
+    | [] -> ()
+    | (th, ty) :: rest -> (
+        stack := rest;
+        match ty with
+        | XInt -> (
+            match force th with
+            | VInt z ->
+                let mag = Z.to_bits (Z.abs z) in
+                (* 上位の 0 のバイトは除く *)
+                let n = ref (String.length mag) in
+                while !n > 0 && mag.[!n - 1] = '\000' do decr n done;
+                Buffer.add_char b (if Z.sign z < 0 then '\001' else '\000');
+                w_u32 b !n;
+                Buffer.add_string b (String.sub mag 0 !n)
+            | _ -> Errors.runtime_err "内部エラー: Int ではありません")
+        | XFloat -> (
+            match force th with
+            | VFloat f ->
+                let x = Int64.bits_of_float f in
+                for i = 0 to 7 do
+                  Buffer.add_char b (Char.chr (Int64.to_int (Int64.logand (Int64.shift_right_logical x (8 * i)) 0xFFL)))
+                done
+            | _ -> Errors.runtime_err "内部エラー: Float ではありません")
+        | XText -> (
+            match force th with
+            | VText s -> w_u32 b (String.length s); Buffer.add_string b s
+            | _ -> Errors.runtime_err "内部エラー: Text ではありません")
+        | XSum s ->
+            let k, fields = select s th in
+            w_u32 b k;
+            stack := List.combine fields s.sctors.(k) @ !stack)
+  done;
+  Buffer.contents b
+
+(* ---- 読み込み ---- *)
+exception Mismatch
+
+let decode (ty : xty) (bytes : string) : value =
+  let pos = ref 0 in
+  let n = String.length bytes in
+  let need k = if k < 0 || !pos + k > n then raise Mismatch in
+  let u32 () =
+    need 4;
+    let v = ref 0 in
+    for i = 3 downto 0 do v := (!v lsl 8) lor Char.code bytes.[!pos + i] done;
+    pos := !pos + 4;
+    !v
+  in
+  (* 作りかけのコンストラクタ: 番号、コンストラクタの数、まだ読んでいないフィールドの型、読んだフィールド (逆順) *)
+  let frames = ref [] in
+  let result = ref None in
+  let rec deliver v =
+    match !frames with
+    | [] -> result := Some v
+    | (k, nc, rest, acc) :: up ->
+        let acc = ready v :: acc in
+        if rest = [] then (frames := up; deliver (Prims.ctor_v nc k (List.rev acc)))
+        else frames := (k, nc, rest, acc) :: up
+  in
+  let cur = ref ty in
+  while !result = None do
+    (match !cur with
+    | XInt ->
+        need 1;
+        let c = bytes.[!pos] in
+        if c <> '\000' && c <> '\001' then raise Mismatch;
+        incr pos;
+        let len = u32 () in
+        need len;
+        let z = Z.of_bits (String.sub bytes !pos len) in
+        pos := !pos + len;
+        deliver (VInt (if c = '\001' then Z.neg z else z))
+    | XFloat ->
+        need 8;
+        let x = ref 0L in
+        for i = 7 downto 0 do x := Int64.logor (Int64.shift_left !x 8) (Int64.of_int (Char.code bytes.[!pos + i])) done;
+        pos := !pos + 8;
+        deliver (VFloat (Int64.float_of_bits !x))
+    | XText ->
+        let len = u32 () in
+        need len;
+        let s = String.sub bytes !pos len in
+        pos := !pos + len;
+        if not (String.is_valid_utf_8 s) then raise Mismatch;
+        deliver (VText s)
+    | XSum s -> (
+        let k = u32 () in
+        let nc = Array.length s.sctors in
+        if k >= nc then raise Mismatch;
+        match s.sctors.(k) with
+        | [] -> deliver (Prims.ctor_v nc k [])
+        | fts -> frames := (k, nc, fts, []) :: !frames));
+    if !result = None then
+      match !frames with
+      | (k, nc, t :: rest, acc) :: up -> frames := (k, nc, rest, acc) :: up; cur := t
+      | _ -> raise Mismatch
+  done;
+  if !pos <> n then raise Mismatch;
+  match !result with Some v -> v | None -> raise Mismatch
+
+(* ---- モジュールの呼び出し ---- *)
+let call_module (m : Wasm.t) what fname (args : (thunk * xty) list) ret =
+  flush stdout;
+  match Wasm.call m fname (encode args) with
+  | Wasm.Done bytes -> (
+      try decode ret bytes
+      with Mismatch | Invalid_argument _ ->
+        Errors.runtime_err (Printf.sprintf "wasm の関数 %s が返したバイト列が、宣言の型に合いません" what))
+  | Wasm.Trap msg -> Errors.runtime_err (Printf.sprintf "wasm の関数 %s の実行が止まりました (trap): %s" what msg)
+  | Wasm.Exit c -> raise (Prims.Exit_code c)
+
+(* #extern で宣言した関数の値。すべての引数がそろったときに呼ぶ (Io を返すなら、その Io の実行時に呼ぶ) *)
+let extern_value (m : Wasm.t) what fname (arg_tys : xty list) (ret : xty) ~io =
+  let run args = call_module m what fname (List.combine args arg_tys) ret in
+  let pfn args = if io then VIo (IoAct ({ aname = what; arun = run }, args)) else run args in
+  VPrim ({ pname = what; parity = List.length arg_tys; pstrict = []; pfn }, [])
+
+(* モジュールは、ファイルごとに1回だけ読み込む (import を持つモジュールのインスタンスも1つ) *)
+let base_dir = ref "."
+let modules : (string, Wasm.t) Hashtbl.t = Hashtbl.create 4
+
+let load_module ?(shown = "") path =
+  let shown = if shown = "" then path else shown in
+  match Hashtbl.find_opt modules path with
+  | Some m -> Ok m
+  | None -> (
+      match In_channel.with_open_bin path In_channel.input_all with
+      | exception Sys_error _ -> Error (Printf.sprintf "モジュールのファイル `%s` が読めません" shown)
+      | bytes -> (
+          match Wasm.load bytes with
+          | Ok m -> Hashtbl.replace modules path m; Ok m
+          | Error e -> Error (Printf.sprintf "モジュールのファイル `%s` を wasm として読み込めません: %s" shown e)))
+
+(* ---- 標準の拡張: 正規表現 (仕様「正規表現」) ---- *)
+let regex_module = lazy (match Wasm.load Stdext_regex.data with Ok m -> m | Error e -> failwith ("標準の拡張 regex を読み込めません: " ^ e))
+
+let sum name ctors = let s = { sname = name; sctors = [||] } in s.sctors <- ctors; s
+let x_bool = XSum (sum "Bool" [| []; [] |])
+let x_maybe t = XSum (sum "Maybe" [| []; [ t ] |])
+let x_list t = let s = { sname = "List"; sctors = [||] } in s.sctors <- [| []; [ t; XSum s ] |]; XSum s
+let x_unit = XSum (sum "Unit" [| [] |])
+let x_result a e = XSum (sum "Result" [| [ a ]; [ e ] |])
+
+let std fname args ret = call_module (Lazy.force regex_module) ("regex." ^ fname) fname args ret
+let txt th = (th, XText)
+
+(* パターンが正しくなければ説明を返す (#re の構文の段階の確かめにも使う) *)
+let regex_error pat =
+  match std "compile" [ (ready (VText pat), XText) ] (x_result x_unit XText) with
+  | v -> (
+      match select (match x_result x_unit XText with XSum s -> s | _ -> assert false) (ready v) with
+      | 0, _ -> None
+      | _, [ m ] -> (match force m with VText m -> Some m | _ -> Some "")
+      | _ -> Some "")
+
+let regex_prims : (string * (string * int * (thunk list -> value))) list =
+  let a l i = List.nth l i in
+  [
+    ( "regex.compile",
+      ( "-> Text (Result Regex Error)", 1,
+        fun l ->
+          let pat = match force (a l 0) with VText p -> p | _ -> "" in
+          match regex_error pat with
+          | None -> Prims.ok_v (ready (VText pat))
+          | Some m -> Prims.err_e (Prims.invalid_regex_e m) ) );
+    ("regex.matches", ("-> Regex Text Bool", 2, fun l -> std "matches" [ txt (a l 0); txt (a l 1) ] x_bool));
+    ("regex.find", ("-> Regex Text (Maybe Text)", 2, fun l -> std "find" [ txt (a l 0); txt (a l 1) ] (x_maybe XText)));
+    ("regex.find-all", ("-> Regex Text (List Text)", 2, fun l -> std "find_all" [ txt (a l 0); txt (a l 1) ] (x_list XText)));
+    ( "regex.groups",
+      ("-> Regex Text (Maybe (List (Maybe Text)))", 2, fun l -> std "groups" [ txt (a l 0); txt (a l 1) ] (x_maybe (x_list (x_maybe XText)))) );
+    ("regex.replace", ("-> Regex Text Text Text", 3, fun l -> std "replace" [ txt (a l 0); txt (a l 1); txt (a l 2) ] XText));
+    ("regex.split", ("-> Regex Text (List Text)", 2, fun l -> std "split" [ txt (a l 0); txt (a l 1) ] (x_list XText)));
+    (* 内部名: Regex の中身はパターンの文字列 *)
+    ("#regex.pattern", ("-> Regex Text", 1, fun l -> force (a l 0)));
+    ("#regex.checked", ("-> Text Regex", 1, fun l -> force (a l 0)));
+  ]
+
+let () = Prims.extra := regex_prims @ !Prims.extra

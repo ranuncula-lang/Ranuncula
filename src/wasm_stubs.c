@@ -10,6 +10,7 @@ extern void *rw_load(const unsigned char *, size_t, RwBuf *);
 extern RwBuf rw_imports(void *);
 extern RwBuf rw_exports(void *);
 extern void rw_free(RwBuf);
+extern void rw_set_wasi(void *, const unsigned char *, size_t, const unsigned char *, size_t);
 extern int rw_call(void *, const unsigned char *, size_t, const unsigned char *, size_t, RwBuf *);
 
 static value of_buf(RwBuf b) {
@@ -66,4 +67,17 @@ value rana_wasm_call(value h, value fname, value args) {
   Store_field(r, 0, Val_int(code));
   Store_field(r, 1, s);
   CAMLreturn(r);
+}
+
+/* nativeint -> string -> string -> unit (引数と環境変数。NUL で区切った並び) */
+value rana_wasm_set_wasi(value h, value args, value env) {
+  CAMLparam3(h, args, env);
+  size_t an = caml_string_length(args), en = caml_string_length(env);
+  unsigned char *a = (unsigned char *)malloc(an ? an : 1), *e = (unsigned char *)malloc(en ? en : 1);
+  memcpy(a, String_val(args), an);
+  memcpy(e, String_val(env), en);
+  rw_set_wasi((void *)Nativeint_val(h), a, an, e, en);
+  free(a);
+  free(e);
+  CAMLreturn(Val_unit);
 }

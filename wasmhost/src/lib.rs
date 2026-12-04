@@ -35,6 +35,9 @@ pub struct Host {
     module: Module,
     has_imports: bool,
     io: Option<(Store<WasiP1Ctx>, Instance)>,
+    /// WASI に渡す引数 (argv[0] を含む) と環境変数。rw_set_wasi で処理系 (OCaml の側) が決める
+    wasi_args: Vec<String>,
+    wasi_env: Vec<(String, String)>,
 }
 
 fn engine() -> &'static Engine {
@@ -52,7 +55,7 @@ pub unsafe extern "C" fn rw_load(bytes: *const u8, len: usize, err: *mut RwBuf) 
     match Module::new(engine(), slice(bytes, len)) {
         Ok(module) => {
             let has_imports = module.imports().len() > 0;
-            Box::into_raw(Box::new(Host { module, has_imports, io: None }))
+            Box::into_raw(Box::new(Host { module, has_imports, io: None, wasi_args: Vec::new(), wasi_env: Vec::new() }))
         }
         Err(e) => {
             *err = RwBuf::from_str(&format!("{e:#}"));
@@ -80,6 +83,21 @@ pub unsafe extern "C" fn rw_exports(h: *mut Host) -> RwBuf {
         .map(|e| e.name().to_string())
         .collect();
     RwBuf::from_str(&s.join("\n"))
+}
+
+/// WASI に渡す引数と環境変数を決める。どちらも NUL で区切った UTF-8 の並び (環境変数は "名前=値")。
+/// インスタンスを作る前 (最初の rw_call の前) に呼ぶ
+#[no_mangle]
+pub unsafe extern "C" fn rw_set_wasi(h: *mut Host, args: *const u8, args_len: usize, env: *const u8, env_len: usize) {
+    let h = &mut *h;
+    let split = |b: &[u8]| -> Vec<String> {
+        if b.is_empty() { Vec::new() } else { b.split(|c| *c == 0).map(|x| String::from_utf8_lossy(x).into_owned()).collect() }
+    };
+    h.wasi_args = split(slice(args, args_len));
+    h.wasi_env = split(slice(env, env_len))
+        .into_iter()
+        .map(|kv| match kv.split_once('=') { Some((k, v)) => (k.to_string(), v.to_string()), None => (kv, String::new()) })
+        .collect();
 }
 
 #[no_mangle]
@@ -155,16 +173,10 @@ fn call(h: &mut Host, fname: &str, args: &[u8]) -> Result<Vec<u8>, Fail> {
                 .map_err(fail)?;
             let mut b = WasiCtxBuilder::new();
             b.inherit_stdio();
-            // 引数と環境変数は OS のものを渡す。UTF-8 として正しくない環境変数は渡さない
-            // (io.env が none を返すのと同じ扱い)。正しくない引数は置き換え文字にする。
-            // inherit_args / inherit_env は、正しくないものがあると panic する
-            let args: Vec<String> = std::env::args_os().map(|a| a.to_string_lossy().into_owned()).collect();
-            b.args(&args);
-            for (k, v) in std::env::vars_os() {
-                if let (Some(k), Some(v)) = (k.to_str(), v.to_str()) {
-                    b.env(k, v);
-                }
-            }
+            // 引数と環境変数は、プログラムが io.args と io.env で見るものと同じもの (N41)。
+            // 処理系 (OCaml の側) が rw_set_wasi で渡す
+            b.args(&h.wasi_args);
+            b.envs(&h.wasi_env);
             b.preopened_dir(".", ".", FsPerms::ReadWrite).map_err(fail)?;
             let mut store = Store::new(engine(), b.build_p1());
             let inst = linker.instantiate(&mut store, &h.module).map_err(fail)?;

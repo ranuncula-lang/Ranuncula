@@ -1,0 +1,15 @@
+;; out: a
+;; out: b
+;; out: 3
+;; N42 / 仕様 0.17.1「展開の段階」: #io が挿入する io.then は、利用者が io.then を定義していてもプレリュードのものを指す
+;; (main の中の名前空間 io は初期環境の io を隠すので、入出力は名前空間 out の関数で書く)
+#ns(out
+  say : \ Text , io.println %1 ,
+  ret : \ _ , io.pure %1
+) ,
+#ns(main
+  #ns(io
+    then : \ _ _ , out.ret 999
+  ) ,
+  main : #io((out.say "a") (\ _ , out.say "b") (\ _ , out.ret 3) (\ _ , out.say (show %1)))
+)

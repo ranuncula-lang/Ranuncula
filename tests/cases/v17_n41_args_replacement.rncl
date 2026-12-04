@@ -1,0 +1,6 @@
+;; out: #list("a�b" "x�(" "ok")
+;; args: a\xffb x\xc3\x28 ok
+;; N41 / 仕様 0.17.1「Io と入出力」: io.args は、UTF-8 として正しくない部分を U+FFFD にして返す (引数は落とさない。\xc3\x28 は正しくない部分 \xc3 だけを置き換える)
+#ns(main
+  main : #io(io.args (\ _ , io.println (show %1)))
+)

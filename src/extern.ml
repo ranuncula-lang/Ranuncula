@@ -159,7 +159,11 @@ let load_module ?(shown = "") path =
       | exception Sys_error _ -> Error (Printf.sprintf "モジュールのファイル `%s` が読めません" shown)
       | bytes -> (
           match Wasm.load bytes with
-          | Ok m -> Hashtbl.replace modules path m; Ok m
+          | Ok m ->
+              (* WASI の拡張には、io.args と io.env で見えるものと同じ引数と環境変数を渡す。
+                 argv[0] は #extern に書いたモジュールのファイルのパス (N41) *)
+              Wasm.set_wasi m ~args:(shown :: Prims.visible_args ()) ~env:(Prims.visible_env ());
+              Hashtbl.replace modules path m; Ok m
           | Error e -> Error (Printf.sprintf "モジュールのファイル `%s` を wasm として読み込めません: %s" shown e)))
 
 (* ---- 標準の拡張: 正規表現 (仕様「正規表現」) ---- *)

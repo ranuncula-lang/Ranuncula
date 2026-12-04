@@ -1,0 +1,9 @@
+;; expect: #list("zero" "other" "help" "other")
+;; N42 / 仕様 0.17.1「展開の段階」「#case」: リテラルのパターンの = は、利用者が = を定義していてもプレリュードの = を指す
+#ns(main
+  = : -> a a Bool ,
+  = : \ _ _ , true ,
+  f : \ Int , #case(%1 (0 , "zero") (_ , "other")) ,
+  g : \ Text , #case(%1 ("help" , "help") (_ , "other")) ,
+  main : #list((f 0) (f 5) (g "help") (g "x"))
+)

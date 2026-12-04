@@ -39,6 +39,11 @@ let run_case path =
     List.filter_map (fun l -> if starts_with ";; stdin: " l then Some (String.sub l 10 (String.length l - 10)) else None) lines
   in
   Prims.set_input (String.concat "\n" stdin_lines ^ if stdin_lines = [] then "" else "\n");
+  (* ;; args: の行は、プログラムの引数 (空白で区切る。OCaml の文字列のエスケープ \xff などを書ける) *)
+  Prims.program_args :=
+    List.concat_map
+      (fun l -> if starts_with ";; args: " l then List.filter (( <> ) "") (String.split_on_char ' ' (Scanf.unescaped (String.sub l 9 (String.length l - 9)))) else [])
+      lines;
   let buf = Buffer.create 64 in
   Prims.out_fn := Buffer.add_string buf;
   Prims.err_fn := (fun s -> Buffer.add_string buf ("[stderr] " ^ s));

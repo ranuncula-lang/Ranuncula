@@ -1,0 +1,9 @@
+;; expect: #list((ok 12) (err "small"))
+;; N42 / 仕様 0.17.1「展開の段階」: #then が挿入する result.then は、利用者が同じ名前を定義していてもプレリュードのものを指す
+#ns(main
+  #ns(result
+    then : \ _ _ , err "user"
+  ) ,
+  check : \ Int , #case((> %1 2) (true , ok %1) (false , err "small")) ,
+  main : #list(#then((check 3) (\ _ , ok (* %1 4))) #then((check 1) (\ _ , ok (* %1 4))))
+)

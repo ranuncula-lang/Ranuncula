@@ -1,0 +1,11 @@
+;; out: true
+;; out: "<none>"
+;; out: "<none>"
+;; N41 / 仕様 0.17.1「拡張」: WASI の拡張には io.env と同じ環境変数を渡す。io.env が none を返すもの (UTF-8 として正しくない値) は渡さない
+#ns(main
+  #extern(getenv (-> Text (Io Text)) "wasm_modules/ext_wasi.wasm" "env_of") ,
+  main : #io((io.env "PATH")
+             (\ #(p _) , #io((getenv "PATH") (\ #(e _) , io.println (show (= p (some e))))))
+             (\ _ , getenv "RANA_TEST_BAD_UTF8") (\ _ , io.println (show %1))
+             (\ _ , getenv "RANA_NO_SUCH_VARIABLE_17") (\ _ , io.println (show %1)))
+)

@@ -217,6 +217,32 @@ let read_line_fn : (unit -> string option) ref = ref (fun () -> flush stdout; In
 let read_all_fn : (unit -> string) ref = ref (fun () -> flush stdout; In_channel.input_all stdin)
 let program_args : string list ref = ref []
 
+(* UTF-8 として正しくない部分を U+FFFD に置き換える (N41)。置き換えの単位は、
+   String.get_utf_8_uchar の「正しくない部分の最長の並び」(Unicode の推奨する方法) *)
+let utf8_lossy s =
+  if String.is_valid_utf_8 s then s
+  else begin
+    let b = Buffer.create (String.length s) in
+    let rec go i =
+      if i < String.length s then begin
+        let d = String.get_utf_8_uchar s i in
+        Buffer.add_utf_8_uchar b (Uchar.utf_decode_uchar d);
+        go (i + Uchar.utf_decode_length d)
+      end
+    in
+    go 0; Buffer.contents b
+  end
+
+(* io.args が返す引数 (N41) *)
+let visible_args () = List.map utf8_lossy !program_args
+
+(* io.env が some を返す環境変数の一覧 ("名前=値"。N41: WASI の拡張に渡す) *)
+let visible_env () =
+  Array.to_list (Unix.environment ())
+  |> List.filter (fun kv ->
+         String.is_valid_utf_8 kv
+         && match String.index_opt kv '=' with Some k -> Sys.getenv_opt (String.sub kv 0 k) = Some (String.sub kv (k + 1) (String.length kv - k - 1)) | None -> false)
+
 (* 標準入力の代わりに文字列を読む (テスト用) *)
 let set_input s =
   let pos = ref 0 in
@@ -313,7 +339,7 @@ let io_table : (string * (string * (int * (thunk list -> value)))) list =
     ( "io.write-file",
       ("-> Text Text (Io (Result Unit Error))", action "io.write-file" 2 (fun l -> write_file (txt (arg l 0)) (txt (arg l 1)))) );
     ( "io.args",
-      ("Io (List Text)", action "io.args" 0 (fun _ -> list_of_thunks (List.map (fun a -> ready (VText a)) !program_args))) );
+      ("Io (List Text)", action "io.args" 0 (fun _ -> list_of_thunks (List.map (fun a -> ready (VText a)) (visible_args ())))) );
     ( "io.exit",
       ( "-> Int (Io a)",
         action "io.exit" 1 (fun l -> raise (Exit_code (exit_code (int (arg l 0))))) ) );

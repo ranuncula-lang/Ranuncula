@@ -3,7 +3,7 @@
 #   rustup target add wasm32-unknown-unknown wasm32-wasip1
 set -e
 cd "$(dirname "$0")"
-T=../../_cargo
+T="$(cd ../.. && pwd)/_cargo"
 (cd pure && cargo build --release --target wasm32-unknown-unknown --target-dir $T)
 (cd init && cargo build --release --target wasm32-unknown-unknown --target-dir $T)
 (cd envimport && cargo build --release --target wasm32-unknown-unknown --target-dir $T)

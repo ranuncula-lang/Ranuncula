@@ -72,3 +72,28 @@ pub extern "C" fn quit_mid(_p: i32, _n: i32) -> i32 {
 pub extern "C" fn quit_big(_p: i32, _n: i32) -> i32 {
     std::process::exit(300)
 }
+
+fn ret_text(s: &str) -> i32 {
+    let mut o = (s.len() as u32).to_le_bytes().to_vec();
+    o.extend_from_slice(s.as_bytes());
+    ret(o)
+}
+
+/// WASI の引数 (argv[0] を含む) を改行でつないだ Text を返す (Io Text)
+#[no_mangle]
+pub extern "C" fn argv(_p: i32, _n: i32) -> i32 {
+    let a: Vec<String> = std::env::args_os().map(|a| a.to_string_lossy().into_owned()).collect();
+    ret_text(&a.join("\n"))
+}
+
+/// WASI の環境変数の値を返す。ない場合は "<none>" (-> Text (Io Text))
+#[no_mangle]
+pub extern "C" fn env_of(p: i32, n: i32) -> i32 {
+    let b = unsafe { std::slice::from_raw_parts(p as usize as *const u8, n as usize) };
+    let len = u32::from_le_bytes(b[0..4].try_into().unwrap()) as usize;
+    let name = String::from_utf8_lossy(&b[4..4 + len]).into_owned();
+    match std::env::var_os(&name) {
+        Some(v) => ret_text(&v.to_string_lossy()),
+        None => ret_text("<none>"),
+    }
+}

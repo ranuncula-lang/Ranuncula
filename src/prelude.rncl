@@ -1,4 +1,4 @@
-;; Ranuncula v0.16.0 標準プレリュード (標準実装 Rana)
+;; Ranuncula v0.17.0 標準プレリュード (標準実装 Rana)
 ;; 仕様「組み込みの型と演算」「標準の型」「show の形式」「テスト」の内容。
 ;; プレリュードは名前空間に入らず、root の外側にある。束縛の並びとして順に検査する。
 ;; #名前 の形の名前は、プレリュードの中だけで使う内部名 (利用者は書けない)。
@@ -6,8 +6,6 @@
 ;; ---- 標準の型 ----
 #sum(Bool : (true) (false)) ,
 
-if : -> Bool a a a ,
-if : \ _ _ _ , %1 %2 %3 ,
 not : -> Bool Bool ,
 not : \ _ , %1 false true ,
 and : -> Bool Bool Bool ,
@@ -88,7 +86,7 @@ inf : float.inf ,
 ;; ---- show (仕様「show の形式」) ----
 show : -> a Text ,
 show : \ Int , int.to-text %1 ,
-show : \ Float , if (= %1 (~ inf)) "(~ inf)" (float.to-text %1) ,
+show : \ Float , #case((= %1 (~ inf)) (true , "(~ inf)") (false , float.to-text %1)) ,
 show : \ Text , #text.quote %1 ,
 
 ;; ---- = と show の自動生成 ----
@@ -125,16 +123,19 @@ compare : -> a a Order ,
 
 #derive(Order = show <) ,
 
-partial-compare : \ Int Int , if (int.lt? %1 %2) (some lt) (if (int.eq? %1 %2) (some eq) (some gt)) ,
+partial-compare : \ Int Int , #case((int.lt? %1 %2) (true , some lt) (false , #case((int.eq? %1 %2) (true , some eq) (false , some gt)))) ,
 partial-compare : \ Float Float ,
-  if (float.lt? %1 %2) (some lt) (if (float.gt? %1 %2) (some gt) (if (float.eq? %1 %2) (some eq) none)) ,
-partial-compare : \ Text Text , if (text.lt? %1 %2) (some lt) (if (text.eq? %1 %2) (some eq) (some gt)) ,
-compare : \ Int Int , if (int.lt? %1 %2) lt (if (int.eq? %1 %2) eq gt) ,
-compare : \ Text Text , if (text.lt? %1 %2) lt (if (text.eq? %1 %2) eq gt) ,
+  #case((float.lt? %1 %2) (true , some lt)
+    (false , #case((float.gt? %1 %2) (true , some gt)
+      (false , #case((float.eq? %1 %2) (true , some eq) (false , none)))))) ,
+partial-compare : \ Text Text , #case((text.lt? %1 %2) (true , some lt) (false , #case((text.eq? %1 %2) (true , some eq) (false , some gt)))) ,
+compare : \ Int Int , #case((int.lt? %1 %2) (true , lt) (false , #case((int.eq? %1 %2) (true , eq) (false , gt)))) ,
+compare : \ Text Text , #case((text.lt? %1 %2) (true , lt) (false , #case((text.eq? %1 %2) (true , eq) (false , gt)))) ,
 
 ;; Bool は false < true (定義の順と逆なので手で書く)
 #bool-compare : -> Bool Bool Order ,
-#bool-compare : \ _ _ , if %1 (if %2 eq gt) (if %2 lt eq) ,
+#bool-compare : \ _ _ , #case(%1 (true , #case(%2 (true , eq) (false , gt)))
+                                (false , #case(%2 (true , lt) (false , eq)))) ,
 partial-compare : \ Bool Bool , some (#bool-compare %1 %2) ,
 compare : \ Bool Bool , #bool-compare %1 %2 ,
 
@@ -213,7 +214,7 @@ list.sort : \ _ , list.sort-by compare %1 ,
 
 ;; ---- math ----
 math.abs : -> a a ,
-math.abs : \ Int , if (int.lt? %1 0) (int.neg %1) %1 ,
+math.abs : \ Int , #case((int.lt? %1 0) (true , int.neg %1) (false , %1)) ,
 math.abs : \ Float , #float.abs %1 ,
 
 ;; ---- テスト ----
@@ -224,7 +225,7 @@ test.check : -> Text Bool Test ,
 test.check : \ _ _ , %2 pass (fail %1) ,
 test.eq : -> Text a a Test ,
 test.eq : \ #(what Text) #(actual _) #(expected _) ,
-  if (= actual expected) pass
-    (fail (+ what (+ ": 実際 " (+ (show actual) (+ ", 期待 " (show expected)))))) ,
+  #case((= actual expected) (true , pass)
+    (false , fail (+ what (+ ": 実際 " (+ (show actual) (+ ", 期待 " (show expected))))))) ,
 
 0

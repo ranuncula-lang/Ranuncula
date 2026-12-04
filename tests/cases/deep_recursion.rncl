@@ -1,6 +1,6 @@
 ;; expect: 5000050000
 #ns(main
-  range : \ _ _ , if (> %1 %2) nil (cons %1 (range (+ %1 1) %2)) ,
+  range : \ _ _ , #case((> %1 %2) (true , nil) (false , cons %1 (range (+ %1 1) %2))) ,
   sum : -> (List Int) Int ,
   sum : \ _ , %1 0 (\ _ _ , + %1 (sum %2)) ,
   main : sum (range 1 100000)

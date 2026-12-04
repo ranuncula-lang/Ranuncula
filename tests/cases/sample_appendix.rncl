@@ -11,7 +11,8 @@
   reduce : -> (-> a a a) (List a) (Maybe a) ,
   reduce : \ _ _ , f : %1 , %2 none (\ _ _ , some (fold f %1 %2)) ,
   fact : -> Int Int ,
-  fact : \ _ , if (= %1 0) 1 (* %1 (fact (- %1 1))) ,
+  fact : \ _ , #case((= %1 0) (true , 1)
+                              (false , * %1 (fact (- %1 1)))) ,
   xs : cons 1 (cons 2 (cons 3 (cons 4 nil))) ,
   main : + (fact 5) (+ (fold + 100 xs) (get-or (reduce + xs) 0))
 )

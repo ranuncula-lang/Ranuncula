@@ -1,0 +1,7 @@
+;; out: true
+;; N40 / 仕様 0.17.0「Io と入出力」: UTF-8 として正しくない名前があれば io.list-dir は err (io-error ...)
+;; (bad_utf8_dir と中のファイルはテストの実行の前に用意する)
+#ns(main
+  main : #io((io.list-dir "bad_utf8_dir")
+             (\ _ , io.println (show (#case(%1 (err (io-error _) , true) (_ , false))))))
+)

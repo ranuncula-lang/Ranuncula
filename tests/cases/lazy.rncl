@@ -2,5 +2,5 @@
 ;; 遅延評価: 使われない引数は評価されない
 #ns(main
   loop : \ _ , loop %1 ,
-  main : if true 1 (loop 0)
+  main : #case(true (true , 1) (false , loop 0))
 )

@@ -3,6 +3,7 @@
 #ns(main
   loop : \ #(n Int) #(acc Int) ,
     next : + acc 1 ,
-    strict next (if (= n 0) acc (loop (- n 1) next)) ,
+    strict next (#case((= n 0) (true , acc)
+                             (false , loop (- n 1) next))) ,
   main : loop 300000 0
 )

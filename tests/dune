@@ -1,7 +1,7 @@
 (test
  (name run_tests)
  (modules run_tests)
- (libraries ranuncula)
+ (libraries ranuncula unix)
  (deps
   (source_tree cases)))
 

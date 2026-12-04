@@ -2,6 +2,6 @@
 ;; Q9 (0.12.0 で変更): 型注釈のある関数は、自分自身を別の型で呼んでよい (多相再帰)
 #ns(main
   f : -> a Int ,
-  f : \ _ , if true 0 (f (some %1)) ,
+  f : \ _ , #case(true (true , 0) (false , f (some %1))) ,
   main : f 1
 )

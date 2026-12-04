@@ -1296,7 +1296,7 @@ let rec match_code scrut pat success fail pos =
   | PWild -> success
   | PVar (n, p) -> A.Bind (n, A.Var (scrut, p), success, p)
   | PLit l ->
-      A.App (A.Var ("#prelude.if", pos), [ A.App (A.Var ("#prelude.=", pos), [ A.Var (scrut, pos); l ], pos); success; A.Var (fail, pos) ], pos)
+      A.App (A.App (A.Var ("#prelude.=", pos), [ A.Var (scrut, pos); l ], pos), [ success; A.Var (fail, pos) ], pos)
   | PCon (c, ps) ->
       let all = all_ctors_of c in
       let arms =

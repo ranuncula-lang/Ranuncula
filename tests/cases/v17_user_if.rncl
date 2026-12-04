@@ -1,0 +1,8 @@
+;; expect: #list(1 2)
+;; no-warning
+;; 仕様 0.17.0: if はプレリュードにないので、利用者が同じ名前を定義しても何も隠さない
+#ns(main
+  if : -> Bool a a a ,
+  if : \ _ _ _ , #case(%1 (true , %2) (false , %3)) ,
+  main : #list((if true 1 2) (if false 1 2))
+)

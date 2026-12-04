@@ -4,5 +4,5 @@
   main : #io(io.seed
              (\ _ , r : random.int 1 6 %1 ,
                     v : pair.fst r ,
-                    io.println (if (and (>= v 1) (<= v 6)) "ok" "ng")))
+                    io.println (#case((and (>= v 1) (<= v 6)) (true , "ok") (false , "ng")))))
 )

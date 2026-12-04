@@ -255,7 +255,7 @@ let list_dir path =
   match Sys.readdir path with
   | a ->
       let names = List.sort String.compare (Array.to_list a) in
-      (* Text は UTF-8 なので、UTF-8 として正しくない名前があれば失敗とする (N40 の仮の解釈) *)
+      (* Text は UTF-8 なので、UTF-8 として正しくない名前があれば失敗とする (N40、0.17.0 で明記) *)
       if not (List.for_all String.is_valid_utf_8 names) then err_e (io_error_e (path ^ ": UTF-8 として正しくない名前があります"))
       else ok_v (ready (list_of_thunks (List.map (fun n -> ready (VText n)) names)))
   | exception Sys_error _ -> (
@@ -328,7 +328,7 @@ let io_table : (string * (string * (int * (thunk list -> value)))) list =
     ( "io.env",
       ( "-> Text (Io (Maybe Text))",
         action "io.env" 1 (fun l ->
-            (* UTF-8 として正しくない値は、ないものとする (N40 の仮の解釈) *)
+            (* UTF-8 として正しくない値は、ないものとする (N40、0.17.0 で明記) *)
             match Sys.getenv_opt (txt (arg l 0)) with Some v when String.is_valid_utf_8 v -> some_v (ready (VText v)) | _ -> none_v) ) );
     ("io.list-dir", ("-> Text (Io (Result (List Text) Error))", action "io.list-dir" 1 (fun l -> list_dir (txt (arg l 0)))));
     ("io.exists?", ("-> Text (Io Bool)", action "io.exists?" 1 (fun l -> boolean (Sys.file_exists (txt (arg l 0))))));

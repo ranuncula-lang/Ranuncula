@@ -1,7 +1,7 @@
 ;; expect: "mine"
 ;; no-warning
-;; 仕様「隠すこと」: 実装を持たない名前 (if) を隠しても警告は出さない
+;; 仕様「隠すこと」: 実装を持たない名前 (not) を隠しても警告は出さない
 #ns(main
-  if : \ _ , "mine" ,
-  main : if 1
+  not : \ _ , "mine" ,
+  main : not 1
 )

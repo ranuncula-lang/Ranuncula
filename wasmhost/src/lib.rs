@@ -154,7 +154,17 @@ fn call(h: &mut Host, fname: &str, args: &[u8]) -> Result<Vec<u8>, Fail> {
                 })
                 .map_err(fail)?;
             let mut b = WasiCtxBuilder::new();
-            b.inherit_stdio().inherit_args().inherit_env();
+            b.inherit_stdio();
+            // 引数と環境変数は OS のものを渡す。UTF-8 として正しくない環境変数は渡さない
+            // (io.env が none を返すのと同じ扱い)。正しくない引数は置き換え文字にする。
+            // inherit_args / inherit_env は、正しくないものがあると panic する
+            let args: Vec<String> = std::env::args_os().map(|a| a.to_string_lossy().into_owned()).collect();
+            b.args(&args);
+            for (k, v) in std::env::vars_os() {
+                if let (Some(k), Some(v)) = (k.to_str(), v.to_str()) {
+                    b.env(k, v);
+                }
+            }
             b.preopened_dir(".", ".", FsPerms::ReadWrite).map_err(fail)?;
             let mut store = Store::new(engine(), b.build_p1());
             let inst = linker.instantiate(&mut store, &h.module).map_err(fail)?;

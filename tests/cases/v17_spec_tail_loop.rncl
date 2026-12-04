@@ -1,0 +1,9 @@
+;; expect: 300000
+;; 仕様 0.17.0「末尾の位置」の例: #case で選ばれたアームの評価は末尾の位置 (strict と組み合わせる)
+#ns(main
+  loop : \ #(n Int) #(acc Int) ,
+    next : + acc 1 ,
+    strict next (#case((= n 0) (true , acc)
+                               (false , loop (- n 1) next))) ,
+  main : loop 300000 0
+)

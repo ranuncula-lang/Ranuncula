@@ -1,5 +1,5 @@
 ;; error: 型エラー
 ;; N9 / 仕様「値の表現」: 直和型と関数型は常に別の型。結果は検査の順序に依存しない
 #ns(main
-  main : if true (\ _ _ , 5) (some 1)
+  main : #case(true (true , \ _ _ , 5) (false , some 1))
 )

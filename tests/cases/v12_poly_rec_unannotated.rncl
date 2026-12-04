@@ -1,6 +1,6 @@
 ;; error: `f` の再帰的な使い方の型が一致しません
 ;; 型注釈のない関数の多相再帰は型エラー
 #ns(main
-  f : \ _ , if true 0 (f (some %1)) ,
+  f : \ _ , #case(true (true , 0) (false , f (some %1))) ,
   main : f 1
 )

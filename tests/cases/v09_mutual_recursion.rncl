@@ -1,7 +1,9 @@
 ;; expect: #list(true false)
 ;; 仕様「名前空間の中」の例: 名前空間の直下の束縛は順序に関係なく互いに見え、相互再帰が書ける
 #ns(parity
-  even? : \ Int , if (= %1 0) true (odd? (- %1 1)) ,
-  odd?  : \ Int , if (= %1 0) false (even? (- %1 1))
+  even? : \ Int , #case((= %1 0) (true , true)
+                                 (false , odd? (- %1 1))) ,
+  odd?  : \ Int , #case((= %1 0) (true , false)
+                                 (false , even? (- %1 1)))
 ) ,
 #ns(main main : #list((parity.even? 10) (parity.even? 7)))

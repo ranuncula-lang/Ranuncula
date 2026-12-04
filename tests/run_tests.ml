@@ -81,6 +81,11 @@ let run_case path =
 
 let () =
   Driver.setup_memory ();
+  (* UTF-8 として正しくない名前と値 (v17_io_*_invalid_utf8 のため)。Rana のプログラムからは作れないので、ここで用意する *)
+  Unix.putenv "RANA_TEST_BAD_UTF8" "a\xffb";
+  let bad = "bad_utf8_dir" in
+  (try Unix.mkdir bad 0o755 with Unix.Unix_error (Unix.EEXIST, _, _) -> ());
+  close_out (open_out (Filename.concat bad "x\xff.txt"));
   let dir = "cases" in
   let files = Sys.readdir dir |> Array.to_list |> List.filter (fun f -> Filename.check_suffix f ".rncl" || Sys.file_exists (Filename.concat (Filename.concat dir f) "main.rncl")) |> List.sort compare in
   let failed = ref 0 in

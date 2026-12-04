@@ -1,0 +1,6 @@
+;; out: none
+;; N40 / 仕様 0.17.0「Io と入出力」: 値が UTF-8 として正しくない環境変数は、io.env が none を返す
+;; (RANA_TEST_BAD_UTF8 はテストの実行の前に用意する)
+#ns(main
+  main : #io((io.env "RANA_TEST_BAD_UTF8") (\ _ , io.println (show %1)))
+)

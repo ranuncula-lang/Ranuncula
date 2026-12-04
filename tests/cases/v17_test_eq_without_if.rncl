@@ -1,0 +1,5 @@
+;; expect: #list(pass (fail "x: 実際 1, 期待 2"))
+;; 仕様 0.17.0: test.eq は if を使わずに同じ結果を返す
+#ns(main
+  main : #list((test.eq "x" 1 1) (test.eq "x" 1 2))
+)

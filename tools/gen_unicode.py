@@ -1,4 +1,5 @@
-"""Unicode 18.0 の書記素クラスタ用のデータ (src/unicode_data.ml) を生成する。
+"""Unicode 18.0 のデータ (src/unicode_data.ml) を生成する。
+書記素クラスタの区切り (仕様「書記素クラスタ」) と、字句規則の見えない文字 (仕様「見えない文字」) に使う。
 
 入力: npm パッケージ @unicode/unicode-18.0.0 を展開したディレクトリ (package/)。
 
@@ -20,7 +21,11 @@ GCB = ["CR", "LF", "Control", "Extend", "ZWJ", "Regional_Indicator", "Prepend",
 INCB = ["Consonant", "Extend", "Linker"]
 PROPS = (["Grapheme_Cluster_Break/" + p for p in GCB]
          + ["Indic_Conjunct_Break/" + p for p in INCB]
-         + ["Binary_Property/Extended_Pictographic"])
+         + ["Binary_Property/Extended_Pictographic", "Binary_Property/Emoji"])
+# 見えない文字: 一般カテゴリ Cc Cf Zs Zl Zp と Default_Ignorable_Code_Point の和 (仕様「見えない文字」)
+INVISIBLE = ["General_Category/Control", "General_Category/Format", "General_Category/Space_Separator",
+             "General_Category/Line_Separator", "General_Category/Paragraph_Separator",
+             "Binary_Property/Default_Ignorable_Code_Point"]
 
 
 def decode_deltas(s):
@@ -67,8 +72,18 @@ def regex_bmp(pkg, prop):
     return {c for c in cps if not 0xD800 <= c <= 0xDFFF}
 
 
+def merge(rs):
+    out = []
+    for a, b in sorted(rs):
+        if out and a <= out[-1][1] + 1:
+            out[-1] = (out[-1][0], max(out[-1][1], b))
+        else:
+            out.append((a, b))
+    return out
+
+
 def check(pkg):
-    for prop in PROPS:
+    for prop in PROPS + INVISIBLE:
         mine = {c for a, b in ranges(pkg, prop) for c in range(a, b + 1)}
         bmp = {c for c in mine if c < 0x10000}
         print(f"{prop}: {len(mine)} 個, BMP が regex.mjs と一致: {bmp == regex_bmp(pkg, prop)}")
@@ -93,6 +108,8 @@ def main():
         group, name = prop.split("/")
         prefix = {"Grapheme_Cluster_Break": "gcb_", "Indic_Conjunct_Break": "incb_", "Binary_Property": ""}[group]
         emit(prefix + name.lower(), ranges(pkg, prop))
+    print("(* 見えない文字: 一般カテゴリ Cc Cf Zs Zl Zp と Default_Ignorable_Code_Point の和 *)")
+    emit("invisible", merge([r for prop in INVISIBLE for r in ranges(pkg, prop)]))
 
 
 if __name__ == "__main__":

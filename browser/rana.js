@@ -54,15 +54,31 @@ const wf = (s) => {
   return typeof s.toWellFormed === "function" ? s.toWellFormed() : s;
 };
 
+// 式の入れ子が深すぎると、構文解析・展開・型検査が wasm のスタックを使い切り、RangeError になる
+// (wasm の中では捕まえられない)。ネイティブ版と同じ診断にして返す
+const limit = () => [{ severity: "error", message: api.nestingLimitMessage, from: 0, to: 0 }];
+const guard = (f, onLimit) => {
+  try {
+    return f();
+  } catch (e) {
+    if (e instanceof RangeError) return onLimit();
+    throw e;
+  }
+};
+
 export default {
   run: (source, options = {}) =>
-    api.run(String(source ?? ""), {
-      stdin: wf(options.stdin),
-      args: (options.args ?? []).map(wf),
-      maxMemoryBytes: options.maxMemoryBytes,
-    }),
-  check: (source) => api.check(String(source ?? "")),
-  test: (source) => api.test(String(source ?? "")),
+    guard(
+      () =>
+        api.run(String(source ?? ""), {
+          stdin: wf(options.stdin),
+          args: (options.args ?? []).map(wf),
+          maxMemoryBytes: options.maxMemoryBytes,
+        }),
+      () => ({ events: [], exitCode: 1, value: null, diagnostics: limit() }),
+    ),
+  check: (source) => guard(() => api.check(String(source ?? "")), () => ({ diagnostics: limit() })),
+  test: (source) => guard(() => api.test(String(source ?? "")), () => ({ results: [], diagnostics: limit() })),
   tokenize: (source) => api.tokenize(wf(source)),
   version: api.version,
   specVersion: api.specVersion,

@@ -1,0 +1,3 @@
+; スタックを使い切らない List の関数 (処理系の本体が -open する)
+(library
+ (name rana_tailrec))

@@ -436,6 +436,10 @@ let table : (string * (string * int * (thunk list -> value))) list =
     (* 内部名: プレリュードの show の実装だけが使う (利用者は #名前 を書けない) *)
     ("#text.quote", ("-> Text Text", 1, fun l -> VText (quote_text (txt (arg l 0)))));
     ("#show-field", ("-> Text Text", 1, fun l -> VText (show_field (txt (arg l 0)))));
+    (* 長い #list の展開に使う (desugar.ml の list_of)。外のリストと各チャンクの骨格 (cons と nil) だけを評価し、
+       要素は評価しない。チャンクは cons と nil を並べたリテラルなので、骨格の評価は失敗しない *)
+    ( "#list.concat",
+      ("-> (List (List a)) (List a)", 1, fun l -> list_of_thunks (List.concat_map list_items (list_items (arg l 0)))) );
     ("array.to-list", ("-> (Array a) (List a)", 1, fun l -> list_of_thunks (Array.to_list (arr (arg l 0)))));
     ("array.of-list", ("-> (List a) (Array a)", 1, fun l -> VArray (Array.of_list (list_items (arg l 0)))));
     (* strict a b: a を弱頭部正規形まで評価してから b を返す (b は末尾の位置で評価する) *)

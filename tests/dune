@@ -16,3 +16,8 @@
  (name random_test)
  (modules random_test)
  (libraries ranuncula rana_platform_native zarith))
+
+(test
+ (name large_test)
+ (modules large_test)
+ (libraries ranuncula rana_platform_native unix))

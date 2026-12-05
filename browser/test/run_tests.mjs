@@ -27,7 +27,9 @@ for (const f of files) {
   // source: ソースを書き換える関数 (UTF-8 として正しくないバイトの試験を、対になっていないサロゲートの試験にする)
   const raw = readFileSync(join(casesDir, f), "utf8");
   const text = ov.source ? ov.source(raw) : raw;
-  const lines = text.split("\n").map(strip);
+  // 先頭の BOM (いくつあっても) は指示を読むときだけ除く (N45 の試験のため)
+  const rawLines = text.replace(/^\uFEFF+/, "").split("\n");
+  const lines = rawLines.map(strip);
   const first = lines[0];
   const pick = (p) => lines.filter((l) => l.startsWith(p)).map((l) => l.slice(p.length));
   const stdin = pick(";; stdin: ");
@@ -35,6 +37,8 @@ for (const f of files) {
   let outs = ov.out ?? pick(";; out: ");
   let expect = ov.expect ?? (first.startsWith(";; expect: ") ? first.slice(11) : null);
   let error = ov.error ?? (first.startsWith(";; error: ") ? first.slice(10) : null);
+  // `;; ` で始まる行 (範囲のコメント) なら、期待は次の ` ;;` まで (その後ろは 1 行目のコード)
+  if (!ov.error && error !== null && !rawLines[0].startsWith(";;; ") && error.includes(" ;;")) error = error.slice(0, error.indexOf(" ;;"));
   // ネイティブ版の期待が「ファイル:行:列: 説明」なら、位置を errorAt として確かめ、説明だけを比べる
   let autoAt = null;
   if (!ov.error && error !== null) {

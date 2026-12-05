@@ -25,7 +25,7 @@ let run_tests codes =
     s.cons = []
     && match (Types.prune s.sty, test_decl) with Types.TCon (d, []), Some td -> d == td | _ -> false
   in
-  let tests = List.filter (fun (_, _, s, gen) -> (not gen) && is_test s) !Checker.user_defs in
+  let tests = List.filter (fun (_, _, s, gen) -> (not gen) && is_test s) (List.rev !Checker.user_defs) in
   test_failed := false;
   let results =
     List.map
@@ -57,6 +57,9 @@ let spec_version = "0.18"
 (* Rana の版と、対象とする仕様の版の表示 (ブラウザ版でも公開する) *)
 let version = "0.18.0"
 let spec_label = "Draft 0.18.0"
+
+let nesting_limit_msg =
+  "処理系の限界: 式の入れ子が深すぎて検査できません (括弧の入れ子、長い #pipe・#pipef・#then・#io、アームの多い #case を分けてください)"
 
 (* 実行したのが Io の main.main だったか (そのときは値を表示しない) *)
 let io_ran = ref false
@@ -95,6 +98,9 @@ let run_sources ?(mode = Run) ?(project_files = [ "proj.rncl"; "main.rncl" ]) (s
         warning_list := List.rev (!Checker.warnings @ !extra);
         warnings := List.map (fun (p, m) -> Errors.render Errors.Warning m (Some p)) !warning_list)
       (fun () ->
+        (* 構文解析・展開・型検査は式の入れ子に比例してスタックを使う。溢れたら処理系の限界として報告する
+           (束縛やリストの要素の数には比例しない。入れ子の深さだけが効く) *)
+        try
         Checker.check_prelude prelude;
         let parsed = List.map (fun (n, t) -> (n, Parser.parse_source_full (Errors.make_source n t))) sources in
         let projects =
@@ -113,16 +119,18 @@ let run_sources ?(mode = Run) ?(project_files = [ "proj.rncl"; "main.rncl" ]) (s
         let entry = match projects with [ p ] -> Option.value ~default:"main.main" (project_entry p) | _ -> "main.main" in
         let nss = List.concat_map (fun (_, (nss, _)) -> nss) parsed in
         let xns = Desugar.expand_sources nss in
-        Checker.check_sources ~need_main:(mode <> Test) ~entry xns)
+        Checker.check_sources ~need_main:(mode <> Test) ~entry xns
+        with Stack_overflow -> raise (Errors.Error (Errors.Syntax, nesting_limit_msg, None)))
   in
   match mode with
   | Check ->
       let lines = List.rev_map (fun (n, d) -> n ^ " : " ^ d) !Checker.report in
       let main = match result.main_ty with Some t -> [ ";; main.main の型: " ^ Types.show_type t ] | None -> [] in
       String.concat "\n" (lines @ main)
-  | Test -> run_tests result.all_codes
+  | Test -> !Runtime.eval_start (); run_tests result.all_codes
   | Run -> (
       Runtime.load_globals result.all_codes;
+      !Runtime.eval_start ();
       let is_io = match result.main_ty with Some t -> (match Types.prune t with Types.TCon (d, _) -> d == Checker.d_io | _ -> false) | None -> false in
       try
         match (result.show_code, result.main_code, result.main_ty) with

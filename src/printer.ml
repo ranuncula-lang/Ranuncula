@@ -68,7 +68,7 @@ let ctor_names d =
                   | _ -> ()
                 end)
               d.ctors)
-        !Checker.printable;
+        (List.rev !Checker.printable);
       name_cache := (d, names) :: !name_cache;
       names
 

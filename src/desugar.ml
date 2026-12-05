@@ -35,9 +35,27 @@ let user_namespaces : string list ref = ref []
 
 let initial_namespaces = [ "int"; "float"; "text"; "array"; "list"; "maybe"; "result"; "math"; "io"; "random"; "regex"; "test"; "run"; "pair" ]
 
+let list_chunk = 64
+
 let list_of pos items =
   (* 各 cons には要素の位置を付ける (型エラーをその要素の位置で報告するため) *)
-  List.fold_right (fun x acc -> App (prelude "cons" (pos_of x), [ x; acc ], pos_of x)) items (prelude "nil" pos)
+  let conses pos items = List.fold_right (fun x acc -> App (prelude "cons" (pos_of x), [ x; acc ], pos_of x)) items (prelude "nil" pos) in
+  if List.compare_length_with items list_chunk <= 0 then conses pos items
+  else begin
+    (* 長いリスト: cons を入れ子にすると、入れ子の深さが要素の数に比例し、検査と変換でスタックを使い切る。
+       list_chunk 個ずつの cons の並びを作り、list_chunk 個ずつを内部の #list.concat でつなぐことを繰り返す
+       (入れ子の深さは list_chunk × log n / log list_chunk。値は cons でつないだものと同じ) *)
+    let rec groups acc cur k = function
+      | [] -> List.rev (if cur = [] then acc else List.rev cur :: acc)
+      | x :: r -> if k = list_chunk then groups (List.rev cur :: acc) [ x ] 1 r else groups acc (x :: cur) (k + 1) r
+    in
+    let first g = pos_of (List.hd g) in
+    let rec up = function
+      | [ e ] -> e
+      | es -> up (List.map (fun g -> App (prelude "#list.concat" (first g), [ conses (first g) g ], first g)) (groups [] [] 0 es))
+    in
+    up (List.map (fun g -> conses (first g) g) (groups [] [] 0 items))
+  end
 
 (* ---- #as の別名 ---- *)
 (* 別名の表: 別名 -> 置き換える先 (#root.名前空間 または #prelude.名前空間) *)

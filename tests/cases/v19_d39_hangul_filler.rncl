@@ -1,0 +1,6 @@
+;; error: v19_d39_hangul_filler.rncl:4:3: 構文エラー: 見えない文字 U+3164 は識別子に使えません
+;; D39: Default_Ignorable_Code_Point (U+3164) は識別子に使えない
+#ns(main
+  ㅤ : 1 ,
+  main : 1
+)

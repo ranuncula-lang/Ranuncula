@@ -37,7 +37,8 @@ let tokenize t =
   let toks = ref [] in
   let push a b k = if b > a then toks := (a, b, k) :: !toks in
   let word_end i = let j = ref i in while !j < n && not (Lexer.is_delim t !j) do incr j done; !j in
-  let i = ref 0 in
+  (* 先頭の BOM は読み飛ばす (トークンにしない) *)
+  let i = ref (Lexer.bom_length t) in
   while !i < n do
     let c = t.[!i] in
     if Lexer.is_space c then incr i

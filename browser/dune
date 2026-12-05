@@ -6,6 +6,7 @@
  (modes byte)
  (enabled_if
   (= %{profile} browser))
- (libraries ranuncula rana_platform_browser js_of_ocaml zarith)
+ (libraries ranuncula rana_platform_browser rana_tailrec js_of_ocaml zarith)
+ (flags (:standard -open Rana_tailrec))
  (preprocess
   (pps js_of_ocaml-ppx)))

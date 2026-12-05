@@ -24,6 +24,50 @@ let is_delim t i =
   is_space c || is_sym c || c = '"' || (c = ';' && i + 1 < String.length t && t.[i + 1] = ';')
   || unicode_space_at t i <> None
 
+(* ---- 見えない文字 (仕様「見えない文字」) ---- *)
+let is_invisible cp = Grapheme.in_ranges Unicode_data.invisible cp
+let is_emoji cp = Grapheme.in_ranges Unicode_data.emoji cp
+let is_tag cp = cp >= 0xE0020 && cp <= 0xE007E
+
+(* 識別子などの語 (位置 a から b の前まで) の中で、使えない見えない文字の位置とコードポイント。
+   使えるのは絵文字の列の部品だけ: 絵文字の間の U+200D、Emoji の直後の U+FE0F、U+1F3F4 に続くタグ列 *)
+let invisible_in t a b =
+  let cps = ref [] in
+  let i = ref a in
+  while !i < b do
+    let d = String.get_utf_8_uchar t !i in
+    cps := (!i, Uchar.to_int (Uchar.utf_decode_uchar d)) :: !cps;
+    i := !i + Uchar.utf_decode_length d
+  done;
+  let cps = Array.of_list (List.rev !cps) in
+  let n = Array.length cps in
+  let cp k = if k >= 0 && k < n then snd cps.(k) else -1 in
+  let allowed k =
+    match cp k with
+    | 0x200D ->
+        (* 直前が絵文字 (後ろに U+FE0F か肌の色の修飾が続いてもよい) で、直後が絵文字 *)
+        let p = cp (k - 1) in
+        let p = if p = 0xFE0F || (p >= 0x1F3FB && p <= 0x1F3FF) then cp (k - 2) else p in
+        p >= 0 && Grapheme.is_ext_pict p && cp (k + 1) >= 0 && Grapheme.is_ext_pict (cp (k + 1))
+    | 0xFE0F -> cp (k - 1) >= 0 && is_emoji (cp (k - 1))
+    | c when is_tag c || c = 0xE007F ->
+        (* U+1F3F4 の直後から続くタグ列の中 *)
+        let j = ref (k - 1) in
+        while !j >= 0 && is_tag (cp !j) do decr j done;
+        cp !j = 0x1F3F4
+    | _ -> false
+  in
+  let rec go k = if k >= n then None else if is_invisible (cp k) && not (allowed k) then Some cps.(k) else go (k + 1) in
+  go 0
+
+let check_invisible src a b =
+  match invisible_in src.text a b with
+  | Some (off, cp) -> syntax_err { src; off } (Printf.sprintf "見えない文字 U+%04X は識別子に使えません" cp)
+  | None -> ()
+
+(* ソースの先頭の BOM (EF BB BF) の長さ (仕様「ソースの文字コード」、N45)。位置は BOM を含めて数える *)
+let bom_length t = if String.length t >= 3 && String.sub t 0 3 = "\xEF\xBB\xBF" then 3 else 0
+
 (* %n: % の後ろに 0 で始まらない10進数 *)
 let valid_pct w =
   String.length w >= 2 && w.[1] >= '1' && w.[1] <= '9'
@@ -98,7 +142,7 @@ let tokenize ?(internal = false) src =
   | None -> ());
   let toks = ref [] in
   let push tok off = toks := { tok; pos = { src; off } } :: !toks in
-  let i = ref 0 in
+  let i = ref (bom_length t) in
   while !i < n do
     let c = t.[!i] in
     if is_space c then incr i
@@ -125,6 +169,7 @@ let tokenize ?(internal = false) src =
     else begin
       let j = ref !i in
       while !j < n && not (is_delim t !j) do incr j done;
+      check_invisible src !i !j;
       let w = String.sub t !i (!j - !i) in
       let pos = { src; off = !i } in
       if is_digit c || (c = '~' && String.length w > 1 && is_digit w.[1]) then begin

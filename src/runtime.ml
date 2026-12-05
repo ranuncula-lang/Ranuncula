@@ -79,6 +79,9 @@ let out_of_memory () = Errors.runtime_err "メモリが足りません"
 
 let over_count = ref 0
 
+(* 評価を始める直前に呼ぶ (型検査の後)。ブラウザ版は、ここでメモリの使用量の基準を取る *)
+let eval_start : (unit -> unit) ref = ref (fun () -> ())
+
 (* 使っている量を測れない環境 (ブラウザの Worker など。Sysio.heap_kb が None) での見積もり (KB)。
    評価のスタックの深さから見積もる (継続のスタックの定義の後で設定する) *)
 let estimate_kb : (unit -> int) ref = ref (fun () -> 0)

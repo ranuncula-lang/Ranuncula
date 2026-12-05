@@ -2,7 +2,8 @@
 ; 実行ファイルが実装 (rana_platform_native か rana_platform_browser) を選ぶ
 (library
  (name ranuncula)
- (libraries rana_platform zarith))
+ (libraries rana_platform rana_tailrec zarith)
+ (flags (:standard -open Rana_tailrec)))
 
 (rule
  (target prelude_src.ml)

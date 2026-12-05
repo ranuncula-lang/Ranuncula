@@ -120,7 +120,7 @@ let base_tenv =
 let tenv = ref base_tenv
 let codes : R.code option array ref = ref [||]
 let ncodes = ref 0
-let printable : gdef list ref = ref [] (* 表示用: 辞書引数のないトップレベル定義 *)
+let printable : gdef list ref = ref [] (* 表示用: 辞書引数のないトップレベル定義。後に定義したものが先頭 *)
 let report : (string * string) list ref = ref [] (* check コマンド用 *)
 let in_prelude = ref true
 let warnings : (pos * string) list ref = ref [] (* 警告 (仕様「診断」) *)
@@ -136,7 +136,7 @@ let prelude_prefix = "#prelude."
 let prelude_tenv : tdef SMap.t option ref = ref None
 
 (* 利用者が書いたトップレベルの定義 (書かれた順): 名前、スロット、型、#sum が自動で定義したものか *)
-let user_defs : (string * int * scheme * bool) list ref = ref []
+let user_defs : (string * int * scheme * bool) list ref = ref [] (* 後に定義したものが先頭 *)
 
 let warn pos msg = if not !in_prelude then warnings := (pos, msg) :: !warnings
 
@@ -994,8 +994,8 @@ let scheme_text s =
     ^ String.concat ", " (List.map (fun (g, ct) -> g.gname ^ " : " ^ show_type ~names ct) s.cons)
 
 let register g rhs =
-  if not !in_prelude then user_defs := !user_defs @ [ (g.name, g.slot, g.gsch, List.memq rhs !Desugar.generated) ];
-  if g.gsch.cons = [] then printable := !printable @ [ g ];
+  if not !in_prelude then user_defs := (g.name, g.slot, g.gsch, List.memq rhs !Desugar.generated) :: !user_defs;
+  if g.gsch.cons = [] then printable := g :: !printable;
   if not !in_prelude then report := (g.name, scheme_text g.gsch) :: !report
 
 let is_lam = function A.Lam _ -> true | _ -> false
@@ -1976,40 +1976,50 @@ let check_sources ?(need_main = true) ?(entry = "main.main") (nss : Desugar.xns 
             (binds x)
         in
         (* 名前ごとに、注釈と、続く定義の並び (次の同じ名前の注釈の前まで) にまとめる *)
-        let names = List.sort_uniq compare (List.map (fun (n, _, _, _, _, _, _) -> n) bs) in
-        let first_pos n = List.find_map (fun (m, _, p, _, _, _, _) -> if m = n then Some p else None) bs in
-        let names = List.sort (fun a b -> compare (Option.get (first_pos a)).off (Option.get (first_pos b)).off) names in
+        (* 名前ごとの束縛の位置 (bs の中の添字、前から順)。大きな入力でも n log n で済むように表を作る *)
+        let arr = Array.of_list bs in
+        let len = Array.length arr in
+        let name_of k = let m, _, _, _, _, _, _ = arr.(k) in m in
+        let idx : (string, int list) Hashtbl.t = Hashtbl.create (max 16 len) in
+        for k = len - 1 downto 0 do
+          let n = name_of k in
+          Hashtbl.replace idx n (k :: Option.value (Hashtbl.find_opt idx n) ~default:[])
+        done;
+        let first_off n = let _, _, (p : pos), _, _, _, _ = arr.(List.hd (Hashtbl.find idx n)) in p.off in
+        let names = Hashtbl.fold (fun n _ acc -> (first_off n, n) :: acc) idx [] in
+        let names = List.map snd (List.sort compare names) in
         (* 注釈は、直後に続く同じ名前の定義の並びに適用する (仕様「定義と型注釈」)。
            定義が続かない注釈は、次の同じ名前の束縛が注釈か、同じ名前の束縛がもうない場合だけ宣言になる *)
         let segments n =
-          let arr = Array.of_list bs in
-          let len = Array.length arr in
-          let name_of k = let m, _, _, _, _, _, _ = arr.(k) in m in
           let consumed = Hashtbl.create 8 in
           let out = ref [] in
-          for k = 0 to len - 1 do
-            if name_of k = n && not (Hashtbl.mem consumed k) then
-              match arr.(k) with
-              | _, _, pos, Some a, _, _, _ ->
-                  let defs = ref [] and j = ref (k + 1) in
-                  while !j < len && (match arr.(!j) with m, _, _, None, _, _, _ -> m = n | _ -> false) do
-                    let _, rhs, p2, _, gen, der, di = arr.(!j) in
-                    defs := !defs @ [ (rhs, p2, gen, der, di) ];
-                    Hashtbl.replace consumed !j ();
-                    incr j
-                  done;
-                  if !defs = [] then begin
-                    let rec next_same q = if q >= len then None else if name_of q = n then Some q else next_same (q + 1) in
-                    match next_same (k + 1) with
-                    | Some q when (match arr.(q) with _, _, _, None, _, _, _ -> true | _ -> false) ->
-                        type_err pos
-                          (Printf.sprintf "型注釈 `%s` の直後に `%s` の定義がありません (次の束縛は `%s` です)" (strip_prelude n)
-                             (strip_prelude n) (strip_prelude (name_of (k + 1))))
-                    | _ -> ()
-                  end;
-                  out := (Some (a, pos), !defs) :: !out
-              | _, rhs, pos, None, gen, der, di -> out := (None, [ (rhs, pos, gen, der, di) ]) :: !out
-          done;
+          let rec walk = function
+            | [] -> ()
+            | k :: rest ->
+                (if not (Hashtbl.mem consumed k) then
+                   match arr.(k) with
+                   | _, _, pos, Some a, _, _, _ ->
+                       let defs = ref [] and j = ref (k + 1) in
+                       while !j < len && (match arr.(!j) with m, _, _, None, _, _, _ -> m = n | _ -> false) do
+                         let _, rhs, p2, _, gen, der, di = arr.(!j) in
+                         defs := (rhs, p2, gen, der, di) :: !defs;
+                         Hashtbl.replace consumed !j ();
+                         incr j
+                       done;
+                       let defs = List.rev !defs in
+                       if defs = [] then begin
+                         match rest with
+                         | q :: _ when (match arr.(q) with _, _, _, None, _, _, _ -> true | _ -> false) ->
+                             type_err pos
+                               (Printf.sprintf "型注釈 `%s` の直後に `%s` の定義がありません (次の束縛は `%s` です)" (strip_prelude n)
+                                  (strip_prelude n) (strip_prelude (name_of (k + 1))))
+                         | _ -> ()
+                       end;
+                       out := (Some (a, pos), defs) :: !out
+                   | _, rhs, pos, None, gen, der, di -> out := (None, [ (rhs, pos, gen, der, di) ]) :: !out);
+                walk rest
+          in
+          walk (Hashtbl.find idx n);
           List.rev !out
         in
         let defined = Hashtbl.create 16 in
@@ -2282,22 +2292,23 @@ let check_sources ?(need_main = true) ?(entry = "main.main") (nss : Desugar.xns 
   (* ---- 記録: テストの収集、check の表示、値の表示 ---- *)
   user_defs := [];
   report := [];
-  List.iter
-    (fun (ns, items) ->
+  (* ns_items は ns_list と同じ順に並ぶ *)
+  List.iter2
+    (fun (ns, items) (_, x) ->
       List.iter
         (fun (n, _, _) -> if is_type_name n then report := (full_name ns.npath n, "型") :: !report)
-        (List.filter (fun (n, _, _) -> is_type_name n) (binds (List.assq ns ns_list)));
+        (List.filter (fun (n, _, _) -> is_type_name n) (binds x));
       List.iter
         (function
           | IPlain { pl_def = Some g; pl_gen = gen; _ } | IPoly { po_def = Some g; po_gen = gen; _ } ->
-              user_defs := !user_defs @ [ (g.name, g.slot, g.gsch, gen) ];
-              if g.gsch.cons = [] then printable := !printable @ [ g ];
+              user_defs := (g.name, g.slot, g.gsch, gen) :: !user_defs;
+              if g.gsch.cons = [] then printable := g :: !printable;
               report := (g.name, scheme_text g.gsch) :: !report
           | IInst i -> report := (i.ii_inst.igroup.gname, scheme_text i.ii_inst.ischeme ^ "   ;; 実装") :: !report
           | IDecl g -> report := (g.gname, scheme_text g.gscheme ^ "   ;; 宣言") :: !report
           | _ -> ())
         items)
-    ns_items;
+    ns_items ns_list;
   (* 警告の重複を除く *)
   warnings := List.sort_uniq compare !warnings;
   (* ---- エントリポイント main.main ---- *)

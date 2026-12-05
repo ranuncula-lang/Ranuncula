@@ -100,12 +100,16 @@ let prepare opts =
   Prims.program_args := (match field "args" with Some a -> List.map Js.to_string (Array.to_list (Js.to_array a)) | None -> []);
   (* maxMemoryBytes (既定は 256MB)。31 ビットの int に収まらない値は max_int にする *)
   let max_bytes = match field "maxMemoryBytes" with Some v -> Js.float_of_number v | None -> 268435456.0 in
-  (* 測るのは JS のヒープの使用量 (Sysio.heap_kb)。そこには、前の実行が残したまだ回収されていない
-     ゴミも入るので、実行を始めたときの使用量を足したものを上限とする (この実行で増えた分を比べる) *)
-  let base = match Sysio.heap_kb () with Some kb -> float_of_int kb *. 1024.0 | None -> 0.0 in
-  let limit = if max_bytes <= 0.0 then 0.0 else max_bytes +. base in
-  Runtime.max_memory := (if limit >= float_of_int max_int then max_int else int_of_float limit);
-  Runtime.over_count := 0;
+  (* 測るのは JS のヒープの使用量 (Sysio.heap_kb)。そこには、型検査や前の実行が残したまだ回収されていない
+     ゴミも入るので、評価を始めるとき (型検査の後) の使用量を足したものを上限とする (評価で増えた分を比べる) *)
+  let set_limit () =
+    let base = match Sysio.heap_kb () with Some kb -> float_of_int kb *. 1024.0 | None -> 0.0 in
+    let limit = if max_bytes <= 0.0 then 0.0 else max_bytes +. base in
+    Runtime.max_memory := (if limit >= float_of_int max_int then max_int else int_of_float limit);
+    Runtime.over_count := 0
+  in
+  set_limit ();
+  Runtime.eval_start := set_limit;
   events
 
 let run source opts =
@@ -184,6 +188,7 @@ let () =
         ("provide", Js.Unsafe.inject (Js.wrap_callback provide));
         ("version", js_str Driver.version);
         ("specVersion", js_str Driver.spec_label);
+        ("nestingLimitMessage", js_str (Errors.kind_text Errors.Syntax ^ ": " ^ Driver.nesting_limit_msg));
       |]
   in
   let cb = Js.Unsafe.get Js.Unsafe.global "__rana_on_ready" in

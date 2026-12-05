@@ -43,6 +43,7 @@ export const overrides = {
   "v15_io_list_dir_file.rncl": { out: [na("cases/v15_io_list_dir_file.rncl")] },
   "v17_n40_list_dir_invalid_utf8.rncl": { out: ["true"] },
   "v17_n40_env_invalid_utf8.rncl": { out: ["none"] },
+  "v20_d43_make_remove.rncl": { out: [na("_v20_dir.tmp"), na("_v20_dir.tmp"), na("_v20_no_such/x"), na("_v20_file.tmp"), na("_v20_file.tmp"), na("_v20_file.tmp"), na("_v20_file.tmp"), na("_v20_dir.tmp")] },
 
   // JS の文字列は UTF-8 として正しくない引数を持てない。対になっていないサロゲートが U+FFFD になることを確かめる
   "v17_n41_args_replacement.rncl": { args: ["a\uD800b", "x\uDC00", "ok"], out: ['#list("a�b" "x�" "ok")'] },

@@ -1,0 +1,9 @@
+;; expect: #list("0" "#list()" "#map()" "0" "#set()")
+;; N47 (0.20 で決定): キーを比べない関数 (map.empty、map.size、map.to-list、set.empty、set.size) は compare を要求しない
+#ns(main
+  m : Map Float Int ,
+  m : map.empty ,
+  s : Set Float ,
+  s : set.empty ,
+  main : #list((show (map.size m)) (show (map.to-list m)) (show m) (show (set.size s)) (show s))
+)

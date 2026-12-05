@@ -16,7 +16,7 @@ let is_type_name w =
 
 let word_kind w =
   let c = w.[0] in
-  if Lexer.is_digit c || (c = '~' && String.length w > 1 && Lexer.is_digit w.[1]) then "number"
+  if Lexer.is_digit c || ((c = '~' || c = '-') && String.length w > 1 && Lexer.is_digit w.[1]) then "number"
   else if c = '%' then "positional"
   else if w = "_" then "wildcard"
   else if c = '_' then "private"

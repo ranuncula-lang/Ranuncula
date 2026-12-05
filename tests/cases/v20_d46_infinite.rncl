@@ -1,0 +1,11 @@
+;; expect: #list("#list(1 9 25)" "some 1024" "#list(0 1 1 2 3 5 8 13)" "true" "#list(2 4 6)")
+;; D46 / 仕様「list.iterate」: 遅延して作るので、take、filter、map、find、zip、any? などと組み合わせられる
+#ns(main
+  nat : list.iterate (\ Int , + %1 1) 0 ,
+  fib : list.map pair.fst (list.iterate (\ (Pair Int Int) , #case(%1 (pair a b , pair b (+ a b)))) (pair 0 1)) ,
+  main : #list((show (list.take 3 (list.filter (\ Int , = (mod %1 2) 1) (list.map (\ Int , * %1 %1) nat))))
+               (show (list.find (\ Int , > %1 1000) (list.iterate (\ Int , * %1 2) 1)))
+               (show (list.take 8 fib))
+               (show (list.any? (\ Int , = %1 100) nat))
+               (show (list.take 3 (list.map (\ Int , * %1 2) (list.drop 1 nat)))))
+)

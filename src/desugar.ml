@@ -33,7 +33,7 @@ let uncommon_fields : string list ref = ref []
 (* 利用者の名前空間の完全な名前 (#as の対象の検査に使う) *)
 let user_namespaces : string list ref = ref []
 
-let initial_namespaces = [ "int"; "float"; "text"; "array"; "list"; "map"; "maybe"; "result"; "math"; "io"; "random"; "regex"; "test"; "run"; "pair" ]
+let initial_namespaces = [ "int"; "float"; "text"; "array"; "list"; "map"; "set"; "maybe"; "result"; "math"; "io"; "random"; "regex"; "test"; "run"; "pair" ]
 
 let list_chunk = 64
 
@@ -84,6 +84,13 @@ let apply_alias al name =
 (* ---- #map (仕様「#map: 連想配列のリテラル」): map.from-list #list((pair k v)...) ---- *)
 let num_text = function NInt z -> Z.to_string z | NFloat f -> Printf.sprintf "%h" f
 
+(* 同じ値のリテラルの判定に使う鍵と、表示 (1 と 0x1、"a" と "\u{61}" も同じ) *)
+let literal_key = function
+  | Num (NInt z, _) -> Some ("i" ^ Z.to_string z, Prims.int_text z)
+  | Num (NFloat f, _) when not (Float.is_nan f) -> Some ("f" ^ num_text (NFloat f), Prims.float_text f)
+  | Str (t, _) -> Some ("s" ^ t, Prims.quote_text t)
+  | _ -> None
+
 let expand_map ex items p =
   let seen = Hashtbl.create 8 in
   let pairs =
@@ -92,14 +99,7 @@ let expand_map ex items p =
         match item with
         | App (k, [ v ], ip) when multi ->
             (* 同じ値のリテラルのキーはエラー (1 と 0x1、"a" と "\u{61}" も同じ) *)
-            let lit =
-              match k with
-              | Num (NInt z, _) -> Some ("i" ^ Z.to_string z, Prims.int_text z)
-              | Num (NFloat f, _) when not (Float.is_nan f) -> Some ("f" ^ num_text (NFloat f), Prims.float_text f)
-              | Str (t, _) -> Some ("s" ^ t, Prims.quote_text t)
-              | _ -> None
-            in
-            (match lit with
+            (match literal_key k with
             | Some (key, shown) ->
                 if Hashtbl.mem seen key then
                   syntax_err (pos_of k) (Printf.sprintf "`#map` のキー %s が2回あります (同じ値のリテラルのキーは書けません)" shown);
@@ -112,6 +112,20 @@ let expand_map ex items p =
       items
   in
   App (prelude "map.from-list" p, [ list_of p pairs ], p)
+
+(* ---- #set (仕様「#set: 集合のリテラル」): set.from-list #list(e...) ---- *)
+let expand_set ex items p =
+  let seen = Hashtbl.create 8 in
+  List.iter
+    (fun (e, _) ->
+      match literal_key e with
+      | Some (key, shown) ->
+          if Hashtbl.mem seen key then
+            syntax_err (pos_of e) (Printf.sprintf "`#set` の要素 %s が2回あります (同じ値のリテラルの要素は書けません)" shown);
+          Hashtbl.replace seen key ()
+      | None -> ())
+    items;
+  App (prelude "set.from-list" p, [ list_of p (List.map (fun (x, _) -> ex x) items) ], p)
 
 (* ---- #fmt (仕様「#fmt: 文字列への埋め込み」) ----
    `{` と `}` はソースに書いた文字で判断する (エスケープ \u{7B} はふつうの文字)。そのため、
@@ -164,10 +178,10 @@ let fmt_parts (sp : pos) =
             syntax_err (at i) "`#fmt` の `{` の後ろに名前がありません");
           close_or_err ();
           let np = at (i + 1) in
-          Lexer.check_invisible sp.src (i + 1) !j;
           let c = name.[0] in
-          if Lexer.is_digit c || (c = '~' && String.length name > 1 && Lexer.is_digit name.[1]) then
+          if Lexer.is_digit c || ((c = '~' || c = '-') && String.length name > 1 && Lexer.is_digit name.[1]) then
             syntax_err np "`#fmt` の `{ }` の中にリテラルは書けません (名前を書いてください)";
+          Lexer.check_invisible sp.src (i + 1) !j;
           if c = '%' && not (Lexer.valid_pct name) then
             syntax_err np (Printf.sprintf "`%s`: `%%` で始まるトークンは `%%n` (0 で始まらない10進数) の形だけです" name);
           if name = "_" then syntax_err np "`#fmt` の `{ }` の中に `_` は書けません (名前を書いてください)";
@@ -246,6 +260,7 @@ let rec expand ?(al = []) e =
           | None -> App (prelude "#regex.checked" p, [ Str (pat, sp) ], p))
       | _ -> syntax_err p "`#re` の括弧の中は文字列リテラル1つにしてください")
   | Sugar (Some "map", items, p) -> expand_map ex items p
+  | Sugar (Some "set", items, p) -> expand_set ex items p
   | Sugar (Some "fmt", items, p) -> expand_fmt items p
   | Sugar (Some ("new" | "copy" as name), items, p) ->
       (* 名前の解決の段階で展開する *)
@@ -257,7 +272,7 @@ let rec expand ?(al = []) e =
       | "array" -> App (prelude "array.of-list" p, [ list_of p items ], p)
       | _ ->
           syntax_err p
-            (Printf.sprintf "構文糖 `#%s` はありません (使えるのは #list #array #map #pipe #pipef #then #io #re #fmt #case #new #copy)" name))
+            (Printf.sprintf "構文糖 `#%s` はありません (使えるのは #list #array #map #set #pipe #pipef #then #io #re #fmt #case #new #copy)" name))
 
 (* \ の後ろの #(名前 型...) は、名前付きの引数1つ *)
 and expand_lambda ~al types body p =

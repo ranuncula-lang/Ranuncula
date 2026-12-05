@@ -1,4 +1,4 @@
-;; Ranuncula v0.19.0 標準プレリュード (標準実装 Rana)
+;; Ranuncula v0.20.0 標準プレリュード (標準実装 Rana)
 ;; 仕様「組み込みの型と演算」「標準の型」「show の形式」「テスト」の内容。
 ;; プレリュードは名前空間に入らず、root の外側にある。束縛の並びとして順に検査する。
 ;; #名前 の形の名前は、プレリュードの中だけで使う内部名 (利用者は書けない)。
@@ -129,8 +129,8 @@ partial-compare : \ Float Float ,
     (false , #case((float.gt? %1 %2) (true , some gt)
       (false , #case((float.eq? %1 %2) (true , some eq) (false , none)))))) ,
 partial-compare : \ Text Text , #case((text.lt? %1 %2) (true , some lt) (false , #case((text.eq? %1 %2) (true , some eq) (false , some gt)))) ,
-compare : \ Int Int , #case((int.lt? %1 %2) (true , lt) (false , #case((int.eq? %1 %2) (true , eq) (false , gt)))) ,
-compare : \ Text Text , #case((text.lt? %1 %2) (true , lt) (false , #case((text.eq? %1 %2) (true , eq) (false , gt)))) ,
+compare : \ Int Int , #int.compare %1 %2 ,
+compare : \ Text Text , #text.compare %1 %2 ,
 
 ;; Bool は false < true (定義の順と逆なので手で書く)
 #bool-compare : -> Bool Bool Order ,
@@ -180,204 +180,26 @@ max : \ _ _ ,
 #sum(Pair : \ Type Type , (pair (fst %1) (snd %2))) ,
 #derive(Pair = show <) ,
 
-;; ---- Map (仕様「Map」): 重みで釣り合いを取る二分木 (Adams の方法。delta 3、ratio 2) ----
-;; コンストラクタは内部名なので、利用者は #case で分けられない。節は要素の数を持つ (map.size は一定の時間)
-#sum(Map : \ Type Type , (#map-tip) (#map-bin Int %1 %2 (Map %1 %2) (Map %1 %2))) ,
-
-#map-size : -> (Map k v) Int ,
-#map-size : \ _ , #case(%1 (#map-tip , 0) (#map-bin s _ _ _ _ , s)) ,
-;; 節を作る (要素の数は先に計算しておく)
-#map-node : -> k v (Map k v) (Map k v) (Map k v) ,
-#map-node : \ #(k _) #(v _) #(l _) #(r _) ,
-  s : int.add 1 (int.add (#map-size l) (#map-size r)) ,
-  strict s (#map-bin s k v l r) ,
-
-#map-single-l : -> k v (Map k v) (Map k v) (Map k v) ,
-#map-single-l : \ #(k1 _) #(v1 _) #(t1 _) #(r _) ,
-  #case(r (#map-bin _ k2 v2 t2 t3 , #map-node k2 v2 (#map-node k1 v1 t1 t2) t3)
-          (_ , #map-node k1 v1 t1 r)) ,
-#map-double-l : -> k v (Map k v) (Map k v) (Map k v) ,
-#map-double-l : \ #(k1 _) #(v1 _) #(t1 _) #(r _) ,
-  #case(r (#map-bin _ k2 v2 (#map-bin _ k3 v3 t2 t3) t4 , #map-node k3 v3 (#map-node k1 v1 t1 t2) (#map-node k2 v2 t3 t4))
-          (_ , #map-single-l k1 v1 t1 r)) ,
-#map-single-r : -> k v (Map k v) (Map k v) (Map k v) ,
-#map-single-r : \ #(k1 _) #(v1 _) #(l _) #(t3 _) ,
-  #case(l (#map-bin _ k2 v2 t1 t2 , #map-node k2 v2 t1 (#map-node k1 v1 t2 t3))
-          (_ , #map-node k1 v1 l t3)) ,
-#map-double-r : -> k v (Map k v) (Map k v) (Map k v) ,
-#map-double-r : \ #(k1 _) #(v1 _) #(l _) #(t4 _) ,
-  #case(l (#map-bin _ k2 v2 t1 (#map-bin _ k3 v3 t2 t3) , #map-node k3 v3 (#map-node k2 v2 t1 t2) (#map-node k1 v1 t3 t4))
-          (_ , #map-single-r k1 v1 l t4)) ,
-
-;; 片側に1つ足すか引いた後の釣り合いを取る
-#map-balance : -> k v (Map k v) (Map k v) (Map k v) ,
-#map-balance : \ #(k _) #(v _) #(l _) #(r _) ,
-  sl : #map-size l ,
-  sr : #map-size r ,
-  #case((int.lt? (int.add sl sr) 2)
-    (true , #map-node k v l r)
-    (false ,
-      #case((int.lt? (int.mul 3 sl) sr)
-        (true ,
-          #case(r (#map-bin _ _ _ ly ry ,
-                    #case((int.lt? (#map-size ly) (int.mul 2 (#map-size ry)))
-                      (true , #map-single-l k v l r)
-                      (false , #map-double-l k v l r)))
-                  (_ , #map-node k v l r)))
-        (false ,
-          #case((int.lt? (int.mul 3 sr) sl)
-            (true ,
-              #case(l (#map-bin _ _ _ ly ry ,
-                        #case((int.lt? (#map-size ry) (int.mul 2 (#map-size ly)))
-                          (true , #map-single-r k v l r)
-                          (false , #map-double-r k v l r)))
-                      (_ , #map-node k v l r)))
-            (false , #map-node k v l r)))))) ,
-
-map.empty : Map k v ,
-map.empty : #map-tip ,
-map.singleton : -> k v (Map k v) ,
-map.singleton : \ #(k _) #(v _) , #map-bin 1 k v #map-tip #map-tip ,
-
-map.insert-with : -> (-> v v v) k v (Map k v) (Map k v) ,
-map.insert-with : \ #(f _) #(k _) #(v _) #(m _) ,
-  #case(m (#map-tip , map.singleton k v)
-          (#map-bin s kx vx l r ,
-            #case((compare k kx)
-              (lt , #map-balance kx vx (map.insert-with f k v l) r)
-              (gt , #map-balance kx vx l (map.insert-with f k v r))
-              (eq , #map-bin s k (f v vx) l r)))) ,
-map.insert : -> k v (Map k v) (Map k v) ,
-map.insert : \ #(k _) #(v _) #(m _) , map.insert-with (\ #(new _) #(old _) , new) k v m ,
-
-;; 一番小さいキーの組 (k v は今の節の組、l は左の木) と、それを除いた木
-#map-min : -> k v (Map k v) (Pair k v) ,
-#map-min : \ #(k _) #(v _) #(l _) , #case(l (#map-tip , pair k v) (#map-bin _ k2 v2 l2 _ , #map-min k2 v2 l2)) ,
-#map-delete-min : -> (Map k v) (Map k v) ,
-#map-delete-min : \ _ ,
-  #case(%1 (#map-tip , #map-tip)
-           (#map-bin _ _ _ #map-tip r , r)
-           (#map-bin _ k v l r , #map-balance k v (#map-delete-min l) r)) ,
-#map-max : -> k v (Map k v) (Pair k v) ,
-#map-max : \ #(k _) #(v _) #(r _) , #case(r (#map-tip , pair k v) (#map-bin _ k2 v2 _ r2 , #map-max k2 v2 r2)) ,
-#map-delete-max : -> (Map k v) (Map k v) ,
-#map-delete-max : \ _ ,
-  #case(%1 (#map-tip , #map-tip)
-           (#map-bin _ _ _ l #map-tip , l)
-           (#map-bin _ k v l r , #map-balance k v l (#map-delete-max r))) ,
-;; 釣り合った2つの木 (l のキーはすべて r のキーより小さい) をつなぐ
-#map-glue : -> (Map k v) (Map k v) (Map k v) ,
-#map-glue : \ #(l _) #(r _) ,
-  #case(l
-    (#map-tip , r)
-    (#map-bin sl lk lv _ lr ,
-      #case(r
-        (#map-tip , l)
-        (#map-bin sr rk rv rl _ ,
-          #case((int.lt? sr sl)
-            (true , #case((#map-max lk lv lr) (pair km vm , #map-balance km vm (#map-delete-max l) r)))
-            (false , #case((#map-min rk rv rl) (pair km vm , #map-balance km vm l (#map-delete-min r))))))))) ,
-
-map.remove : -> k (Map k v) (Map k v) ,
-map.remove : \ #(k _) #(m _) ,
-  #case(m (#map-tip , #map-tip)
-          (#map-bin _ kx vx l r ,
-            #case((compare k kx)
-              (lt , #map-balance kx vx (map.remove k l) r)
-              (gt , #map-balance kx vx l (map.remove k r))
-              (eq , #map-glue l r)))) ,
-
-map.get : -> k (Map k v) (Maybe v) ,
-map.get : \ #(k _) #(m _) ,
-  #case(m (#map-tip , none)
-          (#map-bin _ kx vx l r ,
-            #case((compare k kx)
-              (lt , map.get k l)
-              (gt , map.get k r)
-              (eq , some vx)))) ,
-map.has? : -> k (Map k v) Bool ,
-map.has? : \ #(k _) #(m _) , #case((map.get k m) (some _ , true) (none , false)) ,
-
-map.update : -> (-> (Maybe v) (Maybe v)) k (Map k v) (Map k v) ,
-map.update : \ #(f _) #(k _) #(m _) ,
-  #case((f (map.get k m))
-    (some v , map.insert k v m)
-    (none , map.remove k m)) ,
-
-map.size : -> (Map k v) Int ,
-map.size : \ _ , #map-size %1 ,
-
-#map-insert-all : -> (-> v v v) (List (Pair k v)) (Map k v) (Map k v) ,
-#map-insert-all : \ #(f _) #(xs _) #(m _) ,
-  #case(xs (nil , m)
-           (cons (pair k v) r , #map-insert-all f r (map.insert-with f k v m))) ,
-map.from-list-with : -> (-> v v v) (List (Pair k v)) (Map k v) ,
-map.from-list-with : \ #(f _) #(xs _) , #map-insert-all f xs #map-tip ,
+;; ---- Map (仕様「Map」): 中身は組み込みの重み平衡木 (src/coll.ml) ----
+;; キーを比べる関数は、compare の実装を組み込み関数に渡す (N47: 比べる関数だけが compare を要求する)
 map.from-list : -> (List (Pair k v)) (Map k v) ,
-map.from-list : \ #(xs _) , map.from-list-with (\ #(new _) #(old _) , new) xs ,
-
-;; キーの小さい順の列挙
-#map-to-list : -> (Map k v) (List (Pair k v)) (List (Pair k v)) ,
-#map-to-list : \ #(m _) #(acc _) ,
-  #case(m (#map-tip , acc)
-          (#map-bin _ k v l r , #map-to-list l (cons (pair k v) (#map-to-list r acc)))) ,
-map.to-list : -> (Map k v) (List (Pair k v)) ,
-map.to-list : \ _ , #map-to-list %1 nil ,
-#map-keys : -> (Map k v) (List k) (List k) ,
-#map-keys : \ #(m _) #(acc _) ,
-  #case(m (#map-tip , acc)
-          (#map-bin _ k _ l r , #map-keys l (cons k (#map-keys r acc)))) ,
-map.keys : -> (Map k v) (List k) ,
-map.keys : \ _ , #map-keys %1 nil ,
-#map-values : -> (Map k v) (List v) (List v) ,
-#map-values : \ #(m _) #(acc _) ,
-  #case(m (#map-tip , acc)
-          (#map-bin _ _ v l r , #map-values l (cons v (#map-values r acc)))) ,
-map.values : -> (Map k v) (List v) ,
-map.values : \ _ , #map-values %1 nil ,
-
-map.map : -> (-> v w) (Map k v) (Map k w) ,
-map.map : \ #(f _) #(m _) ,
-  #case(m (#map-tip , #map-tip)
-          (#map-bin s k v l r , #map-bin s k (f v) (map.map f l) (map.map f r))) ,
-
-#map-fold-list : -> (-> k v a a) a (List (Pair k v)) a ,
-#map-fold-list : \ #(f _) #(acc _) #(xs _) ,
-  #case(xs (nil , acc)
-           (cons (pair k v) r , #map-fold-list f (f k v acc) r)) ,
-map.fold : -> (-> k v a a) a (Map k v) a ,
-map.fold : \ #(f _) #(a _) #(m _) , #map-fold-list f a (map.to-list m) ,
-
-;; 並んだ組 (キーの小さい順) から、釣り合った木を作る (要素の数に比例する時間)
-#map-build : -> Int (List (Pair k v)) (Pair (Map k v) (List (Pair k v))) ,
-#map-build : \ #(n Int) #(xs _) ,
-  #case((int.eq? n 0)
-    (true , pair #map-tip xs)
-    (false ,
-      nl : int.div (int.sub n 1) 2 ,
-      #case((#map-build nl xs)
-        (pair l rest ,
-          #case(rest
-            (cons (pair k v) rest2 ,
-              #case((#map-build (int.sub (int.sub n 1) nl) rest2)
-                (pair r rest3 , pair (#map-node k v l r) rest3)))
-            (nil , pair l nil)))))) ,
-#list-length : -> (List a) Int Int ,
-#list-length : \ #(xs _) #(n Int) , strict n (#case(xs (nil , n) (cons _ r , #list-length r (int.add n 1)))) ,
-#map-of-sorted : -> (List (Pair k v)) (Map k v) ,
-#map-of-sorted : \ #(xs _) , pair.fst (#map-build (#list-length xs 0) xs) ,
-
-#map-filter-list : -> (-> k v Bool) (List (Pair k v)) (List (Pair k v)) ,
-#map-filter-list : \ #(p _) #(xs _) ,
-  #case(xs (nil , nil)
-           (cons (pair k v) r , #case((p k v) (true , cons (pair k v) (#map-filter-list p r))
-                                              (false , #map-filter-list p r)))) ,
-map.filter : -> (-> k v Bool) (Map k v) (Map k v) ,
-map.filter : \ #(p _) #(m _) , #map-of-sorted (#map-filter-list p (map.to-list m)) ,
-
+map.from-list : \ #(xs _) , #map.from-list compare xs ,
+map.from-list-with : -> (-> v v v) (List (Pair k v)) (Map k v) ,
+map.from-list-with : \ #(f _) #(xs _) , #map.from-list-with compare f xs ,
+map.insert : -> k v (Map k v) (Map k v) ,
+map.insert : \ #(k _) #(v _) #(m _) , #map.insert compare k v m ,
+map.insert-with : -> (-> v v v) k v (Map k v) (Map k v) ,
+map.insert-with : \ #(f _) #(k _) #(v _) #(m _) , #map.insert-with compare f k v m ,
+map.remove : -> k (Map k v) (Map k v) ,
+map.remove : \ #(k _) #(m _) , #map.remove compare k m ,
+map.update : -> (-> (Maybe v) (Maybe v)) k (Map k v) (Map k v) ,
+map.update : \ #(f _) #(k _) #(m _) , #map.update compare f k m ,
+map.get : -> k (Map k v) (Maybe v) ,
+map.get : \ #(k _) #(m _) , #map.get compare k m ,
+map.has? : -> k (Map k v) Bool ,
+map.has? : \ #(k _) #(m _) , #map.has? compare k m ,
 map.union-with : -> (-> v v v) (Map k v) (Map k v) (Map k v) ,
-map.union-with : \ #(f _) #(a _) #(b _) ,
-  #map-insert-all (\ #(bv _) #(av _) , f av bv) (map.to-list b) a ,
+map.union-with : \ #(f _) #(a _) #(b _) , #map.union-with compare f a b ,
 
 ;; = と show (仕様「show の形式」: #map((キー 値) ...))
 = : -> a a Bool ,
@@ -390,37 +212,234 @@ map.union-with : \ #(f _) #(a _) #(b _) ,
 show : -> a Text ,
 show : \ (Map k v) , + "#map(" (+ (#show-map-elems (map.to-list %1)) ")") ,
 
+;; ---- Set (仕様「Set」): Map と同じ組み込みの木。要素を比べる関数は compare を渡す ----
+set.from-list : -> (List a) (Set a) ,
+set.from-list : \ #(xs _) , #set.from-list compare xs ,
+set.insert : -> a (Set a) (Set a) ,
+set.insert : \ #(x _) #(s _) , #set.insert compare x s ,
+set.remove : -> a (Set a) (Set a) ,
+set.remove : \ #(x _) #(s _) , #set.remove compare x s ,
+set.has? : -> a (Set a) Bool ,
+set.has? : \ #(x _) #(s _) , #set.has? compare x s ,
+set.union : -> (Set a) (Set a) (Set a) ,
+set.union : \ #(a _) #(b _) , #set.union compare a b ,
+set.intersection : -> (Set a) (Set a) (Set a) ,
+set.intersection : \ #(a _) #(b _) , #set.intersection compare a b ,
+set.difference : -> (Set a) (Set a) (Set a) ,
+set.difference : \ #(a _) #(b _) , #set.difference compare a b ,
+set.subset? : -> (Set a) (Set a) Bool ,
+set.subset? : \ #(a _) #(b _) , #set.subset? compare a b ,
+set.filter : -> (-> a Bool) (Set a) (Set a) ,
+set.filter : \ #(p _) #(s _) , #set.filter compare p s ,
+
+;; = と show (仕様「show の形式」: #set(1 2 3))
+= : -> a a Bool ,
+= : \ (Set a) (Set a) , = (set.to-list %1) (set.to-list %2) ,
+show : -> a Text ,
+show : \ (Set a) , + "#set(" (+ (#show-elems (set.to-list %1)) ")") ,
+
 ;; ---- Regex (仕様「正規表現」): = はパターンの文字列で比べ、show は #re("...") の形 ----
 = : -> a a Bool ,
 = : \ Regex Regex , text.eq? (#regex.pattern %1) (#regex.pattern %2) ,
 show : -> a Text ,
 show : \ Regex , + "#re(" (+ (#text.quote (#regex.pattern %1)) ")") ,
 
-;; ---- list (安定な併合ソート) ----
-#singles : -> (List a) (List (List a)) ,
-#singles : \ _ , #case(%1 (nil , nil) (cons x r , cons (cons x nil) (#singles r))) ,
-#merge : -> (-> a a Order) (List a) (List a) (List a) ,
-#merge : \ #(f _) #(xs _) #(ys _) ,
-  #case(xs (nil , ys)
-           (cons x xr ,
-             #case(ys (nil , xs)
-                      (cons y yr ,
-                        #case((f y x) (lt , cons y (#merge f xs yr))
-                                      (_ , cons x (#merge f xr ys))))))) ,
-#merge-pairs : -> (-> a a Order) (List (List a)) (List (List a)) ,
-#merge-pairs : \ #(f _) #(ls _) ,
-  #case(ls (cons a (cons b r) , cons (#merge f a b) (#merge-pairs f r))
-           (_ , ls)) ,
-#merge-all : -> (-> a a Order) (List (List a)) (List a) ,
-#merge-all : \ #(f _) #(ls _) ,
-  #case(ls (nil , nil)
-           (cons a nil , a)
-           (_ , #merge-all f (#merge-pairs f ls))) ,
-
-list.sort-by : -> (-> a a Order) (List a) (List a) ,
-list.sort-by : \ #(f _) #(xs _) , #merge-all f (#singles xs) ,
+;; ---- list.sort (安定。list.sort-by は組み込み) ----
 list.sort : -> (List a) (List a) ,
 list.sort : \ _ , list.sort-by compare %1 ,
+
+;; ---- list.* (仕様「List」D46) ----
+;; 新しいリストを返す関数は遅延して作る (list.iterate の無限のリストと組み合わせられる)。
+;; すべての要素を見る関数 (length、reverse、fold、sum など) は、途中の値を strict で評価しながら
+;; 末尾の位置で回るので、長いリストでも一定の記憶で動く
+list.range-by : -> Int Int Int (List Int) ,
+list.range-by : \ #(step Int) #(a Int) #(b Int) ,
+  #case((int.gt? step 0)
+    (true , #case((int.gt? a b) (true , nil) (false , cons a (list.range-by step (int.add a step) b))))
+    (false , #case((int.lt? step 0)
+      (true , #case((int.lt? a b) (true , nil) (false , cons a (list.range-by step (int.add a step) b))))
+      (false , nil)))) ,
+#list-indices : -> Int (List a) (List Int) ,
+#list-indices : \ #(i Int) #(xs _) , #case(xs (nil , nil) (cons _ r , cons i (#list-indices (int.add i 1) r))) ,
+list.indices : -> (List a) (List Int) ,
+list.indices : \ #(xs _) , #list-indices 0 xs ,
+list.repeat : -> Int a (List a) ,
+list.repeat : \ #(n Int) #(x _) , #case((int.gt? n 0) (true , cons x (list.repeat (int.sub n 1) x)) (false , nil)) ,
+list.iterate : -> (-> a a) a (List a) ,
+list.iterate : \ #(f _) #(x _) , cons x (list.iterate f (f x)) ,
+
+list.empty? : -> (List a) Bool ,
+list.empty? : \ #(xs _) , #case(xs (nil , true) (cons _ _ , false)) ,
+list.head : -> (List a) (Maybe a) ,
+list.head : \ #(xs _) , #case(xs (nil , none) (cons x _ , some x)) ,
+list.last : -> (List a) (Maybe a) ,
+list.last : \ #(xs _) , #case(xs (nil , none) (cons x nil , some x) (cons _ r , list.last r)) ,
+list.get : -> Int (List a) (Maybe a) ,
+list.get : \ #(i Int) #(xs _) ,
+  #case((int.lt? i 0) (true , none)
+    (false , #case(xs (nil , none) (cons x r , #case((int.eq? i 0) (true , some x) (false , list.get (int.sub i 1) r)))))) ,
+list.find : -> (-> a Bool) (List a) (Maybe a) ,
+list.find : \ #(p _) #(xs _) , #case(xs (nil , none) (cons x r , #case((p x) (true , some x) (false , list.find p r)))) ,
+list.has? : -> a (List a) Bool ,
+list.has? : \ #(y _) #(xs _) , #case(xs (nil , false) (cons x r , #case((= x y) (true , true) (false , list.has? y r)))) ,
+list.any? : -> (-> a Bool) (List a) Bool ,
+list.any? : \ #(p _) #(xs _) , #case(xs (nil , false) (cons x r , #case((p x) (true , true) (false , list.any? p r)))) ,
+list.all? : -> (-> a Bool) (List a) Bool ,
+list.all? : \ #(p _) #(xs _) , #case(xs (nil , true) (cons x r , #case((p x) (true , list.all? p r) (false , false)))) ,
+#list-count : -> (-> a Bool) (List a) Int Int ,
+#list-count : \ #(p _) #(xs _) #(n Int) ,
+  #case(xs (nil , n) (cons x r , strict n (#list-count p r (#case((p x) (true , int.add n 1) (false , n)))))) ,
+list.count : -> (-> a Bool) (List a) Int ,
+list.count : \ #(p _) #(xs _) , #list-count p xs 0 ,
+
+#list-map-index : -> (-> Int a b) Int (List a) (List b) ,
+#list-map-index : \ #(f _) #(i Int) #(xs _) , #case(xs (nil , nil) (cons x r , cons (f i x) (#list-map-index f (int.add i 1) r))) ,
+list.map-index : -> (-> Int a b) (List a) (List b) ,
+list.map-index : \ #(f _) #(xs _) , #list-map-index f 0 xs ,
+list.filter-map : -> (-> a (Maybe b)) (List a) (List b) ,
+list.filter-map : \ #(f _) #(xs _) , #case(xs (nil , nil) (cons x r , #case((f x) (some y , cons y (list.filter-map f r)) (none , list.filter-map f r)))) ,
+list.append : -> (List a) (List a) (List a) ,
+list.append : \ #(xs _) #(ys _) , #case(xs (nil , ys) (cons x r , cons x (list.append r ys))) ,
+list.concat : -> (List (List a)) (List a) ,
+list.concat : \ #(xss _) , #case(xss (nil , nil) (cons xs r , list.append xs (list.concat r))) ,
+list.concat-map : -> (-> a (List b)) (List a) (List b) ,
+list.concat-map : \ #(f _) #(xs _) , #case(xs (nil , nil) (cons x r , list.append (f x) (list.concat-map f r))) ,
+list.take : -> Int (List a) (List a) ,
+list.take : \ #(n Int) #(xs _) , #case((int.gt? n 0) (true , #case(xs (nil , nil) (cons x r , cons x (list.take (int.sub n 1) r)))) (false , nil)) ,
+list.drop : -> Int (List a) (List a) ,
+list.drop : \ #(n Int) #(xs _) , #case((int.gt? n 0) (true , #case(xs (nil , nil) (cons _ r , list.drop (int.sub n 1) r))) (false , xs)) ,
+list.take-while : -> (-> a Bool) (List a) (List a) ,
+list.take-while : \ #(p _) #(xs _) , #case(xs (nil , nil) (cons x r , #case((p x) (true , cons x (list.take-while p r)) (false , nil)))) ,
+list.drop-while : -> (-> a Bool) (List a) (List a) ,
+list.drop-while : \ #(p _) #(xs _) , #case(xs (nil , nil) (cons x r , #case((p x) (true , list.drop-while p r) (false , xs)))) ,
+list.split-at : -> Int (List a) (Pair (List a) (List a)) ,
+list.split-at : \ #(n Int) #(xs _) , pair (list.take n xs) (list.drop n xs) ,
+list.partition : -> (-> a Bool) (List a) (Pair (List a) (List a)) ,
+list.partition : \ #(p _) #(xs _) , pair (list.filter p xs) (list.filter (\ #(x _) , not (p x)) xs) ,
+list.zip-with : -> (-> a b c) (List a) (List b) (List c) ,
+list.zip-with : \ #(f _) #(xs _) #(ys _) ,
+  #case(xs (nil , nil) (cons x xr , #case(ys (nil , nil) (cons y yr , cons (f x y) (list.zip-with f xr yr))))) ,
+list.zip : -> (List a) (List b) (List (Pair a b)) ,
+list.zip : \ #(xs _) #(ys _) , list.zip-with pair xs ys ,
+#list-prepend-all : -> a (List a) (List a) ,
+#list-prepend-all : \ #(s _) #(xs _) , #case(xs (nil , nil) (cons x r , cons s (cons x (#list-prepend-all s r)))) ,
+list.intersperse : -> a (List a) (List a) ,
+list.intersperse : \ #(s _) #(xs _) , #case(xs (nil , nil) (cons x r , cons x (#list-prepend-all s r))) ,
+list.unique : -> (List a) (List a) ,
+list.unique : \ #(xs _) , #list.unique compare set.empty xs ,
+list.chunk : -> Int (List a) (List (List a)) ,
+list.chunk : \ #(n Int) #(xs _) ,
+  #case((int.gt? n 0)
+    (true , #case(xs (nil , nil) (cons _ _ , cons (list.take n xs) (list.chunk n (list.drop n xs)))))
+    (false , nil)) ,
+
+list.fold-right : -> (-> a b b) b (List a) b ,
+list.fold-right : \ #(f _) #(b _) #(xs _) , #case(xs (nil , b) (cons x r , f x (list.fold-right f b r))) ,
+
+;; list.sum と list.product の空のリストの値 (+ と * のプレリュードの実装の型だけが持つ)
+#list.sum-unit : -> (List a) a ,
+#list.sum-unit : \ (List Int) , 0 ,
+#list.sum-unit : \ (List Float) , 0.0 ,
+#list.sum-unit : \ (List Text) , "" ,
+#list.product-unit : -> (List a) a ,
+#list.product-unit : \ (List Int) , 1 ,
+#list.product-unit : \ (List Float) , 1.0 ,
+#list-sum : -> (List a) a a ,
+#list-sum : \ #(xs _) #(acc _) , #case(xs (nil , acc) (cons x r , strict acc (#list-sum r (+ acc x)))) ,
+list.sum : -> (List a) a ,
+list.sum : \ #(xs _) , #list-sum xs (#list.sum-unit xs) ,
+#list-product : -> (List a) a a ,
+#list-product : \ #(xs _) #(acc _) , #case(xs (nil , acc) (cons x r , strict acc (#list-product r (* acc x)))) ,
+list.product : -> (List a) a ,
+list.product : \ #(xs _) , #list-product xs (#list.product-unit xs) ,
+list.maximum : -> (List a) (Maybe a) ,
+list.maximum : \ #(xs _) , #list.best compare 1 xs ,
+list.minimum : -> (List a) (Maybe a) ,
+list.minimum : \ #(xs _) , #list.best compare -1 xs ,
+
+;; ---- result.to-maybe ----
+result.to-maybe : -> (Result a e) (Maybe a) ,
+result.to-maybe : \ #(r _) , #case(r (ok x , some x) (err _ , none)) ,
+
+;; ---- array.* (D46): list.* と同じ名前と意味 (list.iterate を除く)。リストに変えて list.* で計算する ----
+array.range : -> Int Int (Array Int) ,
+array.range : \ #(a Int) #(b Int) , array.of-list (list.range a b) ,
+array.range-by : -> Int Int Int (Array Int) ,
+array.range-by : \ #(s Int) #(a Int) #(b Int) , array.of-list (list.range-by s a b) ,
+array.indices : -> (Array a) (Array Int) ,
+array.indices : \ #(xs _) , array.of-list (list.range 0 (int.sub (array.length xs) 1)) ,
+array.repeat : -> Int a (Array a) ,
+array.repeat : \ #(n Int) #(x _) , array.of-list (list.repeat n x) ,
+array.empty? : -> (Array a) Bool ,
+array.empty? : \ #(xs _) , int.eq? (array.length xs) 0 ,
+array.head : -> (Array a) (Maybe a) ,
+array.head : \ #(xs _) , array.get 0 xs ,
+array.last : -> (Array a) (Maybe a) ,
+array.last : \ #(xs _) , array.get (int.sub (array.length xs) 1) xs ,
+array.find : -> (-> a Bool) (Array a) (Maybe a) ,
+array.find : \ #(p _) #(xs _) , list.find p (array.to-list xs) ,
+array.has? : -> a (Array a) Bool ,
+array.has? : \ #(x _) #(xs _) , list.has? x (array.to-list xs) ,
+array.any? : -> (-> a Bool) (Array a) Bool ,
+array.any? : \ #(p _) #(xs _) , list.any? p (array.to-list xs) ,
+array.all? : -> (-> a Bool) (Array a) Bool ,
+array.all? : \ #(p _) #(xs _) , list.all? p (array.to-list xs) ,
+array.count : -> (-> a Bool) (Array a) Int ,
+array.count : \ #(p _) #(xs _) , list.count p (array.to-list xs) ,
+array.map : -> (-> a b) (Array a) (Array b) ,
+array.map : \ #(f _) #(xs _) , array.of-list (list.map f (array.to-list xs)) ,
+array.map-index : -> (-> Int a b) (Array a) (Array b) ,
+array.map-index : \ #(f _) #(xs _) , array.of-list (list.map-index f (array.to-list xs)) ,
+array.filter : -> (-> a Bool) (Array a) (Array a) ,
+array.filter : \ #(p _) #(xs _) , array.of-list (list.filter p (array.to-list xs)) ,
+array.filter-map : -> (-> a (Maybe b)) (Array a) (Array b) ,
+array.filter-map : \ #(f _) #(xs _) , array.of-list (list.filter-map f (array.to-list xs)) ,
+array.concat-map : -> (-> a (Array b)) (Array a) (Array b) ,
+array.concat-map : \ #(f _) #(xs _) , array.of-list (list.concat-map (\ #(x _) , array.to-list (f x)) (array.to-list xs)) ,
+array.reverse : -> (Array a) (Array a) ,
+array.reverse : \ #(xs _) , array.of-list (list.reverse (array.to-list xs)) ,
+array.append : -> (Array a) (Array a) (Array a) ,
+array.append : \ #(xs _) #(ys _) , array.of-list (list.append (array.to-list xs) (array.to-list ys)) ,
+array.concat : -> (Array (Array a)) (Array a) ,
+array.concat : \ #(xss _) , array.of-list (list.concat-map array.to-list (array.to-list xss)) ,
+array.take : -> Int (Array a) (Array a) ,
+array.take : \ #(n Int) #(xs _) , array.of-list (list.take n (array.to-list xs)) ,
+array.drop : -> Int (Array a) (Array a) ,
+array.drop : \ #(n Int) #(xs _) , array.of-list (list.drop n (array.to-list xs)) ,
+array.take-while : -> (-> a Bool) (Array a) (Array a) ,
+array.take-while : \ #(p _) #(xs _) , array.of-list (list.take-while p (array.to-list xs)) ,
+array.drop-while : -> (-> a Bool) (Array a) (Array a) ,
+array.drop-while : \ #(p _) #(xs _) , array.of-list (list.drop-while p (array.to-list xs)) ,
+array.split-at : -> Int (Array a) (Pair (Array a) (Array a)) ,
+array.split-at : \ #(n Int) #(xs _) , pair (array.take n xs) (array.drop n xs) ,
+array.partition : -> (-> a Bool) (Array a) (Pair (Array a) (Array a)) ,
+array.partition : \ #(p _) #(xs _) , pair (array.filter p xs) (array.filter (\ #(x _) , not (p x)) xs) ,
+array.zip : -> (Array a) (Array b) (Array (Pair a b)) ,
+array.zip : \ #(xs _) #(ys _) , array.of-list (list.zip (array.to-list xs) (array.to-list ys)) ,
+array.zip-with : -> (-> a b c) (Array a) (Array b) (Array c) ,
+array.zip-with : \ #(f _) #(xs _) #(ys _) , array.of-list (list.zip-with f (array.to-list xs) (array.to-list ys)) ,
+array.intersperse : -> a (Array a) (Array a) ,
+array.intersperse : \ #(s _) #(xs _) , array.of-list (list.intersperse s (array.to-list xs)) ,
+array.unique : -> (Array a) (Array a) ,
+array.unique : \ #(xs _) , array.of-list (list.unique (array.to-list xs)) ,
+array.chunk : -> Int (Array a) (Array (Array a)) ,
+array.chunk : \ #(n Int) #(xs _) , array.of-list (list.map array.of-list (list.chunk n (array.to-list xs))) ,
+array.sort : -> (Array a) (Array a) ,
+array.sort : \ #(xs _) , array.of-list (list.sort (array.to-list xs)) ,
+array.sort-by : -> (-> a a Order) (Array a) (Array a) ,
+array.sort-by : \ #(f _) #(xs _) , array.of-list (list.sort-by f (array.to-list xs)) ,
+array.fold : -> (-> a b b) b (Array a) b ,
+array.fold : \ #(f _) #(a _) #(xs _) , list.fold f a (array.to-list xs) ,
+array.fold-right : -> (-> a b b) b (Array a) b ,
+array.fold-right : \ #(f _) #(b _) #(xs _) , list.fold-right f b (array.to-list xs) ,
+array.sum : -> (Array a) a ,
+array.sum : \ #(xs _) , list.sum (array.to-list xs) ,
+array.product : -> (Array a) a ,
+array.product : \ #(xs _) , list.product (array.to-list xs) ,
+array.maximum : -> (Array a) (Maybe a) ,
+array.maximum : \ #(xs _) , list.maximum (array.to-list xs) ,
+array.minimum : -> (Array a) (Maybe a) ,
+array.minimum : \ #(xs _) , list.minimum (array.to-list xs) ,
 
 ;; ---- math ----
 math.abs : -> a a ,
@@ -444,6 +463,7 @@ display : \ (Result a e) , show %1 ,
 display : \ (List a) , show %1 ,
 display : \ (Array a) , show %1 ,
 display : \ (Map k v) , show %1 ,
+display : \ (Set a) , show %1 ,
 
 ;; ---- テスト ----
 #sum(Test : (pass) (fail Text)) ,

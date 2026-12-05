@@ -39,6 +39,10 @@ and value =
   | VHit of int * thunk list (* 表示用: 選ばれたアーム *)
   | VDummy of int (* 表示用: 試し呼びの引数 *)
   | VTail of thunk (* 組み込み関数の結果: このサンクを末尾の位置で評価して続ける *)
+  | VTree of tree (* Map と Set の中身 (Coll の重み平衡木)。Set の値は使わない *)
+
+(* 重み平衡木の節: 大きさ、キー (弱頭部正規形まで評価済み)、値、左、右 *)
+and tree = Tip | Bin of int * thunk * thunk * tree * tree
 
 (* 入出力の説明 (仕様「Io と入出力」)。実行は Io_exec が行う。
    IoAct は「何をするか」を action として持つので、組み込みの入出力と同じ形で
@@ -75,6 +79,9 @@ let loop_err () = Errors.runtime_err "値の計算が自分自身の結果を必
 
 (* ---- メモリの上限 (仕様「再帰の深さ」: 利用者が変えられる上限。0 は上限なし) ---- *)
 let max_memory = ref 0
+
+(* 上限を KB で持つ (31 ビットの int のブラウザ版でも 1GB を超える上限を表せるように)。0 は max_memory (バイト) を使う *)
+let max_memory_kb = ref 0
 let out_of_memory () = Errors.runtime_err "メモリが足りません"
 
 let over_count = ref 0
@@ -87,11 +94,12 @@ let eval_start : (unit -> unit) ref = ref (fun () -> ())
 let estimate_kb : (unit -> int) ref = ref (fun () -> 0)
 
 let check_memory () =
-  if !max_memory > 0 then begin
+  let limit_kb = if !max_memory_kb > 0 then !max_memory_kb else !max_memory / 1024 in
+  if limit_kb > 0 then begin
     (* Sysio.over_limit_checks 回続けて超えたら失敗にする (ネイティブ版は 1 回) *)
     let kb = match Sysio.heap_kb () with Some kb -> kb | None -> !estimate_kb () in
     match kb with
-    | kb when kb > !max_memory / 1024 ->
+    | kb when kb > limit_kb ->
         incr over_count;
         if !over_count >= Sysio.over_limit_checks then (over_count := 0; out_of_memory ())
     | _ -> over_count := 0
@@ -257,6 +265,28 @@ let reset_stack () =
   sp := 0;
   base := 0
 
+(* 実行が終わった後、大域の値とスタックを手放す (同じプロセスで次の実行をするブラウザ版のため) *)
+let release () =
+  reset_stack ();
+  globals := [||]
+
 let load_globals codes =
   reset_stack ();
   globals := Array.map (fun c -> { st = Delayed (c, Nil) }) codes
+
+(* 直和型の値 (Scott 符号化) のアームを、評価器を呼ばずに読む。コンストラクタが作る値の形
+   (\ アーム... , アームk フィールド...) なら、選ばれたアームの番号とフィールドのサンクを返す。
+   それ以外の形の値なら None (呼び出し側は値をアームに適用して調べる)。
+   この読み方は、値の本体を評価した場合と同じ結果になる *)
+let select_fast v =
+  match v with
+  | VClo (_, Ref (0, k), _, []) -> Some (k, [])
+  | VClo (_, App (Ref (0, k), args), cenv, []) -> (
+      try
+        Some
+          ( k,
+            List.map
+              (function Ref (h, i) when h >= 1 -> (lookup cenv (h - 1)).(i) | _ -> raise Exit)
+              args )
+      with Exit -> None)
+  | _ -> None

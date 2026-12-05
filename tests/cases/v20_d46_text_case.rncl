@@ -1,0 +1,5 @@
+;; expect: #list("x y" "x y \n" " \t x y" "AßǄÉ" "àσ" "ΑΒ" "ǆ")
+;; D46 / 仕様「text.trim」「text.upper」「text.lower」: 前後の空白 (スペース、タブ、改行、復帰) を除く。大文字・小文字は単純な対応 (ß は変わらない)
+#ns(main
+  main : #list((text.trim " \t x y \n") (text.trim-start " \t x y \n") (text.trim-end " \t x y \n") (text.upper "aßǅé") (text.lower "ÀΣ") (text.upper "αβ") (text.lower "ǅ"))
+)

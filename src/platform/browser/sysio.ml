@@ -28,6 +28,8 @@ let read_file path = unsupported path
 let write_file path _ = unsupported path
 let list_dir path = unsupported path
 let exists _ = false
+let remove_file path = unsupported path
+let make_dir path = unsupported path
 let run_program prog _ _ = unsupported prog
 
 let provided : (string, string) Hashtbl.t = Hashtbl.create 4

@@ -1,0 +1,13 @@
+;; expect: #list("true" "2" "true" "false" "#array(3 3 2 1)" "#array(1 2)" "#array(2 3)" "#array(3)" "#array(1 2 3)" "true" "#array(3 0 1 0 2 0 3)" "#array(1 2 3 3)" "24" "some 3" "\"3123\"" "\"3213\"" "#array(1 2)" "true")
+;; D46: array.* の残りの関数
+#ns(main
+  a : #array(3 1 2 3) ,
+  main : #list((show (array.has? 2 a)) (show (array.count (\ Int , = %1 3) a)) (show (array.any? (\ Int , = %1 1) a)) (show (array.all? (\ Int , = %1 1) a))
+               (show (array.sort-by (\ Int Int , compare %2 %1) #array(1 3 2 3)))
+               (show (array.take 2 (array.drop 1 a))) (show (array.drop 2 #array(0 1 2 3))) (show (array.take-while (\ Int , > %1 2) a))
+               (show (array.drop-while (\ Int , > %1 2) a))
+               (show (= (array.partition (\ Int , > %1 2) a) (pair #array(3 3) #array(1 2)))) (show (array.intersperse 0 a)) (show (array.append #array(1 2) #array(3 3)))
+               (show (array.product #array(2 3 4))) (show (array.maximum a)) (show (array.fold (\ Int Text , + %2 (int.to-text %1)) "" a))
+               (show (array.fold-right (\ Int Text , + %2 (int.to-text %1)) "" a)) (show (array.filter-map (\ Int , #case((= %1 3) (true , none) (false , some %1))) #array(1 2 3)))
+               (show (= (array.zip #array(1 2) #array("a")) #array((pair 1 "a")))))
+)

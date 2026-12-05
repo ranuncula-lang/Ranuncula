@@ -72,6 +72,41 @@ def regex_bmp(pkg, prop):
     return {c for c in cps if not 0xD800 <= c <= 0xDFFF}
 
 
+def mapping(pkg, prop):
+    """単純な大文字・小文字の対応 (コードポイント → コードポイント)。データは brotli で圧縮した base64"""
+    import base64
+    import brotli  # pip install brotli
+    with open(f"{pkg}/{prop}/code-points.mjs", encoding="utf-8") as f:
+        text = f.read()
+    enc = re.search(r"Buffer\.from\('([^']*)'", text).group(1)
+    data = brotli.decompress(base64.b64decode(enc)).decode("ascii")
+    d = decode_deltas(data)
+    unzig = lambda v: (v >> 1) ^ -(v & 1)
+    out, frm, i = {}, 0, 0
+    while i < len(d):
+        frm += unzig(d[i]); i += 1
+        count = d[i]; i += 1
+        cp = frm
+        if count == 0:
+            cp += unzig(d[i]); i += 1
+            out[frm] = cp
+        else:
+            cps = []
+            for _ in range(count):
+                cp += unzig(d[i]); i += 1
+                cps.append(cp)
+            if len(cps) == 1:
+                out[frm] = cps[0]
+    return out
+
+
+def emit_mapping(name, m):
+    print(f"let {name} = [|")
+    for a in sorted(m):
+        print(f"  0x{a:X}; 0x{m[a]:X};")
+    print("|]\n")
+
+
 def merge(rs):
     out = []
     for a, b in sorted(rs):
@@ -110,6 +145,9 @@ def main():
         emit(prefix + name.lower(), ranges(pkg, prop))
     print("(* 見えない文字: 一般カテゴリ Cc Cf Zs Zl Zp と Default_Ignorable_Code_Point の和 *)")
     emit("invisible", merge([r for prop in INVISIBLE for r in ranges(pkg, prop)]))
+    print("(* 単純な大文字・小文字の対応 (Simple_Case_Mapping): [元; 先] の組をコードポイントの昇順に並べたもの *)")
+    emit_mapping("upper_map", mapping(pkg, "Simple_Case_Mapping/Uppercase"))
+    emit_mapping("lower_map", mapping(pkg, "Simple_Case_Mapping/Lowercase"))
 
 
 if __name__ == "__main__":

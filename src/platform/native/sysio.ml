@@ -46,6 +46,17 @@ let write_file path content =
 
 let exists = Sys.file_exists
 
+let remove_file path =
+  if Sys.file_exists path && Sys.is_directory path then Error (Other (path ^ ": フォルダです (io.remove-file はファイルだけを消します)"))
+  else match Unix.unlink path with () -> Ok () | exception Unix.Unix_error (e, _, _) -> Error (unix_error path e)
+
+let make_dir path =
+  match Unix.mkdir path 0o755 with
+  | () -> Ok ()
+  | exception Unix.Unix_error (Unix.EEXIST, _, _) ->
+      if Sys.is_directory path then Ok () else Error (Other (path ^ ": 同じ名前のファイルがあります"))
+  | exception Unix.Unix_error (e, _, _) -> Error (unix_error path e)
+
 (* 入出力は一時ファイルを通す *)
 let run_program prog args input =
   let tin = Filename.temp_file "rana" ".in" and tout = Filename.temp_file "rana" ".out" and terr = Filename.temp_file "rana" ".err" in

@@ -206,6 +206,15 @@ let regex_prims : (string * (string * int * (thunk list -> value))) list =
     ("regex.find-all", ("-> Regex Text (List Text)", 2, fun l -> std "find_all" [ txt (a l 0); txt (a l 1) ] (x_list XText)));
     ( "regex.groups",
       ("-> Regex Text (Maybe (List (Maybe Text)))", 2, fun l -> std "groups" [ txt (a l 0); txt (a l 1) ] (x_maybe (x_list (x_maybe XText)))) );
+    (* 標準の拡張は、名前の順に並んだ組のリストを返す。処理系が Map Text Text に変える (D43) *)
+    ( "regex.named-groups",
+      ( "-> Regex Text (Maybe (Map Text Text))", 2,
+        fun l ->
+          let x_pair = XSum (sum "Pair" [| [ XText; XText ] |]) in
+          let v = std "named_groups" [ txt (a l 0); txt (a l 1) ] (x_maybe (x_list x_pair)) in
+          match Coll.to_maybe v with
+          | None -> Prims.none_v
+          | Some lst -> Prims.some_v (ready (VTree (Coll.of_sorted (Array.of_list (List.map Coll.to_pair (Prims.list_items lst))))))) );
     ("regex.replace", ("-> Regex Text Text Text", 3, fun l -> std "replace" [ txt (a l 0); txt (a l 1); txt (a l 2) ] XText));
     ("regex.split", ("-> Regex Text (List Text)", 2, fun l -> std "split" [ txt (a l 0); txt (a l 1) ] (x_list XText)));
     (* 内部名: Regex の中身はパターンの文字列 *)

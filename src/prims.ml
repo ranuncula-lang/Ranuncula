@@ -11,9 +11,20 @@ let prim ?(strict = true) pname parity pfn =
 let arg l i = List.nth l i
 
 (* 直和型の値は Scott 符号化: n 個のアームを受け取り、k 番目のアームにフィールドを渡す関数 *)
+let cons_code = App (Ref (0, 1), [ Ref (1, 0); Ref (1, 1) ])
+
+(* 本体の式は (k, フィールドの数) ごとに共有する (リストの節ごとに作らない) *)
+let ctor_codes : (int * int, code) Hashtbl.t = Hashtbl.create 16
+let ctor_code k nf =
+  match Hashtbl.find_opt ctor_codes (k, nf) with
+  | Some c -> c
+  | None -> let c = App (Ref (0, k), List.init nf (fun i -> Ref (1, i))) in Hashtbl.replace ctor_codes (k, nf) c; c
+
 let ctor_v n k fields =
-  if fields = [] then VClo (n, Ref (0, k), Nil, [])
-  else VClo (n, App (Ref (0, k), List.mapi (fun i _ -> Ref (1, i)) fields), Fr (Array.of_list fields, Nil), [])
+  match fields with
+  | [] -> VClo (n, Ref (0, k), Nil, [])
+  | [ a; b ] when k = 1 && n = 2 -> VClo (2, cons_code, Fr ([| a; b |], Nil), [])
+  | _ -> VClo (n, ctor_code k (List.length fields), Fr (Array.of_list fields, Nil), [])
 
 let true_v = ctor_v 2 0 []
 let false_v = ctor_v 2 1 []
@@ -125,6 +136,33 @@ let float_repr x =
       else String.sub digits 0 point ^ "." ^ String.sub digits point (len - point)
   end
 
+(* float.to-fixed (D43): 正確な 2 進数の値を、小数点以下 n 桁に丸める (ちょうど中間なら偶数側) *)
+let to_fixed n x =
+  if Float.is_nan x then "nan"
+  else if x = Float.infinity then "inf"
+  else if x = Float.neg_infinity then "-inf"
+  else begin
+    let n = if Z.sign n < 0 then 0 else if Z.gt n (Z.of_int 100_000) then Runtime.out_of_memory () else Z.to_int n in
+    let fr, ex = Float.frexp (Float.abs x) in
+    (* |x| = m * 2^e (m は 53 ビットの整数) *)
+    let m = Z.of_float (Float.ldexp fr 53) and e = ex - 53 in
+    let scaled = Z.mul m (Z.pow (Z.of_int 10) n) in
+    let q =
+      if e >= 0 then Z.shift_left scaled e
+      else
+        let den = Z.shift_left Z.one (-e) in
+        let q, r = Z.ediv_rem scaled den in
+        let c = Z.compare (Z.shift_left r 1) den in
+        if c > 0 || (c = 0 && Z.is_odd q) then Z.succ q else q
+    in
+    let digits = Z.to_string q in
+    let digits = if String.length digits <= n then String.make (n + 1 - String.length digits) '0' ^ digits else digits in
+    let k = String.length digits - n in
+    let body = if n = 0 then digits else String.sub digits 0 k ^ "." ^ String.sub digits k n in
+    (* 負の数は - で始める (人が読むための出力)。~0.0 は 0 として扱う *)
+    if x < 0.0 then "-" ^ body else body
+  end
+
 let float_text x =
   if Float.is_nan x then "nan"
   else if x = Float.infinity then "inf"
@@ -138,14 +176,32 @@ let _utf8_length s =
   !n
 
 (* Scott 符号化のリストの要素 (サンク) を順に取り出す *)
+let nil_arm = ready (VHit (0, []))
+let cons_arm = ready (prim ~strict:false "<cons>" 2 (fun l -> VHit (1, l)))
+
+(* 組み込み関数が作った「同じ組み込み関数を呼ぶサンク」(Coll.lazy_app) は、評価器を通さずに呼ぶ *)
+let force_cell th =
+  match th.st with
+  | Delayed (App (Ref (0, 0), args), Fr (a, Nil)) -> (
+      match a.(0).st with
+      | Done (VPrim (p, [])) when p.parity = Array.length a - 1 && List.length args = p.parity
+                                  && List.for_all (fun i -> is_ready a.(i + 1)) p.pstrict -> (
+          match p.pfn (List.tl (Array.to_list a)) with
+          | VTail _ -> force th
+          | v -> th.st <- Done v; v)
+      | _ -> force th)
+  | _ -> force th
+
+(* リストの1つの節を読む: Some (先頭, 残り) か None (空) *)
+let uncons th =
+  let v = force_cell th in
+  match select_fast v with
+  | Some (1, [ h; t ]) -> Some (h, t)
+  | Some (0, []) -> None
+  | _ -> (match apply v [ nil_arm; cons_arm ] with VHit (1, [ h; t ]) -> Some (h, t) | _ -> None)
+
 let list_items th =
-  let nil_arm = ready (VHit (0, [])) in
-  let cons_arm = ready (prim ~strict:false "<cons>" 2 (fun l -> VHit (1, l))) in
-  let rec go th acc =
-    match apply (force th) [ nil_arm; cons_arm ] with
-    | VHit (1, [ h; t ]) -> go t (h :: acc)
-    | _ -> List.rev acc
-  in
+  let rec go th acc = match uncons th with Some (h, t) -> go t (h :: acc) | None -> List.rev acc in
   go th []
 
 let invalid_number () = err_e invalid_number_e
@@ -317,11 +373,24 @@ let io_table : (string * (string * (int * (thunk list -> value)))) list =
             (* UTF-8 として正しくない値は、ないものとする (N40、0.17.0 で明記) *)
             match Sysio.getenv (txt (arg l 0)) with Some v when String.is_valid_utf_8 v -> some_v (ready (VText v)) | _ -> none_v) ) );
     ("io.list-dir", ("-> Text (Io (Result (List Text) Error))", action "io.list-dir" 1 (fun l -> list_dir (txt (arg l 0)))));
+    ( "io.remove-file",
+      ("-> Text (Io (Result Unit Error))", action "io.remove-file" 1 (fun l -> let p = txt (arg l 0) in match Sysio.remove_file p with Ok () -> ok_v (ready unit_v) | Error e -> err_e (sys_error_e p e))) );
+    ( "io.make-dir",
+      ("-> Text (Io (Result Unit Error))", action "io.make-dir" 1 (fun l -> let p = txt (arg l 0) in match Sysio.make_dir p with Ok () -> ok_v (ready unit_v) | Error e -> err_e (sys_error_e p e))) );
     ("io.exists?", ("-> Text (Io Bool)", action "io.exists?" 1 (fun l -> boolean (Sysio.exists (txt (arg l 0))))));
     ("io.pure", ("-> a (Io a)", (1, fun l -> VIo (IoPure (arg l 0)))));
     ("io.then", ("-> (Io a) (-> a (Io b)) (Io b)", (2, fun l -> VIo (IoThen (arg l 0, arg l 1)))));
     ("io.all", ("-> (List (Io a)) (Io (List a))", (1, fun l -> VIo (IoAll (arg l 0)))));
   ]
+
+let texts l = list_of_thunks (List.map (fun s -> ready (VText s)) l)
+
+(* text.pad-start / text.pad-end: 幅が大きすぎる場合はメモリが足りない *)
+let pad f l =
+  let w = int (arg l 0) and fill = txt (arg l 1) and s = txt (arg l 2) in
+  if Z.sign w <= 0 then s
+  else if Z.gt w (Z.of_int (Sys.max_string_length / 8)) then (if fill = "" then s else Runtime.out_of_memory ())
+  else f (Z.to_int w) fill s
 
 let in_range i n = Z.sign i >= 0 && Z.lt i (Z.of_int n)
 
@@ -370,6 +439,7 @@ let table : (string * (string * int * (thunk list -> value))) list =
     ("float.le?", ("-> Float Float Bool", 2, cmp flt (fun a b -> a <= b)));
     ("float.ge?", ("-> Float Float Bool", 2, cmp flt (fun a b -> a >= b)));
     ("float.to-text", ("-> Float Text", 1, fun l -> VText (float_text (flt (arg l 0)))));
+    ("float.to-fixed", ("-> Int Float Text", 2, bin (fun n x -> VText (to_fixed (int n) (flt x)))));
     ("float.to-int", ("-> Float Int", 1, fun l -> VInt (float_to_int (flt (arg l 0)))));
     ("float.nan", ("Float", 0, fun _ -> VFloat Float.nan));
     ("float.inf", ("Float", 0, fun _ -> VFloat Float.infinity));
@@ -397,6 +467,34 @@ let table : (string * (string * int * (thunk list -> value))) list =
     ("text.to-int", ("-> Text (Result Int Error)", 1, fun l -> text_to_int (arg l 0)));
     ("text.to-float", ("-> Text (Result Float Error)", 1, fun l -> text_to_float (arg l 0)));
     ("text.eq?", ("-> Text Text Bool", 2, cmp txt String.equal));
+    (* D46 *)
+    ("text.join", ("-> Text (List Text) Text", 2, bin (fun sep l -> VText (String.concat (txt sep) (List.map txt (list_items l))))));
+    ("text.split", ("-> Text Text (List Text)", 2, bin (fun sep s -> texts (Textfns.split (txt sep) (txt s)))));
+    ("text.lines", ("-> Text (List Text)", 1, fun l -> texts (Textfns.lines (txt (arg l 0)))));
+    ("text.words", ("-> Text (List Text)", 1, fun l -> texts (Textfns.words (txt (arg l 0)))));
+    ("text.chars", ("-> Text (List Text)", 1, fun l -> texts (Textfns.graphemes (txt (arg l 0)))));
+    ("text.trim", ("-> Text Text", 1, fun l -> VText (Textfns.trim (txt (arg l 0)))));
+    ("text.trim-start", ("-> Text Text", 1, fun l -> VText (Textfns.trim_start (txt (arg l 0)))));
+    ("text.trim-end", ("-> Text Text", 1, fun l -> VText (Textfns.trim_end (txt (arg l 0)))));
+    ("text.upper", ("-> Text Text", 1, fun l -> VText (Textfns.upper (txt (arg l 0)))));
+    ("text.lower", ("-> Text Text", 1, fun l -> VText (Textfns.lower (txt (arg l 0)))));
+    ("text.starts-with?", ("-> Text Text Bool", 2, cmp txt Textfns.starts_with));
+    ("text.ends-with?", ("-> Text Text Bool", 2, cmp txt Textfns.ends_with));
+    ("text.contains?", ("-> Text Text Bool", 2, cmp txt Textfns.contains));
+    ( "text.index-of",
+      ("-> Text Text (Maybe Int)", 2, bin (fun p s -> match Textfns.index_of (txt p) (txt s) with Some i -> some_v (ready (VInt (Z.of_int i))) | None -> none_v)) );
+    ("text.replace", ("-> Text Text Text Text", 3, fun l -> VText (Textfns.replace (txt (arg l 0)) (txt (arg l 1)) (txt (arg l 2)))));
+    ( "text.repeat",
+      ( "-> Int Text Text", 2,
+        bin (fun n s ->
+            let n = int n and s = txt s in
+            if Z.sign n <= 0 || s = "" then VText ""
+            else if Z.gt (Z.mul n (Z.of_int (String.length s))) (Z.of_int (Sys.max_string_length / 2)) then Runtime.out_of_memory ()
+            else VText (Textfns.repeat (Z.to_int n) s)) ) );
+    ("text.reverse", ("-> Text Text", 1, fun l -> VText (Textfns.reverse (txt (arg l 0)))));
+    ("text.pad-start", ("-> Int Text Text Text", 3, fun l -> VText (pad Textfns.pad_start l)));
+    ("text.pad-end", ("-> Int Text Text Text", 3, fun l -> VText (pad Textfns.pad_end l)));
+    ("text.empty?", ("-> Text Bool", 1, fun l -> boolean (txt (arg l 0) = "")));
     ("text.lt?", ("-> Text Text Bool", 2, cmp txt (fun a b -> String.compare a b < 0)));
     ("text.gt?", ("-> Text Text Bool", 2, cmp txt (fun a b -> String.compare a b > 0)));
     ("text.le?", ("-> Text Text Bool", 2, cmp txt (fun a b -> String.compare a b <= 0)));
@@ -421,6 +519,9 @@ let table : (string * (string * int * (thunk list -> value))) list =
     ( "float.total-compare",
       ( "-> Float Float Order", 2,
         bin (fun a b -> order_v (1 + compare (total_key (flt a)) (total_key (flt b)))) ) );
+    (* 内部名: プレリュードの compare の Int と Text の実装が使う (Map と Set の比較を速くする) *)
+    ("#int.compare", ("-> Int Int Order", 2, bin (fun a b -> order_v (1 + Z.compare (int a) (int b)))));
+    ("#text.compare", ("-> Text Text Order", 2, bin (fun a b -> order_v (1 + Int.min 1 (Int.max (-1) (String.compare (txt a) (txt b)))))));
     ("math.sqrt", ("-> Float Float", 1, fun l -> VFloat (Float.sqrt (flt (arg l 0)))));
     ("math.exp", ("-> Float Float", 1, fun l -> VFloat (Float.exp (flt (arg l 0)))));
     ("math.log", ("-> Float Float", 1, fun l -> VFloat (Float.log (flt (arg l 0)))));
@@ -459,7 +560,7 @@ let table : (string * (string * int * (thunk list -> value))) list =
   ]
 
 (* 呼ぶ前に評価しない引数の位置 (それ以外の引数は正格) *)
-let lazy_args = [ ("array.push", [ 0 ]); ("array.set", [ 1 ]); ("strict", [ 1 ]) ]
+let lazy_args = ref [ ("array.push", [ 0 ]); ("array.set", [ 1 ]); ("strict", [ 1 ]) ]
 
 let table = table @ List.map (fun (n, (t, (k, f))) -> (n, (t, k, f))) io_table
 let io_names = List.map fst io_table
@@ -473,6 +574,6 @@ let value name =
   match find name with
   | Some (_, 0, f) -> f []
   | Some (_, n, f) ->
-      let lz = if List.mem name io_names then List.init n Fun.id else Option.value ~default:[] (List.assoc_opt name lazy_args) in
+      let lz = if List.mem name io_names then List.init n Fun.id else Option.value ~default:[] (List.assoc_opt name !lazy_args) in
       VPrim ({ pname = name; parity = n; pstrict = List.filter (fun i -> not (List.mem i lz)) (List.init n Fun.id); pfn = f }, [])
   | None -> raise Not_found

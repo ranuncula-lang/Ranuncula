@@ -1,0 +1,7 @@
+;; error: v20_d46_sum_user_type.rncl:6:10: 型エラー: `#list.sum-unit` の型 `-> (List main.V) main.V` に対する実装がありません
+;; D46 / 仕様「list.sum」: 単位元を持つのは + のプレリュードの実装の型だけ (利用者が + の実装を足した型には使えない)
+#ns(main
+  #sum(V : (v Int)) ,
+  + : \ V V , #case(%1 (v a , #case(%2 (v b , v (+ a b))))) ,
+  main : list.sum #list((v 1))
+)

@@ -1,11 +1,11 @@
 # ブラウザ版 (wasm_of_ocaml) を作り、Node.js で試験する。
-# 版のタグ (v0.19.0 の形) を push したときは、GitHub のリリースに成果物を添付する。
+# Rana のリリースのタグ (rana-v0.20.0 の形。仕様 D47) を push したときは、GitHub のリリースに成果物を添付する。
 name: browser
 
 on:
   push:
     branches: ["**"]
-    tags: ["v*"]
+    tags: ["rana-v*"]
   workflow_dispatch:
 
 permissions:
@@ -53,7 +53,7 @@ jobs:
           path: dist/
 
       - name: リリースに添付する
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/rana-v')
         uses: softprops/action-gh-release@v2
         with:
           files: |

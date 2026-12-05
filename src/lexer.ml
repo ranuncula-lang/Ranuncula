@@ -169,16 +169,16 @@ let tokenize ?(internal = false) src =
     else begin
       let j = ref !i in
       while !j < n && not (is_delim t !j) do incr j done;
-      check_invisible src !i !j;
       let w = String.sub t !i (!j - !i) in
       let pos = { src; off = !i } in
-      if is_digit c || (c = '~' && String.length w > 1 && is_digit w.[1]) then begin
+      (* 数字 (または - や ~ に続く数字) で始まるトークンは、数値リテラルの規則を優先する (N46) *)
+      if is_digit c || ((c = '~' || c = '-') && String.length w > 1 && is_digit w.[1]) then begin
         match Numlit.parse w with
         | Some (Numlit.Int z) -> push (Int z) !i
         | Some (Numlit.Float f) -> push (Float f) !i
         | None -> syntax_err pos (Printf.sprintf "数値リテラル `%s` の形式が正しくありません" w)
       end
-      else if w.[0] = '%' && not (valid_pct w) then
+      else if (check_invisible src !i !j; w.[0] = '%' && not (valid_pct w)) then
         syntax_err pos (Printf.sprintf "`%s`: `%%` で始まるトークンは `%%n` (0 で始まらない10進数) の形だけです" w)
       else push (Name w) !i;
       i := !j

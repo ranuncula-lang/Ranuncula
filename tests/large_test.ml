@@ -58,4 +58,23 @@ let () =
   (match run ~mode:Driver.Check "paren" src with
   | Error m, _ -> report "入れ子 10 万段の括弧は限界の診断" (m = Driver.nesting_limit_msg) m
   | Ok _, _ -> report "入れ子 10 万段の括弧は限界の診断" true "検査できた");
+  (* 6. 100 万要素のリスト (D46): list.* はリストの長さに比例してスタックを使わない。
+        list.iterate と list.take で作る無限のリストも動く *)
+  let m = 1_000_000 in
+  List.iter
+    (fun (name, e, want) ->
+      let src = Printf.sprintf "#ns(main\n  xs : list.range 1 %d ,\n  main : %s\n)\n" m e in
+      match run name src with
+      | Ok out, t -> report ("100 万要素の " ^ name) (out = want) (out ^ "、" ^ t)
+      | Error msg, _ -> report ("100 万要素の " ^ name) false msg)
+    [
+      ("list.length", "list.length xs", "1000000");
+      ("list.map", "list.length (list.map (\\ Int , + %1 1) xs)", "1000000");
+      ("list.fold", "list.fold (\\ Int Int , + %1 %2) 0 xs", "500000500000");
+      ("list.sum", "list.sum xs", "500000500000");
+      ("list.reverse", "list.length (list.reverse xs)", "1000000");
+      ("list.sort", "list.head (list.sort (list.reverse xs))", "some 1");
+      ("list.fold-right", "list.length (list.fold-right (\\ Int (List Int) , cons %1 %2) nil xs)", "1000000");
+      ("list.iterate と list.take", "list.sum (list.take 1000000 (list.iterate (\\ Int , + %1 1) 1))", "500000500000");
+    ];
   if !fails > 0 then (Printf.printf "大きな入力: %d 件失敗\n" !fails; exit 1) else print_endline "大きな入力: すべて成功"

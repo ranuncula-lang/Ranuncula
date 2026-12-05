@@ -1,0 +1,6 @@
+;; expect: #list(1 1)
+;; N48 (0.20 で決定): 値は遅延のまま (評価が終わらない値を入れても、size は求まる)
+#ns(main
+  k : int.add k 1 ,
+  main : #list((map.size (map.singleton 1 k)) (map.size (map.insert 2 k map.empty)))
+)

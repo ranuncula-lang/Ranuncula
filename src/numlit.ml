@@ -4,7 +4,7 @@
    - 指数表記: 10 進数の整数か小数の形の後ろに e、必要なら -、数字の並び
    - 16 進数: 0x の後ろに 16 進数の数字の並び。2 進数: 0b の後ろに 0 と 1 の並び
    - 数字の並びの中では、数字と数字の間に _ を1つ置ける
-   - 全体の前に ~ を置くと負の数 *)
+   - 全体の前に ~ か - を置くと負の数 (D45) *)
 
 type t = Int of Z.t | Float of float
 
@@ -25,7 +25,7 @@ let is_bin c = c = '0' || c = '1'
 
 let parse s =
   let n = String.length s in
-  let neg = n > 0 && s.[0] = '~' in
+  let neg = n > 0 && (s.[0] = '~' || s.[0] = '-') in
   let i = if neg then 1 else 0 in
   let sign_z z = if neg then Z.neg z else z in
   let sign_f f = if neg then -.f else f in

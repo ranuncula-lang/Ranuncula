@@ -1,0 +1,5 @@
+;; expect: #list("~3" "~3" "~1.5" "true")
+;; D45: show と int.to-text は今までどおり ~ を使う。text.to-int (int.to-text n) は ok n
+#ns(main
+  main : #list((show -3) (int.to-text -3) (show -1.5) (show (= (text.to-int (int.to-text -7)) (ok -7))))
+)

@@ -1,0 +1,6 @@
+;; expect: #list(3 1)
+;; D46: list.fold と list.fold-right は途中の値を必要になるまで評価しない (使わない途中の値の失敗は起きない)
+#ns(main
+  bad : int.add bad 1 ,
+  main : #list((list.fold (\ Int Int , %1) bad #list(1 2 3)) (list.fold-right (\ Int Int , %1) bad #list(1 2 3)))
+)

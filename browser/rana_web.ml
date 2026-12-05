@@ -98,14 +98,16 @@ let prepare opts =
   let field k = Option.bind opts (fun o -> get_opt o k) in
   Prims.set_input (match field "stdin" with Some s -> Js.to_string s | None -> "");
   Prims.program_args := (match field "args" with Some a -> List.map Js.to_string (Array.to_list (Js.to_array a)) | None -> []);
-  (* maxMemoryBytes (既定は 256MB)。31 ビットの int に収まらない値は max_int にする *)
+  (* maxMemoryBytes (既定は 256MB)。上限は KB で持つ (31 ビットの int で 1GB を超える値を表すため) *)
   let max_bytes = match field "maxMemoryBytes" with Some v -> Js.float_of_number v | None -> 268435456.0 in
   (* 測るのは JS のヒープの使用量 (Sysio.heap_kb)。そこには、型検査や前の実行が残したまだ回収されていない
      ゴミも入るので、評価を始めるとき (型検査の後) の使用量を足したものを上限とする (評価で増えた分を比べる) *)
   let set_limit () =
     let base = match Sysio.heap_kb () with Some kb -> float_of_int kb *. 1024.0 | None -> 0.0 in
     let limit = if max_bytes <= 0.0 then 0.0 else max_bytes +. base in
-    Runtime.max_memory := (if limit >= float_of_int max_int then max_int else int_of_float limit);
+    let kb = limit /. 1024.0 in
+    Runtime.max_memory := 0;
+    Runtime.max_memory_kb := (if limit <= 0.0 then 0 else if kb >= float_of_int max_int then max_int else max 1 (int_of_float kb));
     Runtime.over_count := 0
   in
   set_limit ();
@@ -120,6 +122,7 @@ let run source opts =
   | Ok text ->
   let events = prepare opts in
   let finish ~exit_code ~value diags =
+    Runtime.release ();
     Js.Unsafe.obj
       [|
         ("events", js_arr (List.rev !events));
@@ -165,6 +168,7 @@ let test source =
     | exception Errors.Error (k, msg, pos) -> warnings text @ [ error_diag text k msg pos ]
     | exception e -> warnings text @ [ other_error text e ]
   in
+  Runtime.release ();
   Js.Unsafe.obj [| ("results", js_arr (results ())); ("diagnostics", js_arr diags) |]
 
 let tokenize source =

@@ -1,0 +1,5 @@
+;; expect: #list("some 12" "none")
+;; D46 / 仕様「result.to-maybe」: ok x は some x、err は none (理由は捨てる)
+#ns(main
+  main : #list((show (result.to-maybe (text.to-int "12"))) (show (result.to-maybe (text.to-int "x"))))
+)

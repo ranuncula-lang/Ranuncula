@@ -25,6 +25,10 @@ val write_file : string -> string -> (unit, error) result
 val list_dir : string -> (string list, error) result
 val exists : string -> bool
 
+(** ファイルを1つ消す (フォルダは消さない)。フォルダを1つ作る (途中のフォルダは作らない。同じ名前のフォルダがあれば成功) *)
+val remove_file : string -> (unit, error) result
+val make_dir : string -> (unit, error) result
+
 (** 別のプログラムを起動し、終わるのを待つ (io.run)。終了コード、標準出力、標準エラー出力 *)
 val run_program : string -> string list -> string -> (int * string * string, error) result
 

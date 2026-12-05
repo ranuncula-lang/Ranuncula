@@ -18,6 +18,9 @@ let d_array = { dname = "Array"; arity = 1; is_sum = false; ctors = []; cnames =
 let d_io = { dname = "Io"; arity = 1; is_sum = false; ctors = []; cnames = []; dns = None }
 let d_regex = { dname = "Regex"; arity = 0; is_sum = false; ctors = []; cnames = []; dns = None }
 let d_seed = { dname = "Seed"; arity = 0; is_sum = false; ctors = []; cnames = []; dns = None }
+(* Map と Set は組み込みの型 (中身は Coll の木。仕様では中身の形を公開しない) *)
+let d_map = { dname = "Map"; arity = 2; is_sum = false; ctors = []; cnames = []; dns = None }
+let d_set = { dname = "Set"; arity = 1; is_sum = false; ctors = []; cnames = []; dns = None }
 let max_depth = 64
 
 type scheme = { sty : ty; mutable cons : (group * ty) list }
@@ -115,7 +118,7 @@ let full_name path n = String.concat "." (path @ [ n ])
 let is_prefix pre l = let rec go a b = match (a, b) with [], _ -> true | x :: a, y :: b when x = y -> go a b | _ -> false in go pre l
 
 let base_tenv =
-  List.fold_left (fun m d -> SMap.add d.dname (D d) m) SMap.empty [ d_int; d_float; d_text; d_type; d_array; d_io; d_regex; d_seed ]
+  List.fold_left (fun m d -> SMap.add d.dname (D d) m) SMap.empty [ d_int; d_float; d_text; d_type; d_array; d_io; d_regex; d_seed; d_map; d_set ]
 
 let tenv = ref base_tenv
 let codes : R.code option array ref = ref [||]
@@ -441,7 +444,7 @@ let () = conv_type_ref := fun n body -> conv_type ~nparams:n None body
 
 (* ---- #extern (仕様「拡張」) ---- *)
 let extern_cache : (int, ty * R.code) Hashtbl.t = Hashtbl.create 4
-let reset_externs () = Hashtbl.reset extern_cache; Hashtbl.reset Extern.modules
+let reset_externs () = Coll.init (); Hashtbl.reset extern_cache; Hashtbl.reset Extern.modules
 
 (* 受け渡せる型 (Int、Float、Text、#sum で定義した型) を、受け渡しの形の型にする *)
 let xty_of pos t =

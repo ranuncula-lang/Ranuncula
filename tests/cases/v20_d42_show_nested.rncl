@@ -1,0 +1,5 @@
+;; expect: "#map((1 #set(2 3)))"
+;; D42 / 仕様「show の形式」: #set(...) は括弧で囲まない
+#ns(main
+  main : show #map((1 #set(3 2)))
+)

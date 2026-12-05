@@ -60,5 +60,22 @@ report("入れ子 10 万段の括弧は限界の診断", limited(r) && r.exitCod
 [r, t] = time(() => rana.run("#ns(main\n  main : 1\n)\n"));
 report("限界の後も使える", r.value === "1", r.thrown ?? String(r.value));
 
+// 6. 100 万要素のリスト (D46): list.* はリストの長さに比例してスタックを使わない。
+//    list.iterate と list.take で作る無限のリストも動く (100 万要素を持つ値があるので、上限を 1GB にする)
+for (const [name, e, want] of [
+  ["list.length", "list.length xs", "1000000"],
+  ["list.map", "list.length (list.map (\\ Int , + %1 1) xs)", "1000000"],
+  ["list.fold", "list.fold (\\ Int Int , + %1 %2) 0 xs", "500000500000"],
+  ["list.sum", "list.sum xs", "500000500000"],
+  ["list.reverse", "list.length (list.reverse xs)", "1000000"],
+  ["list.sort", "list.head (list.sort (list.reverse xs))", "some 1"],
+  ["list.fold-right", "list.length (list.fold-right (\\ Int (List Int) , cons %1 %2) nil xs)", "1000000"],
+  ["list.iterate と list.take", "list.sum (list.take 1000000 (list.iterate (\\ Int , + %1 1) 1))", "500000500000"],
+]) {
+  src = `#ns(main\n  xs : list.range 1 1000000 ,\n  main : ${e}\n)\n`;
+  [r, t] = time(() => rana.run(src, { maxMemoryBytes: 1024 * 1024 * 1024 }));
+  report(`100 万要素の ${name}`, r.value === want, r.thrown ?? `${r.value ?? errs(r)}、${t}`);
+}
+
 console.log(fails ? `大きな入力: ${fails} 件失敗` : "大きな入力: すべて成功");
 process.exit(fails ? 1 : 0);

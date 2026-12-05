@@ -1,0 +1,7 @@
+;; expect: #list("some #map((\"m\" \"05\") (\"y\" \"2024\"))" "none" "some #map()" "some \"2024\"")
+;; D43 / 仕様「regex.named-groups」: 最初の一致の名前付きのグループ ((?P<name>...) と (?<name>...))。合わなかったグループは含めない
+#ns(main
+  r : #re("(?P<y>[0-9]+)-(?<m>[0-9]+)(?P<z>x)?") ,
+  main : #list((show (regex.named-groups r "a 2024-05 b 2025-06")) (show (regex.named-groups r "abc")) (show (regex.named-groups #re("[0-9]") "1"))
+               (show (maybe.then (regex.named-groups r "2024-05") (\ (Map Text Text) , map.get "y" %1))))
+)

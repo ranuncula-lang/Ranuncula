@@ -1,0 +1,6 @@
+;; error: 実行時エラー: 値の計算が自分自身の結果を必要としています (無限ループ)
+;; N48 (0.20 で決定): キーは入れる時点で必ず弱頭部正規形まで評価する (空の Set への set.insert)。k の評価は終わらないので失敗する
+#ns(main
+  k : int.add k 1 ,
+  main : set.size (set.insert k set.empty)
+)

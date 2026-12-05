@@ -1,4 +1,4 @@
-#set document(title: "Ranuncula 言語仕様 Draft 0.19.0")
+#set document(title: "Ranuncula 言語仕様 Draft 0.20")
 #set page(paper: "a4", margin: 2.2cm, numbering: "1")
 #set text(font: ("New Computer Modern", "Noto Serif CJK JP", "Noto Sans CJK JP"), lang: "ja", size: 10.5pt)
 #set heading(numbering: "1.1")
@@ -7,7 +7,7 @@
 #show raw.where(block: true): block.with(fill: luma(245), inset: 8pt, radius: 3pt, width: 100%)
 
 #align(center)[
-  #text(size: 18pt, weight: "bold")[Ranuncula 言語仕様 Draft 0.19.0]
+  #text(size: 18pt, weight: "bold")[Ranuncula 言語仕様 Draft 0.20]
 
   #text(size: 10pt)[(個人仕様)]
 ]
@@ -25,15 +25,15 @@
 この仕様で「処理系」と書く場合は、標準実装に限らず、この仕様に従う実装を指す。
 
 == バージョンの付け方
-仕様の版は `Major.Minor.Patch` で表す。
+仕様の版は `Major.Patch` の2つの数で表す。
 
-- Minor: 機能の追加、または仕様の意味が変わる変更で上げる。
-- Patch: 意味を変えない文言の修正、明確化、未決定事項の追記で上げる。
-- Major: 安定版の区切りで上げる。0.x の間は、Minor の変更で互換性が失われることがある。
-
-判定の基準: 変更によって、それまで受理されていたプログラムの受理・不受理、またはその結果が、標準実装 Rana の動作に照らして変わる場合は Minor とする。曖昧な文言の明確化や、範囲外の一覧への追記も、この基準で判定する。
-
-この規則は 0.1.6 から適用する。0.1.5 以前の版番号は変更しない。
+- 安定版の 1.0 を出すまでは `0.n` とする。`0.n` の間は互換性を保つことを約束せず、版を出すたびに `n` を1つ上げる。変更の種類で上げ方を分けない。
+- 1.0 以降は、次のとおり上げる。
+  - Major: 変更によって、それまで受理されていたプログラムの受理・不受理、またはその結果が、標準実装 Rana の動作に照らして変わる場合に上げる。機能の追加を含む。
+  - Patch: 意味を変えない文言の修正、明確化、例の誤りの修正で上げる。
+- 「Draft」は、設計を大きく変えている最中であることを示す呼び名であり、版の数とは別に扱う。Draft を外した後も `0.n` を続けてよい。
+- 標準実装 Rana の版は、対象とする仕様の版の後ろに修正の回数を付けて表す(例: 仕様 0.20 を実装した Rana は 0.20.0、0.20.1、...)。Rana だけの修正では最後の数を上げる。Rana のリリースには `rana-v0.20.0` の形のタグを付ける。
+- 0.19.0 までの版は `Major.Minor.Patch` で付けた。それらの版番号は変更しない。
 
 == 設計方針
 - 構文は最小限に保ち、機能は意味論の側で表現する。
@@ -99,7 +99,7 @@ f : \ ;; 引数 ;; Int , + %1 1 ,  ;; 範囲のコメントの後ろはコード
 - 文字列リテラルとコメントの中では、見えない文字をすべて使える。
 - 識別子の中では、絵文字の列を作る次の部品だけを使える。ここで絵文字とは、Unicode の性質 Extended_Pictographic を持つ文字である(書記素の区切りと同じデータを使う)。
   + ゼロ幅接合子 U+200D: 直前が絵文字(その後ろに U+FE0F か肌の色の修飾 U+1F3FB〜U+1F3FF が続いてもよい)で、直後が絵文字の場合(例: 👨‍👩‍👧)。
-  + 異体字セレクタ U+FE0F: Unicode の性質 Emoji を持つ文字の直後の場合(例: ❤️、1️⃣ の `1` の直後)。
+  + 異体字セレクタ U+FE0F: Unicode の性質 Emoji を持つ文字の直後の場合(例: ❤️)。ただし、数字で始まるトークンは数値リテラルの規則が優先する(「数値リテラル」を参照)。
   + タグ文字 U+E0020〜U+E007E と、終わりの U+E007F: U+1F3F4 の直後から続くタグ列の中の場合(例: 🏴󠁧󠁢󠁥󠁮󠁧󠁿)。
 - 上のどれにも当たらない見えない文字が、文字列とコメントの外に現れた場合はエラーとする。エラーには、文字のコードポイントを示す(例: 「見えない文字 U+200B は識別子に使えません」)。
 - ほかの文字に付いて表示される結合文字(例: U+3099)は、見える文字として扱う。
@@ -132,7 +132,9 @@ s : "a​b" ,      ;; 文字列の中なので使える
 - 指数表記は、10 進数の整数か小数の形の後ろに、`e`、必要なら `-`、1つ以上の数字を続ける(例: `1e10`、`1.5e-3`)。`e` は小文字だけとし、`+` は書けない。
 - 桁の区切りとして、数字と数字の間に `_` を1つ置ける(例: `1_000_000`、`0xff_ff`、`1_000.000_1e1_0`)。先頭、末尾、`_` の連続、`0x` や `0b` の直後、小数点や `e` や `-` の隣に置いた場合は構文エラーとする。`_` は値に影響しない。
 - 数字で始まるトークンは、全体がこれらの形のどれかでなければならない。そうでなければ構文エラーとする(例: `1abc`、`1.`、`1.2.3`、`0x`、`0b2`、`1e`)。
-- `~` の直後に空白なしで数字が続くトークンは負の数である(例: `~5`、`~3.14`、`~0xff`、`~1e10`)。`~` の後ろ全体がこれらの形のどれかでなければ構文エラーとする。
+- `-` または `~` の直後に空白なしで数字が続くトークンは負の数である(例: `-5`、`~5`、`-3.14`、`~0xff`、`-1e10`)。`-` と `~` は同じ意味である。`-` や `~` の後ろ全体がこれらの形のどれかでなければ構文エラーとする(例: `-1abc`)。
+- `-` の直後が数字でないトークン(`-`、`->`、`-x` など)は、これまでどおり識別子である。引き算は `- 5 3` のように、`-` の後ろに空白を置いて書く。`-3` は引き算ではなく負の数である(`- 0 -3` は 3)。
+- 数字、または `-` や `~` に続く数字で始まるトークンは、ほかの規則(識別子の中の絵文字の部品など)より、数値リテラルの規則を優先する。たとえば `1️⃣` は、`1` の後ろに数値リテラルとして正しくない文字が続くので構文エラーとなる。
 - 10 進数、16 進数、2 進数の整数の形は `Int` である。`Int` は多倍長なので、桁数によらずその値を表す。
 - 小数の形と指数表記は `Float` である(`1e3` も `Float` の `1000.0`)。最も近い `Float` の値に丸める(等距離の場合は偶数側)。丸めは IEEE 754 の規則に従い、大きすぎる値は `inf`(負の数なら `~inf` にあたる値)、小さすぎる値は表せる最も近い値(非正規化数か `0.0`)になる(例: `1e400` は `inf`、`1e-400` は `0.0`)。
 
@@ -353,7 +355,7 @@ strict : -> a b b
 == 型は値である
 処理系は初期環境に次の名前を用意する。
 
-- `Type`: 型の型
+- `Type`: 型の型。`Type` 自身の型も `Type` である。宇宙の階層は持たない。
 - `Int`、`Float`、`Text`、`Array`: 組み込みの型
 - `->`: 関数型を作る
 - `Sum`、`Fields`: 直和型を作る
@@ -759,7 +761,7 @@ g : \ _ , conv "x" %1  ;; エラー: a が Text の実装がないので、b が
 ```
 
 == 初期環境の名前空間
-- 初期環境の `.` を含む名前(`int.add`、`test.eq`、`result.then` など)は、初期環境が持つ名前空間 `int`、`float`、`text`、`array`、`list`、`map`、`maybe`、`result`、`math`、`io`、`random`、`regex`、`test`、`run`、`pair`、`map` の中の名前とみなす。`run` と `pair` は、プレリュードの `Run` と `Pair` の取り出す関数を入れる名前空間である。
+- 初期環境の `.` を含む名前(`int.add`、`test.eq`、`result.then` など)は、初期環境が持つ名前空間 `int`、`float`、`text`、`array`、`list`、`map`、`set`、`maybe`、`result`、`math`、`io`、`random`、`regex`、`test`、`run`、`pair`、`map`、`set` の中の名前とみなす。`run` と `pair` は、プレリュードの `Run` と `Pair` の取り出す関数を入れる名前空間である。
 - root の中に、利用者が同じ名前の名前空間(例: `#ns(int ...)`)を作った場合は、利用者の名前空間を優先する。`int.x` は利用者の名前空間の `x` を指し、初期環境の名前空間 `int` は、利用者のプログラムからは見えなくなる。処理系は、初期環境の名前空間を隠したという警告を出す。
 - 隠しても、プレリュードの定義と、構文糖が挿入する名前(`array.of-list` など)は、初期環境の名前空間を指し続ける。
 
@@ -776,16 +778,21 @@ g : \ _ , conv "x" %1  ;; エラー: a が Text の実装がないので、b が
 
 警告は、書き間違いの可能性が高いが、意味が定まっているプログラムに使う。非推奨の名前の使用の通知(「`#deprecated`: 非推奨」を参照)にも使う。警告の表示の形式と、警告を抑制する方法は処理系が定める。
 
+== 処理系の限界
+- 処理系は、式の入れ子の深さ、ソースの大きさ、`#case` のアームの数などに限界を持ってよい。限界の値は処理系が定める。
+- 限界を超えたプログラムは、処理系が異常終了するのではなく、エラーとして報告する(例: 「処理系の限界: 式の入れ子が深すぎて検査できません」)。報告の後も、処理系は続けて別のプログラムを扱える状態を保つ。
+- 実行時のメモリの不足は、実行時エラーとして報告する(「評価」を参照)。
+
 = 構文糖
 
 == 展開の段階
 - 構文糖は、構文解析の後、型検査の前に、構文木の書き換えとして通常の構文へ展開する。展開後の式の意味が、その構文糖の意味である。
 - 展開は次の2つの段階で行う。
-  + 構文の段階: 構文解析の直後に展開する。`#list`、`#array`、`#map`、`#pipe`、`#pipef`、`#( )`、`#then`、`#io`、`#re`、`#fmt`、`#ns`、`#sum`、`#derive`、`#deprecated`、`#extern`、`#project` が当たる。
+  + 構文の段階: 構文解析の直後に展開する。`#list`、`#array`、`#map`、`#set`、`#pipe`、`#pipef`、`#( )`、`#then`、`#io`、`#re`、`#fmt`、`#ns`、`#sum`、`#derive`、`#deprecated`、`#extern`、`#project` が当たる。
   + 名前の解決の段階: 名前の解決(`#as` の別名の置き換えを含む)の後、型検査の前に展開する。展開に、コンストラクタがどの型の何番目か、どのフィールドを持つかの情報を使う構文糖が当たる。`#case`、`#new`、`#copy`、束縛での分解である。この情報は `#sum` の定義から得られ、型検査は要らない。
 - 構文の段階では、名前の解決の段階の構文糖はそのまま残し、atom または束縛として扱う。各段階の中では、構文糖を内側から順に展開する。
 - `#as` は、名前の解決のときに処理する(「`#as`: 名前空間の別名」を参照)。
-- 展開で処理系が挿入する名前(`cons`、`nil`、`array.of-list`、`map.from-list`、`pair`、`display`、`text.concat`、`result.then`、`io.then`、`#case` のリテラルのパターンで使う `=` など)は、初期環境の定義を指し、利用者の束縛に影響されない。利用者が同じ名前を定義し直しても、構文糖の意味は変わらない。
+- 展開で処理系が挿入する名前(`cons`、`nil`、`array.of-list`、`map.from-list`、`set.from-list`、`pair`、`display`、`text.concat`、`result.then`、`io.then`、`#case` のリテラルのパターンで使う `=` など)は、初期環境の定義を指し、利用者の束縛に影響されない。利用者が同じ名前を定義し直しても、構文糖の意味は変わらない。
 - 展開で挿入する引数の参照(`%k`)は、名前ではなく、位置による参照そのものであり、展開の規則が定める `\` の引数を指す。
 - 展開で挿入した `\` は、利用者が書いた `%n` の数え方に含めない。利用者が書いた `%n` は、展開の後も、利用者が書いた一番内側の `\` の引数を指す。例: `get : \ _ _ , #case(%1 (none , %2) (some x , x))` の `%2` は、`#case` の展開で挿入される `\` ではなく、`get` の2つ目の引数を指す。
 - 展開した構文木の各部分は、元のソースの位置を保持する。エラーは元のソースの位置で報告する。
@@ -795,7 +802,7 @@ g : \ _ , conv "x" %1  ;; エラー: a が Text の実装がないので、b が
 - `#` の直後に構文糖の名前、続けて `(` を置く。`#`、名前、`(` の間に空白を置いてはならない(エラー)。
 - 括弧の中には、その構文糖の規則が適用される。
 - 名前のない `#( ... )` の意味は、置かれた場所で決まる。
-- 構文糖には、atom の位置に置くもの(`#list`、`#array`、`#map`、`#pipe`、`#pipef`、`#then`、`#io`、`#re`、`#fmt`、`#case`、`#new`、`#copy`、`#( )`)と、束縛の位置に置くもの(`#ns`、`#sum`、`#derive`、`#as`、`#deprecated`、`#extern`、`#project`)がある。違う位置に置いた場合はエラーとする。
+- 構文糖には、atom の位置に置くもの(`#list`、`#array`、`#map`、`#set`、`#pipe`、`#pipef`、`#then`、`#io`、`#re`、`#fmt`、`#case`、`#new`、`#copy`、`#( )`)と、束縛の位置に置くもの(`#ns`、`#sum`、`#derive`、`#as`、`#deprecated`、`#extern`、`#project`)がある。違う位置に置いた場合はエラーとする。
 - 束縛の位置の構文糖のうち、`#sum`、`#derive`、`#deprecated`、`#extern` は名前空間の直下にだけ置ける。`#ns` はソースの直下か名前空間の直下に、`#project` はソースの直下にだけ置ける。`#as` は名前空間の直下と、式の中の束縛の位置の両方に置ける。
 - 一覧にない名前、または意味の定まらない場所の `#( ... )` はエラーとする。
 
@@ -825,6 +832,16 @@ g : \ _ , conv "x" %1  ;; エラー: a が Text の実装がないので、b が
 - `#map(...)` は、`map.from-list #list((pair k v)...)` に展開する。
 - 2つのキーが同じ値のリテラルである場合(例: `1` と `0x1`、`"a"` と `"\u{61}"`)は、エラーとする。リテラルでないキー(名前や式)の重なりは確かめず、展開どおり後のものが勝つ。
 - 要素が括弧で囲まれていない場合、括弧の中の atom が2つでない場合はエラーとする。
+
+== `#set`: 集合のリテラル
+`#set(e...)` は `set.from-list #list(e...)` に展開する。括弧の中は atom の並びでなければならない。
+
+```
+#set(3 1 2)       ;; set.from-list #list(3 1 2)。要素は 1、2、3
+#set()            ;; 空の Set
+```
+
+- 2つの要素が同じ値のリテラルである場合(例: `1` と `0x1`)は、エラーとする。リテラルでない要素の重なりは確かめない(`set.from-list` により1つにまとまる)。
 
 == `#pipe` と `#pipef`: パイプ
 括弧の中は atom の並びでなければならない。最初の atom が初期値、残りの atom が段である。前の段の結果を次の段に渡す。
@@ -1332,8 +1349,10 @@ float.to-text                                : -> Float Text
 float.to-int                                 : -> Float Int
 float.nan float.inf                          : Float
 float.total-compare                          : -> Float Float Order
+float.to-fixed                               : -> Int Float Text   ;; 小数点以下の桁数、値
 ```
 
+- `float.to-fixed n x` は、`x` を小数点以下 `n` 桁の 10 進数の文字列にする(例: `float.to-fixed 2 3.14159` は `"3.14"`、`float.to-fixed 0 2.5` は `"2"`、`float.to-fixed 2 -1.005` は `"-1.00"`)。丸めは、`x` の正確な 2 進数の値を、最も近い桁に丸める(ちょうど中間なら偶数側)。指数表記は使わない。負の数は `-` で始める(人が読むための出力なので、リテラルの `~` ではなく `-` を使う)。`n` が負なら 0 として扱う。NaN は `"nan"`、無限大は `"inf"` と `"-inf"` とする。
 - `float.total-compare` は、IEEE 754 の totalOrder で比べる。`nan` も含めすべての値に順序を付ける(負の符号の `nan` < `~inf` < 負の数 < `~0.0` < `0.0` < 正の数 < `inf` < 正の符号の `nan`)。
 
 文字列:
@@ -1346,6 +1365,18 @@ text.slice                              : -> Int Int Text (Maybe Text) ;; [start
 text.code-points                        : -> Text (List Int)
 text.to-int                             : -> Text (Result Int Error)
 text.to-float                           : -> Text (Result Float Error)
+text.join                               : -> Text (List Text) Text     ;; 区切り、並び
+text.split                              : -> Text Text (List Text)     ;; 区切り、対象
+text.lines text.words text.chars        : -> Text (List Text)
+text.trim text.trim-start text.trim-end : -> Text Text
+text.upper text.lower                   : -> Text Text
+text.starts-with? text.ends-with? text.contains? : -> Text Text Bool  ;; 探す文字列、対象
+text.index-of                           : -> Text Text (Maybe Int)     ;; 探す文字列、対象
+text.replace                            : -> Text Text Text Text       ;; 探す文字列、置き換え先、対象
+text.repeat                             : -> Int Text Text
+text.reverse                            : -> Text Text
+text.pad-start text.pad-end             : -> Int Text Text Text        ;; 幅、埋める文字列、対象
+text.empty?                             : -> Text Bool
 ```
 
 配列:
@@ -1361,7 +1392,19 @@ array.to-list : -> (Array a) (List a)
 
 - `text.get`、`array.get`、`array.set` は、`0 <= i < 長さ` でない位置を指定した場合 `none` を返す。
 - `text.slice start end s` は、`0 <= start <= end <= 長さ` のときだけ `some` を返す。`start = end` なら空文字列を返す。それ以外は `none` を返す。
-- `text.to-int` は整数の形のリテラル(10 進数、16 進数、2 進数、桁の区切りを含む。負の数は `~` で始まる)だけを受け付ける。`text.to-float` は整数の形、小数の形、指数表記を受け付ける。前後の空白は受け付けない。それ以外の文字列には `err invalid-number` を返す。`Int` は多倍長なので、整数の形であれば桁数によらず `ok` を返す。
+- 文字列の関数の位置と長さは、書記素の単位で数える。
+- `text.split sep s` は、`s` を `sep` の現れるところで分ける。`sep` が空文字列なら `text.chars s` と同じである。`s` が空文字列なら `#list("")` を返す。`text.join sep (text.split sep s)` は `s` に戻る。
+- `text.lines` は `\n` と `\r\n` で分ける。最後の改行の後ろが空であれば、その空の行は含めない(`text.lines "a\nb\n"` は `#list("a" "b")`)。
+- `text.words` は空白(スペース、タブ、改行、復帰)の並びで分け、空の要素を含めない。
+- `text.chars` は書記素ごとに分ける。
+- `text.trim`、`text.trim-start`、`text.trim-end` は、前後(または前だけ、後ろだけ)の空白(スペース、タブ、改行、復帰)を除く。
+- `text.upper` と `text.lower` は、Unicode の単純な大文字と小文字の対応(1文字を1文字に変える対応)を使う。書記素の数は変わらない場合がほとんどだが、保証はしない。
+- `text.starts-with?`、`text.ends-with?`、`text.contains?`、`text.index-of`、`text.replace` は、コードポイントの並びとして一致を探す。ただし、結果の位置は書記素の単位であり、一致が書記素の途中で始まる場合、`text.index-of` はその一致を飛ばす。空の文字列を探す場合、`text.contains?` などは `true`、`text.index-of` は `some 0` を返す。
+- `text.replace from to s` は、`s` の中の重ならない `from` を、前から順にすべて `to` に置き換える。`from` が空文字列なら `s` をそのまま返す。
+- `text.repeat n s` は `s` を `n` 回つなげる。`n` が 0 以下なら空文字列を返す。
+- `text.reverse` は書記素の並びを逆にする。
+- `text.pad-start w fill s` は、`s` の長さが `w` になるまで、前に `fill` を繰り返して足す(最後の繰り返しは途中で切る)。`text.pad-end` は後ろに足す。`s` の長さが `w` 以上か、`fill` が空文字列なら `s` をそのまま返す。
+- `text.to-int` は整数の形のリテラル(10 進数、16 進数、2 進数、桁の区切りを含む。負の数は `-` か `~` で始まる)だけを受け付ける。`text.to-float` は整数の形、小数の形、指数表記を受け付ける。前後の空白は受け付けない。それ以外の文字列には `err invalid-number` を返す。`Int` は多倍長なので、整数の形であれば桁数によらず `ok` を返す。
 - `int.to-text` は整数リテラルの形で出力する(例: `int.to-text ~5` は `"~5"`)。`text.to-int (int.to-text n)` は常に `ok n` になる。
 - `float.to-text` は、有限の値を `show` と同じ形(小数の形か指数表記)で出力する。NaN は `"nan"`、正と負の無限大は `"inf"` と `"~inf"` とする。
 
@@ -1376,8 +1419,8 @@ array.to-list : -> (Array a) (List a)
 - `math.abs`: `Int`、`Float`
 
 `<`、`>`、`<=`、`>=`、`min`、`max` は、`partial-compare` または `compare` を使うプレリュードの普通の関数である(「Order と比較」を参照)。
-- `=`: `Int`、`Float`、`Text`、`Bool`、`Unit`、`Order`、`Error`、`Pair a b`、`Maybe a`、`Result a e`、`List a`、`Array a`、`Test`(返り値は `Bool`。型引数を持つ型は、要素の `=` を使う)。`Io a` と関数は持たない。
-- `show`: `Int`、`Float`、`Text`、`Bool`、`Unit`、`Order`、`Error`、`Maybe a`、`Result a e`、`List a`、`Array a`、`Test`(「show の形式」を参照)。`Io a` と関数は持たない。
+- `=`: `Int`、`Float`、`Text`、`Bool`、`Unit`、`Order`、`Error`、`Pair a b`、`Maybe a`、`Result a e`、`List a`、`Array a`、`Map k v`、`Set a`、`Test`(返り値は `Bool`。型引数を持つ型は、要素の `=` を使う)。`Io a` と関数は持たない。
+- `show`: `Int`、`Float`、`Text`、`Bool`、`Unit`、`Order`、`Error`、`Maybe a`、`Result a e`、`List a`、`Array a`、`Map k v`、`Set a`、`Test`(「show の形式」を参照)。`Io a` と関数は持たない。
 
 == 演算の規則
 - `Int` と `Float` の暗黙の変換は行わない。変換関数で明示する。
@@ -1391,7 +1434,7 @@ array.to-list : -> (Array a) (List a)
 - `Float` から `Int` への変換(`float.to-int`)は、有限の値を 0 の方向に切り捨てた整数とする。`Int` は多倍長なので、どの有限の値も正確に変換できる。`nan`、`inf`、`~inf` は `0` とする。
 - `Int` から `Float` への変換(`int.to-float`)は、最も近い `Float` の値とする(ちょうど中間なら偶数に丸める)。`Float` の範囲を超える場合は `inf` または `~inf` とする。
 - `Text` の比較は Unicode コードポイントによる辞書順とする。
-- プレリュードの `~` の `Int` の実装は、負の数のリテラルと同じ値を返す(`~ 5` は `~5` と等しい)。`-` は引き算のみである。
+- プレリュードの `~` の `Int` の実装は、負の数のリテラルと同じ値を返す(`~ 5` は `~5` と `-5` に等しい)。関数としての `-` は引き算のみである。
 
 = 標準の型
 
@@ -1522,7 +1565,16 @@ result.of-maybe : \ #(e _) #(m _) ,
 ```
 
 - `result.then r f`: `r` が `ok x` なら `f x`、`err e` なら `err e` を返す。`#then` はこれに展開される。
-- `result.of-maybe e m`: `m` が `some x` なら `ok x`、`none` なら `err e` を返す。
+- `result.of-maybe e m`: `m` が `some x` なら `ok x`、`none` なら `err e` を返す。`Maybe` を `Result` に変えるときはこれを使う。
+
+```
+result.to-maybe : -> (Result a e) (Maybe a) ,
+result.to-maybe : \ #(r _) ,
+  #case(r (ok x , some x)
+          (err _ , none)) ,
+```
+
+- `result.to-maybe r`: `r` が `ok x` なら `some x`、`err e` なら `none` を返す。失敗の理由は捨てる。
 
 ```
 result.map-err : -> (-> e f) (Result a e) (Result a f) ,
@@ -1556,12 +1608,81 @@ ratio : \ #(s Text) ,
 `List` の `show` は手書きで、`#list(...)` の形を返す(「show の形式」を参照)。`Array` の `=` と `show` も手書きで用意する。
 
 ```
-list.sort    : -> (List a) (List a)                  ;; compare を使う
-list.sort-by : -> (-> a a Order) (List a) (List a)
+;; 作る
+list.range       : -> Int Int (List Int)                 ;; 始まり、終わり(終わりを含む)
+list.range-by    : -> Int Int Int (List Int)             ;; 刻み、始まり、終わり
+list.indices     : -> (List a) (List Int)
+list.repeat      : -> Int a (List a)
+list.iterate     : -> (-> a a) a (List a)                ;; 無限のリスト
+
+;; 調べる
+list.length      : -> (List a) Int
+list.empty?      : -> (List a) Bool
+list.head        : -> (List a) (Maybe a)
+list.last        : -> (List a) (Maybe a)
+list.get         : -> Int (List a) (Maybe a)
+list.find        : -> (-> a Bool) (List a) (Maybe a)
+list.has?        : -> a (List a) Bool                    ;; = を使う
+list.any?        : -> (-> a Bool) (List a) Bool
+list.all?        : -> (-> a Bool) (List a) Bool
+list.count       : -> (-> a Bool) (List a) Int
+
+;; 変える
+list.map         : -> (-> a b) (List a) (List b)
+list.map-index   : -> (-> Int a b) (List a) (List b)
+list.filter      : -> (-> a Bool) (List a) (List a)
+list.filter-map  : -> (-> a (Maybe b)) (List a) (List b)
+list.concat-map  : -> (-> a (List b)) (List a) (List b)
+list.reverse     : -> (List a) (List a)
+list.append      : -> (List a) (List a) (List a)
+list.concat      : -> (List (List a)) (List a)
+list.take        : -> Int (List a) (List a)
+list.drop        : -> Int (List a) (List a)
+list.take-while  : -> (-> a Bool) (List a) (List a)
+list.drop-while  : -> (-> a Bool) (List a) (List a)
+list.split-at    : -> Int (List a) (Pair (List a) (List a))
+list.partition   : -> (-> a Bool) (List a) (Pair (List a) (List a))
+list.zip         : -> (List a) (List b) (List (Pair a b))
+list.zip-with    : -> (-> a b c) (List a) (List b) (List c)
+list.intersperse : -> a (List a) (List a)
+list.unique      : -> (List a) (List a)                  ;; compare を使う
+list.chunk       : -> Int (List a) (List (List a))
+list.sort        : -> (List a) (List a)                  ;; compare を使う
+list.sort-by     : -> (-> a a Order) (List a) (List a)
+
+;; 畳む
+list.fold        : -> (-> a b b) b (List a) b
+list.fold-right  : -> (-> a b b) b (List a) b
+list.sum         : -> (List a) a                         ;; + を使う
+list.product     : -> (List a) a                         ;; * を使う
+list.maximum     : -> (List a) (Maybe a)                 ;; compare を使う
+list.minimum     : -> (List a) (Maybe a)
 ```
 
+- `list.range a b` は、`a` から `b` までの整数を、終わりの `b` を含めて小さい順に並べる。`a > b` なら空である。
+- `list.range-by step a b` は、`a`、`a + step`、`a + 2 step`、... を、終わりの `b` を越えない範囲で並べる(`b` にちょうど届けば含める)。`step` が正なら増えていき `a > b` なら空、負なら減っていき `a < b` なら空、0 なら空である。
+- `list.indices xs` は `0` から `list.length xs - 1` までを並べる(終わりを含まない範囲 `[0, 長さ)`)。
+- `list.repeat n x` は `x` を `n` 個並べる。`n` が 0 以下なら空である。
+- `list.iterate f x` は `x`、`f x`、`f (f x)`、... と無限に続くリストを返す。リストは遅延して作られるので、`list.take` などと組み合わせて使う。無限のリストに `list.length`、`list.last`、`list.reverse`、`list.fold`、`list.sum` などの、すべての要素を見る関数を使うと終わらない。
+- `list.get`、`list.head`、`list.last`、`list.find`、`list.maximum`、`list.minimum` は、該当する要素がなければ `none` を返す。
+- `list.map-index f xs` は、`f` に位置(0 から)と要素を渡す。
+- `list.append xs ys` は、`xs` の後ろに `ys` をつなげる。
+- `list.take n` と `list.drop n` は、`n` が 0 以下なら、それぞれ空と元のリストを返し、`n` が長さ以上なら、元のリストと空を返す。`list.split-at n xs` は `pair (list.take n xs) (list.drop n xs)` である。
+- `list.partition p xs` は、`p` が `true` を返す要素と `false` を返す要素に分け、`pair 真の側 偽の側` を返す。順序は保つ。
+- `list.zip` と `list.zip-with` は、短い方の長さで終わる。
+- `list.unique` は、同じ値(`compare` で `eq`)の2つ目以降を除く。最初に現れたものを残し、順序は保つ。
+- `list.chunk n xs` は、`xs` を前から `n` 個ずつに分ける。最後の組は `n` 個より少なくてもよい。`n` が 0 以下なら空のリストを返す。
+- `list.fold f a xs` は、前から順に `f 要素 途中の値` を積み重ねる(`map.fold` と同じ並び)。`list.fold-right` は後ろから順に積み重ねる。
+- `list.sum` と `list.product` は、`+` と `*` で前から畳む。空のリストの `list.sum` は `+` の単位元(`Int` は `0`、`Float` は `0.0`、`Text` は `""`)、`list.product` は `*` の単位元(`1`、`1.0`)を返す。単位元を持つのは、`+` と `*` のプレリュードの実装の型だけである(利用者が `+` の実装を足した型には使えない)。
 - `list.sort` と `list.sort-by` は安定な並べ替えである(等しい要素の順序を保つ)。結果は小さい順に並ぶ。
 - `list.sort` は要素の型に `compare` の実装を要求する。`Float` のリストは `list.sort-by float.total-compare` で並べ替える。
+
+```
+#pipe((list.range 1 100) (list.filter even?) (list.map (\ _ , * %1 %1)) list.sum)
+;; 1 から 100 までの偶数の2乗の合計
+```
+
+配列にも、`list.iterate` を除く上の関数を、同じ名前と同じ意味で `array.*` として用意する(型の中の `List` を `Array` に置き換える。例: `array.map : -> (-> a b) (Array a) (Array b)`、`array.indices : -> (Array a) (Array Int)`、`array.range : -> Int Int (Array Int)`)。`array.length`、`array.get` は組み込み関数の一覧にあるものと同じである。
 
 == Map
 キーで値を引く、不変の連想配列である。
@@ -1571,10 +1692,10 @@ Map : \ Type Type , ... ,      ;; キーの型、値の型
 ```
 
 - `Map` の中身の形は公開しない(`#case` で分けられない)。値は `#map` と下の関数で作り、調べる。
-- キーの型には `compare` の実装が必要である(`Map` の関数は、キーの型に `compare` を要求する)。`Float` は `compare` を持たないので、キーにできない。
+- キーを比べる関数は、キーの型に `compare` の実装を要求する。要求するのは `map.from-list`、`map.from-list-with`、`map.insert`、`map.insert-with`、`map.remove`、`map.update`、`map.get`、`map.has?`、`map.union-with` と、`map.from-list` に展開される `#map` である。`map.empty`、`map.singleton`、`map.size`、`map.to-list`、`map.keys`、`map.values`、`map.map`、`map.filter`、`map.fold` は要求しない。`Float` は `compare` を持たないので、`Float` のキーを入れることはできない(空の `Map Float v` は作れる)。
 - 値を足しても、元の `Map` は変わらない。足した後の新しい `Map` を返す。
 - 列挙(`map.to-list`、`map.keys`、`map.values`、`map.fold`、`show`)は、キーの小さい順(`compare` の順)に行う。
-- キーは、`Map` に入れる時点で、比べるのに必要なだけ評価する。値は遅延のままである。
+- キーは、`Map` に入れる時点で必ず弱頭部正規形まで評価する。`map.singleton` で作る場合と、空の `Map` に入れる場合も同じである。比べるときは、さらに必要な部分を評価する。値は遅延のままである。
 - 計算量: 要素の数を n として、`map.get`、`map.has?`、`map.insert`、`map.insert-with`、`map.remove`、`map.update` は `compare` を高々 log n に比例する回数だけ呼ぶ。`map.size` は一定の時間で終わる。`map.from-list` と `map.from-list-with` は n log n、列挙は n に比例する時間で終わる。
 - 作り方(平衡木の種類など)は処理系が定める。
 
@@ -1610,13 +1731,54 @@ map.union-with     : -> (-> v v v) (Map k v) (Map k v) (Map k v)
 - `=`: キーと値が `=` の実装を持てば、`Map` も持つ。同じキーの集まりを持ち、各キーの値が `=` で等しい場合に `true` を返す。
 - `show`: キーと値が `show` の実装を持てば、`Map` も持つ(「show の形式」を参照)。
 - `Map` は `compare` と `partial-compare` の実装を持たない。
-- 集合が必要な場合は、値を `Unit` にした `Map k Unit` を使う。
+- 集合には `Set`(「Set」を参照)を使う。
 
 ```
 counts : map.from-list-with + #list((pair "apple" 1) (pair "pear" 1) (pair "apple" 1)) ,
 map.get "apple" counts       ;; some 2
 map.to-list counts           ;; #list((pair "apple" 2) (pair "pear" 1))
 show counts                  ;; "#map((\"apple\" 2) (\"pear\" 1))"
+```
+
+== Set
+重なりのない値の集まりを表す、不変の集合である。
+
+```
+Set : \ Type , ... ,
+```
+
+- 中身の形は公開しない。値は `#set` と下の関数で作り、調べる。
+- 要素を比べる関数は、要素の型に `compare` の実装を要求する(`set.empty`、`set.singleton`、`set.size`、`set.to-list`、`set.fold` 以外のすべて)。
+- 要素は、`Set` に入れる時点で必ず弱頭部正規形まで評価する。
+- 列挙(`set.to-list`、`set.fold`、`show`)は、小さい順に行う。
+- 計算量: 要素の数を n として、`set.insert`、`set.remove`、`set.has?` は `compare` を高々 log n に比例する回数だけ呼ぶ。`set.size` は一定の時間で終わる。作り方は処理系が定める。
+
+```
+set.empty        : Set a
+set.singleton    : -> a (Set a)
+set.from-list    : -> (List a) (Set a)
+set.insert       : -> a (Set a) (Set a)
+set.remove       : -> a (Set a) (Set a)
+set.has?         : -> a (Set a) Bool
+set.size         : -> (Set a) Int
+set.to-list      : -> (Set a) (List a)
+set.union        : -> (Set a) (Set a) (Set a)
+set.intersection : -> (Set a) (Set a) (Set a)
+set.difference   : -> (Set a) (Set a) (Set a)    ;; 1つ目にあって2つ目にないもの
+set.subset?      : -> (Set a) (Set a) Bool       ;; 1つ目が2つ目に含まれるか
+set.filter       : -> (-> a Bool) (Set a) (Set a)
+set.fold         : -> (-> a b b) b (Set a) b     ;; 小さい順に f 要素 途中の値
+```
+
+- `=`: 要素が `=` の実装を持てば、`Set` も持つ。同じ要素の集まりであれば `true` を返す。
+- `show`: 要素が `show` の実装を持てば、`Set` も持つ(「show の形式」を参照)。
+- `Set` は `compare` と `partial-compare` の実装を持たない。
+
+```
+s : #set(3 1 2) ,
+set.has? 2 s                        ;; true
+set.to-list (set.insert 0 s)        ;; #list(0 1 2 3)
+show s                              ;; "#set(1 2 3)"
 ```
 
 == Order と比較
@@ -1720,6 +1882,8 @@ io.seed       : Io Seed                               ;; 乱数の種
 io.env        : -> Text (Io (Maybe Text))             ;; 環境変数
 io.list-dir   : -> Text (Io (Result (List Text) Error))
 io.exists?    : -> Text (Io Bool)
+io.remove-file : -> Text (Io (Result Unit Error))
+io.make-dir   : -> Text (Io (Result Unit Error))
 ```
 
 - プレリュードの型で名前付きのフィールドを持つもの(`Run`、`Pair`)も、利用者の型と同じ規則で取り出す関数を持つ(例: `run.code`、`run.out`、`run.err`)。
@@ -1727,6 +1891,8 @@ io.exists?    : -> Text (Io Bool)
 - `io.seed` は、処理系が OS などから得た種を返す。
 - `io.list-dir` は、フォルダの中の項目の名前(パスではない)を、コードポイントの辞書順に並べて返す。`.` と `..` は含めない。
 - `io.exists?` は、パスにファイルかフォルダがあるかを返す。
+- `io.remove-file` は、ファイルを1つ削除する。フォルダは削除しない(フォルダを指した場合は `err (io-error ...)`)。ファイルがない場合は `err (file-not-found パス)`、許可がない場合は `err (permission-denied パス)` を返す。
+- `io.make-dir` は、フォルダを1つ作る。途中のフォルダは作らない(親がない場合は `err (file-not-found パス)`)。すでに同じ名前のフォルダがある場合は `ok unit` を返す。同じ名前のファイルがある場合は `err (io-error ...)` を返す。
 - OS から得た名前や値が UTF-8 として正しくない場合、`io.list-dir` は `err (io-error ...)` を返し、`io.env` は `none` を返す。`io.args` は、引数の正しくない部分を置き換え文字(U+FFFD)にして返す(引数を落とすと、後ろの引数の位置がずれるため)。`Text` は正しい UTF-8 の文字列しか持てないためである。
 
 - `io.read-line` は、行の終わりの改行を含めずに返す。
@@ -1758,6 +1924,7 @@ regex.find-all : -> Regex Text (List Text)                  ;; 重ならない�
 regex.groups   : -> Regex Text (Maybe (List (Maybe Text)))  ;; 最初の一致のグループ
 regex.replace  : -> Regex Text Text Text                    ;; 正規表現、置き換え先、対象
 regex.split    : -> Regex Text (List Text)
+regex.named-groups : -> Regex Text (Maybe (Map Text Text))  ;; 最初の一致の名前付きのグループ
 ```
 
 - `Regex` は確かめ済みの正規表現を表す型である。`#re` か `regex.compile` だけで作れる。
@@ -1766,7 +1933,7 @@ regex.split    : -> Regex Text (List Text)
 - `regex.groups` の要素は、グループが合わなかった場合 `none` になる(例: `(a)|(b)` の2つ目)。最初の要素は一致全体である。
 - `regex.replace` は、合ったところをすべて置き換える。置き換え先では `$1` や `${name}` でグループを参照できる。
 - 大文字と小文字を区別しない指定などは、`(?i)` のようにパターンの中に書く。
-- 名前付きのグループの取り出しは、この版には入れない。
+- `regex.named-groups` は、最初の一致について、名前付きのグループ(`(?P<name>...)` または `(?<name>...)`)の名前と合った文字列の `Map` を返す。合わなかったグループは含めない。一致がなければ `none` を返す。
 - `Regex` は `=` と `show` の実装を持つ。`=` はパターンの文字列で比べる。`show` は `#re("...")` の形を返す。
 
 ```
@@ -1795,7 +1962,7 @@ display : -> a Text ,
 ```
 
 - `Text` の `display` は、その文字列をそのまま返す(引用符もエスケープも付けない)。
-- プレリュードのほかの型(`Int`、`Float`、`Bool`、`Unit`、`Order`、`Pair`、`Maybe`、`Result`、`List`、`Array`、`Map`、`Error`、`Run` など)は、`show` の実装を持つ型について、`show` と同じ文字列を返す実装を持つ。要素の中の `Text` は `show` の形(引用符付き)になる(例: `display #list("a")` は `"#list(\"a\")"`)。
+- プレリュードのほかの型(`Int`、`Float`、`Bool`、`Unit`、`Order`、`Pair`、`Maybe`、`Result`、`List`、`Array`、`Map`、`Set`、`Error`、`Run` など)は、`show` の実装を持つ型について、`show` と同じ文字列を返す実装を持つ。要素の中の `Text` は `show` の形(引用符付き)になる(例: `display #list("a")` は `"#list(\"a\")"`)。
 - 利用者の型は、`#derive(T = display)` で、`show` と同じ文字列を返す実装を作れる。手で書いてもよい。
 
 ```
@@ -1812,10 +1979,11 @@ display (some "rei")     ;; "some \"rei\""
 + `Text`: 引用符とエスケープ付きの文字列リテラルの形(例: `show "a\n"` は `"\"a\\n\""`)。エスケープは字句規則の5つを使う。
 + `#sum` で定義した型: コンストラクタの名前の後に、各フィールドの `show` を空白で区切って並べる。
 + 名前付きのフィールドを持つコンストラクタ: `#new` の形で、`#new(コンストラクタの名前 (フィールドの名前 値の show)...)` とする。フィールドは定義の順に並べる。値の `show` には、下の括弧の規則を適用する。`#new(...)` 全体は1つの atom なので、外側のフィールドや要素の中に入っても括弧で囲まない。
-+ 括弧の規則: フィールドや要素の `show` の結果を、Ranuncula の式として読んだときに、最上位が2つ以上の atom からなる関数適用である場合(例: `some 5`)に限り、その部分を括弧で囲む。それ以外(値を持たないコンストラクタ、数値、負の数 `~3`、文字列、`#list(...)`、`#array(...)`、`#map(...)`、`nan`、`inf`、`(~ inf)`)は囲まない。手書きの `show` の実装の結果にも、この規則を適用する。
++ 括弧の規則: フィールドや要素の `show` の結果を、Ranuncula の式として読んだときに、最上位が2つ以上の atom からなる関数適用である場合(例: `some 5`)に限り、その部分を括弧で囲む。それ以外(値を持たないコンストラクタ、数値、負の数 `~3`、文字列、`#list(...)`、`#array(...)`、`#map(...)`、`#set(...)`、`nan`、`inf`、`(~ inf)`)は囲まない。手書きの `show` の実装の結果にも、この規則を適用する。
 + コンストラクタの名前: プレリュードのコンストラクタ(`true`、`some`、`ok`、`pass` など)は名前だけで出す。それ以外は root からの完全な名前で出す(例: `colors.red`、`main.red`)。
 + `List`: `#list(...)` の形で、各要素の `show` を空白で区切って並べる。括弧の規則を要素に適用する(例: `"#list(1 2)"`、`"#list((some 1) none)"`)。
 + `Array`: `List` と同じ規則で、`#array(...)` の形。
++ `Set`: `#set(...)` の形で、小さい順に各要素の `show` を空白で区切って並べる。括弧の規則を要素に適用する。空の `Set` は `"#set()"`。
 + `Map`: `#map(...)` の形で、キーの小さい順に、各要素を `(キーの show 値の show)` として空白で区切って並べる。括弧の中のキーと値には、括弧の規則を適用する(例: `"#map((1 (some 2)) (3 none))"`)。空の `Map` は `"#map()"`。
 
 ```
@@ -1884,7 +2052,8 @@ wasm のモジュールの関数を、`#extern` で宣言して呼び出せる�
 - 標準の拡張は、この仕様と一緒に配る wasm のモジュールである。この版では、正規表現(「正規表現」を参照)を含む。
 - 標準の拡張は import を持たない。中身は Rust の `regex` を薄く包んだものである。公式の標準の拡張は、Ranuncula のリポジトリの `stdext/` にあるソースから作ったものとする。
 - 正規表現の標準の拡張と処理系の取り決めは次のとおりとする。値の受け渡しの形は、一般の `#extern` と同じである。
-  - 公開する関数の名前は `compile`、`matches`、`find`、`find_all`、`groups`、`replace`、`split` である。
+  - 公開する関数の名前は `compile`、`matches`、`find`、`find_all`、`groups`、`named_groups`、`replace`、`split` である。
+  - `named_groups` は `Maybe (List (Pair Text Text))` を返す(名前の順)。処理系はこれを `Map Text Text` に変えて `regex.named-groups` の結果とする。
   - `Regex` の値は、パターンの `Text` として渡す。
   - `compile` は `Result Unit Text` を返す。処理系は、`err 説明` を `err (invalid-regex 説明)` に変えて `regex.compile` の結果とする。
   - そのほかの関数の引数と返り値は、`Regex` を `Text` に置き換えた `regex.*` の型と同じである。モジュールの関数 `matches` は `regex.matches?` にあたる(モジュールの側の名前は変えない)。
@@ -2043,12 +2212,12 @@ sign : \ Int , #case((< %1 0) (true , ~1)
 )
 ```
 
-= v0.19.0 の範囲外
+= v0.20 の範囲外
 
 - プロジェクトファイル(読み込むファイルやバージョンの指定)
 - 利用者による構文糖(マクロ)の定義(やらない)
 - wasm のコンポーネントモデルによる拡張、wasm の拡張の動的な読み込みの方法の細部
-- 正規表現の名前付きのグループの取り出し、バックトラックを使う正規表現
+- バックトラックを使う正規表現
 - 効果の型(関数の型に起こす効果を書く仕組み)
 - `Maybe`、`Result`、`Io` を1つの構文糖でまとめてつなぐこと
 - `Maybe` と `Result` を1つの名前でまとめて扱うための、実装の選び方の拡張(合う実装が1つしかなければ選ぶ規則、関数従属性にあたる宣言など)
@@ -2060,10 +2229,20 @@ sign : \ Int , #case((< %1 0) (true , ~1)
 - 型が型変数だけからなる型注釈
 - 整数の多倍長への内部置き換え、配列のその場での書き換え
 - 複数の名前をまとめた実装の単位
-- 集合の型(`Set`)。`Map k Unit` で代える。
 - `#fmt` の埋め込みの中の式(関数の適用など)と、書式の指定(桁数、幅など)
 
 = 変更履歴
+
+== 0.20
+- 版の付け方を `Major.Patch` に変えた。1.0 までは `0.n` とし、互換性を約束しない。標準実装 Rana の版は、仕様の版に修正の回数を付けて表す(D47)。
+- 負の数のリテラルに `-3` の形を足した(`~3` も書ける)。`text.to-int` と `text.to-float` も `-` を受け付ける(D45)。
+- 数字で始まるトークンは数値リテラルの規則を優先することを明記し、`1️⃣` を識別子の例から除いた(N46)。
+- `Type` の型を `Type` とした(D2)。未決定事項は無くなった。
+- 「処理系の限界」を足した。限界を超えたプログラムはエラーとして報告する(N49)。
+- `Map` の関数ごとに `compare` を要求するかを明記した(N47)。`Map` のキーは入れる時点で必ず弱頭部正規形まで評価するとした(N48)。
+- 集合の型 `Set`、`set.*`、構文糖 `#set` を足した。初期環境の名前空間に `set` を足した(D42)。
+- `regex.named-groups`、`io.remove-file`、`io.make-dir`、`float.to-fixed` を足した(D43)。
+- `list.*` の関数(`list.range`、`list.indices`、`list.map`、`list.filter`、`list.fold` など)、`text.*` の関数(`text.split`、`text.join`、`text.trim` など)、それに対応する `array.*` の関数、`result.to-maybe` を足した(D46)。
 
 == 0.19.0
 - ソースの先頭の BOM を1つだけ読み飛ばすことにした(N45)。
@@ -2302,4 +2481,4 @@ sign : \ Int , #case((< %1 0) (true , ~1)
 
 = 未決定事項
 
-- `Type` の型と、宇宙の階層。
+- なし

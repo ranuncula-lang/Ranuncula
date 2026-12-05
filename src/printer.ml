@@ -83,6 +83,8 @@ let show_dynamic = function
   | VText s -> quote s
   | _ -> "<?>"
 
+let t_dummy = TFun (TCon (Checker.d_type, []), TCon (Checker.d_type, []))
+
 let rec show ?(nested = false) th t =
   match prune t with
   | TFun _ -> "<関数>"
@@ -94,23 +96,20 @@ let rec show ?(nested = false) th t =
         | VArray a -> "#[" ^ String.concat " " (Array.to_list (Array.map (fun x -> show ~nested:true x (List.hd args)) a)) ^ "]"
         | _ -> "<?>")
       else if d == Checker.d_type then "<型>"
-      else if not d.is_sum then "<?>"
-      else if d.dname = "Map" && d.dns = None then begin
-        (* プレリュードの Map: 中身の形は見せず、#map((キー 値) ...) の形にする (キーの小さい順) *)
-        let kt, vt = match args with [ k; v ] -> (k, v) | _ -> (t, t) in
-        let items = ref [] in
-        (* 右から左へたどり、先頭に積む (再帰の深さは木の高さ) *)
-        let rec walk th =
-          match select th d with
-          | 1, [ _; k; v; l; r ] ->
-              walk r;
-              items := Printf.sprintf "(%s %s)" (show ~nested:true k kt) (show ~nested:true v vt) :: !items;
-              walk l
-          | _ -> ()
-        in
-        walk th;
-        "#map(" ^ String.concat " " !items ^ ")"
+      else if d == Checker.d_map || d == Checker.d_set then begin
+        (* Map と Set: 中身の形は見せず、#map((キー 値) ...) と #set(...) の形にする (小さい順) *)
+        match force th with
+        | VTree t ->
+            let items = Coll.to_list t in
+            if d == Checker.d_map then
+              let kt, vt = match args with [ k; v ] -> (k, v) | _ -> (t_dummy, t_dummy) in
+              "#map(" ^ String.concat " " (List.map (fun (k, v) -> Printf.sprintf "(%s %s)" (show ~nested:true k kt) (show ~nested:true v vt)) items) ^ ")"
+            else
+              let et = match args with [ e ] -> e | _ -> t_dummy in
+              "#set(" ^ String.concat " " (List.map (fun (k, _) -> show ~nested:true k et) items) ^ ")"
+        | _ -> "<?>"
       end
+      else if not d.is_sum then "<?>"
       else if is_listlike d then begin
         let elem_t = subst_params (List.hd (List.nth d.ctors 1)) args in
         let elems = ref [] and cur = ref th and fin = ref false in

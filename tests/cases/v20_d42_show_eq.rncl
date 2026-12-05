@@ -1,0 +1,7 @@
+;; expect: #list("#set(~2 3)" "#set(\"a\" \"b\")" "true" "false" "#set(\"x\")" "#set()")
+;; D42 / 仕様「show の形式」: #set(...) を小さい順に。= は同じ要素の集まりなら true。display は show と同じ
+#ns(main
+  e : Set Int ,
+  e : set.empty ,
+  main : #list((show #set(3 -2)) (show #set("b" "a")) (show (= #set(1 2) (set.insert 1 (set.singleton 2)))) (show (= #set(1) #set(2))) (display #set("x")) (show e))
+)

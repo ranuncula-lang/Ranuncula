@@ -7,6 +7,7 @@
 //!   find     : -> Text Text (Maybe Text)
 //!   find_all : -> Text Text (List Text)
 //!   groups   : -> Text Text (Maybe (List (Maybe Text)))
+//!   named_groups : -> Text Text (Maybe (List (Pair Text Text)))  名前の順。合わなかったグループは含めない
 //!   replace  : -> Text Text Text Text                  パターン、置き換え先、対象
 //!   split    : -> Text Text (List Text)
 
@@ -153,6 +154,34 @@ pub extern "C" fn groups(p: i32, n: i32) -> i32 {
                     }
                     None => w_u32(&mut o, 0),
                 }
+            }
+            w_u32(&mut o, 0); // nil
+        }
+    }
+    ret(o)
+}
+
+#[no_mangle]
+pub extern "C" fn named_groups(p: i32, n: i32) -> i32 {
+    let mut a = args(p, n);
+    let r = re(&a.text());
+    let s = a.text();
+    let mut o = Vec::new();
+    match r.captures(&s) {
+        None => w_u32(&mut o, 0),
+        Some(c) => {
+            w_u32(&mut o, 1);
+            let mut items: Vec<(&str, &str)> = r
+                .capture_names()
+                .flatten()
+                .filter_map(|name| c.name(name).map(|m| (name, m.as_str())))
+                .collect();
+            items.sort();
+            for (name, v) in items {
+                w_u32(&mut o, 1); // cons
+                w_u32(&mut o, 0); // pair
+                w_text(&mut o, name);
+                w_text(&mut o, v);
             }
             w_u32(&mut o, 0); // nil
         }

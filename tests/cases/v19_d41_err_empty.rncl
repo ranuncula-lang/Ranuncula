@@ -1,0 +1,3 @@
+;; error: v19_d41_err_empty.rncl:3:24: 構文エラー: `#fmt` の `{ }` の中に名前がありません
+;; D41 / 仕様「#fmt」: 名前が続かない {
+#ns(main main : #fmt("a{}"))

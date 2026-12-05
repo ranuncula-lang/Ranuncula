@@ -1,0 +1,10 @@
+;; expect: #list("#map((1 \"x\") (2 \"b\"))" "#map((1 \"a\"))" "#map((1 \"aa\"))" "#map((\"k\" 2))")
+;; D40 / 仕様「Map」: insert は置き換える、insert-with は f v 古い値、from-list は後のものが勝つ、singleton
+#ns(main
+  m : #map((1 "a") (2 "b")) ,
+  main : #list(
+    (show (map.insert 1 "x" m))
+    (show (map.singleton 1 "a"))
+    (show (map.insert-with text.concat 1 "a" (map.singleton 1 "a")))
+    (show (map.from-list #list((pair "k" 1) (pair "k" 2)))))
+)

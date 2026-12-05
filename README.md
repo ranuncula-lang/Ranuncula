@@ -72,8 +72,8 @@ const r = rana.run(source, { stdin: "", args: [], maxMemoryBytes: 256 * 1024 * 1
 | `run(source, { stdin, args, maxMemoryBytes })` | `{ events, exitCode, value, diagnostics }`。`value` は `main.main` が `Io` でない場合の表示、`Io` なら `null` |
 | `check(source)` | `{ diagnostics }` |
 | `test(source)` | `{ results: [{ name, pass, message }], diagnostics }` |
-| `tokenize(source)` | `[{ from, to, kind }]`。kind は comment、doc-comment、string、escape、number、type、sugar、positional、wildcard、private、identifier、symbol |
-| `version`、`specVersion` | `"0.18.0"`、`"Draft 0.18.0"` |
+| `tokenize(source)` | `[{ from, to, kind }]`。kind は comment、doc-comment、string、escape、number、type、sugar、positional、wildcard、private、identifier、symbol。`#map` と `#fmt` は sugar。`#fmt("...")` の文字列の中の `{` と `}` は sugar、`{{` と `}}` は escape、`{名前}` の名前は名前の kind (identifier、positional など) |
+| `version`、`specVersion` | `"0.19.0"`、`"Draft 0.19.0"` |
 
 - 診断は `{ severity: "error" | "warning", message, from, to }`。位置はソースの先頭からの UTF-16 のコード単位。位置のない診断 (実行時エラー) は `from` と `to` が 0。
 - ソースは1つだけで、名前は `main.rncl` として扱います (`#project` も読みます)。
@@ -81,6 +81,8 @@ const r = rana.run(source, { stdin: "", args: [], maxMemoryBytes: 256 * 1024 * 1
 - 入出力: `io.print`、`io.println`、`io.eprint` は `events` に積みます。`io.read-line` と `io.read-all` は `stdin` を、`io.args` は `args` を読みます。`io.exit` は実行を止めて `exitCode` を返します。`io.now` は `Date.now`、`io.monotonic` は `performance.now`、`io.seed` は `crypto.getRandomValues` を使います。`io.read-file`、`io.write-file`、`io.list-dir`、`io.run` は `err (io-error ...)`、`io.exists?` は `false`、`io.env` は `none` です。
 - 拡張: import を持つモジュール (WASI など) は読み込みの段階でエラーです。ファイルを読めないので、`#extern` で使えるのは正規表現の標準の拡張 (`regex.wasm`) だけです。
 - メモリの上限 (`maxMemoryBytes`、既定 256MB): JS のヒープの使用量で確かめます (Node.js は `process.memoryUsage().heapUsed`、Chrome の画面のスレッドは `performance.memory`)。使用量には回収されていないゴミも入るので、実行を始めたときの使用量を足した値を上限とし、8 回続けて (評価の 65536 歩ごとに確かめる) 超えた場合に「メモリが足りません」で終えます。使用量を測れない環境 (ブラウザの Worker) では、評価のスタックの深さ (1 段 512 バイトとする) で見積もります。この場合、深い再帰は止まりますが、スタックを使わずに大きなデータを作るプログラムは止まりません。
+- 実行のメモリの基準の使用量は、型検査が終わって評価を始めるときに取ります (検査のゴミを実行の分に数えないため)。
+- 入れ子の深すぎる式 (数千段の括弧、`#pipe` など) で wasm のスタックが溢れた場合 (RangeError) は、例外にせず「処理系の限界: 式の入れ子が深すぎて検査できません」の診断を返します。その後も API はそのまま使えます。
 - 同期の `WebAssembly.Module` で拡張を読み込むので、Worker の中で動かす前提です。
 
 作り方と試験 (OCaml 4.14、dune 3.20 以降、js_of_ocaml と js_of_ocaml-ppx と wasm_of_ocaml-compiler 6.5.0、zarith、binaryen、Node.js 22 以降):
@@ -93,7 +95,7 @@ sh browser/build.sh dist
 sh browser/test.sh dist
 ```
 
-出力は `rana.js`、`rana_web.js` (wasm_of_ocaml の読み込み用の JS)、`code-*.wasm` (本体)、`regex.wasm`。版のタグ (`v0.18.0` の形) を push すると、CI (`.github/workflows/browser.yml`) がこれらを作り、試験し、GitHub のリリースに添付します。
+出力は `rana.js`、`rana_web.js` (wasm_of_ocaml の読み込み用の JS)、`code-*.wasm` (本体)、`regex.wasm`。版のタグ (`v0.19.0` の形) を push すると、CI (`.github/workflows/browser.yml`) がこれらを作り、試験し、GitHub のリリースに添付します。
 
 ネイティブ版と同じソースから作り、環境に依存する部分 (`src/platform/`) だけを差し替えます。ブラウザ版の多倍長整数は [ocaml-wasm/zarith_stubs_js](https://github.com/ocaml-wasm/zarith_stubs_js) の `wasm-latest` ブランチ (コミットを固定して `browser/vendor/` に取り込んだもの) で、`int` は 31 ビットです。
 
@@ -105,7 +107,7 @@ sh browser/test.sh dist
 | `src/numlit.ml` | 数値リテラルの形 (10 進数、16 進数、2 進数、桁の区切り、指数表記)。字句解析と `text.to-int` / `text.to-float` が共有する |
 | `src/xoshiro.ml` | 乱数の生成器 xoshiro256\*\* と SplitMix64、`random.int` の棄却の手順 (仕様「乱数」) |
 | `src/parser.ml` | 構文解析。`,` の対応規則は再帰下降でそのまま実現 (仕様「文法」) |
-| `src/desugar.ml` | 構文の段階の構文糖の展開 (`#list` `#array` `#pipe` `#pipef` `#then` `#io` `#re` `#( )` `#sum` `#derive` `#deprecated` `#extern` と名前空間 `#ns`) と、`#as` の別名の置き換え (仕様「構文糖」) |
+| `src/desugar.ml` | 構文の段階の構文糖の展開 (`#list` `#array` `#map` `#fmt` `#pipe` `#pipef` `#then` `#io` `#re` `#( )` `#sum` `#derive` `#deprecated` `#extern` と名前空間 `#ns`) と、`#as` の別名の置き換え (仕様「構文糖」) |
 | `src/types.ml` | 型の表現・単一化 (巻き戻し可能)・一般化 |
 | `src/checker.ml` | 名前空間と名前の探索、名前の解決の段階の構文糖の展開 (`#case` `#new` `#copy`、束縛での分解、漏れと届かないアームの検査)、宣言と実装の判別、型推論、型による実装の選択 (孤児の判定を含む)、辞書渡しへの変換、中間表現の生成 |
 | `src/runtime.ml` | 中間表現と call-by-need 評価器。継続を自前の配列のスタックに積む (変数は「何枠外側の何番目」で参照) |
@@ -169,7 +171,7 @@ sh browser/test.sh dist
 `.` を含む名前 `a.b.c` は、最初の部分 `a` を名前空間の名前として今の名前空間から外側へ (root まで) 探し、見つかった名前空間から残りを辿ります (同じ名前空間の中の `rect.name` も引ける)。見つかった名前空間に残りがなければエラーで、外側の同じ名前の名前空間 (初期環境の `int` など) には戻りません。利用者の名前空間に `a` がなければ初期環境の名前空間を探します。`#as` の別名は構文の段階で `#root.完全な名前` (初期環境の名前空間なら `#prelude.名前`) に置き換えます。`_` で始まる名前は、`.` を含む名前で名前空間の外から引いた場合にエラーにします。
 
 ### 初期環境の名前空間
-`int.add` などは、初期環境の名前空間 `int` `float` `text` `array` `list` `maybe` `result` `math` `io` `random` `regex` `test` `run` `pair` の中の名前として扱います。root に同じ名前の利用者の名前空間があればそちらを優先して警告を出し、初期環境の同じ名前空間の名前 (組み込み関数を含む) は利用者のプログラムから見えなくなります。プレリュードと構文糖が挿入する名前は、初期環境を指し続けます。
+`int.add` などは、初期環境の名前空間 `int` `float` `text` `array` `list` `maybe` `result` `math` `io` `random` `regex` `test` `run` `pair` `map` の中の名前として扱います。root に同じ名前の利用者の名前空間があればそちらを優先して警告を出し、初期環境の同じ名前空間の名前 (組み込み関数を含む) は利用者のプログラムから見えなくなります。プレリュードと構文糖が挿入する名前は、初期環境を指し続けます。
 
 ### 評価器 (仕様「評価」)
 引数はサンクとして渡す遅延評価 (call-by-need) です。評価器は「この後に何をするか」(継続のフレーム) を OCaml のスタックではなく自前の配列に積み、足りなくなったらフィボナッチ数列の次の大きさの配列に写して伸ばします。そのため OS のスタックの大きさ (8MB など) に関係なく、末尾でない再帰の深さは使えるメモリだけで決まります。上限に達すると「メモリが足りません」で止まります。
@@ -195,8 +197,17 @@ sh browser/test.sh dist
 ### 正規表現
 `Regex` は組み込みの型で、中身は確かめ済みのパターンの文字列です。`regex.*` は、Rana に埋め込んだ標準の拡張 `stdext/regex.wasm` の関数を、`#extern` と同じ受け渡しの形で呼びます。`#re("...")` は構文の段階で標準の拡張の `compile` を呼んで確かめます。標準の拡張との取り決め (モジュールの関数の名前 `compile` `matches` (`regex.matches?` にあたる) `find` `find_all` `groups` `replace` `split`、`Regex` はパターンの `Text`、`compile` は `Result Unit Text`) は仕様「正規表現」のとおりです。
 
+### Map (仕様「Map」)
+`Map` は、プレリュードに Ranuncula で書いた重み平衡木 (Adams の方式、delta 3、ratio 2) です。節は大きさを持つので `map.size` は一定の時間です。中身は内部名のコンストラクタ `#map-tip` と `#map-bin` で、利用者のプログラムからは書けません (`#case` で分けられない)。`map.from-list` は1つずつ入れる (n log n)、`map.filter` と `map.map` は並んだ列から作り直す (n)、列挙は累積で n です。`#map` は構文の段階で `map.from-list #list((pair k v)...)` に展開し、同じ値のリテラルのキー (数値は値、文字列はエスケープを解いた中身で比べる) をエラーにします。木を作る評価器の側では、右辺が変数だけの束縛のサンクに古い環境を持たせないようにしました (8,000 要素で 352MB → 3MB)。
+
+### display と #fmt
+`display` は、`Text` はそのまま、ほかのプレリュードの型は `show` と同じ文字列を返す実装を持ちます。`#derive(T display)` は `\ T , show %1` の実装を作ります。`#fmt("...")` は、構文の段階でソースの文字列リテラルを読み直し (`{` と `}` はソースの文字で判断し、`\u{7B}` はふつうの文字)、`text.concat` を左からつないだ式に展開します。エラーは文字列の中の位置で報告します。
+
+### 大きな入力
+字句解析、構文解析、構文糖の展開、型検査は、入力の大きさに比例したスタックを使いません。OCaml の `List.map` と `@` などは末尾再帰の版 (`src/tailrec/`) に置き換え、検査の名前の集まりはハッシュ表で引きます。要素の多い `#list` は 64 個ずつの組に分けて連結します。式の入れ子 (括弧、長い `#pipe` など) の深さには限界があり、溢れた場合は「処理系の限界: 式の入れ子が深すぎて検査できません」の構文エラーにします (ネイティブは `Stack_overflow`、ブラウザは RangeError を変換)。試験は `tests/large_test.ml` と `browser/test/large.mjs` (10 万行など)。
+
 ### 字句 (仕様「コメント」「数値リテラル」)
-`;;` から同じ行の次の `;;` までが範囲のコメントで、なければ行末までです。コメントの外の `;;;` は行末までです。トークンの途中から始まるコメントはそこでトークンを区切ります (範囲のコメントの後ろは新しいトークン)。数値リテラルは `src/numlit.ml` が読み、`Float` は strtod で最も近い値に丸めます (範囲を超えれば無限大、小さすぎれば 0)。`Float` の表示は元の値に戻せる最短の桁数で、絶対値が `1e21` 以上か `1e-7` 未満なら指数表記 (`1.0e21`、`~1.5e-8`) です。
+`;;` から同じ行の次の `;;` までが範囲のコメントで、なければ行末までです。コメントの外の `;;;` は行末までです。トークンの途中から始まるコメントはそこでトークンを区切ります (範囲のコメントの後ろは新しいトークン)。ソースの先頭の BOM (U+FEFF) は1つだけ読み飛ばし、位置は BOM を含めて数えます (N45)。識別子の中の見えない文字 (Cc、Cf、Zs、Zl、Zp と Default_Ignorable_Code_Point。絵文字の列の ZWJ、U+FE0F、タグ列は除く) はエラーにし、コードポイントを示します (D39)。数値リテラルは `src/numlit.ml` が読み、`Float` は strtod で最も近い値に丸めます (範囲を超えれば無限大、小さすぎれば 0)。`Float` の表示は元の値に戻せる最短の桁数で、絶対値が `1e21` 以上か `1e-7` 未満なら指数表記 (`1.0e21`、`~1.5e-8`) です。
 
 ### 乱数
 `Seed` は組み込みの型で、中身は xoshiro256\*\* の状態 (4 つの 64 ビットの値) です。`random.seed-of n` は `n mod 2^64` を SplitMix64 に与えて状態を作ります。`random.int` は仕様の手順 (64 ビットの値を `k` 個、最初のものを上位として並べ、`2^(64k)` 以下で最大の `n` の倍数以上なら取り直す) で決めます。`io.seed` は `/dev/urandom` の 32 バイトを状態にします。
@@ -227,7 +238,7 @@ sh browser/test.sh dist
 
 ## 仕様への問い
 
-仕様に書かれていないこと、2通りに読めることは、再現プログラム付きの「仕様への問い」として仕様側に報告しています。決定が返ったものは `tests/cases/` (`qNN_*`、`nNN_*`、`v07_*`、`v08_*`、`v09_*`、`v11_*`、`v12_*`、`v13_*`、`v14_*`、`v15_*` など) にテストとして追加しています。
+仕様に書かれていないこと、2通りに読めることは、再現プログラム付きの「仕様への問い」として仕様側に報告しています。決定が返ったものは `tests/cases/` (`qNN_*`、`nNN_*`、`v07_*`、`v08_*`、`v09_*`、`v11_*`、`v12_*`、`v13_*`、`v14_*`〜`v19_*` など) にテストとして追加しています。
 
 テストの書き方:
 - 1つのファイル、またはディレクトリ (プロジェクトのフォルダとして読み込む。期待する結果は `main.rncl` に書く)

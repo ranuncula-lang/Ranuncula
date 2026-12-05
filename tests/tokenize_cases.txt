@@ -1,0 +1,63 @@
+;; tokenize (ブラウザ版の API と src/highlight.ml) の試験。
+;; `== 名前` の次の行がソース (<BOM> は U+FEFF に置き換える)。その後ろの行が、期待するトークンの「種類 TAB 文字列」
+== #fmt の {名前} は名前として返す (D41)
+#fmt("a{x}b{{c}} \u{7B}{config.v}{%1}")
+sugar	#fmt
+symbol	(
+string	"a
+sugar	{
+identifier	x
+sugar	}
+string	b
+escape	{{
+string	c
+escape	}}
+string	 
+escape	\u{7B}
+sugar	{
+identifier	config.v
+sugar	}
+sugar	{
+positional	%1
+sugar	}
+string	"
+symbol	)
+== #map は構文糖 (D40)
+#map((1 "a") (k v))
+sugar	#map
+symbol	(
+symbol	(
+number	1
+string	"a"
+symbol	)
+symbol	(
+identifier	k
+identifier	v
+symbol	)
+symbol	)
+== 先頭の BOM は読み飛ばす (N45)
+<BOM>#ns(main x : 1)
+sugar	#ns
+symbol	(
+identifier	main
+identifier	x
+symbol	:
+number	1
+symbol	)
+== #fmt でない文字列の { } はそのまま
+f "{x}" #list("{y}")
+identifier	f
+string	"{x}"
+sugar	#list
+symbol	(
+string	"{y}"
+symbol	)
+== #fmt の閉じていない {
+#fmt("a{x")
+sugar	#fmt
+symbol	(
+string	"a
+sugar	{
+identifier	x
+string	"
+symbol	)

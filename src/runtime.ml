@@ -153,7 +153,9 @@ let rec ev c env =
   | Bind (rhs, body) ->
       let vals = [| dummy_thunk |] in
       let fr = Fr (vals, env) in
-      vals.(0) <- { st = Delayed (rhs, fr) };
+      (* 右辺が名前や定数なら、そのサンクを共有する (新しいサンクを作ると、評価されないまま外側の環境を
+         持ち続け、古い値を手放せなくなる。#case が挿入する束縛など)。自分自身を指す Ref (0, _) だけは遅延のまま *)
+      vals.(0) <- (match rhs with Ref (0, _) -> { st = Delayed (rhs, fr) } | _ -> delay rhs fr);
       ev body fr
   | App (f, args) ->
       let ths = List.map (fun a -> delay a env) args in

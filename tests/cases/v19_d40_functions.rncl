@@ -1,0 +1,20 @@
+;; expect: #list("3" "#list(1 2 3)" "#list(\"a\" \"b\" \"c\")" "false" "none" "some \"B\"" "2" "\"abc\"" "#list(1 3)" "#list(1 2 3 4)" "#list(11 2 33 4)")
+;; D40 / 仕様「Map」: map.* の関数 (remove はないキーならそのまま、update、fold はキーの小さい順、filter、union-with)
+#ns(main
+  m : #map((3 "c") (1 "a") (2 "b")) ,
+  m2 : map.update (\ (Maybe Text) , #case(%1 (some _ , some "B") (none , none))) 2 m ,
+  m3 : map.update (\ (Maybe Text) , none) 2 m ,
+  u : map.union-with + #map((1 10) (3 30)) #map((1 1) (2 2) (3 3) (4 4)) ,
+  main : #list(
+    (show (map.size m))
+    (show (map.keys m))
+    (show (map.values m))
+    (show (map.has? 2 m3))
+    (show (map.get 9 m))
+    (show (map.get 2 m2))
+    (show (map.size (map.remove 9 (map.remove 1 m))))
+    (show (map.fold (\ Int Text Text , + %3 %2) "" m))
+    (show (map.keys (map.filter (\ Int Text , not (= %2 "b")) m)))
+    (show (map.keys u))
+    (show (map.values (map.map (\ Int , %1) u))))
+)

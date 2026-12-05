@@ -12,6 +12,7 @@ T=_build/browser-test
 
 node browser/test/run_tests.mjs "$DIST" tests/cases
 node browser/test/large.mjs "$DIST"
+node browser/test/tokenize.mjs "$DIST"
 
 dune build --profile browser browser/test/random_test_web.bc browser/test/grapheme_test_web.bc
 rm -rf "$T"

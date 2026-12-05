@@ -1,0 +1,9 @@
+;; expect: #list("rei は 20 歳" "版は 0.1" "集合 {20}")
+;; D41 / 仕様「#fmt」の例
+#ns(config
+  version : "0.1"
+) ,
+#ns(main
+  name : "rei" , age : 20 ,
+  main : #list(#fmt("{name} は {age} 歳") #fmt("版は {config.version}") #fmt("集合 {{{age}}}"))
+)

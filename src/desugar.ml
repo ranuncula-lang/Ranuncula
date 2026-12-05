@@ -33,7 +33,7 @@ let uncommon_fields : string list ref = ref []
 (* 利用者の名前空間の完全な名前 (#as の対象の検査に使う) *)
 let user_namespaces : string list ref = ref []
 
-let initial_namespaces = [ "int"; "float"; "text"; "array"; "list"; "maybe"; "result"; "math"; "io"; "random"; "regex"; "test"; "run"; "pair" ]
+let initial_namespaces = [ "int"; "float"; "text"; "array"; "list"; "map"; "maybe"; "result"; "math"; "io"; "random"; "regex"; "test"; "run"; "pair" ]
 
 let list_chunk = 64
 
@@ -80,6 +80,120 @@ let apply_alias al name =
       let first = String.sub name 0 k in
       match List.assoc_opt first al with Some repl -> repl ^ String.sub name k (String.length name - k) | None -> name)
   | _ -> name
+
+(* ---- #map (仕様「#map: 連想配列のリテラル」): map.from-list #list((pair k v)...) ---- *)
+let num_text = function NInt z -> Z.to_string z | NFloat f -> Printf.sprintf "%h" f
+
+let expand_map ex items p =
+  let seen = Hashtbl.create 8 in
+  let pairs =
+    List.map
+      (fun (item, multi) ->
+        match item with
+        | App (k, [ v ], ip) when multi ->
+            (* 同じ値のリテラルのキーはエラー (1 と 0x1、"a" と "\u{61}" も同じ) *)
+            let lit =
+              match k with
+              | Num (NInt z, _) -> Some ("i" ^ Z.to_string z, Prims.int_text z)
+              | Num (NFloat f, _) when not (Float.is_nan f) -> Some ("f" ^ num_text (NFloat f), Prims.float_text f)
+              | Str (t, _) -> Some ("s" ^ t, Prims.quote_text t)
+              | _ -> None
+            in
+            (match lit with
+            | Some (key, shown) ->
+                if Hashtbl.mem seen key then
+                  syntax_err (pos_of k) (Printf.sprintf "`#map` のキー %s が2回あります (同じ値のリテラルのキーは書けません)" shown);
+                Hashtbl.replace seen key ()
+            | None -> ());
+            App (prelude "pair" ip, [ ex k; ex v ], ip)
+        | App (_, _ :: _ :: _, ip) when multi ->
+            syntax_err ip "`#map` の要素の括弧の中は、キーと値の2つの atom にしてください"
+        | e -> syntax_err (pos_of e) "`#map` の要素は `(キー 値)` のように、2つの atom を括弧で囲んで書いてください")
+      items
+  in
+  App (prelude "map.from-list" p, [ list_of p pairs ], p)
+
+(* ---- #fmt (仕様「#fmt: 文字列への埋め込み」) ----
+   `{` と `}` はソースに書いた文字で判断する (エスケープ \u{7B} はふつうの文字)。そのため、
+   文字列リテラルをソースから読み直す。エラーは文字列の中の位置で報告する *)
+type fmt_part = FText of string * pos | FName of string * pos
+
+let fmt_parts (sp : pos) =
+  let t = sp.src.text in
+  let n = String.length t in
+  let at off = { sp with off } in
+  let parts = ref [] and buf = Buffer.create 16 and buf_start = ref (sp.off + 1) in
+  let flush () =
+    if Buffer.length buf > 0 then parts := FText (Buffer.contents buf, at !buf_start) :: !parts;
+    Buffer.clear buf
+  in
+  let is_name_char c = not (Lexer.is_space c || Lexer.is_sym c || c = '"' || c = '{' || c = '}') in
+  let rec go i =
+    if i >= n then syntax_err sp "文字列リテラルが閉じていません"
+    else
+      match t.[i] with
+      | '"' -> flush (); i
+      | '\\' ->
+          (* エスケープは、ふつうの文字列リテラルと同じく解釈する (字句解析で正しいことを確かめてある) *)
+          if Buffer.length buf = 0 then buf_start := i;
+          (match t.[i + 1] with
+          | 'n' -> Buffer.add_char buf '\n'; go (i + 2)
+          | 't' -> Buffer.add_char buf '\t'; go (i + 2)
+          | '"' -> Buffer.add_char buf '"'; go (i + 2)
+          | '\\' -> Buffer.add_char buf '\\'; go (i + 2)
+          | _ ->
+              let k = String.index_from t (i + 3) '}' in
+              Buffer.add_utf_8_uchar buf (Uchar.of_int (int_of_string ("0x" ^ String.sub t (i + 3) (k - i - 3))));
+              go (k + 1))
+      | '{' when i + 1 < n && t.[i + 1] = '{' -> if Buffer.length buf = 0 then buf_start := i; Buffer.add_char buf '{'; go (i + 2)
+      | '}' when i + 1 < n && t.[i + 1] = '}' -> if Buffer.length buf = 0 then buf_start := i; Buffer.add_char buf '}'; go (i + 2)
+      | '}' -> syntax_err (at i) "`#fmt` の `}` に対応する `{` がありません (文字の `}` は `}}` と書きます)"
+      | '{' ->
+          flush ();
+          let j = ref (i + 1) in
+          while !j < n && is_name_char t.[!j] && not (t.[!j] = ';' && !j + 1 < n && t.[!j + 1] = ';') do incr j done;
+          let name = String.sub t (i + 1) (!j - i - 1) in
+          let close_or_err () =
+            if !j >= n || t.[!j] = '"' then syntax_err (at i) "`#fmt` の `{` が閉じていません"
+            else if t.[!j] <> '}' then
+              syntax_err (at !j) "`#fmt` の `{ }` の中には名前を1つだけ書けます (関数の適用や空白は書けません)"
+          in
+          if name = "" then (
+            if !j < n && t.[!j] = '}' then syntax_err (at i) "`#fmt` の `{ }` の中に名前がありません";
+            if !j >= n || t.[!j] = '"' then syntax_err (at i) "`#fmt` の `{` が閉じていません";
+            syntax_err (at i) "`#fmt` の `{` の後ろに名前がありません");
+          close_or_err ();
+          let np = at (i + 1) in
+          Lexer.check_invisible sp.src (i + 1) !j;
+          let c = name.[0] in
+          if Lexer.is_digit c || (c = '~' && String.length name > 1 && Lexer.is_digit name.[1]) then
+            syntax_err np "`#fmt` の `{ }` の中にリテラルは書けません (名前を書いてください)";
+          if c = '%' && not (Lexer.valid_pct name) then
+            syntax_err np (Printf.sprintf "`%s`: `%%` で始まるトークンは `%%n` (0 で始まらない10進数) の形だけです" name);
+          if name = "_" then syntax_err np "`#fmt` の `{ }` の中に `_` は書けません (名前を書いてください)";
+          if starts_upper name then syntax_err np "`#fmt` の `{ }` の中に型の名前は書けません (値の名前を書いてください)";
+          parts := FName (name, np) :: !parts;
+          buf_start := !j + 1;
+          go (!j + 1)
+      | _ -> if Buffer.length buf = 0 then buf_start := i; Buffer.add_char buf t.[i]; go (i + 1)
+  in
+  ignore (go (sp.off + 1));
+  List.rev !parts
+
+let expand_fmt items p =
+  match items with
+  | [ (Str (_, sp), _) ] -> (
+      let parts = fmt_parts sp in
+      let piece = function
+        | FText (x, xp) -> Str (x, xp)
+        | FName (n, np) -> App (prelude "display" np, [ Var (n, np) ], np)
+      in
+      (* 文字列の部分と display 名前 を、text.concat で左からつなぐ *)
+      match parts with
+      | [] -> Str ("", sp)
+      | [ FText (x, _) ] -> Str (x, sp)
+      | first :: rest -> List.fold_left (fun acc x -> App (prelude "text.concat" p, [ acc; piece x ], p)) (piece first) rest)
+  | _ -> syntax_err p "`#fmt` の括弧の中は文字列リテラル1つにしてください"
 
 let rec expand ?(al = []) e =
   let ex = expand ~al in
@@ -131,6 +245,8 @@ let rec expand ?(al = []) e =
           | Some m -> syntax_err sp (Printf.sprintf "正しくない正規表現です (invalid-regex): %s" m)
           | None -> App (prelude "#regex.checked" p, [ Str (pat, sp) ], p))
       | _ -> syntax_err p "`#re` の括弧の中は文字列リテラル1つにしてください")
+  | Sugar (Some "map", items, p) -> expand_map ex items p
+  | Sugar (Some "fmt", items, p) -> expand_fmt items p
   | Sugar (Some ("new" | "copy" as name), items, p) ->
       (* 名前の解決の段階で展開する *)
       Sugar (Some name, List.map (fun (x, b) -> (ex x, b)) items, p)
@@ -141,7 +257,7 @@ let rec expand ?(al = []) e =
       | "array" -> App (prelude "array.of-list" p, [ list_of p items ], p)
       | _ ->
           syntax_err p
-            (Printf.sprintf "構文糖 `#%s` はありません (使えるのは #list #array #pipe #pipef #then #io #re #case #new #copy)" name))
+            (Printf.sprintf "構文糖 `#%s` はありません (使えるのは #list #array #map #pipe #pipef #then #io #re #fmt #case #new #copy)" name))
 
 (* \ の後ろの #(名前 型...) は、名前付きの引数1つ *)
 and expand_lambda ~al types body p =
@@ -250,7 +366,8 @@ let check_sum (d : sum_def) p =
   let seen = Hashtbl.create 8 in
   List.iter
     (fun (c, cp, _) ->
-      if not (starts_lower c) then
+      (* `#` で始まる内部名はプレリュードだけが書ける (Map のコンストラクタ。利用者は #case で分けられない) *)
+      if not (starts_lower c || (String.length c > 1 && c.[0] = '#')) then
         syntax_err cp (Printf.sprintf "コンストラクタの名前 `%s` は、ASCII の小文字の英字で始めてください" c);
       if String.contains c '.' then syntax_err cp (Printf.sprintf "コンストラクタの名前 `%s` に `.` は使えません" c);
       if Hashtbl.mem seen c then syntax_err cp (Printf.sprintf "コンストラクタの名前 `%s` が重複しています" c);
@@ -489,7 +606,13 @@ let expand_derive ~al ~path (d : derive_def) p =
         (* compare は、具体的なフィールドの型がすべて compare の実装を持つ場合だけ作る (型検査で判定する) *)
         derived_compare := cdef :: !derived_compare;
         pc @ c
-    | other -> syntax_err np (Printf.sprintf "`#derive` で作れるのは `=`、`show`、`<` だけです (`%s` は作れません)" other)
+    | "display" ->
+        (* show と同じ文字列を返す (仕様「display」。show の実装が必要) *)
+        let ann = App (Var ("->", p), [ Var ("a", p); Var ("Text", p) ], p) in
+        let def = Lam ([ self_ty () ], app (v "show") [ pct 1 p ], p) in
+        derived := (def, info) :: !derived;
+        [ ("#prelude.display", ann, np); ("#prelude.display", def, np) ]
+    | other -> syntax_err np (Printf.sprintf "`#derive` で作れるのは `=`、`show`、`display`、`<` だけです (`%s` は作れません)" other)
   in
   List.concat_map one d.dnames
 

@@ -1,0 +1,7 @@
+;; expect: #list(2 3)
+;; D40 / 仕様「Map」: 値を足しても、元の Map は変わらない
+#ns(main
+  m : #map((1 1) (2 2)) ,
+  n : map.insert 3 3 m ,
+  main : #list((map.size m) (map.size n))
+)

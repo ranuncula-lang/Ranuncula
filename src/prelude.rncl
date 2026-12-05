@@ -1,4 +1,4 @@
-;; Ranuncula v0.18.0 標準プレリュード (標準実装 Rana)
+;; Ranuncula v0.19.0 標準プレリュード (標準実装 Rana)
 ;; 仕様「組み込みの型と演算」「標準の型」「show の形式」「テスト」の内容。
 ;; プレリュードは名前空間に入らず、root の外側にある。束縛の並びとして順に検査する。
 ;; #名前 の形の名前は、プレリュードの中だけで使う内部名 (利用者は書けない)。
@@ -180,6 +180,216 @@ max : \ _ _ ,
 #sum(Pair : \ Type Type , (pair (fst %1) (snd %2))) ,
 #derive(Pair = show <) ,
 
+;; ---- Map (仕様「Map」): 重みで釣り合いを取る二分木 (Adams の方法。delta 3、ratio 2) ----
+;; コンストラクタは内部名なので、利用者は #case で分けられない。節は要素の数を持つ (map.size は一定の時間)
+#sum(Map : \ Type Type , (#map-tip) (#map-bin Int %1 %2 (Map %1 %2) (Map %1 %2))) ,
+
+#map-size : -> (Map k v) Int ,
+#map-size : \ _ , #case(%1 (#map-tip , 0) (#map-bin s _ _ _ _ , s)) ,
+;; 節を作る (要素の数は先に計算しておく)
+#map-node : -> k v (Map k v) (Map k v) (Map k v) ,
+#map-node : \ #(k _) #(v _) #(l _) #(r _) ,
+  s : int.add 1 (int.add (#map-size l) (#map-size r)) ,
+  strict s (#map-bin s k v l r) ,
+
+#map-single-l : -> k v (Map k v) (Map k v) (Map k v) ,
+#map-single-l : \ #(k1 _) #(v1 _) #(t1 _) #(r _) ,
+  #case(r (#map-bin _ k2 v2 t2 t3 , #map-node k2 v2 (#map-node k1 v1 t1 t2) t3)
+          (_ , #map-node k1 v1 t1 r)) ,
+#map-double-l : -> k v (Map k v) (Map k v) (Map k v) ,
+#map-double-l : \ #(k1 _) #(v1 _) #(t1 _) #(r _) ,
+  #case(r (#map-bin _ k2 v2 (#map-bin _ k3 v3 t2 t3) t4 , #map-node k3 v3 (#map-node k1 v1 t1 t2) (#map-node k2 v2 t3 t4))
+          (_ , #map-single-l k1 v1 t1 r)) ,
+#map-single-r : -> k v (Map k v) (Map k v) (Map k v) ,
+#map-single-r : \ #(k1 _) #(v1 _) #(l _) #(t3 _) ,
+  #case(l (#map-bin _ k2 v2 t1 t2 , #map-node k2 v2 t1 (#map-node k1 v1 t2 t3))
+          (_ , #map-node k1 v1 l t3)) ,
+#map-double-r : -> k v (Map k v) (Map k v) (Map k v) ,
+#map-double-r : \ #(k1 _) #(v1 _) #(l _) #(t4 _) ,
+  #case(l (#map-bin _ k2 v2 t1 (#map-bin _ k3 v3 t2 t3) , #map-node k3 v3 (#map-node k2 v2 t1 t2) (#map-node k1 v1 t3 t4))
+          (_ , #map-single-r k1 v1 l t4)) ,
+
+;; 片側に1つ足すか引いた後の釣り合いを取る
+#map-balance : -> k v (Map k v) (Map k v) (Map k v) ,
+#map-balance : \ #(k _) #(v _) #(l _) #(r _) ,
+  sl : #map-size l ,
+  sr : #map-size r ,
+  #case((int.lt? (int.add sl sr) 2)
+    (true , #map-node k v l r)
+    (false ,
+      #case((int.lt? (int.mul 3 sl) sr)
+        (true ,
+          #case(r (#map-bin _ _ _ ly ry ,
+                    #case((int.lt? (#map-size ly) (int.mul 2 (#map-size ry)))
+                      (true , #map-single-l k v l r)
+                      (false , #map-double-l k v l r)))
+                  (_ , #map-node k v l r)))
+        (false ,
+          #case((int.lt? (int.mul 3 sr) sl)
+            (true ,
+              #case(l (#map-bin _ _ _ ly ry ,
+                        #case((int.lt? (#map-size ry) (int.mul 2 (#map-size ly)))
+                          (true , #map-single-r k v l r)
+                          (false , #map-double-r k v l r)))
+                      (_ , #map-node k v l r)))
+            (false , #map-node k v l r)))))) ,
+
+map.empty : Map k v ,
+map.empty : #map-tip ,
+map.singleton : -> k v (Map k v) ,
+map.singleton : \ #(k _) #(v _) , #map-bin 1 k v #map-tip #map-tip ,
+
+map.insert-with : -> (-> v v v) k v (Map k v) (Map k v) ,
+map.insert-with : \ #(f _) #(k _) #(v _) #(m _) ,
+  #case(m (#map-tip , map.singleton k v)
+          (#map-bin s kx vx l r ,
+            #case((compare k kx)
+              (lt , #map-balance kx vx (map.insert-with f k v l) r)
+              (gt , #map-balance kx vx l (map.insert-with f k v r))
+              (eq , #map-bin s k (f v vx) l r)))) ,
+map.insert : -> k v (Map k v) (Map k v) ,
+map.insert : \ #(k _) #(v _) #(m _) , map.insert-with (\ #(new _) #(old _) , new) k v m ,
+
+;; 一番小さいキーの組 (k v は今の節の組、l は左の木) と、それを除いた木
+#map-min : -> k v (Map k v) (Pair k v) ,
+#map-min : \ #(k _) #(v _) #(l _) , #case(l (#map-tip , pair k v) (#map-bin _ k2 v2 l2 _ , #map-min k2 v2 l2)) ,
+#map-delete-min : -> (Map k v) (Map k v) ,
+#map-delete-min : \ _ ,
+  #case(%1 (#map-tip , #map-tip)
+           (#map-bin _ _ _ #map-tip r , r)
+           (#map-bin _ k v l r , #map-balance k v (#map-delete-min l) r)) ,
+#map-max : -> k v (Map k v) (Pair k v) ,
+#map-max : \ #(k _) #(v _) #(r _) , #case(r (#map-tip , pair k v) (#map-bin _ k2 v2 _ r2 , #map-max k2 v2 r2)) ,
+#map-delete-max : -> (Map k v) (Map k v) ,
+#map-delete-max : \ _ ,
+  #case(%1 (#map-tip , #map-tip)
+           (#map-bin _ _ _ l #map-tip , l)
+           (#map-bin _ k v l r , #map-balance k v l (#map-delete-max r))) ,
+;; 釣り合った2つの木 (l のキーはすべて r のキーより小さい) をつなぐ
+#map-glue : -> (Map k v) (Map k v) (Map k v) ,
+#map-glue : \ #(l _) #(r _) ,
+  #case(l
+    (#map-tip , r)
+    (#map-bin sl lk lv _ lr ,
+      #case(r
+        (#map-tip , l)
+        (#map-bin sr rk rv rl _ ,
+          #case((int.lt? sr sl)
+            (true , #case((#map-max lk lv lr) (pair km vm , #map-balance km vm (#map-delete-max l) r)))
+            (false , #case((#map-min rk rv rl) (pair km vm , #map-balance km vm l (#map-delete-min r))))))))) ,
+
+map.remove : -> k (Map k v) (Map k v) ,
+map.remove : \ #(k _) #(m _) ,
+  #case(m (#map-tip , #map-tip)
+          (#map-bin _ kx vx l r ,
+            #case((compare k kx)
+              (lt , #map-balance kx vx (map.remove k l) r)
+              (gt , #map-balance kx vx l (map.remove k r))
+              (eq , #map-glue l r)))) ,
+
+map.get : -> k (Map k v) (Maybe v) ,
+map.get : \ #(k _) #(m _) ,
+  #case(m (#map-tip , none)
+          (#map-bin _ kx vx l r ,
+            #case((compare k kx)
+              (lt , map.get k l)
+              (gt , map.get k r)
+              (eq , some vx)))) ,
+map.has? : -> k (Map k v) Bool ,
+map.has? : \ #(k _) #(m _) , #case((map.get k m) (some _ , true) (none , false)) ,
+
+map.update : -> (-> (Maybe v) (Maybe v)) k (Map k v) (Map k v) ,
+map.update : \ #(f _) #(k _) #(m _) ,
+  #case((f (map.get k m))
+    (some v , map.insert k v m)
+    (none , map.remove k m)) ,
+
+map.size : -> (Map k v) Int ,
+map.size : \ _ , #map-size %1 ,
+
+#map-insert-all : -> (-> v v v) (List (Pair k v)) (Map k v) (Map k v) ,
+#map-insert-all : \ #(f _) #(xs _) #(m _) ,
+  #case(xs (nil , m)
+           (cons (pair k v) r , #map-insert-all f r (map.insert-with f k v m))) ,
+map.from-list-with : -> (-> v v v) (List (Pair k v)) (Map k v) ,
+map.from-list-with : \ #(f _) #(xs _) , #map-insert-all f xs #map-tip ,
+map.from-list : -> (List (Pair k v)) (Map k v) ,
+map.from-list : \ #(xs _) , map.from-list-with (\ #(new _) #(old _) , new) xs ,
+
+;; キーの小さい順の列挙
+#map-to-list : -> (Map k v) (List (Pair k v)) (List (Pair k v)) ,
+#map-to-list : \ #(m _) #(acc _) ,
+  #case(m (#map-tip , acc)
+          (#map-bin _ k v l r , #map-to-list l (cons (pair k v) (#map-to-list r acc)))) ,
+map.to-list : -> (Map k v) (List (Pair k v)) ,
+map.to-list : \ _ , #map-to-list %1 nil ,
+#map-keys : -> (Map k v) (List k) (List k) ,
+#map-keys : \ #(m _) #(acc _) ,
+  #case(m (#map-tip , acc)
+          (#map-bin _ k _ l r , #map-keys l (cons k (#map-keys r acc)))) ,
+map.keys : -> (Map k v) (List k) ,
+map.keys : \ _ , #map-keys %1 nil ,
+#map-values : -> (Map k v) (List v) (List v) ,
+#map-values : \ #(m _) #(acc _) ,
+  #case(m (#map-tip , acc)
+          (#map-bin _ _ v l r , #map-values l (cons v (#map-values r acc)))) ,
+map.values : -> (Map k v) (List v) ,
+map.values : \ _ , #map-values %1 nil ,
+
+map.map : -> (-> v w) (Map k v) (Map k w) ,
+map.map : \ #(f _) #(m _) ,
+  #case(m (#map-tip , #map-tip)
+          (#map-bin s k v l r , #map-bin s k (f v) (map.map f l) (map.map f r))) ,
+
+#map-fold-list : -> (-> k v a a) a (List (Pair k v)) a ,
+#map-fold-list : \ #(f _) #(acc _) #(xs _) ,
+  #case(xs (nil , acc)
+           (cons (pair k v) r , #map-fold-list f (f k v acc) r)) ,
+map.fold : -> (-> k v a a) a (Map k v) a ,
+map.fold : \ #(f _) #(a _) #(m _) , #map-fold-list f a (map.to-list m) ,
+
+;; 並んだ組 (キーの小さい順) から、釣り合った木を作る (要素の数に比例する時間)
+#map-build : -> Int (List (Pair k v)) (Pair (Map k v) (List (Pair k v))) ,
+#map-build : \ #(n Int) #(xs _) ,
+  #case((int.eq? n 0)
+    (true , pair #map-tip xs)
+    (false ,
+      nl : int.div (int.sub n 1) 2 ,
+      #case((#map-build nl xs)
+        (pair l rest ,
+          #case(rest
+            (cons (pair k v) rest2 ,
+              #case((#map-build (int.sub (int.sub n 1) nl) rest2)
+                (pair r rest3 , pair (#map-node k v l r) rest3)))
+            (nil , pair l nil)))))) ,
+#list-length : -> (List a) Int Int ,
+#list-length : \ #(xs _) #(n Int) , strict n (#case(xs (nil , n) (cons _ r , #list-length r (int.add n 1)))) ,
+#map-of-sorted : -> (List (Pair k v)) (Map k v) ,
+#map-of-sorted : \ #(xs _) , pair.fst (#map-build (#list-length xs 0) xs) ,
+
+#map-filter-list : -> (-> k v Bool) (List (Pair k v)) (List (Pair k v)) ,
+#map-filter-list : \ #(p _) #(xs _) ,
+  #case(xs (nil , nil)
+           (cons (pair k v) r , #case((p k v) (true , cons (pair k v) (#map-filter-list p r))
+                                              (false , #map-filter-list p r)))) ,
+map.filter : -> (-> k v Bool) (Map k v) (Map k v) ,
+map.filter : \ #(p _) #(m _) , #map-of-sorted (#map-filter-list p (map.to-list m)) ,
+
+map.union-with : -> (-> v v v) (Map k v) (Map k v) (Map k v) ,
+map.union-with : \ #(f _) #(a _) #(b _) ,
+  #map-insert-all (\ #(bv _) #(av _) , f av bv) (map.to-list b) a ,
+
+;; = と show (仕様「show の形式」: #map((キー 値) ...))
+= : -> a a Bool ,
+= : \ (Map k v) (Map k v) , = (map.to-list %1) (map.to-list %2) ,
+#show-map-elems : -> (List (Pair k v)) Text ,
+#show-map-elems : \ _ ,
+  #case(%1 (nil , "")
+           (cons (pair k v) r ,
+             + "(" (+ (#show-field (show k)) (+ " " (+ (#show-field (show v)) (+ ")" (#case(r (nil , "") (_ , + " " (#show-map-elems r)))))))))) ,
+show : -> a Text ,
+show : \ (Map k v) , + "#map(" (+ (#show-map-elems (map.to-list %1)) ")") ,
+
 ;; ---- Regex (仕様「正規表現」): = はパターンの文字列で比べ、show は #re("...") の形 ----
 = : -> a a Bool ,
 = : \ Regex Regex , text.eq? (#regex.pattern %1) (#regex.pattern %2) ,
@@ -217,9 +427,28 @@ math.abs : -> a a ,
 math.abs : \ Int , #case((int.lt? %1 0) (true , int.neg %1) (false , %1)) ,
 math.abs : \ Float , #float.abs %1 ,
 
+;; ---- display (仕様「display」): Text はそのまま、ほかは show と同じ ----
+display : -> a Text ,
+display : \ Text , %1 ,
+display : \ Int , show %1 ,
+display : \ Float , show %1 ,
+display : \ Bool , show %1 ,
+display : \ Unit , show %1 ,
+display : \ Order , show %1 ,
+display : \ Error , show %1 ,
+display : \ Run , show %1 ,
+display : \ Regex , show %1 ,
+display : \ (Pair a b) , show %1 ,
+display : \ (Maybe a) , show %1 ,
+display : \ (Result a e) , show %1 ,
+display : \ (List a) , show %1 ,
+display : \ (Array a) , show %1 ,
+display : \ (Map k v) , show %1 ,
+
 ;; ---- テスト ----
 #sum(Test : (pass) (fail Text)) ,
 #derive(Test = show) ,
+display : \ Test , show %1 ,
 
 test.check : -> Text Bool Test ,
 test.check : \ _ _ , %2 pass (fail %1) ,

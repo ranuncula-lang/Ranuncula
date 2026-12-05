@@ -21,3 +21,9 @@
  (name large_test)
  (modules large_test)
  (libraries ranuncula rana_platform_native unix))
+
+(test
+ (name tokenize_test)
+ (modules tokenize_test)
+ (libraries ranuncula rana_platform_native)
+ (deps tokenize_cases.txt))

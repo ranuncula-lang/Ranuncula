@@ -1,5 +1,5 @@
 # ブラウザ版 (wasm_of_ocaml) を作り、Node.js で試験する。
-# 版のタグ (v0.18.0 の形) を push したときは、GitHub のリリースに成果物を添付する。
+# 版のタグ (v0.19.0 の形) を push したときは、GitHub のリリースに成果物を添付する。
 name: browser
 
 on:

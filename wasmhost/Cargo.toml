@@ -1,6 +1,6 @@
 [package]
 name = "rana-wasm"
-version = "0.18.0"
+version = "0.19.0"
 edition = "2021"
 description = "Rana の wasm の拡張を動かす部分 (wasmtime を包み、C の関数として公開する)"
 publish = false

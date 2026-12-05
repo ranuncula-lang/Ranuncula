@@ -1,0 +1,7 @@
+;; error: v19_d41_no_display.rncl:6:17: 型エラー: `display` の型 `-> main.T Text` に対する実装がありません
+;; D41 / 仕様「#fmt」: 埋め込む値の型には display の実装が必要
+#ns(main
+  #sum(T : (p)) ,
+  #derive(T = show) ,
+  main : #fmt("{p}")
+)

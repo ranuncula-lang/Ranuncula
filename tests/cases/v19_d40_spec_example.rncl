@@ -1,0 +1,6 @@
+;; expect: #list("some 2" "true" "#map((\"apple\" 2) (\"pear\" 1))")
+;; D40 / 仕様「Map」の例
+#ns(main
+  counts : map.from-list-with + #list((pair "apple" 1) (pair "pear" 1) (pair "apple" 1)) ,
+  main : #list((show (map.get "apple" counts)) (show (= (map.to-list counts) #list((pair "apple" 2) (pair "pear" 1)))) (show counts))
+)

@@ -95,6 +95,22 @@ let rec show ?(nested = false) th t =
         | _ -> "<?>")
       else if d == Checker.d_type then "<型>"
       else if not d.is_sum then "<?>"
+      else if d.dname = "Map" && d.dns = None then begin
+        (* プレリュードの Map: 中身の形は見せず、#map((キー 値) ...) の形にする (キーの小さい順) *)
+        let kt, vt = match args with [ k; v ] -> (k, v) | _ -> (t, t) in
+        let items = ref [] in
+        (* 右から左へたどり、先頭に積む (再帰の深さは木の高さ) *)
+        let rec walk th =
+          match select th d with
+          | 1, [ _; k; v; l; r ] ->
+              walk r;
+              items := Printf.sprintf "(%s %s)" (show ~nested:true k kt) (show ~nested:true v vt) :: !items;
+              walk l
+          | _ -> ()
+        in
+        walk th;
+        "#map(" ^ String.concat " " !items ^ ")"
+      end
       else if is_listlike d then begin
         let elem_t = subst_params (List.hd (List.nth d.ctors 1)) args in
         let elems = ref [] and cur = ref th and fin = ref false in

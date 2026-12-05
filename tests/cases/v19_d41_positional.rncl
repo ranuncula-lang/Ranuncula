@@ -1,0 +1,6 @@
+;; expect: #list("x=1" "x=2")
+;; D41 / 仕様「#fmt」: {%1} は利用者が書いた一番内側の \ の引数
+#ns(main
+  f : \ Int , #fmt("x={%1}") ,
+  main : #list((f 1) (f 2))
+)

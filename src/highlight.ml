@@ -39,7 +39,11 @@ let tokenize t =
   let word_end i = let j = ref i in while !j < n && not (Lexer.is_delim t !j) do incr j done; !j in
   (* 先頭の BOM は読み飛ばす (トークンにしない) *)
   let i = ref (Lexer.bom_length t) in
+  (* #fmt( の直後の文字列は、{名前} の名前を切り分ける *)
+  let fmt_next = ref false in
   while !i < n do
+    let fmt = !fmt_next in
+    if not (t.[!i] = '(' || Lexer.is_space t.[!i]) then fmt_next := false;
     let c = t.[!i] in
     if Lexer.is_space c then incr i
     else if Lexer.unicode_space_at t !i <> None then i := !i + Uchar.utf_decode_length (String.get_utf_8_uchar t !i)
@@ -52,6 +56,7 @@ let tokenize t =
       (* #名前( と #( は構文糖。`(` の前までを sugar とする *)
       let e = if !i + 1 < n && not (Lexer.is_delim t (!i + 1)) then word_end (!i + 1) else !i + 1 in
       if e < n && t.[e] = '(' then push !i e "sugar" else push !i (!i + 1) "symbol";
+      if e < n && t.[e] = '(' && String.sub t !i (e - !i) = "#fmt" then fmt_next := true;
       i := (if e < n && t.[e] = '(' then e else !i + 1)
     end
     else if Lexer.is_sym c then (push !i (!i + 1) "symbol"; incr i)
@@ -72,6 +77,22 @@ let tokenize t =
             push !j e "escape";
             start := e;
             j := e
+        | ('{' | '}') when fmt && !j + 1 < n && t.[!j + 1] = t.[!j] ->
+            (* {{ と }} は文字の { と } *)
+            push !start !j "string";
+            push !j (!j + 2) "escape";
+            start := !j + 2;
+            j := !j + 2
+        | '{' when fmt ->
+            (* {名前}: { と } は sugar、名前は名前の種類 *)
+            push !start !j "string";
+            push !j (!j + 1) "sugar";
+            let k = ref (!j + 1) in
+            while !k < n && not (Lexer.is_delim t !k || t.[!k] = '{' || t.[!k] = '}') do incr k done;
+            if !k > !j + 1 then push (!j + 1) !k (word_kind (String.sub t (!j + 1) (!k - !j - 1)));
+            if !k < n && t.[!k] = '}' then (push !k (!k + 1) "sugar"; incr k);
+            start := !k;
+            j := !k
         | _ -> incr j
       done;
       push !start !j "string";

@@ -11,6 +11,7 @@ extern RwBuf rw_imports(void *);
 extern RwBuf rw_exports(void *);
 extern void rw_free(RwBuf);
 extern void rw_set_wasi(void *, const unsigned char *, size_t, const unsigned char *, size_t);
+extern int rw_abi_version(void *, int *, RwBuf *);
 extern int rw_call(void *, const unsigned char *, size_t, const unsigned char *, size_t, RwBuf *);
 
 static value of_buf(RwBuf b) {
@@ -80,4 +81,19 @@ value rana_wasm_set_wasi(value h, value args, value env) {
   free(a);
   free(e);
   CAMLreturn(Val_unit);
+}
+
+/* nativeint -> int * int * string (状態、版、説明) */
+value rana_wasm_abi_version(value h) {
+  CAMLparam1(h);
+  CAMLlocal2(r, s);
+  RwBuf err = { NULL, 0 };
+  int v = 0;
+  int code = rw_abi_version((void *)Nativeint_val(h), &v, &err);
+  s = of_buf(err);
+  r = caml_alloc_tuple(3);
+  Store_field(r, 0, Val_int(code));
+  Store_field(r, 1, Val_int(v));
+  Store_field(r, 2, s);
+  CAMLreturn(r);
 }

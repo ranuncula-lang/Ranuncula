@@ -14,11 +14,13 @@ const { default: rana, __testing } = await import(pathToFileURL(join(dist, "rana
 const mods = join(casesDir, "wasm_modules");
 for (const f of readdirSync(mods)) __testing.provide(`./wasm_modules/${f}`, new Uint8Array(readFileSync(join(mods, f))));
 
-const files = readdirSync(casesDir).filter((f) => f.endsWith(".rncl")).sort();
+// main.rncl だけを持つフォルダ (#project の spec の試験など) は、1つのソースの試験として流す
 const dirs = readdirSync(casesDir).filter((f) => existsSync(join(casesDir, f, "main.rncl"))).sort();
+const single = dirs.filter((d) => readdirSync(join(casesDir, d)).length === 1);
+const files = readdirSync(casesDir).filter((f) => f.endsWith(".rncl")).concat(single.map((d) => `${d}/main.rncl`)).sort();
 
 let passed = 0, failed = 0, skipped = [];
-for (const d of dirs) skipped.push([d, "プロジェクト (複数のソース) の試験。ブラウザ版は1つのソースだけを受け取る"]);
+for (const d of dirs) if (!single.includes(d)) skipped.push([d, "プロジェクト (複数のソース) の試験。ブラウザ版は1つのソースだけを受け取る"]);
 
 const strip = (l) => (l.startsWith(";;; ") ? l.slice(1) : l);
 for (const f of files) {

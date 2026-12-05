@@ -25,6 +25,14 @@ val write_file : string -> string -> (unit, error) result
 val list_dir : string -> (string list, error) result
 val exists : string -> bool
 
+(** パスがファイルか、フォルダか (D51)。シンボリックリンクはたどる。パスに何もなければ false。
+    フォルダでないものはすべてファイルとする (exists = is_file || is_dir) *)
+val is_file : string -> bool
+val is_dir : string -> bool
+
+(** シンボリックリンクをたどり、. と .. を除いた絶対パス (io.real-path) *)
+val real_path : string -> (string, error) result
+
 (** ファイルを1つ消す (フォルダは消さない)。フォルダを1つ作る (途中のフォルダは作らない。同じ名前のフォルダがあれば成功) *)
 val remove_file : string -> (unit, error) result
 val make_dir : string -> (unit, error) result

@@ -1,4 +1,4 @@
-;; expect: #list(inf (~ inf) nan 1.5 ~2.5)
+;; expect: #list(inf (~ inf) nan 1.5 -2.5)
 #ns(main
   main : cons (/ 1.0 0.0) (cons (/ ~1.0 0.0) (cons (/ 0.0 0.0) (cons (^ 2.25 0.5) (cons (~ 2.5) nil))))
 )

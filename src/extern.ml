@@ -153,6 +153,18 @@ let extern_value (m : Wasm.t) what fname (arg_tys : xty list) (ret : xty) ~io =
 let base_dir = ref "."
 let modules : (string, Wasm.t) Hashtbl.t = Hashtbl.create 4
 
+(* 受け渡しの形の版 (仕様「拡張」D55)。Rana が知っている版は 1 だけ *)
+let abi_supported = 1
+
+let check_abi shown m =
+  match Wasm.abi_version m with
+  | Wasm.Abi v when v = abi_supported -> Ok ()
+  | Wasm.Abi v ->
+      Error (Printf.sprintf "モジュール `%s` の受け渡しの形の版 (ranuncula_abi_version) は %d です (Rana が扱えるのは %d)" shown v abi_supported)
+  | Wasm.Abi_missing ->
+      Error (Printf.sprintf "モジュール `%s` は受け渡しの形の版を返す関数 ranuncula_abi_version : () -> i32 を公開していません" shown)
+  | Wasm.Abi_trap e -> Error (Printf.sprintf "モジュール `%s` の ranuncula_abi_version を呼べません: %s" shown e)
+
 let load_module ?(shown = "") path =
   let shown = if shown = "" then path else shown in
   match Hashtbl.find_opt modules path with
@@ -162,15 +174,22 @@ let load_module ?(shown = "") path =
       | Error _ -> Error (Printf.sprintf "モジュールのファイル `%s` が読めません" shown)
       | Ok bytes -> (
           match Wasm.load bytes with
-          | Ok m ->
+          | Ok m -> (
+              match check_abi shown m with
+              | Error e -> Error e
+              | Ok () ->
               (* WASI の拡張には、io.args と io.env で見えるものと同じ引数と環境変数を渡す。
                  argv[0] は #extern に書いたモジュールのファイルのパス (N41) *)
               Wasm.set_wasi m ~args:(shown :: Prims.visible_args ()) ~env:(Prims.visible_env ());
-              Hashtbl.replace modules path m; Ok m
+              Hashtbl.replace modules path m; Ok m)
           | Error e -> Error (Printf.sprintf "モジュールのファイル `%s` を wasm として読み込めません: %s" shown e)))
 
 (* ---- 標準の拡張: 正規表現 (仕様「正規表現」) ---- *)
-let regex_module = lazy (match Wasm.load (Sysio.stdext_regex ()) with Ok m -> m | Error e -> failwith ("標準の拡張 regex を読み込めません: " ^ e))
+let regex_module =
+  lazy
+    (match Wasm.load (Sysio.stdext_regex ()) with
+    | Ok m -> (match check_abi "標準の拡張 regex" m with Ok () -> m | Error e -> failwith e)
+    | Error e -> failwith ("標準の拡張 regex を読み込めません: " ^ e))
 
 let sum name ctors = let s = { sname = name; sctors = [||] } in s.sctors <- ctors; s
 let x_bool = XSum (sum "Bool" [| []; [] |])

@@ -4,6 +4,7 @@ external load_raw : string -> (nativeint, string) result = "rana_wasm_load"
 external imports_raw : nativeint -> string = "rana_wasm_imports"
 external exports_raw : nativeint -> string = "rana_wasm_exports"
 external set_wasi_raw : nativeint -> string -> string -> unit = "rana_wasm_set_wasi"
+external abi_raw : nativeint -> int * int * string = "rana_wasm_abi_version"
 external call_raw : nativeint -> string -> string -> int * string = "rana_wasm_call"
 
 type t = { handle : nativeint; imports : (string * string) list; exports : string list }
@@ -32,3 +33,7 @@ let call m fname args =
 
 (* WASI に渡す引数 (argv[0] を含む) と環境変数 ("名前=値")。最初の call の前に呼ぶ *)
 let set_wasi m ~args ~env = set_wasi_raw m.handle (String.concat "\000" args) (String.concat "\000" env)
+
+type abi = Abi of int | Abi_missing | Abi_trap of string
+
+let abi_version m = match abi_raw m.handle with 0, v, _ -> Abi v | 1, _, _ -> Abi_missing | _, _, e -> Abi_trap e

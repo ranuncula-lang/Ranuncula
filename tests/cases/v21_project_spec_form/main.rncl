@@ -1,0 +1,5 @@
+;; expect: 1
+;; warning: `#project` の spec "0.21.0" は、Rana が対象とする仕様の版 0.21 と違います
+;; 仕様「#project」: 仕様の版は Major.Patch の形。Rana の版の形 (0.21.0) は、仕様の版と違うものとして警告する (仮の解釈)
+#project((spec "0.21.0")) ,
+#ns(main main : 1)

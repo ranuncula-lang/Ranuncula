@@ -1,0 +1,6 @@
+#!/usr/bin/env -S rana run
+;; out: 3
+;; D50: ソースの先頭の #! の行はコメント
+#ns(main
+  main : + 1 2
+)

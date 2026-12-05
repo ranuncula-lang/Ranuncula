@@ -1,0 +1,13 @@
+;; out: #list("true" "true" "err (file-not-found \"_no_such_v21/x\")")
+;; D51: io.real-path は . と .. を除いた絶対パス。パスに何もなければ err (file-not-found パス)
+#ns(main
+  absolute? : -> (Result Text Error) Bool ,
+  absolute? : \ _ , #case(%1 (ok p , text.starts-with? "/" p) (err _ , false)) ,
+  report : -> (List (Result Text Error)) (Io Unit) ,
+  report : \ _ , #case(%1 (cons a (cons b (cons c nil)) , io.println (show #list((show (= a b)) (show (absolute? a)) (show c))))
+                          (_ , io.println "?")) ,
+  main : #io((io.all #list((io.real-path "cases/wasm_modules/../wasm_modules/./ext_pure.wasm")
+                           (io.real-path "cases/wasm_modules/ext_pure.wasm")
+                           (io.real-path "_no_such_v21/x")))
+             (\ _ , report %1))
+)

@@ -89,7 +89,8 @@ let int_pow a e =
   else if Z.gt e (Z.shift_left Z.one 40) || not (Z.fits_int e) then Runtime.out_of_memory ()
   else Z.pow a (Z.to_int e)
 
-let int_text i = if Z.sign i < 0 then "~" ^ Z.to_string (Z.neg i) else Z.to_string i
+(* 負の数は - で始める (D48) *)
+let int_text i = Z.to_string i
 
 (* 有限の値は 0 の方向に切り捨て、nan と無限大は 0 (仕様「演算の規則」) *)
 let float_to_int x = if Float.is_nan x || Float.is_integer (x *. 0.0 +. 0.0) = false then Z.zero else Z.of_float x
@@ -159,15 +160,15 @@ let to_fixed n x =
     let digits = if String.length digits <= n then String.make (n + 1 - String.length digits) '0' ^ digits else digits in
     let k = String.length digits - n in
     let body = if n = 0 then digits else String.sub digits 0 k ^ "." ^ String.sub digits k n in
-    (* 負の数は - で始める (人が読むための出力)。~0.0 は 0 として扱う *)
-    if x < 0.0 then "-" ^ body else body
+    (* 負の数は - で始める。丸めた結果が 0 なら付けない (N52) *)
+    if x < 0.0 && String.exists (fun c -> c >= '1' && c <= '9') body then "-" ^ body else body
   end
 
 let float_text x =
   if Float.is_nan x then "nan"
   else if x = Float.infinity then "inf"
-  else if x = Float.neg_infinity then "~inf"
-  else if Float.sign_bit x then "~" ^ float_repr (Float.neg x)
+  else if x = Float.neg_infinity then "-inf"
+  else if Float.sign_bit x then "-" ^ float_repr (Float.neg x)
   else float_repr x
 
 let _utf8_length s =
@@ -194,6 +195,7 @@ let force_cell th =
 
 (* リストの1つの節を読む: Some (先頭, 残り) か None (空) *)
 let uncons th =
+  tick ();
   let v = force_cell th in
   match select_fast v with
   | Some (1, [ h; t ]) -> Some (h, t)
@@ -378,6 +380,10 @@ let io_table : (string * (string * (int * (thunk list -> value)))) list =
     ( "io.make-dir",
       ("-> Text (Io (Result Unit Error))", action "io.make-dir" 1 (fun l -> let p = txt (arg l 0) in match Sysio.make_dir p with Ok () -> ok_v (ready unit_v) | Error e -> err_e (sys_error_e p e))) );
     ("io.exists?", ("-> Text (Io Bool)", action "io.exists?" 1 (fun l -> boolean (Sysio.exists (txt (arg l 0))))));
+    ("io.file?", ("-> Text (Io Bool)", action "io.file?" 1 (fun l -> boolean (Sysio.is_file (txt (arg l 0))))));
+    ("io.dir?", ("-> Text (Io Bool)", action "io.dir?" 1 (fun l -> boolean (Sysio.is_dir (txt (arg l 0))))));
+    ( "io.real-path",
+      ("-> Text (Io (Result Text Error))", action "io.real-path" 1 (fun l -> let p = txt (arg l 0) in match Sysio.real_path p with Ok r when String.is_valid_utf_8 r -> ok_v (ready (VText r)) | Ok _ -> err_e (io_error_e (p ^ ": UTF-8 として正しくない名前があります")) | Error e -> err_e (sys_error_e p e))) );
     ("io.pure", ("-> a (Io a)", (1, fun l -> VIo (IoPure (arg l 0)))));
     ("io.then", ("-> (Io a) (-> a (Io b)) (Io b)", (2, fun l -> VIo (IoThen (arg l 0, arg l 1)))));
     ("io.all", ("-> (List (Io a)) (Io (List a))", (1, fun l -> VIo (IoAll (arg l 0)))));
@@ -441,8 +447,8 @@ let table : (string * (string * int * (thunk list -> value))) list =
     ("float.to-text", ("-> Float Text", 1, fun l -> VText (float_text (flt (arg l 0)))));
     ("float.to-fixed", ("-> Int Float Text", 2, bin (fun n x -> VText (to_fixed (int n) (flt x)))));
     ("float.to-int", ("-> Float Int", 1, fun l -> VInt (float_to_int (flt (arg l 0)))));
-    ("float.nan", ("Float", 0, fun _ -> VFloat Float.nan));
-    ("float.inf", ("Float", 0, fun _ -> VFloat Float.infinity));
+    ("#float.nan", ("Float", 0, fun _ -> VFloat Float.nan));
+    ("#float.inf", ("Float", 0, fun _ -> VFloat Float.infinity));
     ("text.concat", ("-> Text Text Text", 2, bin (fun a b -> VText (txt a ^ txt b))));
     ("text.length", ("-> Text Int", 1, fun l -> VInt (Z.of_int (Grapheme.length (txt (arg l 0))))));
     ( "text.get",

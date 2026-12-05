@@ -1,6 +1,6 @@
-;; expect: #list("true" "true" "true" "true" "false" "some 2" "none" "some 0" "none" "some 0" "\"bba\"" "\"x\"" "\"a-b-c\"")
-;; D46 / 仕様「text.starts-with?」など: コードポイントの並びとして探し、位置は書記素の単位。書記素の途中で始まる一致は飛ばす。空の文字列は true / some 0
-;; (index-of "e" "e\u{301}xe" は、書記素の先頭で始まり途中で終わる一致を数えて some 0。N51 の仮の解釈)
+;; expect: #list("true" "true" "true" "false" "false" "some 2" "none" "some 0" "none" "some 2" "\"bba\"" "\"x\"" "\"a-b-c\"")
+;; D46 / 仕様「text.starts-with?」など: 位置は書記素の単位。空の文字列は true / some 0
+;; (N51 で決定: 一致の両端が書記素の境目にあるものだけを一致とする。contains? "\u{301}" "e\u{301}" は false、index-of "e" "e\u{301}xe" は some 2)
 #ns(main
   main : #list((show (text.starts-with? "ab" "abc")) (show (text.ends-with? "bc" "abc")) (show (text.contains? "" "x")) (show (text.contains? "\u{301}" "e\u{301}"))
                (show (text.contains? "x" "abc")) (show (text.index-of "b" "a🇯🇵b")) (show (text.index-of "\u{301}" "e\u{301}x\u{301}")) (show (text.index-of "" "x"))

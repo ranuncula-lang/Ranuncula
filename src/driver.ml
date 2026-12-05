@@ -52,11 +52,11 @@ let run_tests codes =
   String.concat "\n" (lines @ [ Printf.sprintf ";; %d 個中 %d 個成功" (List.length lines) passed ])
 
 (* 処理系が対象とする仕様の版 *)
-let spec_version = "0.20"
+let spec_version = "0.21"
 
 (* Rana の版と、対象とする仕様の版の表示 (ブラウザ版でも公開する) *)
-let version = "0.20.0"
-let spec_label = "Draft 0.20"
+let version = "0.21.0"
+let spec_label = "Draft 0.21"
 
 let nesting_limit_msg =
   "処理系の限界: 式の入れ子が深すぎて検査できません (括弧の入れ子、長い #pipe・#pipef・#then・#io、アームの多い #case を分けてください)"
@@ -73,8 +73,14 @@ let project_warnings (p : Parser.project) =
     (fun (n, v, pos) ->
       match (n, v) with
       | "spec", Parser.PText v ->
-          let mm s = match String.split_on_char '.' s with a :: b :: _ -> Some (a, b) | _ -> None in
-          if mm v <> mm spec_version then
+          (* 仕様の版は Major.Patch (D47)。1.0 より前は Major と Patch の両方を、1.0 以降は Major だけを比べる *)
+          let parse s = match String.split_on_char '.' s with [ a; b ] -> (match (int_of_string_opt a, int_of_string_opt b) with Some a, Some b when a >= 0 && b >= 0 -> Some (a, b) | _ -> None) | _ -> None in
+          let differs =
+            match (parse v, parse spec_version) with
+            | Some (vm, vp), Some (sm, sp) -> if sm >= 1 then vm <> sm else (vm, vp) <> (sm, sp)
+            | _ -> true
+          in
+          if differs then
             Some (pos, Printf.sprintf "`#project` の spec \"%s\" は、Rana が対象とする仕様の版 %s と違います" v spec_version)
           else None
       | _ -> None)

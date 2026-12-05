@@ -1,0 +1,5 @@
+#!/usr/bin/env -S rana run
+;; D50: 先頭の #! の行はコメント。このファイルは直接実行できる
+#ns(main
+  main : #io((io.println "shebang") (\ _ , io.args) (\ _ , io.println (show %1)))
+)

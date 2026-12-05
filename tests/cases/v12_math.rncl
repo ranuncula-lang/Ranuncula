@@ -1,4 +1,4 @@
-;; expect: #list("3" "2.5" "2.0" "~2.0" "4.0" "3.0" "~3.0" "3.0" "2.0" "nan" "~inf")
+;; expect: #list("3" "2.5" "2.0" "-2.0" "4.0" "3.0" "-3.0" "3.0" "2.0" "nan" "-inf")
 #ns(main
   main : #list((show (math.abs ~3)) (show (math.abs ~2.5))
                (show (math.round 2.5)) (show (math.round ~2.5)) (show (math.round 3.5))

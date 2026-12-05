@@ -1,4 +1,4 @@
-;; expect: #list("#set(~2 3)" "#set(\"a\" \"b\")" "true" "false" "#set(\"x\")" "#set()")
+;; expect: #list("#set(-2 3)" "#set(\"a\" \"b\")" "true" "false" "#set(\"x\")" "#set()")
 ;; D42 / 仕様「show の形式」: #set(...) を小さい順に。= は同じ要素の集まりなら true。display は show と同じ
 #ns(main
   e : Set Int ,

@@ -1,5 +1,5 @@
 ;; expect: #list(3 1)
-;; D46: list.fold と list.fold-right は途中の値を必要になるまで評価しない (使わない途中の値の失敗は起きない)
+;; D46、N53: list.fold は f の結果を1段ごとに評価するが、最初の値は f が使わなければ評価しない (仮の解釈)。list.fold-right は遅延
 #ns(main
   bad : int.add bad 1 ,
   main : #list((list.fold (\ Int Int , %1) bad #list(1 2 3)) (list.fold-right (\ Int Int , %1) bad #list(1 2 3)))

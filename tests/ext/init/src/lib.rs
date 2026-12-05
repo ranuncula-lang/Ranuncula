@@ -1,4 +1,10 @@
 //! テスト用の、import を持たず _initialize を公開するモジュール
+/// 受け渡しの形の版 (仕様「拡張」D55)。Rana はこれが 1 でないモジュールを読み込まない
+#[no_mangle]
+pub extern "C" fn ranuncula_abi_version() -> i32 {
+    1
+}
+
 #[no_mangle]
 pub extern "C" fn alloc(n: i32) -> i32 {
     let mut v: Vec<u8> = Vec::with_capacity(n.max(1) as usize);

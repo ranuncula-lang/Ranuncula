@@ -27,3 +27,12 @@
  (modules tokenize_test)
  (libraries ranuncula rana_platform_native)
  (deps tokenize_cases.txt))
+
+(test
+ (name cli_test)
+ (modules cli_test)
+ (libraries unix)
+ (deps
+  ../bin/rana.exe
+  (source_tree cli)
+  (source_tree cases/wasm_modules)))

@@ -1,0 +1,4 @@
+;; D49: io.args はプログラムに渡された引数だけを、渡された順に返す
+#ns(main
+  main : #io(io.args (\ _ , io.println (show %1)))
+)

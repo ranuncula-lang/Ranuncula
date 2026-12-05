@@ -56,7 +56,7 @@ src = `#ns(main\n  inc : \\ #(x Int) , + x 1 ,\n  main : #pipe(0 ${"inc ".repeat
 report("長さ 10 万の #pipe は限界の診断", limited(r), r.thrown ?? errs(r)[0] ?? "検査できた");
 src = `#ns(main\n  main : ${"(+ 1 ".repeat(n)}0${")".repeat(n)}\n)\n`;
 [r, t] = time(() => rana.run(src));
-report("入れ子 10 万段の括弧は限界の診断", limited(r) && r.exitCode === 1, r.thrown ?? errs(r)[0] ?? "検査できた");
+report("入れ子 10 万段の括弧は限界の診断", limited(r) && r.exitCode === 2, r.thrown ?? errs(r)[0] ?? "検査できた");
 [r, t] = time(() => rana.run("#ns(main\n  main : 1\n)\n"));
 report("限界の後も使える", r.value === "1", r.thrown ?? String(r.value));
 

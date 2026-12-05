@@ -75,7 +75,8 @@ export default {
           args: (options.args ?? []).map(wf),
           maxMemoryBytes: options.maxMemoryBytes,
         }),
-      () => ({ events: [], exitCode: 1, value: null, diagnostics: limit() }),
+      // 検査の段階のエラーなので、終了コードは 2 (D49)
+      () => ({ events: [], exitCode: 2, value: null, diagnostics: limit() }),
     ),
   check: (source) => guard(() => api.check(String(source ?? "")), () => ({ diagnostics: limit() })),
   test: (source) => guard(() => api.test(String(source ?? "")), () => ({ results: [], diagnostics: limit() })),

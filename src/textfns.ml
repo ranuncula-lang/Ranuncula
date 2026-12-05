@@ -1,7 +1,8 @@
 (* text.* の組み込み関数の本体 (仕様「組み込み関数の一覧」の文字列、D46)
 
-   位置と長さは書記素の単位で数える。一致はコードポイントの並びとして探す
-   (UTF-8 では、コードポイントの並びの一致とバイト列の一致は同じ)。 *)
+   位置と長さは書記素の単位で数える。文字列を探す関数 (starts-with?、ends-with?、contains?、index-of、
+   replace、split) は、一致の両端が書記素の境目にあるものだけを一致とする (N51)。
+   一致はバイト列として探し、両端の位置が境目かを、対象の書記素の境目の表で確かめる。 *)
 
 let is_space c = c = ' ' || c = '\t' || c = '\n' || c = '\r'
 
@@ -24,7 +25,38 @@ let split_on needle s =
 
 let graphemes s = List.map (fun (a, b) -> String.sub s a (b - a)) (Grapheme.clusters s)
 
-let split sep s = if s = "" then [ "" ] else if sep = "" then graphemes s else split_on sep s
+(* 書記素の境目の表: bounds.(i) は、バイト位置 i が書記素の境目か (先頭と末尾も境目)。
+   index.(i) は、境目 i より前の書記素の数 *)
+let boundaries s =
+  let n = String.length s in
+  let bounds = Array.make (n + 1) false and index = Array.make (n + 1) 0 in
+  bounds.(0) <- true;
+  List.iteri (fun k (a, b) -> bounds.(a) <- true; index.(a) <- k; bounds.(b) <- true; index.(b) <- k + 1) (Grapheme.clusters s);
+  (bounds, index)
+
+(* 位置 from 以降で、両端が境目にある最初の一致のバイト位置 (needle は空でない) *)
+let find_bounded bounds s needle from =
+  let m = String.length needle in
+  let rec go from =
+    match find_from s needle from with
+    | Some i when bounds.(i) && bounds.(i + m) -> Some i
+    | Some i -> go (i + 1)
+    | None -> None
+  in
+  go from
+
+(* 両端が境目にある、重ならない一致で分ける (needle は空でない) *)
+let split_bounded needle s =
+  let bounds, _ = boundaries s in
+  let m = String.length needle in
+  let rec go from acc =
+    match find_bounded bounds s needle from with
+    | Some i -> go (i + m) (String.sub s from (i - from) :: acc)
+    | None -> List.rev (String.sub s from (String.length s - from) :: acc)
+  in
+  go 0 []
+
+let split sep s = if s = "" then [ "" ] else if sep = "" then graphemes s else split_bounded sep s
 
 (* \n と \r\n で分ける。最後の改行の後ろが空なら、その空の行は含めない *)
 let lines s =
@@ -78,28 +110,27 @@ let map_cps tbl s =
 let upper = map_cps Unicode_data.upper_map
 let lower = map_cps Unicode_data.lower_map
 
-let starts_with p s = String.length p <= String.length s && String.sub s 0 (String.length p) = p
+let starts_with p s =
+  let m = String.length p in
+  m <= String.length s && String.sub s 0 m = p && (m = 0 || (fst (boundaries s)).(m))
+
 let ends_with p s =
   let n = String.length s and m = String.length p in
-  m <= n && String.sub s (n - m) m = p
-let contains p s = find_from s p 0 <> None
+  m <= n && String.sub s (n - m) m = p && (m = 0 || (fst (boundaries s)).(n - m))
 
-(* 書記素の境目で始まる最初の一致の位置 (書記素の単位) *)
+let contains p s = p = "" || (find_from s p 0 <> None && find_bounded (fst (boundaries s)) s p 0 <> None)
+
+(* 両端が境目にある最初の一致の位置 (書記素の単位) *)
 let index_of p s =
   if p = "" then Some 0
-  else begin
-    let starts = Array.of_list (List.map fst (Grapheme.clusters s)) in
-    let idx = Hashtbl.create (Array.length starts) in
-    Array.iteri (fun i b -> Hashtbl.replace idx b i) starts;
-    let rec go from =
-      match find_from s p from with
-      | None -> None
-      | Some i -> (match Hashtbl.find_opt idx i with Some g -> Some g | None -> go (i + 1))
-    in
-    go 0
-  end
+  else
+    match find_from s p 0 with
+    | None -> None
+    | Some _ ->
+        let bounds, index = boundaries s in
+        Option.map (fun i -> index.(i)) (find_bounded bounds s p 0)
 
-let replace from to_ s = if from = "" then s else String.concat to_ (split_on from s)
+let replace from to_ s = if from = "" then s else String.concat to_ (split_bounded from s)
 
 let repeat n s =
   if n <= 0 then ""

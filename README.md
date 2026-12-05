@@ -1,6 +1,6 @@
 # Rana
 
-言語 Ranuncula の標準実装 Rana です。言語仕様 Draft 0.18.0 (`docs/spec.typ`) に従います。コマンド名は `rana`、ソースファイルの拡張子は `.rncl` です。
+言語 Ranuncula の標準実装 Rana です。言語仕様 Draft 0.21 (`docs/spec.typ`) に従います。コマンド名は `rana`、ソースファイルの拡張子は `.rncl` です。
 
 ## 使い方
 
@@ -47,15 +47,33 @@ dune test
 
 | 使い方 | 内容 |
 |---|---|
-| `rana [run]` | カレントディレクトリをプロジェクトのフォルダとして、仕様「読み込むソース」のとおりに読み込み (`proj.rncl` か `main.rncl` の `#project`、なければ直下の `.rncl`)、`main.main` を評価して表示する。型が `Io` なら実行する |
-| `rana [run] FILE...` | 指定したファイルだけを読み込む (Rana の拡張) |
-| `rana [run] -e SOURCE` | ソースを直接与える (Rana の拡張) |
-| `rana ... -- ARG...` | `--` の後ろの引数を、プログラムが `io.args` で受け取る |
-| `rana --max-memory SIZE ...` | 使うメモリの上限 (`512M`、`2G` など。`0` は上限なし)。環境変数 `RANA_MAX_MEMORY` でも指定できる。既定は物理メモリの半分 |
+| `rana [run]` | 起動したフォルダをプロジェクトのフォルダとして、仕様「読み込むソース」のとおりに読み込み (`proj.rncl` か `main.rncl` の `#project`、なければ直下の `.rncl`)、`main.main` を評価して表示する。型が `Io` なら実行する |
+| `rana [run] FILE [ARG...]` | 指定したファイルだけを読み込む。プロジェクトのフォルダ (`#extern` のパスの基準) は、そのファイルがあるフォルダ (D49) |
+| `rana [run] -e SOURCE [ARG...]` | ソースを直接与える (Rana の拡張)。プロジェクトのフォルダは起動したフォルダ |
+| `rana [run] -- ARG...` | ファイルを指定せずに、プログラムへの引数を渡す |
+| `rana [run] --max-memory SIZE ...` | 使うメモリの上限 (`512M`、`2G` など。`0` は上限なし)。環境変数 `RANA_MAX_MEMORY` でも指定できる。既定は物理メモリの半分 |
 | `rana check ...` | 実行せず、定義の型 (実装・必要な辞書を含む) を完全な名前で表示する |
 | `rana test ...` | すべての名前空間の、型が `Test` のトップレベルの定義を評価し、完全な名前で結果を表示する。失敗があれば終了コード 1 |
 
 警告は標準エラー出力に `ファイル:行:列: 警告: ...` の形で出します。
+
+**引数の渡し方 (D49)**: rana 自身への指定 (`run` などのコマンドと `--max-memory`) は、ファイル (または `-e SOURCE`、`--`) より前に書きます。ファイルより後ろは、`-` で始まるものも `--` も含めて、すべてそのままプログラムへの引数になり、プログラムは渡された順に `io.args` で受け取ります。rana 自身への指定とファイルの名前は `io.args` に含まれません。
+
+```bash
+rana run --max-memory 1G tool.rncl input.txt --verbose
+```
+
+この例では、`io.args` は `#list("input.txt" "--verbose")` です。ソースの先頭の `#!` の行はコメントなので (D50)、`#!/usr/bin/env -S rana run` で始めたファイルは、実行できる属性を付ければ直接実行できます (`./tool.rncl input.txt`)。
+
+**終了コード (D49)**
+
+| 終了コード | 意味 |
+|---|---|
+| 0 | 正常に終わった |
+| 1 | `io.exit n` の `n` が 0〜255 の外だった。`rana test` でテストの失敗があった |
+| 2 | 検査の段階のエラーで実行しなかった (構文エラー、型エラー、`#case` の漏れ、拡張のモジュールが読めないなど)。コマンドラインの誤りとソースのファイルが読めない場合も 2 |
+| 3 | 実行時の失敗で止まった (メモリが足りない、値が自分自身の結果を必要とする、拡張の中の trap など) |
+| `n` | `io.exit n` (0〜255) |
 
 ## ブラウザ版
 
@@ -73,12 +91,12 @@ const r = rana.run(source, { stdin: "", args: [], maxMemoryBytes: 256 * 1024 * 1
 | `check(source)` | `{ diagnostics }` |
 | `test(source)` | `{ results: [{ name, pass, message }], diagnostics }` |
 | `tokenize(source)` | `[{ from, to, kind }]`。kind は comment、doc-comment、string、escape、number、type、sugar、positional、wildcard、private、identifier、symbol。負の数のリテラル (`-3`、`~3`) は number、`-x` と `-` は identifier。`#map`、`#set`、`#fmt` は sugar。`#fmt("...")` の文字列の中の `{` と `}` は sugar、`{{` と `}}` は escape、`{名前}` の名前は名前の kind (identifier、positional など) |
-| `version`、`specVersion` | `"0.20.0"`、`"Draft 0.20"` |
+| `version`、`specVersion` | `"0.21.0"`、`"Draft 0.21"` |
 
 - 診断は `{ severity: "error" | "warning", message, from, to }`。位置はソースの先頭からの UTF-16 のコード単位。位置のない診断 (実行時エラー) は `from` と `to` が 0。
 - ソースは1つだけで、名前は `main.rncl` として扱います (`#project` も読みます)。
 - 文字コード: ソースに対になっていないサロゲートがあれば、その位置で構文エラーにします (置き換えない。N43)。`args` と `stdin` の対になっていないサロゲートは、1つを U+FFFD 1つにします (N44)。`tokenize` だけは止まらないように置き換えてから切り分けます。
-- 入出力: `io.print`、`io.println`、`io.eprint` は `events` に積みます。`io.read-line` と `io.read-all` は `stdin` を、`io.args` は `args` を読みます。`io.exit` は実行を止めて `exitCode` を返します。`io.now` は `Date.now`、`io.monotonic` は `performance.now`、`io.seed` は `crypto.getRandomValues` を使います。`io.read-file`、`io.write-file`、`io.list-dir`、`io.run` は `err (io-error ...)`、`io.exists?` は `false`、`io.env` は `none` です。
+- 入出力: `io.print`、`io.println`、`io.eprint` は `events` に積みます。`io.read-line` と `io.read-all` は `stdin` を、`io.args` は `args` を読みます。`io.exit` は実行を止めて `exitCode` を返します。`io.now` は `Date.now`、`io.monotonic` は `performance.now`、`io.seed` は `crypto.getRandomValues` を使います。`io.read-file`、`io.write-file`、`io.list-dir`、`io.run`、`io.remove-file`、`io.make-dir`、`io.real-path` は `err (io-error ...)`、`io.exists?`、`io.file?`、`io.dir?` は `false`、`io.env` は `none` です。`exitCode` はネイティブ版の終了コードと同じです (検査の段階のエラーは 2、実行時の失敗は 3、D49)。
 - 拡張: import を持つモジュール (WASI など) は読み込みの段階でエラーです。ファイルを読めないので、`#extern` で使えるのは正規表現の標準の拡張 (`regex.wasm`) だけです。
 - メモリの上限 (`maxMemoryBytes`、既定 256MB): JS のヒープの使用量で確かめます (Node.js は `process.memoryUsage().heapUsed`、Chrome の画面のスレッドは `performance.memory`)。使用量には回収されていないゴミも入るので、実行を始めたときの使用量を足した値を上限とし、8 回続けて (評価の 65536 歩ごとに確かめる) 超えた場合に「メモリが足りません」で終えます。使用量を測れない環境 (ブラウザの Worker) では、評価のスタックの深さ (1 段 512 バイトとする) で見積もります。この場合、深い再帰は止まりますが、スタックを使わずに大きなデータを作るプログラムは止まりません。
 - 実行のメモリの基準の使用量は、型検査が終わって評価を始めるときに取ります (検査のゴミを実行の分に数えないため)。
@@ -95,7 +113,7 @@ sh browser/build.sh dist
 sh browser/test.sh dist
 ```
 
-出力は `rana.js`、`rana_web.js` (wasm_of_ocaml の読み込み用の JS)、`code-*.wasm` (本体)、`regex.wasm`。Rana のリリースのタグ (`rana-v0.20.0` の形。仕様 D47: Rana の版は仕様の版 0.20 に修正の回数を付けたもの) を push すると、CI (`.github/workflows/browser.yml`) がこれらを作り、試験し、GitHub のリリースに添付します。
+出力は `rana.js`、`rana_web.js` (wasm_of_ocaml の読み込み用の JS)、`code-*.wasm` (本体)、`regex.wasm`。Rana のリリースのタグ (`rana-v0.21.0` の形。仕様 D47: Rana の版は仕様の版 0.21 に修正の回数を付けたもの) を push すると、CI (`.github/workflows/browser.yml`) がこれらを作り、試験し、GitHub のリリースに添付します。
 
 ネイティブ版と同じソースから作り、環境に依存する部分 (`src/platform/`) だけを差し替えます。ブラウザ版の多倍長整数は [ocaml-wasm/zarith_stubs_js](https://github.com/ocaml-wasm/zarith_stubs_js) の `wasm-latest` ブランチ (コミットを固定して `browser/vendor/` に取り込んだもの) で、`int` は 31 ビットです。
 
@@ -173,6 +191,8 @@ sh browser/test.sh dist
 ### 初期環境の名前空間
 `int.add` などは、初期環境の名前空間 `int` `float` `text` `array` `list` `maybe` `result` `math` `io` `random` `regex` `test` `run` `pair` `map` `set` の中の名前として扱います。root に同じ名前の利用者の名前空間があればそちらを優先して警告を出し、初期環境の同じ名前空間の名前 (組み込み関数を含む) は利用者のプログラムから見えなくなります。プレリュードと構文糖が挿入する名前は、初期環境を指し続けます。
 
+Rana は、仕様にない独自の名前を初期環境に置いていません (D56。0.21 で初期環境の名前をすべて仕様と照らし合わせた。独自の名前を足すときは名前空間 `rana` に置く)。プレリュードの中で使う補助の定義と組み込み関数は、`#` で始まる内部名 (`#list.sum-unit`、`#float.nan` など) で、利用者のプログラムからは書けません。
+
 ### 評価器 (仕様「評価」)
 引数はサンクとして渡す遅延評価 (call-by-need) です。評価器は「この後に何をするか」(継続のフレーム) を OCaml のスタックではなく自前の配列に積み、足りなくなったらフィボナッチ数列の次の大きさの配列に写して伸ばします。そのため OS のスタックの大きさ (8MB など) に関係なく、末尾でない再帰の深さは使えるメモリだけで決まります。上限に達すると「メモリが足りません」で止まります。
 
@@ -188,7 +208,7 @@ sh browser/test.sh dist
 `#extern(名前 (型) "ファイル" "関数名")` は、構文の段階で内部名 `#extern:番号` の定義に展開し、型検査の段階で次を確かめてから、組み込み関数と同じ形の値にします。
 
 - 型は具体的な関数型で、引数と返り値は `Int` `Float` `Text` と `#sum` の型だけ (再帰する型は、受け渡しの形の型を循環させて表す)。`Io` は返り値の一番外側だけ。
-- モジュールを wasmtime で読み込み、import が WASI 0.1 (`wasi_snapshot_preview1`) だけか、import があれば返り値が `Io` か、関数と `alloc` を公開しているかを確かめる。
+- モジュールを wasmtime で読み込み、受け渡しの形の版 (`ranuncula_abi_version : () -> i32` の結果) が 1 か (D55)、import が WASI 0.1 (`wasi_snapshot_preview1`) だけか、import があれば返り値が `Io` か、関数と `alloc` を公開しているかを確かめる。版は、そのためだけに作るインスタンス (`_initialize` は呼ばず、import は呼ぶと trap になる関数で埋める) で読む。公開していないモジュールと、1 以外を返すモジュールは読み込みの段階のエラー (終了コード 2)。標準の拡張 `stdext/regex.wasm` と試験用の拡張 (`tests/ext`) も、この関数を公開する。拡張の作者向けのライブラリは、まだない (拡張は `#[no_mangle] pub extern "C" fn ranuncula_abi_version() -> i32 { 1 }` を自分で書く)。
 
 関数でない `Io a` の型 (例: `(Io Int)`) でも宣言でき、その `Io` を実行したときに、引数を空のバイト列にして呼びます。
 
@@ -198,12 +218,12 @@ sh browser/test.sh dist
 `Regex` は組み込みの型で、中身は確かめ済みのパターンの文字列です。`regex.*` は、Rana に埋め込んだ標準の拡張 `stdext/regex.wasm` の関数を、`#extern` と同じ受け渡しの形で呼びます。`#re("...")` は構文の段階で標準の拡張の `compile` を呼んで確かめます。標準の拡張との取り決め (モジュールの関数の名前 `compile` `matches` (`regex.matches?` にあたる) `find` `find_all` `groups` `named_groups` `replace` `split`、`Regex` はパターンの `Text`、`compile` は `Result Unit Text`) は仕様「正規表現」のとおりです。`named_groups` は名前の順の組のリストを返し、Rana が `Map Text Text` に変えます (D43)。
 
 ### Map と Set (仕様「Map」「Set」)
-`Map` と `Set` は組み込みの型で、中身は OCaml で書いた重み平衡木 (Adams の方式、delta 3、ratio 2。`src/coll.ml`) です。節は大きさを持つので `map.size` と `set.size` は一定の時間です。中身の形は利用者のプログラムから見えません。キーを比べる関数 (`map.insert` など) は、プレリュードの包む関数が `compare` の実装を組み込み関数 (`#map.insert` など) に渡し、組み込み関数は評価器でそれを呼びます (N47: 比べない関数は `compare` を要求しない)。`compare` の実装が組み込み関数をそのまま呼ぶもの (`Int`、`Text`) なら、評価器を通さずに呼びます。キーと要素は、木に入れる時点で弱頭部正規形まで評価し (N48)、値は遅延のまま持ちます。`map.map` の値と `map.fold`・`set.fold` の途中の値も遅延です。`#map` と `#set` は構文の段階で `map.from-list` と `set.from-list` に展開し、同じ値のリテラルのキーと要素 (数値は値、文字列はエスケープを解いた中身で比べる) をエラーにします。
+`Map` と `Set` は組み込みの型で、中身は OCaml で書いた重み平衡木 (Adams の方式、delta 3、ratio 2。`src/coll.ml`) です。節は大きさを持つので `map.size` と `set.size` は一定の時間です。中身の形は利用者のプログラムから見えません。キーを比べる関数 (`map.insert` など) は、プレリュードの包む関数が `compare` の実装を組み込み関数 (`#map.insert` など) に渡し、組み込み関数は評価器でそれを呼びます (N47: 比べない関数は `compare` を要求しない)。`compare` の実装が組み込み関数をそのまま呼ぶもの (`Int`、`Text`) なら、評価器を通さずに呼びます。キーと要素は、木に入れる時点で弱頭部正規形まで評価し (N48)、値は遅延のまま持ちます。`map.map` の値は遅延です。`map.fold` と `set.fold` は、1段ごとに途中の値を弱頭部正規形まで評価します (N53)。`#map` と `#set` は構文の段階で `map.from-list` と `set.from-list` に展開し、同じ値のリテラルのキーと要素 (数値は値、文字列はエスケープを解いた中身で比べる) をエラーにします。
 
 0.19.0 ではプレリュードに Ranuncula で書いていましたが、10 万件の挿入に 19 秒かかったので組み込みにしました (同じ処理で約 1.5 秒)。
 
 ### list.*、text.*、array.* (D46)
-- `list.*`: よく使う関数 (`list.range` `length` `map` `filter` `reverse` `fold` `sort-by` と、`unique` `maximum` `minimum` の本体) は組み込み関数 (`src/coll.ml`)、残りはプレリュードの Ranuncula です。新しいリストを返す関数はすべて遅延して作ります (組み込みの関数も、残りの部分を「同じ組み込み関数を呼ぶ評価していないサンク」にする)。そのため `list.iterate` の無限のリストと組み合わせられます。すべての要素を見る関数は、OCaml のループか、途中の値を `strict` で評価する末尾の呼び出しで回るので、長さに比例するスタックを使いません。`list.fold` と `list.fold-right` は途中の値を必要になるまで評価しません。`list.sort-by` は安定なソートです。
+- `list.*`: よく使う関数 (`list.range` `length` `map` `filter` `reverse` `fold` `sort-by` と、`unique` `maximum` `minimum` の本体) は組み込み関数 (`src/coll.ml`)、残りはプレリュードの Ranuncula です。新しいリストを返す関数はすべて遅延して作ります (組み込みの関数も、残りの部分を「同じ組み込み関数を呼ぶ評価していないサンク」にする)。そのため `list.iterate` の無限のリストと組み合わせられます。すべての要素を見る関数は、OCaml のループか、途中の値を `strict` で評価する末尾の呼び出しで回るので、長さに比例するスタックを使いません。`list.fold` (と、それを使う `array.fold`) は、1段ごとに `f` の結果を弱頭部正規形まで評価します (N53。最初の値は、`f` が使わなければ評価しない)。`list.fold-right` は途中の値を遅延のままにします。`text.*` の文字列を探す関数 (`starts-with?` `ends-with?` `contains?` `index-of` `replace` `split`) は、一致をバイト列として探し、両端の位置が対象の書記素の境目にあるものだけを数えます (N51)。`list.sort-by` は安定なソートです。
 - `list.sum` と `list.product` の空のリストの値は、プレリュードの `+` と `*` の実装の型 (`Int` `Float` `Text`) だけが持つ内部の実装を持つ名前 (`#list.sum-unit` `#list.product-unit`) で選びます。
 - `text.*`: すべて組み込み関数 (`src/textfns.ml`) です。位置と長さは書記素で数えます。`text.upper` と `text.lower` は Unicode 18.0 の Simple_Case_Mapping の表 (`tools/gen_unicode.py` で生成) を使います。
 - `array.*`: プレリュードで、リストに変えて `list.*` で計算します (`array.length` と `array.get` は組み込み)。
@@ -215,7 +235,7 @@ sh browser/test.sh dist
 字句解析、構文解析、構文糖の展開、型検査は、入力の大きさに比例したスタックを使いません。OCaml の `List.map` と `@` などは末尾再帰の版 (`src/tailrec/`) に置き換え、検査の名前の集まりはハッシュ表で引きます。要素の多い `#list` は 64 個ずつの組に分けて連結します。式の入れ子 (括弧、長い `#pipe` など) の深さには限界があり、溢れた場合は「処理系の限界: 式の入れ子が深すぎて検査できません」の構文エラーにします (ネイティブは `Stack_overflow`、ブラウザは RangeError を変換)。試験は `tests/large_test.ml` と `browser/test/large.mjs` (10 万行など)。
 
 ### 字句 (仕様「コメント」「数値リテラル」)
-`;;` から同じ行の次の `;;` までが範囲のコメントで、なければ行末までです。コメントの外の `;;;` は行末までです。トークンの途中から始まるコメントはそこでトークンを区切ります (範囲のコメントの後ろは新しいトークン)。`-` または `~` の直後に数字が続くトークンは負の数のリテラルです (D45)。数字 (または `-` `~` に続く数字) で始まるトークンは、見えない文字や絵文字の部品の規則より数値リテラルの規則を優先します (N46)。ソースの先頭の BOM (U+FEFF) は1つだけ読み飛ばし、位置は BOM を含めて数えます (N45)。識別子の中の見えない文字 (Cc、Cf、Zs、Zl、Zp と Default_Ignorable_Code_Point。絵文字の列の ZWJ、U+FE0F、タグ列は除く) はエラーにし、コードポイントを示します (D39)。数値リテラルは `src/numlit.ml` が読み、`Float` は strtod で最も近い値に丸めます (範囲を超えれば無限大、小さすぎれば 0)。`Float` の表示は元の値に戻せる最短の桁数で、絶対値が `1e21` 以上か `1e-7` 未満なら指数表記 (`1.0e21`、`~1.5e-8`) です。
+`;;` から同じ行の次の `;;` までが範囲のコメントで、なければ行末までです。コメントの外の `;;;` は行末までです。トークンの途中から始まるコメントはそこでトークンを区切ります (範囲のコメントの後ろは新しいトークン)。`-` または `~` の直後に数字が続くトークンは負の数のリテラルです (D45)。数字 (または `-` `~` に続く数字) で始まるトークンは、見えない文字や絵文字の部品の規則より数値リテラルの規則を優先します (N46)。ソースの先頭の BOM (U+FEFF) は1つだけ読み飛ばし、位置は BOM を含めて数えます (N45)。その後ろが `#!` なら、その行の終わりまでをコメントにします (D50。tokenize では comment)。識別子の中の見えない文字 (Cc、Cf、Zs、Zl、Zp と Default_Ignorable_Code_Point。絵文字の列の ZWJ、U+FE0F、タグ列は除く) はエラーにし、コードポイントを示します (D39)。数値リテラルは `src/numlit.ml` が読み、`Float` は strtod で最も近い値に丸めます (範囲を超えれば無限大、小さすぎれば 0)。`Float` の表示は元の値に戻せる最短の桁数で、絶対値が `1e21` 以上か `1e-7` 未満なら指数表記 (`1.0e21`、`-1.5e-8`) です。`show`、`int.to-text`、`float.to-text` は負の数を `-3`、`-1.5` の形で出します (D48)。`show` の負の無限大は `(~ inf)`、`float.to-text` の負の無限大は `"-inf"` です。
 
 ### 乱数
 `Seed` は組み込みの型で、中身は xoshiro256\*\* の状態 (4 つの 64 ビットの値) です。`random.seed-of n` は `n mod 2^64` を SplitMix64 に与えて状態を作ります。`random.int` は仕様の手順 (64 ビットの値を `k` 個、最初のものを上位として並べ、`2^(64k)` 以下で最大の `n` の倍数以上なら取り直す) で決めます。`io.seed` は `/dev/urandom` の 32 バイトを状態にします。
@@ -227,16 +247,15 @@ sh browser/test.sh dist
 
 | 項目 | Rana |
 |---|---|
-| 読み込むソース | 仕様「読み込むソース」のとおり。拡張としてファイルの指定と `-e` (このときは、名前が `proj.rncl` か `main.rncl` のファイルの `#project` の `spec` と `entry` だけを読む) |
+| 読み込むソース | 仕様「読み込むソース」のとおり。拡張として `-e`。ファイルを指定した場合は、そのファイルだけを読む (名前が `proj.rncl` か `main.rncl` なら `#project` の `spec` と `entry` だけを読み、`sources` は使わない) |
 | `show` を持たない値の表示 | 関数は `<関数>`、直和型はコンストラクタの完全な名前、リストの形の型は `[1 2]` |
 | メモリの上限 | 既定は物理メモリの半分 (分からなければ 4GB)。`--max-memory` か `RANA_MAX_MEMORY` で変える |
-| プロジェクトのフォルダ (`sources` と `#extern` のパスの基準) | 起動したフォルダ。ファイルや `-e` を指定して起動した場合も、起動したフォルダ |
+| 起動の対象のファイルの指定 (D49) | `rana run FILE` の `FILE`。プロジェクトのフォルダは `FILE` があるフォルダ。`-e` の場合は起動したフォルダ |
 | WASI の import | wasmtime-wasi の preview1。標準入出力を引き継ぎ、カレントディレクトリを `.` として開く。引数と環境変数は `io.args` と `io.env` で見えるものと同じ (argv[0] は `#extern` に書いたモジュールのパス、UTF-8 として正しくない環境変数は渡さない。N41) |
 | `Io` のない宣言のモジュールの状態を戻す方法 | 呼ぶたびにインスタンスを作り直す。結果は覚えない |
-| `io.args` の範囲 | コマンドラインの `--` の後ろの引数 |
+| どれがプログラムへの引数か (D49) | ファイル (または `-e SOURCE`、`--`) より後ろのすべて |
 | `io.run` のプログラムの探し方 | `PATH` から探す (`execvp` と同じ) |
 | `io-error` の説明 | パスと OS のエラーの説明 |
-| 実行時の失敗の終了コード | 1 |
 | `io.monotonic` の起点 | OS の `CLOCK_MONOTONIC` の起点 |
 | `io.seed` の種 | `/dev/urandom` の 32 バイト (読めなければ時刻) |
 | 実装の探索の深さの上限 | 64 |
@@ -246,7 +265,7 @@ sh browser/test.sh dist
 
 ## 仕様への問い
 
-仕様に書かれていないこと、2通りに読めることは、再現プログラム付きの「仕様への問い」として仕様側に報告しています。決定が返ったものは `tests/cases/` (`qNN_*`、`nNN_*`、`v07_*`、`v08_*`、`v09_*`、`v11_*`、`v12_*`、`v13_*`、`v14_*`〜`v20_*` など) にテストとして追加しています。
+仕様に書かれていないこと、2通りに読めることは、再現プログラム付きの「仕様への問い」として仕様側に報告しています。決定が返ったものは `tests/cases/` (`qNN_*`、`nNN_*`、`v07_*`、`v08_*`、`v09_*`、`v11_*`、`v12_*`、`v13_*`、`v14_*`〜`v21_*` など) にテストとして追加しています。コマンドライン (終了コード、`io.args`、プロジェクトのフォルダ、`#!` の行のファイルの直接実行) の試験は `tests/cli_test.ml` です。
 
 テストの書き方:
 - 1つのファイル、またはディレクトリ (プロジェクトのフォルダとして読み込む。期待する結果は `main.rncl` に書く)
@@ -266,10 +285,10 @@ sh browser/test.sh dist
 仕様「組み込み関数の一覧」のとおりです。処理の対象 (文字列や配列) は最後の引数です。
 
 - 整数 (多倍長): `int.add sub mul div mod pow neg eq? lt? gt? le? ge? to-text to-float checked-div checked-mod`
-- 浮動小数点数: `float.add sub mul div mod pow neg eq? lt? gt? le? ge? to-text to-int nan inf total-compare to-fixed`
+- 浮動小数点数: `float.add sub mul div mod pow neg eq? lt? gt? le? ge? to-text to-int total-compare to-fixed` (`nan` と `inf` はプレリュードの名前。D52 で `float.nan` と `float.inf` は消えた)
 - 数学関数: `math.sqrt exp log sin cos tan floor ceil round round-away` (`math.abs` はプレリュードの実装を持つ名前)
 - 乱数: `random.seed-of int float`
-- 入出力: `io.print println eprint read-line read-all read-file write-file remove-file make-dir args exit run now monotonic seed env list-dir exists? pure then all`
+- 入出力: `io.print println eprint read-line read-all read-file write-file remove-file make-dir args exit run now monotonic seed env list-dir exists? file? dir? real-path pure then all`
 - 文字列: `text.concat length eq? lt? gt? le? ge? get slice code-points to-int to-float join split lines words chars trim trim-start trim-end upper lower starts-with? ends-with? contains? index-of replace repeat reverse pad-start pad-end empty?`
 - 配列: `array.empty push get set length of-list to-list` (ほかの `array.*` はプレリュード)
 - リスト: `list.range length map filter reverse fold sort-by` (ほかの `list.*` はプレリュード)

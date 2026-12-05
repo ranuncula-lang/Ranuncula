@@ -1,0 +1,7 @@
+;; D49: プロジェクトのフォルダは、起動の対象のファイルがあるフォルダ (#extern のパスはここが基準)。
+;; io.read-file の相対パスは、起動したフォルダが基準
+#ns(main
+  #extern(first (-> Text Text Text) "../../cases/wasm_modules/ext_pure.wasm" "first") ,
+  main : #io((io.read-file "cli/data.txt")
+             (\ _ , io.println (show #list((first "a" "b") (show %1)))))
+)

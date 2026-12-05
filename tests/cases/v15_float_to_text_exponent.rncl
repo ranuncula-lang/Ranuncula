@@ -1,5 +1,5 @@
-;; expect: #list("1.0e22" "~1.0e-30" "~1.5e-8" "123.0" "inf" "~inf")
+;; expect: #list("1.0e22" "-1.0e-30" "-1.5e-8" "123.0" "inf" "-inf")
 ;; 仕様「float.to-text」: show と同じ形 (小数の形か指数表記)。負の値は ~ (括弧なし)
 #ns(main
-  main : #list((float.to-text 1e22) (float.to-text ~1e-30) (float.to-text ~1.5e-8) (float.to-text 123.0) (float.to-text float.inf) (float.to-text (float.neg float.inf)))
+  main : #list((float.to-text 1e22) (float.to-text ~1e-30) (float.to-text ~1.5e-8) (float.to-text 123.0) (float.to-text inf) (float.to-text (float.neg inf)))
 )

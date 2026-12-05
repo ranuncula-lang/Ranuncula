@@ -17,5 +17,11 @@ type outcome = Done of string | Trap of string | Exit of int
 (** 関数を呼ぶ。引数と結果は仕様「受け渡しの形」のバイト列 *)
 val call : t -> string -> string -> outcome
 
+type abi = Abi of int | Abi_missing | Abi_trap of string
+
+(** 受け渡しの形の版 (ranuncula_abi_version : () -> i32 の結果、D55)。
+    Abi_missing は、この関数を公開していないか、型が () -> i32 でない場合。版を読むためだけのインスタンスで呼ぶ *)
+val abi_version : t -> abi
+
 (** WASI に渡す引数 (argv[0] を含む) と環境変数 ("名前=値")。最初の call の前に呼ぶ *)
 val set_wasi : t -> args:string list -> env:string list -> unit

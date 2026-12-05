@@ -1,13 +1,18 @@
 (* 標準実装 Rana のコマンドライン
 
-     rana [run|check|test] [--max-memory SIZE] [FILE... | -e SOURCE] [-- ARG...]
+     rana [run|check|test] [--max-memory SIZE] [FILE [ARG...] | -e SOURCE [ARG...] | -- ARG...]
 
-   FILE を指定しなければ、カレントディレクトリをプロジェクトのフォルダとして読み込む
-   (仕様「読み込むソース」)。-- の後ろは、プログラムが io.args で受け取る引数。
+   FILE を指定すれば、そのファイルを読み、そのファイルがあるフォルダをプロジェクトのフォルダとする。
+   指定しなければ、起動したフォルダをプロジェクトのフォルダとして読み込む (仕様「読み込むソース」)。
+   FILE (または -e SOURCE、--) より後ろは、すべてプログラムが io.args で受け取る引数。
    SIZE は 512M や 2G の形 (0 は上限なし)。環境変数 RANA_MAX_MEMORY でも指定できる。 *)
 open Ranuncula
 
-let usage = "使い方: rana [run|check|test] [--max-memory SIZE] [FILE... | -e SOURCE] [-- ARG...]"
+let usage =
+  "使い方: rana [run|check|test] [--max-memory SIZE] [FILE [ARG...] | -e SOURCE [ARG...] | -- ARG...]"
+
+(* 終了コード (仕様「Io と入出力」、D49): 検査の段階のエラーは 2、実行時の失敗は 3 *)
+let exit_code_of = function Errors.Runtime -> 3 | _ -> 2
 
 let () =
   Driver.setup_memory ();
@@ -19,29 +24,45 @@ let () =
     | "test" :: r -> (Driver.Test, r)
     | r -> (Driver.Run, r)
   in
-  let rec split acc = function "--" :: r -> (List.rev acc, r) | x :: r -> split (x :: acc) r | [] -> (List.rev acc, []) in
-  let args, prog_args = split [] args in
-  Prims.program_args := prog_args;
-  if List.exists (fun a -> a = "-h" || a = "--help") args then (print_endline usage; exit 0);
+  (* rana 自身への指定 (FILE と -e の前に書く) *)
   let rec opts = function
+    | ("-h" | "--help") :: _ -> print_endline usage; exit 0
     | "--max-memory" :: v :: r -> (
         match Driver.parse_size v with
         | Some n -> Runtime.max_memory := n; opts r
         | None -> prerr_endline ("--max-memory の値が正しくありません: " ^ v); exit 2)
     | r -> r
   in
-  let args = opts args in
+  (* 起動の対象: FILE、-e SOURCE、どちらもなければ起動したフォルダ。その後ろは、すべてプログラムへの引数 *)
+  let target, prog_args =
+    match opts args with
+    | "-e" :: e :: r -> (`Source e, r)
+    | "--" :: r -> (`Dir, r)
+    | [] -> (`Dir, [])
+    | f :: _ when String.length f > 0 && f.[0] = '-' && f <> "-" -> prerr_endline ("知らない指定です: " ^ f); prerr_endline usage; exit 2
+    | f :: r -> (`File f, r)
+  in
+  Prims.program_args := prog_args;
   let show_warnings () = List.iter prerr_endline !Driver.warnings in
-  let fail k msg pos = show_warnings (); prerr_endline (Errors.render k msg pos); exit 1 in
+  let fail k msg pos = show_warnings (); prerr_endline (Errors.render k msg pos); exit (exit_code_of k) in
   match
     let sources =
-      match args with
-      | [ "-e"; e ] -> [ ("<-e>", e) ]
-      | [] -> Driver.current_dir_sources ()
-      | files -> List.map (fun f -> (f, In_channel.with_open_bin f In_channel.input_all)) files
+      match target with
+      | `Source e -> [ ("<-e>", e) ]
+      | `Dir -> Driver.current_dir_sources ()
+      | `File f -> (
+          (* プロジェクトのフォルダは、指定したファイルがあるフォルダ (#extern のパスの基準。仕様「読み込むソース」) *)
+          Extern.base_dir := Filename.dirname f;
+          match In_channel.with_open_bin f In_channel.input_all with
+          | s -> [ (f, s) ]
+          | exception Sys_error m -> prerr_endline ("ファイルを読めません: " ^ m); exit 2)
     in
     if sources = [] then (prerr_endline "読み込む .rncl ファイルがありません"; prerr_endline usage; exit 2);
-    let project_files = match args with [] -> [ "proj.rncl"; "main.rncl" ] | _ -> List.filter (fun f -> List.mem (Filename.basename f) [ "proj.rncl"; "main.rncl" ]) (List.map fst sources) in
+    let project_files =
+      match target with
+      | `Dir -> [ "proj.rncl"; "main.rncl" ]
+      | _ -> List.filter (fun f -> List.mem (Filename.basename f) [ "proj.rncl"; "main.rncl" ]) (List.map fst sources)
+    in
     Driver.run_sources ~mode ~project_files sources
   with
   | out ->
@@ -51,3 +72,4 @@ let () =
       if mode = Driver.Test && !Driver.test_failed then exit 1
   | exception Prims.Exit_code c -> flush stdout; show_warnings (); exit c
   | exception Errors.Error (k, msg, pos) -> flush stdout; fail k msg pos
+  | exception (Stack_overflow | Out_of_memory) -> flush stdout; fail Errors.Runtime "メモリが足りません" None

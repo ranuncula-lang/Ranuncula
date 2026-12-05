@@ -1,4 +1,4 @@
-;; expect: #list(0 ~1 5)
+;; expect: #list(0 -1 5)
 ;; 仕様「Error」の例: 失敗の種類をコンストラクタで分ける
 #ns(main
   f : \ #(s Text) ,

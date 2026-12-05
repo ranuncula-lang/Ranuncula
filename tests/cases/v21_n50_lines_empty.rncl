@@ -1,0 +1,5 @@
+;; expect: #list("#list()" "#list(\"\")" "#list(\"a\")" "#list(\"\" \"a\")")
+;; N50: text.lines "" は空のリスト
+#ns(main
+  main : #list((show (text.lines "")) (show (text.lines "\n")) (show (text.lines "a\n")) (show (text.lines "\na")))
+)

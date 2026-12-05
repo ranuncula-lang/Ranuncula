@@ -68,6 +68,15 @@ let check_invisible src a b =
 (* ソースの先頭の BOM (EF BB BF) の長さ (仕様「ソースの文字コード」、N45)。位置は BOM を含めて数える *)
 let bom_length t = if String.length t >= 3 && String.sub t 0 3 = "\xEF\xBB\xBF" then 3 else 0
 
+(* ソースの先頭 (BOM の後) の `#!` の行はコメント (D50)。読み始める位置と、その行の終わり *)
+let shebang_end t =
+  let b = bom_length t in
+  if String.length t >= b + 2 && t.[b] = '#' && t.[b + 1] = '!' then
+    Some (b, match String.index_from_opt t b '\n' with Some k -> k | None -> String.length t)
+  else None
+
+let start_offset t = match shebang_end t with Some (_, e) -> e | None -> bom_length t
+
 (* %n: % の後ろに 0 で始まらない10進数 *)
 let valid_pct w =
   String.length w >= 2 && w.[1] >= '1' && w.[1] <= '9'
@@ -142,7 +151,7 @@ let tokenize ?(internal = false) src =
   | None -> ());
   let toks = ref [] in
   let push tok off = toks := { tok; pos = { src; off } } :: !toks in
-  let i = ref (bom_length t) in
+  let i = ref (start_offset t) in
   while !i < n do
     let c = t.[!i] in
     if is_space c then incr i

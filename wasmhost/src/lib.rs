@@ -190,6 +190,39 @@ fn call(h: &mut Host, fname: &str, args: &[u8]) -> Result<Vec<u8>, Fail> {
     }
 }
 
+/// 受け渡しの形の版 (ranuncula_abi_version : () -> i32、仕様「拡張」D55) を読む。
+/// 0: 成功 (version に版)、1: 公開していないか型が違う、2: 呼べなかった (err に説明)。
+/// 版を読むためだけのインスタンスを作る (_initialize は呼ばない。import は呼ぶと trap になる関数で埋める)
+#[no_mangle]
+pub unsafe extern "C" fn rw_abi_version(h: *mut Host, version: *mut i32, err: *mut RwBuf) -> i32 {
+    let h = &*h;
+    let ok_type = h.module.exports().any(|e| {
+        e.name() == "ranuncula_abi_version"
+            && e.ty().func().map_or(false, |f| f.params().len() == 0 && f.results().len() == 1 && matches!(f.results().next(), Some(wasmtime::ValType::I32)))
+    });
+    if !ok_type {
+        return 1;
+    }
+    let mut store = Store::new(engine(), ());
+    let mut linker: Linker<()> = Linker::new(engine());
+    let r = (|| -> wasmtime::Result<i32> {
+        linker.define_unknown_imports_as_traps(&h.module)?;
+        let inst = linker.instantiate(&mut store, &h.module)?;
+        let f = inst.get_typed_func::<(), i32>(&mut store, "ranuncula_abi_version")?;
+        f.call(&mut store, ())
+    })();
+    match r {
+        Ok(v) => {
+            *version = v;
+            0
+        }
+        Err(e) => {
+            *err = RwBuf::from_str(&format!("{e:#}"));
+            2
+        }
+    }
+}
+
 /// 関数を呼ぶ。0: 成功 (out は結果のバイト列)、1: 失敗 (out は説明)、2: proc_exit (out は終了コードの10進数)
 #[no_mangle]
 pub unsafe extern "C" fn rw_call(

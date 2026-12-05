@@ -1,4 +1,4 @@
-;; expect: #list((~ inf) ~1.0 ~0.0 0.0 2.0 nan)
+;; expect: #list((~ inf) -1.0 -0.0 0.0 2.0 nan)
 #ns(main
   main : list.sort-by float.total-compare #list(2.0 nan 0.0 (~ 0.0) (~ inf) ~1.0)
 )

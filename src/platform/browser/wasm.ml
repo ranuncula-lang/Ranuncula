@@ -67,3 +67,28 @@ let call m fname args =
   if Js.float_of_number (Js.Unsafe.get r 0) = 1.0 then Trap (Js.to_string (Js.Unsafe.get r 1)) else Done (string_of_u8 (Js.Unsafe.get r 1))
 
 let set_wasi _ ~args:_ ~env:_ = ()
+
+type abi = Abi of int | Abi_missing | Abi_trap of string
+
+(* [0, 版]、[1] (公開していない)、[2, 説明] を返す。版を読むためだけのインスタンスを作る (_initialize は呼ばない) *)
+let js_abi : Js.Unsafe.any =
+  Js.Unsafe.js_expr
+    {|(function (m) {
+  try {
+    const ex = new WebAssembly.Instance(m, {}).exports;
+    const f = ex.ranuncula_abi_version;
+    if (typeof f !== "function" || f.length !== 0) return [1];
+    const v = f();
+    if (typeof v !== "number") return [1];
+    return [0, v];
+  } catch (e) {
+    return [2, String((e && e.message) || e)];
+  }
+})|}
+
+let abi_version m =
+  let r = Js.Unsafe.fun_call js_abi [| m.modl |] in
+  match int_of_float (Js.float_of_number (Js.Unsafe.get r 0)) with
+  | 0 -> Abi (int_of_float (Js.float_of_number (Js.Unsafe.get r 1)))
+  | 1 -> Abi_missing
+  | _ -> Abi_trap (Js.to_string (Js.Unsafe.get r 1))

@@ -38,7 +38,8 @@ let tokenize t =
   let push a b k = if b > a then toks := (a, b, k) :: !toks in
   let word_end i = let j = ref i in while !j < n && not (Lexer.is_delim t !j) do incr j done; !j in
   (* 先頭の BOM は読み飛ばす (トークンにしない) *)
-  let i = ref (Lexer.bom_length t) in
+  let i = ref (Lexer.start_offset t) in
+  (match Lexer.shebang_end t with Some (a, e) -> push a e "comment" | None -> ());
   (* #fmt( の直後の文字列は、{名前} の名前を切り分ける *)
   let fmt_next = ref false in
   while !i < n do

@@ -1,0 +1,5 @@
+;; expect: #list("-3" "-1.5" "-1.5e-8" "(~ inf)" "some -3" "#list(-1 2)")
+;; D48: show は負の数を -3、-1.5、-1.5e-8 の形で出す。負の無限大は (~ inf) のまま
+#ns(main
+  main : #list((show -3) (show -1.5) (show -1.5e-8) (show (~ inf)) (show (some -3)) (show #list(-1 2)))
+)

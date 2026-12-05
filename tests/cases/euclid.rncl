@@ -1,4 +1,4 @@
-;; expect: #list(~4 1 4 1 0 0 0 1024)
+;; expect: #list(-4 1 4 1 0 0 0 1024)
 #ns(main
   main : cons (/ ~7 2) (cons (mod ~7 2) (cons (/ ~7 ~2) (cons (mod ~7 ~2) (cons (/ 5 0) (cons (mod 5 0) (cons (^ 2 ~1) (cons (^ 2 10) nil)))))))
 )

@@ -1,4 +1,4 @@
-;; expect: #list((ok ~5) (ok ~9223372036854775808))
+;; expect: #list((ok -5) (ok -9223372036854775808))
 ;; 仕様「組み込み関数の一覧」: text.to-int (int.to-text n) は常に ok n
 #ns(main
   main : #list((text.to-int (int.to-text ~5)) (text.to-int (int.to-text (- (- 0 9223372036854775807) 1))))

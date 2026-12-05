@@ -118,7 +118,7 @@ let run source opts =
   match source_text source with
   | Error d ->
       Js.Unsafe.obj
-        [| ("events", js_arr []); ("exitCode", Js.Unsafe.inject 1); ("value", Js.Unsafe.inject Js.null); ("diagnostics", js_arr [ d ]) |]
+        [| ("events", js_arr []); ("exitCode", Js.Unsafe.inject 2); ("value", Js.Unsafe.inject Js.null); ("diagnostics", js_arr [ d ]) |]
   | Ok text ->
   let events = prepare opts in
   let finish ~exit_code ~value diags =
@@ -134,8 +134,8 @@ let run source opts =
   match Driver.run_sources ~mode:Driver.Run [ (source_name, text) ] with
   | out -> finish ~exit_code:0 ~value:(if !Driver.io_ran then None else Some out) (warnings text)
   | exception Prims.Exit_code c -> finish ~exit_code:c ~value:None (warnings text)
-  | exception Errors.Error (k, msg, pos) -> finish ~exit_code:1 ~value:None (warnings text @ [ error_diag text k msg pos ])
-  | exception e -> finish ~exit_code:1 ~value:None (warnings text @ [ other_error text e ])
+  | exception Errors.Error (k, msg, pos) -> finish ~exit_code:(if k = Errors.Runtime then 3 else 2) ~value:None (warnings text @ [ error_diag text k msg pos ])
+  | exception e -> finish ~exit_code:3 ~value:None (warnings text @ [ other_error text e ])
 
 let check source =
   match source_text source with

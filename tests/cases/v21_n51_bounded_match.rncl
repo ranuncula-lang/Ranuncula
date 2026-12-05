@@ -1,0 +1,9 @@
+;; expect: #list(false true false true false true false false true)
+;; N51: 一致の両端が書記素の境目にあるものだけを一致とする ("e\u{301}" は1つの書記素 é)
+#ns(main
+  main : #list((text.contains? "e" "e\u{301}") (text.contains? "e\u{301}" "xe\u{301}y")
+               (text.starts-with? "e" "e\u{301}x") (text.starts-with? "e\u{301}" "e\u{301}x")
+               (text.ends-with? "\u{301}" "xe\u{301}") (text.ends-with? "e\u{301}" "xe\u{301}")
+               (text.contains? "\u{301}" "e\u{301}") (text.contains? "🇯" "🇯🇵")
+               (text.contains? "" "e\u{301}"))
+)

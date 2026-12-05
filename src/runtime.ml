@@ -137,6 +137,11 @@ let push f =
 
 let steps = ref 0
 
+(* 評価器を通らずに長く回る組み込み関数 (list.* など) も、同じ間隔でメモリの使用量を確かめる *)
+let tick () =
+  incr steps;
+  if !steps land 0xFFFF = 0 then check_memory ()
+
 let rec is_ready th = match th.st with Done _ -> true | Ind t -> is_ready t | _ -> false
 
 let dummy_thunk = ready (VInt Z.zero)

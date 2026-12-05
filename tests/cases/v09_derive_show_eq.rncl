@@ -1,4 +1,4 @@
-;; expect: #list("main.rgb 1 2 ~3" "main.pair (main.rgb 1 2 3) main.red" "true" "false")
+;; expect: #list("main.rgb 1 2 -3" "main.pair (main.rgb 1 2 3) main.red" "true" "false")
 ;; 仕様「#derive」と「show の形式」: コンストラクタは完全な名前、フィールドを持つ値は括弧で囲み、負の数は囲まない
 #ns(main
   #sum(Color : (red) (rgb Int Int Int)) ,

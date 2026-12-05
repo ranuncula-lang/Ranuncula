@@ -82,6 +82,10 @@ let lazy_app f args =
 (* キーを弱頭部正規形まで評価する (N48) *)
 let whnf k = ignore (force k); k
 
+(* fold の積み重ね (N53): 1段ごとに途中の値 (f の結果) を弱頭部正規形まで評価する。
+   最初の値 a は評価しない (f が使えば、そのときに評価される)。step x acc は次の途中の値のサンク *)
+let strict_fold step a xs = VTail (List.fold_left (fun acc x -> whnf (step x acc)) a xs)
+
 (* combine new old: キーがすでにあるときの値 *)
 let rec insert c combine k v = function
   | Tip -> Bin (1, k, v, Tip, Tip)
@@ -193,7 +197,7 @@ let table : (string * (string * int * (thunk list -> value) * int list)) list =
     ( "map.fold",
       ( "-> (-> k v a a) a (Map k v) a", 3,
         (fun l -> let f = arg l 0 in
-          VTail (List.fold_left (fun acc (k, v) -> lazy_app f [ k; v; acc ]) (arg l 1) (to_list (tree (arg l 2))))),
+          strict_fold (fun (k, v) acc -> lazy_app f [ k; v; acc ]) (arg l 1) (to_list (tree (arg l 2)))),
         [ 0; 1 ] ) );
     ( "#map.from-list-with",
       ( "-> " ^ cmp_ty ^ " (-> v v v) (List (Pair k v)) (Map k v)", 3,
@@ -241,7 +245,7 @@ let table : (string * (string * int * (thunk list -> value) * int list)) list =
         [ 0 ] ) );
     ( "set.fold",
       ( "-> (-> a b b) b (Set a) b", 3,
-        (fun l -> let f = arg l 0 in VTail (List.fold_left (fun acc (k, _) -> lazy_app f [ k; acc ]) (arg l 1) (to_list (tree (arg l 2))))),
+        (fun l -> let f = arg l 0 in strict_fold (fun (k, _) acc -> lazy_app f [ k; acc ]) (arg l 1) (to_list (tree (arg l 2)))),
         [ 0; 1 ] ) );
   ]
 
@@ -300,7 +304,8 @@ let list_table : (string * (string * int * (thunk list -> value) * int list)) li
     ( "list.fold",
       ( "-> (-> a b b) b (List a) b", 3,
         (fun l -> let f = arg l 0 in
-          let rec go th acc = match uncons th with None -> acc | Some (h, t) -> go t (lazy_app f [ h; acc ]) in
+          (* 1段ごとに途中の値を弱頭部正規形まで評価する (N53) *)
+          let rec go th acc = match uncons th with None -> acc | Some (h, t) -> go t (whnf (lazy_app f [ h; acc ])) in
           VTail (go (arg l 2) (arg l 1))),
         [ 0; 1 ] ) );
     ( "list.sort-by",

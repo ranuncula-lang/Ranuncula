@@ -1,7 +1,7 @@
 (* 入出力のうち環境に依存するもの: ブラウザ版 (playground との取り決め)
 
    - io.now は Date.now、io.monotonic は performance.now、io.seed は crypto.getRandomValues
-   - ファイル、フォルダ、別のプログラムの起動は使えない (err (io-error ...))。io.exists? は false、io.env は none *)
+   - ファイル、フォルダ、別のプログラムの起動は使えない (err (io-error ...))。io.exists?・io.file?・io.dir? は false、io.env は none *)
 open Js_of_ocaml
 
 type error = Not_found | Denied | Other of string
@@ -28,6 +28,9 @@ let read_file path = unsupported path
 let write_file path _ = unsupported path
 let list_dir path = unsupported path
 let exists _ = false
+let is_file _ = false
+let is_dir _ = false
+let real_path path = unsupported path
 let remove_file path = unsupported path
 let make_dir path = unsupported path
 let run_program prog _ _ = unsupported prog

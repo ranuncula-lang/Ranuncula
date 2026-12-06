@@ -63,7 +63,7 @@ let () =
   check "fmt: 整形済みなら --check は 0" (r "fmt --check fmt/basic.expected") 0 None;
   check "fmt: 整形が要れば --check は 1" (r "fmt --check fmt/basic.rncl") 1 (Some "fmt/basic.rncl");
   check "fmt: 構文エラーは 2" ("echo '#ns(main main : (1)' | " ^ r "fmt") 2 None;
-  check "fmt: 標準入力を整形する" ("echo '#ns(main main : #list(1 2))' | " ^ r "fmt") 0 (Some "#ns(main main : #list(1\n                         2))");
+  check "fmt: 標準入力を整形する" ("echo '#ns(main main : #list(1 2))' | " ^ r "fmt") 0 (Some "#ns(main main : #list(1\n                      2))");
   check "fmt: --no-break" ("echo '#ns(main main : #list(1 2))' | " ^ r "fmt --no-break") 0 (Some "#ns(main main : #list(1 2))");
   (* io.args: ファイルより後ろが、渡された順にプログラムへの引数になる。rana への指定とファイルの名前は含まない *)
   check "io.args はファイルより後ろ" (r "run --max-memory 1G cli/args.rncl a \"b c\" --x -- --max-memory") 0

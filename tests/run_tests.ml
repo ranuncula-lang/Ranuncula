@@ -67,7 +67,7 @@ let run_case path =
     match sources with
     | [ ("#error", e) ] -> Error e
     | _ -> (
-        match Driver.run_sources ~mode sources with
+        match Driver.run_sources ~mode ~single:(not (Sys.is_directory path)) sources with
         | out -> Ok (if !Driver.io_ran then io_out () else out)
         | exception Prims.Exit_code c -> Ok (let o = io_out () in (if o = "" then "" else o ^ "\n") ^ Printf.sprintf "[exit %d]" c)
         | exception Errors.Error (k, msg, pos) -> Error (Errors.render k msg pos))

@@ -70,8 +70,8 @@ let () =
     match target with
     | `Dir -> Driver.run_sources ~mode sources
     (* ファイルを指定した場合は、そのファイルだけを読み、その中の #project は無視して警告する (N56) *)
-    | `File _ -> Driver.run_sources ~mode ~project_files:[] ~ignored_msg:Driver.file_project_msg sources
-    | `Source _ -> Driver.run_sources ~mode ~project_files:[] sources
+    | `File _ -> Driver.run_sources ~mode ~project_files:[] ~ignored_msg:Driver.file_project_msg ~single:true sources
+    | `Source _ -> Driver.run_sources ~mode ~project_files:[] ~single:true sources
   with
   | out ->
       show_warnings ();

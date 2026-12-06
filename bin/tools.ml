@@ -14,7 +14,7 @@ let fmt args =
   | Some a -> prerr_endline ("知らない指定です: " ^ a); prerr_endline "使い方: rana fmt [--check] [--no-break] [FILE...]"; exit 2
   | None -> ());
   let format name text =
-    match ignore (Parser.parse_source (Errors.make_source name text)) with
+    match ignore (Parser.parse_source ~single:true (Errors.make_source name text)) with
     | () -> Fmt.format ~break text
     | exception Errors.Error (k, msg, pos) -> prerr_endline (Errors.render k msg pos); exit 2
   in
@@ -83,7 +83,7 @@ let repl _args =
   let warn () = List.iter (fun w -> if not (Hashtbl.mem shown w) then (Hashtbl.replace shown w (); prerr_endline w)) !Driver.warnings in
   let run mode src =
     Prims.program_args := [];
-    match Driver.run_sources ~mode ~project_files:[] [ ("<repl>", src) ] with
+    match Driver.run_sources ~mode ~project_files:[] ~single:true [ ("<repl>", src) ] with
     | out -> warn (); Ok out
     | exception Prims.Exit_code c -> warn (); Driver.io_ran := false; Ok (Printf.sprintf "[exit %d]" c)
     | exception Errors.Error (k, msg, pos) -> warn (); Error (Errors.render k msg pos)
@@ -178,7 +178,7 @@ let source_defs text =
         | _ -> ())
       d.items
   in
-  List.iter (ns []) (Parser.parse_source src);
+  List.iter (ns []) (Parser.parse_source ~single:true src);
   List.rev !out
 
 let prelude_defs text =
@@ -203,7 +203,7 @@ let doc args =
   in
   (* 型: 検査して、rana check と同じ表示を集める *)
   let program = if prelude then [ ("<doc>", "#ns(main main : 0)") ] else sources in
-  let check program = ignore (Driver.run_sources ~mode:Driver.Check ~project_files:[] program); List.rev !Checker.report in
+  let check program = ignore (Driver.run_sources ~mode:Driver.Check ~project_files:[] ~single:(files <> []) program); List.rev !Checker.report in
   let report =
     match check program with
     | r -> r

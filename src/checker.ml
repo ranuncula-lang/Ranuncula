@@ -508,7 +508,19 @@ let annotation_scheme e =
   let t = conv_type (Some vm) e in
   { sty = t; cons = [] }
 
-let reserved_types = [ "Type"; "Num"; "Float"; "Text"; "Bytes"; "Array"; "Io"; "Regex"; "Seed"; "->"; "Sum"; "Fields" ]
+(* 言語の核の型の名前 (仕様「型」、0.26 A-4): どの名前空間でも定義するとエラー *)
+let reserved_types = [ "Type"; "Num"; "Float"; "Text"; "Bytes"; "Array"; "Io"; "->"; "Sum"; "Fields" ]
+
+(* プレリュードと標準ライブラリの名前を隠す定義には警告を出す (0.26 A-4)。実装を持つ名前 (show など) に
+   実装を足すのは隠すことではないので除く *)
+let hides_prelude_value n =
+  n <> "" && n.[0] <> '#'
+  && match !prelude_globals with Some t -> (match Hashtbl.find_opt t n with Some (GGroup _) | None -> false | Some _ -> true) | None -> false
+
+let hides_prelude_type n =
+  match !prelude_tenv with Some t -> SMap.mem n t && not (List.mem n reserved_types) | None -> false
+
+let hide_msg kind n = Printf.sprintf "%s `%s` は初期環境の%s `%s` を隠します (この名前はこの定義を指します)" kind n kind n
 
 let define_type ?(local = false) name rhs =
   let add name d =
@@ -518,7 +530,7 @@ let define_type ?(local = false) name rhs =
       | None -> tenv := SMap.add name d !tenv
   in
   if List.mem name reserved_types then
-    type_err (A.pos_of rhs) (Printf.sprintf "初期環境の型の名前 `%s` は定義し直せません" name);
+    type_err (A.pos_of rhs) (Printf.sprintf "言語の核の型の名前 `%s` は定義できません" name);
   let n, body =
     match rhs with
     | A.Lam (params, body, _) ->
@@ -1907,7 +1919,8 @@ let check_sources ?(need_main = true) ?(entry = "main.main") (nss : Desugar.xns 
         (fun (n, rhs, pos) ->
           if is_type_name n then begin
             if List.mem n reserved_types then
-              type_err pos (Printf.sprintf "初期環境の型の名前 `%s` は定義し直せません" n);
+              type_err pos (Printf.sprintf "言語の核の型の名前 `%s` は定義できません" n);
+            if hides_prelude_type n then warn pos (hide_msg "型" n);
             if Hashtbl.mem ns.ntypes n then type_err pos (Printf.sprintf "型 `%s` が同じ名前空間で2回定義されています" n);
             let k, body =
               match rhs with
@@ -1929,7 +1942,10 @@ let check_sources ?(need_main = true) ?(entry = "main.main") (nss : Desugar.xns 
                 sums := (ns, d, k, body) :: !sums
             | _ -> Hashtbl.add ns.ntypes n (TAlias { an = k; abody = body; ans = ns; astate = `Todo })
           end
-          else if not (n <> "" && n.[0] = '#') then Hashtbl.replace ns_names (ns.npath, n) ())
+          else if not (n <> "" && n.[0] = '#') then begin
+            if hides_prelude_value n && not (Hashtbl.mem ns_names (ns.npath, n)) then warn pos (hide_msg "名前" n);
+            Hashtbl.replace ns_names (ns.npath, n) ()
+          end)
         (binds x))
     ns_list;
   (* ---- #deprecated: 同じ名前空間の直下の定義、型、コンストラクタでなければエラー ---- *)

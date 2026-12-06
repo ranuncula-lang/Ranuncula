@@ -1,0 +1,4 @@
+;; out: 1
+;; 0.26 (A-3) 仕様「読み込むソース」: 束縛の並びは名前空間 main の中身なので、main.x と書いても参照できる
+x : 1 ,
+main : io.println (show main.x)

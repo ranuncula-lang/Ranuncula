@@ -131,7 +131,7 @@ let run source opts =
         ("diagnostics", js_arr diags);
       |]
   in
-  match Driver.run_sources ~mode:Driver.Run [ (source_name, text) ] with
+  match Driver.run_sources ~mode:Driver.Run ~single:true [ (source_name, text) ] with
   | out -> finish ~exit_code:0 ~value:(if !Driver.io_ran then None else Some out) (warnings text)
   | exception Prims.Exit_code c -> finish ~exit_code:c ~value:None (warnings text)
   | exception Errors.Error (k, msg, pos) -> finish ~exit_code:(if k = Errors.Runtime then 3 else 2) ~value:None (warnings text @ [ error_diag text k msg pos ])
@@ -142,7 +142,7 @@ let check source =
   | Error d -> Js.Unsafe.obj [| ("diagnostics", js_arr [ d ]) |]
   | Ok text ->
   let diags =
-    match Driver.run_sources ~mode:Driver.Check [ (source_name, text) ] with
+    match Driver.run_sources ~mode:Driver.Check ~single:true [ (source_name, text) ] with
     | _ -> warnings text
     | exception Errors.Error (k, msg, pos) -> warnings text @ [ error_diag text k msg pos ]
     | exception e -> warnings text @ [ other_error text e ]
@@ -163,7 +163,7 @@ let test source =
   in
   (* 終了コード (D57): すべて成功 0、失敗したテストがあれば 1、検査の段階のエラー 2、テストの評価の途中の実行時の失敗 3 *)
   let code, diags =
-    match Driver.run_sources ~mode:Driver.Test [ (source_name, text) ] with
+    match Driver.run_sources ~mode:Driver.Test ~single:true [ (source_name, text) ] with
     | _ -> ((if !Driver.test_runtime_failed then 3 else if !Driver.test_failed then 1 else 0), warnings text)
     | exception Prims.Exit_code c -> (c, warnings text)
     | exception Errors.Error (k, msg, pos) -> ((if k = Errors.Runtime then 3 else 2), warnings text @ [ error_diag text k msg pos ])

@@ -242,11 +242,14 @@ let parse_tokens toks =
     let nsname =
       match nt.tok with Name n -> n | _ -> syntax_err nt.pos "`#ns` の括弧の中は名前空間の名前で始めてください"
     in
+    { nsname; nspos = nt.pos; items = parse_items ~top:false t }
+  (* 名前空間の中身。top なら単独ファイルのモードのソース全体 (ソースの終わりまで。0.26、A-3) *)
+  and parse_items ~top (t : token) =
     let items = ref [] in
     let rec item () =
       let s = peek 0 in
       (match (s.tok, bsugar_at 0) with
-      | _, Some "ns" -> ignore (next ()); ignore (sugar_head s); items := INs (parse_ns s) :: !items
+      | _, Some "ns" when not top -> ignore (next ()); ignore (sugar_head s); items := INs (parse_ns s) :: !items
       | _, Some "sum" -> ignore (next ()); ignore (sugar_head s); items := ISum (parse_sum s, s.pos) :: !items
       | _, Some "derive" -> ignore (next ()); ignore (sugar_head s); items := IDerive (parse_derive s, s.pos) :: !items
       | _, Some "as" ->
@@ -277,6 +280,8 @@ let parse_tokens toks =
           (match (f.tok, g.tok) with
           | Str file, Str fn when is_sym c ')' -> items := IExtern (name, ty, file, fn, a.pos) :: !items
           | _ -> form ())
+      | _, Some ("ns" | "project") when top ->
+          syntax_err s.pos "束縛の並びだけで書いたソースに `#ns` や `#project` は置けません (束縛の並びと `#ns`、`#project` を同じソースに混ぜることはできません)"
       | _, Some "project" -> syntax_err s.pos "`#project` はソースの直下にだけ置けます"
       | Sym '(', _ when destr_ahead () -> syntax_err s.pos "束縛での分解は名前空間の直下には置けません (取り出す関数で1つずつ定義してください)"
       | Name name, _ when is_sym (peek 1) ':' ->
@@ -287,15 +292,17 @@ let parse_tokens toks =
           let rhs = parse_expr () in
           items := IBind (name, rhs, s.pos) :: !items
       | Sym '\\', _ -> syntax_err s.pos "名前空間の直下には `\\` による束縛を置けません"
-      | Sym ')', _ -> syntax_err s.pos "名前空間の中で、`,` の後ろに束縛がありません"
+      | Sym ')', _ when not top -> syntax_err s.pos "名前空間の中で、`,` の後ろに束縛がありません"
+      | Eof, _ when top -> syntax_err s.pos "`,` の後ろに束縛がありません"
       | Eof, _ -> syntax_err t.pos "`#ns` の `(` に対応する `)` がありません"
       | _ -> syntax_err s.pos "名前空間の中には、定義、型注釈、型の定義、`#sum`、`#derive`、`#as`、`#deprecated`、`#extern`、`#ns` だけを置けます (最後に式は置けません)");
       let c = next () in
-      if is_sym c ',' then item ()
+      if is_sym c ',' then (if not (top && (peek 0).tok = Eof) then item ())
+      else if top then (if c.tok <> Eof then syntax_err c.pos "束縛の後ろには `,` か、ソースの終わりが必要です")
       else if not (is_sym c ')') then syntax_err c.pos "名前空間の中の束縛の後ろには `,` か `)` が必要です"
     in
-    if is_sym (peek 0) ')' then ignore (next ()) else item ();
-    { nsname; nspos = nt.pos; items = List.rev !items }
+    if (not top) && is_sym (peek 0) ')' then ignore (next ()) else item ();
+    List.rev !items
   (* #as(名前空間 別名) *)
   and parse_as (t : token) =
     let a = next () in
@@ -442,7 +449,20 @@ let parse_tokens toks =
     { pitems = List.rev !items; ppos = t.pos }
   in
   (* ソース: #ns(...) と #project(...) を , で区切って並べたもの (仕様「文法」) *)
-  let source () =
+  let source ~single () =
+    let binding_start =
+      match ((peek 0).tok, bsugar_at 0) with
+      | Name _, _ -> is_sym (peek 1) ':'
+      | _, Some ("sum" | "derive" | "as" | "deprecated" | "extern") -> true
+      | _ -> false
+    in
+    if single && binding_start then begin
+      (* 単独ファイルのモード (0.26、A-3): 束縛の並びを #ns(main ...) で包んだものとして扱う *)
+      let t = peek 0 in
+      let items = parse_items ~top:true t in
+      `Source ([ { nsname = "main"; nspos = t.pos; items } ], [])
+    end
+    else
     let nss = ref [] and projs = ref [] in
     let rec one () =
       let s = peek 0 in
@@ -455,7 +475,9 @@ let parse_tokens toks =
           ignore (next ());
           ignore (sugar_head s);
           projs := parse_project s :: !projs
-      | _ -> syntax_err s.pos "ソースの直下には `#ns( ... )` と `#project( ... )` だけを置けます");
+      | _ ->
+          let hint = match s.tok with Name _ when is_sym (peek 1) ':' -> " (`#ns` に包まない束縛の並びは、起動の対象としてファイルを1つ指定した場合だけ書けます)" | _ -> "" in
+          syntax_err s.pos ("ソースの直下には `#ns( ... )` と `#project( ... )` だけを置けます" ^ hint));
       let c = next () in
       if is_sym c ',' then one ()
       else if c.tok <> Eof then syntax_err c.pos "`#ns( ... )` の後ろには `,` か、ソースの終わりが必要です"
@@ -470,8 +492,8 @@ let parse ?(internal = false) src =
   let toks = tokenize ~internal src in
   match (fst (parse_tokens toks)) () with `Expr e -> e | _ -> assert false
 
-let parse_source_full src =
+let parse_source_full ?(single = false) src =
   let toks = tokenize src in
-  match (snd (parse_tokens toks)) () with `Source r -> r | _ -> assert false
+  match (snd (parse_tokens toks)) ~single () with `Source r -> r | _ -> assert false
 
-let parse_source src = fst (parse_source_full src)
+let parse_source ?single src = fst (parse_source_full ?single src)

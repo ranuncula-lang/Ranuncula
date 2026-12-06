@@ -99,7 +99,7 @@ let ignored_project_msg = "このソースの `#project` は無視します (`#p
 (* 起動の対象としてファイルを指定した場合 (N56): そのファイルだけを読み、その中の #project は無視する *)
 let file_project_msg = "起動の対象として指定したファイルの `#project` は無視します (ファイルを指定した場合は、そのファイルだけを読みます)"
 
-let run_sources ?(mode = Run) ?(project_files = [ "proj.rncl"; "main.rncl" ]) ?(ignored_msg = ignored_project_msg) (sources : (string * string) list) =
+let run_sources ?(mode = Run) ?(project_files = [ "proj.rncl"; "main.rncl" ]) ?(ignored_msg = ignored_project_msg) ?(single = false) (sources : (string * string) list) =
   Printer.name_cache := [];
   io_ran := false;
   (* 構文解析 -> 構文糖の展開 -> 型検査 *)
@@ -119,7 +119,8 @@ let run_sources ?(mode = Run) ?(project_files = [ "proj.rncl"; "main.rncl" ]) ?(
            (束縛やリストの要素の数には比例しない。入れ子の深さだけが効く) *)
         try
         Checker.check_prelude prelude;
-        let parsed = List.map (fun (n, t) -> (n, Parser.parse_source_full (Errors.make_source n t))) sources in
+        let single = single && List.length sources = 1 in
+        let parsed = List.map (fun (n, t) -> (n, Parser.parse_source_full ~single (Errors.make_source n t))) sources in
         let projects =
           List.concat_map
             (fun (n, (_, ps)) ->
@@ -167,7 +168,7 @@ let run_sources ?(mode = Run) ?(project_files = [ "proj.rncl"; "main.rncl" ]) ?(
       | Stack_overflow -> Errors.runtime_err "メモリが足りません (表示の入れ子が深すぎます)"
       | Out_of_memory -> Runtime.out_of_memory ())
 
-let run_source ?mode name text = run_sources ?mode [ (name, text) ]
+let run_source ?mode name text = run_sources ?mode ~single:true [ (name, text) ]
 
 (* ---- 読み込むソース (仕様「読み込むソース」) ---- *)
 let read_file f = In_channel.with_open_bin f In_channel.input_all

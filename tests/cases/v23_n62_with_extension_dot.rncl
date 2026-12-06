@@ -1,0 +1,6 @@
+;; out: #list("a.json" "a..json" "a" "a.json")
+;; N62: path.with-extension は、新しい拡張子が . で始まる場合、先頭の . を1つだけ取り除く。"." だけなら空 (拡張子を消す)
+#ns(main
+  main : io.println (show #list((path.with-extension ".json" "a.csv") (path.with-extension "..json" "a.csv")
+                                (path.with-extension "." "a.csv") (path.with-extension "json" "a.csv")))
+)

@@ -1,0 +1,7 @@
+;; out: ok #list("cases/glob_fixture/sub" "cases/glob_fixture/sub/c.txt" "cases/glob_fixture/sub/deep" "cases/glob_fixture/sub/deep/d.txt" "cases/glob_fixture/sub/deep/e.md")
+;; out: ok #list("cases/glob_fixture/a.txt" "cases/glob_fixture/sub/c.txt" "cases/glob_fixture/sub/deep/d.txt")
+;; N64: 末尾の ** は、その部分自身と、その下のすべてのファイルとフォルダに合う。先頭の ** は 0 個以上のフォルダの並び
+#ns(main
+  main : #io((io.all #list((io.glob "cases/glob_fixture/sub/**") (io.glob "**/glob_fixture/**/*.txt")))
+             (\ _ , io.all (list.map (\ (Result (List Text) Error) , io.println (show %1)) %1)))
+)

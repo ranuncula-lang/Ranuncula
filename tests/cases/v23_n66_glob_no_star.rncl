@@ -1,0 +1,8 @@
+;; out: ok #list("cases/glob_fixture/a.txt")
+;; out: ok #list()
+;; out: ok #list()
+;; N66: * を含まないパターンは、そのパスがあれば1件、なければ空のリスト (固定の部分のフォルダがなくても err にしない)
+#ns(main
+  main : #io((io.all #list((io.glob "cases/glob_fixture/a.txt") (io.glob "cases/glob_fixture/none.txt") (io.glob "cases/no_such_v23/x.txt")))
+             (\ _ , io.all (list.map (\ (Result (List Text) Error) , io.println (show %1)) %1)))
+)

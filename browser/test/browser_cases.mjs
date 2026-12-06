@@ -48,6 +48,10 @@ export const overrides = {
   "v21_d51_real_path.rncl": { out: ['#list("false" "false" "err (io-error \\"_no_such_v21/x: ブラウザ版では使えません\\")")'] },
   // 0.22: io.glob はブラウザ版では err (io-error ...)、io.current-dir は "/"、ファイルの情報はすべて false
   "v22_d51_glob.rncl": { out: ["cases/glob_fixture/*.txt", "cases/glob_fixture/**/*.txt", "cases/glob_fixture/sub/*", "cases/glob_fixture/b.rncl", "cases/glob_fixture/none.txt", "cases/no_such_v22/*"].map(na) },
+  "v23_n63_glob_dot.rncl": { out: ["cases/glob_fixture/*.txt", "cases/glob_fixture/.*.txt", "cases/glob_fixture/.hidden.txt", "cases/glob_fixture/.hdir/**/*.txt", "cases/glob_fixture/**/x.txt"].map(na) },
+  "v23_n64_glob_trailing.rncl": { out: ["cases/glob_fixture/sub/**", "**/glob_fixture/**/*.txt"].map(na) },
+  "v23_n65_glob_symlink.rncl": { out: ["cases/glob_fixture/**/*.txt", "cases/glob_fixture/loop/a.*"].map(na) },
+  "v23_n66_glob_no_star.rncl": { out: ["cases/glob_fixture/a.txt", "cases/glob_fixture/none.txt", "cases/no_such_v23/x.txt"].map(na) },
   "v22_d51_current_dir.rncl": { out: ['#list(true false)'] },
   "v22_n57_device.rncl": { out: ["#list(false false false)"] },
   "v22_n60_real_path_invalid_utf8.rncl": { out: [na("bad_utf8_link")] },

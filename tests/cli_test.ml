@@ -59,6 +59,15 @@ let () =
   (* N56: 指定したファイルだけを読む。その中の #project は無視して警告する (同じフォルダの他の .rncl も読まない) *)
   check_err "N56: ファイルを指定すると #project は無視して警告" (r "run cli/n56/main.rncl") 0 "1"
     "起動の対象として指定したファイルの `#project` は無視します";
+  (* N67: 起動したフォルダの名前が UTF-8 として正しくなければ、io.current-dir は正しくないバイトを U+FFFD にする *)
+  let bad = Filename.concat tmp (Printf.sprintf "rana_cli_x\xff_%d" (Unix.getpid ())) in
+  (try Unix.mkdir bad 0o755 with Unix.Unix_error (Unix.EEXIST, _, _) -> ());
+  check "N67: io.current-dir の正しくないバイトは U+FFFD" (Printf.sprintf "cd %s && %s -e %s | sed 's|.*/||'" (Filename.quote bad) (Filename.quote rana)
+    (src "#ns(main main : #io((io.current-dir) (\\ _ , io.println %1)))")) 0
+    (Some (Printf.sprintf "rana_cli_x\xef\xbf\xbd_%d" (Unix.getpid ())));
+  Unix.rmdir bad;
+  (* N68 (0.23 で決定): 失敗したテストと実行時の失敗の両方があれば 3 (上の「両方は 3」の試験)。残りのテストも評価して報告する *)
+  check "N68: 実行時の失敗の後のテストも評価する" (r ("test -e " ^ src "#ns(main x : + x 1 , t : test.eq \"d\" x 1 , u : test.eq \"a\" 1 1 , main : 0) ") ^ " | grep -c '^ok   main.u'") 0 (Some "1");
   (* rana fmt (道具): --check は整形が要れば 1、要らなければ 0、構文エラーは 2。標準入力から標準出力へ *)
   check "fmt: 整形済みなら --check は 0" (r "fmt --check fmt/basic.expected") 0 None;
   check "fmt: 整形が要れば --check は 1" (r "fmt --check fmt/basic.rncl") 1 (Some "fmt/basic.rncl");

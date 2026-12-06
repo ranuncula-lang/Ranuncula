@@ -106,6 +106,12 @@ let () =
   (* 名前が正しい UTF-8 で、たどった先の名前が正しくないシンボリックリンク (N60 の io.real-path の試験) *)
   (try Unix.unlink "bad_utf8_link" with Unix.Unix_error _ -> ());
   Unix.symlink (Filename.concat bad "x\xff.txt") "bad_utf8_link";
+  (* glob_fixture 自身を指すシンボリックリンク (N65 の io.glob の試験) *)
+  (try Unix.unlink "cases/glob_fixture/loop" with Unix.Unix_error _ -> ());
+  Unix.symlink "." "cases/glob_fixture/loop";
+  (* . で始まるフォルダ (N63。dune は . で始まるフォルダを写さないので、ここで作る) *)
+  (try Unix.mkdir "cases/glob_fixture/.hdir" 0o755 with Unix.Unix_error (Unix.EEXIST, _, _) -> ());
+  Out_channel.with_open_bin "cases/glob_fixture/.hdir/x.txt" (fun oc -> output_string oc "x\n");
   let dir = "cases" in
   let files = Sys.readdir dir |> Array.to_list |> List.filter (fun f -> Filename.check_suffix f ".rncl" || Sys.file_exists (Filename.concat (Filename.concat dir f) "main.rncl")) |> List.sort compare in
   let failed = ref 0 in

@@ -1,8 +1,9 @@
 (* path.* の本体 (仕様「パス」、D51)。パスを文字列のまま扱う純粋な関数で、ファイルシステムは見ない。
-   区切りは `/`、`/` で始まるパスが絶対パス。部分は区切りで分けた空でない文字列 *)
+   区切りは `/`、`/` で始まるパスが絶対パス。部分は区切りで分けた空でない文字列。
+   `.` の部分はないものとして扱い、`..` は打ち消さずに残す (N61) *)
 
 let absolute p = String.length p > 0 && p.[0] = '/'
-let parts p = List.filter (( <> ) "") (String.split_on_char '/' p)
+let parts p = List.filter (fun x -> x <> "" && x <> ".") (String.split_on_char '/' p)
 
 let rec last = function [ x ] -> x | _ :: r -> last r | [] -> raise Not_found
 let rec init = function [ _ ] | [] -> [] | x :: r -> x :: init r
@@ -34,7 +35,10 @@ let stem p = Option.map stem_of (name p)
 
 let with_name n p = match name p with None -> p | Some _ -> (match parent p with Some q -> join q n | None -> n)
 let with_stem s p = match name p with None -> p | Some n -> with_name (match ext_of n with Some e -> s ^ "." ^ e | None -> s) p
-let with_extension e p = match name p with None -> p | Some n -> with_name (if e = "" then stem_of n else stem_of n ^ "." ^ e) p
+(* e が `.` で始まる場合は、先頭の `.` を1つ取り除いてから使う (N62) *)
+let with_extension e p =
+  let e = if String.length e > 0 && e.[0] = '.' then String.sub e 1 (String.length e - 1) else e in
+  match name p with None -> p | Some n -> with_name (if e = "" then stem_of n else stem_of n ^ "." ^ e) p
 
 (* 文字列の上だけで整える: 重なった区切り、`.`、`..` (直前の部分と打ち消す)、末尾の区切り *)
 let normal_parts p =
@@ -62,11 +66,15 @@ let relative_to base p =
 let under base p = relative_to base p <> None
 
 (* ---- io.glob (仕様「Io と入出力」) ----
-   `*` は区切りを含まない任意の文字の並び、区切りに挟まれた `**` は 0 個以上のフォルダの並びに合う。
+   `*` は区切りを含まない任意の文字の並び、区切りに挟まれた `**` と先頭の `**` は 0 個以上のフォルダの並び、
+   末尾の `**` は 0 個以上の部分の並び (ファイルも含む。N64) に合う。
+   `*` と `**` は `.` で始まる名前に合わない。パターンの部分が `.` で始まる場合だけ合う (N63)。
    ファイルシステムを読む関数を受け取る (list_dir: 名前の一覧、is_dir: フォルダか、is_link: シンボリックリンクか) *)
 
 (* 1 つの部分の中の `*` の合わせ方 *)
 let seg_match pat s =
+  (String.length s = 0 || s.[0] <> '.' || (String.length pat > 0 && pat.[0] = '.'))
+  &&
   let n = String.length pat and m = String.length s in
   let rec go i j =
     if i = n then j = m
@@ -96,10 +104,19 @@ let glob ~list_dir ~is_dir ~is_link ~exists pattern =
         let rec walk dir segs =
           match segs with
           | [] -> if dir <> "" then Hashtbl.replace results dir ()
+          | [ "**" ] ->
+              (* 末尾の **: dir 自身と、その下のすべてのファイルとフォルダ (. で始まる名前を除く) *)
+              if dir <> "" then Hashtbl.replace results dir ();
+              List.iter
+                (fun n ->
+                  if n.[0] <> '.' then
+                    let p = join dir n in
+                    if is_dir p && not (is_link p) then walk p segs else Hashtbl.replace results p ())
+                (names dir)
           | "**" :: r ->
               walk dir r;
               (* シンボリックリンクのフォルダには入らない (循環を避けるため) *)
-              List.iter (fun n -> let p = join dir n in if is_dir p && not (is_link p) then walk p segs) (names dir)
+              List.iter (fun n -> let p = join dir n in if n.[0] <> '.' && is_dir p && not (is_link p) then walk p segs) (names dir)
           | s :: r when has_star s ->
               List.iter
                 (fun n -> if seg_match s n then let p = join dir n in if r = [] then walk p [] else if is_dir p then walk p r)

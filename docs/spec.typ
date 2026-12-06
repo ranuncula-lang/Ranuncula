@@ -1,4 +1,4 @@
-#set document(title: "Ranuncula 言語仕様 Draft 0.22")
+#set document(title: "Ranuncula 言語仕様 Draft 0.23")
 #set page(paper: "a4", margin: 2.2cm, numbering: "1")
 #set text(font: ("New Computer Modern", "Noto Serif CJK JP", "Noto Sans CJK JP"), lang: "ja", size: 10.5pt)
 #set heading(numbering: "1.1")
@@ -7,7 +7,7 @@
 #show raw.where(block: true): block.with(fill: luma(245), inset: 8pt, radius: 3pt, width: 100%)
 
 #align(center)[
-  #text(size: 18pt, weight: "bold")[Ranuncula 言語仕様 Draft 0.22]
+  #text(size: 18pt, weight: "bold")[Ranuncula 言語仕様 Draft 0.23]
 
   #text(size: 10pt)[(個人仕様)]
 ]
@@ -49,7 +49,7 @@
 - *アーム*: 直和型の値を場合分けするときの、各場合に対応する処理(値または関数)。`#case` では、パターンと本体の組を指す。
 - *パターン*: 値の形を表し、合った値の一部に名前を付けるもの。`#case` のアームと、束縛での分解で使う(「`#case`: 場合分け」を参照)。
 - *型の世界*: 型を表す要素の集まり。大文字で始まる名前、`->`、型の位置に現れる小文字の名前(型変数)、`_`、型の定義の中の `%n` が属する。
-- *言語の核*: 構文と、処理系でしか作れない型(`Type`、`->`、`Int`、`Float`、`Text`、`Array`)。
+- *言語の核*: 構文と、処理系でしか作れない型(`Type`、`->`、`Num`、`Float`、`Text`、`Bytes`、`Array`)。
 - *プレリュード*: 名前空間なしで書ける、あらかじめ置かれた名前(`Bool`、`Maybe`、`some`、`+`、`=`、`<`、`show`、`and` など)。何を置くかは、よく使うかどうかで決める。一貫した規則には従わない。
 - *標準ライブラリ*: 名前空間付きで、宣言なしでいつでも使える名前(`list.*`、`text.*`、`io.*`、`path.*`、`regex.*` など)。名前空間は、型(`list`、`text` など)か分野(`math`、`io` など)で分ける。この仕様が関数の形と意味を定める。
 - *初期環境*: プレリュードと標準ライブラリを合わせたもの。プログラムは初期環境の内側で評価される。
@@ -140,8 +140,11 @@ s : "a​b" ,      ;; 文字列の中なので使える
 - `-` または `~` の直後に空白なしで数字が続くトークンは負の数である(例: `-5`、`~5`、`-3.14`、`~0xff`、`-1e10`)。`-` と `~` は同じ意味である。`-` や `~` の後ろ全体がこれらの形のどれかでなければ構文エラーとする(例: `-1abc`)。
 - `-` の直後が数字でないトークン(`-`、`->`、`-x` など)は、これまでどおり識別子である。引き算は `- 5 3` のように、`-` の後ろに空白を置いて書く。`-3` は引き算ではなく負の数である(`- 0 -3` は 3)。
 - 数字、または `-` や `~` に続く数字で始まるトークンは、ほかの規則(識別子の中の絵文字の部品など)より、数値リテラルの規則を優先する。たとえば `1️⃣` は、`1` の後ろに数値リテラルとして正しくない文字が続くので構文エラーとなる。
-- 10 進数、16 進数、2 進数の整数の形は `Int` である。`Int` は多倍長なので、桁数によらずその値を表す。
-- 小数の形と指数表記は `Float` である(`1e3` も `Float` の `1000.0`)。最も近い `Float` の値に丸める(等距離の場合は偶数側)。丸めは IEEE 754 の規則に従い、大きすぎる値は `inf`(負の数なら `~inf` にあたる値)、小さすぎる値は表せる最も近い値(非正規化数か `0.0`)になる(例: `1e400` は `inf`、`1e-400` は `0.0`)。
+- 分数の形は、10 進数の整数の形、`/`、10 進数の整数の形を、空白を挟まずに続けたものとする(例: `1/3`、`22/7`、`-1/3`)。分母が 0 の場合は構文エラーとする。`1 / 3` のように空白を挟むと、関数 `/` の適用になる。分数の形には、16 進数、2 進数、小数の形、指数表記を使えない。
+- 末尾に `f` を付けた、10 進数の整数の形、小数の形、指数表記は、`Float` のリテラルである(例: `0.1f`、`1f`、`-2.5e3f`)。16 進数、2 進数、分数の形には `f` を付けられない(`0xff` の `f` は 16 進数の数字である)。
+- `f` のない数値リテラル(10 進数、16 進数、2 進数の整数の形、小数の形、指数表記、分数の形)は `Num` である。`Num` は正確な有理数なので、リテラルはその値をそのまま表す。丸めは起きない(`0.1` は 1/10、`1.5e-3` は 3/2000、`1e3` は 1000)。
+- `Float` のリテラルは、最も近い `Float` の値に丸める(等距離の場合は偶数側)。丸めは IEEE 754 の規則に従い、大きすぎる値は `inf`(負の数なら負の無限大)、小さすぎる値は表せる最も近い値(非正規化数か `0.0f`)になる(例: `1e400f` は `inf`、`1e-400f` は `0.0f`)。
+- 指数が大きすぎて値を持てない `Num` のリテラル(例: `1e1000000000`)は、処理系の限界として扱う(「処理系の限界」を参照)。
 
 == 文字列リテラル
 `"` から次の `"` までを `Text` のリテラルとする。エスケープは次の5つ。
@@ -217,9 +220,9 @@ f : \ _ , y : 1 , + %1 y , main
 
 ```
 #ns(parity
-  even? : \ Int , #case((= %1 0) (true , true)
+  even? : \ Num , #case((= %1 0) (true , true)
                                  (false , odd? (- %1 1))) ,
-  odd?  : \ Int , #case((= %1 0) (true , false)
+  odd?  : \ Num , #case((= %1 0) (true , false)
                                  (false , even? (- %1 1)))
 )
 ```
@@ -245,7 +248,7 @@ f : \ _ , x : 1 , g : \ _ , x , x : 2 , g 0
 `.` を含む名前 `a.b.c` は、次のように探す。
 
 + 最初の部分 `a` を、名前空間の名前(または `#as` の別名)として、上と同じ順に探す。つまり、今の名前空間の直下の名前空間、その外側の名前空間の直下の名前空間と順に root まで探し、最後に初期環境の名前空間を探す。
-+ 見つかった名前空間から、残りの部分 `b.c` を内側へ辿る。その名前空間の中に `b.c` がなくても、外側の同じ名前の名前空間(例: 初期環境の `int`)には戻らず、エラーとする。
++ 見つかった名前空間から、残りの部分 `b.c` を内側へ辿る。その名前空間の中に `b.c` がなくても、外側の同じ名前の名前空間(例: 初期環境の `num`)には戻らず、エラーとする。
 
 そのため、他の名前空間の名前は root からの完全な名前(`parity.even?`、`colors.text.f` など)で参照でき、同じ名前空間の中の入れ子の名前空間は、その中からの名前(例: 名前空間 `geo` の中では `rect.name`)でも参照できる。`#as` で名前空間に別名を付けた場合は、別名から始まる名前でも参照できる(「`#as`: 名前空間の別名」を参照)。`_` で始まる名前は、その名前空間の外からは参照できない(「名前空間」を参照)。
 
@@ -256,10 +259,10 @@ f : \ _ , x : 1 , g : \ _ , x , x : 2 , g 0
 + 小文字の名前で、右辺の先頭が大文字の名前または `->` であれば型注釈である。
 + 小文字の名前で、右辺の先頭がそれ以外であれば値の定義である。
 + 大文字の名前の場合は型の定義である(「型の定義」を参照)。
-+ 右辺が `(` で始まる場合は、括弧の中の先頭のトークンで判定する。それも `(` であれば、さらに内側に入る(例: `x : (\ Int , %1)` は先頭が `\` なので定義、`x : (Maybe Int)` は型注釈)。
++ 右辺が `(` で始まる場合は、括弧の中の先頭のトークンで判定する。それも `(` であれば、さらに内側に入る(例: `x : (\ Num , %1)` は先頭が `\` なので定義、`x : (Maybe Num)` は型注釈)。
 + 左側が `(` で始まる場合は束縛での分解であり、右辺に関係なく常に定義である(「束縛での分解」を参照)。
 
-- 型注釈は、直後に続く同じ名前の定義の並び全体に適用される。型注釈の直後(次の束縛)が同じ名前の定義でない場合はエラーとする(例: `f : -> Int Int , x : 1 , f : ...` は「注釈の直後に f の定義がない」)。ただし、名前空間の直下で宣言になる型注釈(「宣言と実装の判別」を参照)は除く。
+- 型注釈は、直後に続く同じ名前の定義の並び全体に適用される。型注釈の直後(次の束縛)が同じ名前の定義でない場合はエラーとする(例: `f : -> Num Num , x : 1 , f : ...` は「注釈の直後に f の定義がない」)。ただし、名前空間の直下で宣言になる型注釈(「宣言と実装の判別」を参照)は除く。
 - 定義の続かない型注釈は、名前空間の直下では、実装を持つ名前の宣言になる(「宣言と実装の判別」を参照)。式の中で、型注釈だけを書き、同じ名前の定義が続かない場合はエラーとする。
 - 右辺の先頭が小文字の名前であれば値の定義になる(例: `bottom : a` は、値 `a` を参照する値の定義である)。そのため、型が型変数だけからなる型注釈は表現できない(範囲外)。
 - 名前空間の中では、同じ名前を2回定義できない。式の中では、名前を再び定義すると前の束縛を隠す(「束縛とスコープ」を参照)。
@@ -267,9 +270,9 @@ f : \ _ , x : 1 , g : \ _ , x , x : 2 , g 0
 - 利用者が定義する名前(名前空間の中の定義、式の中の束縛、パターンの変数、`#sum` のコンストラクタとフィールド、`#( )` の引数の名前、`#as` の別名)には `.` を含められない。含めた場合はエラーとする。`.` は、名前空間の中の名前を参照する完全な名前(`parity.even?` など)にだけ現れる。
 
 ```
-fact : -> Int Int ,                ;; 型注釈
+fact : -> Num Num ,                ;; 型注釈
 fact : \ _ , ... ,                 ;; 定義
-x : (Maybe Int) ,                  ;; 型注釈
+x : (Maybe Num) ,                  ;; 型注釈
 y : (some 5) ,                     ;; 定義
 Pair : \ Type Type , ... ,         ;; 型の定義
 ```
@@ -280,7 +283,7 @@ Pair : \ Type Type , ... ,         ;; 型の定義
 `\` の後ろに引数の型を並べる。推論に任せる型は `_` と書く。`_` は出現するたびに別の新しい型変数を表し、互いに共有されない。
 
 ```
-add : \ Int Int , + %1 %2 ,
+add : \ Num Num , + %1 %2 ,
 inc : \ _ , + %1 1 ,
 fold : \ _ _ _ , ... ,        ;; 3つの _ は互いに別の型変数
 ```
@@ -288,11 +291,11 @@ fold : \ _ _ _ , ... ,        ;; 3つの _ は互いに別の型変数
 `\` の後ろの各 atom が、引数1つ分の型である。複数のトークンからなる型(型の適用など)は括弧で囲む。
 
 ```
-len : \ (List Int) , ... ,      ;; 引数1つ: List Int
-bad : \ List Int , ... ,        ;; 引数2つ: List と Int
+len : \ (List Num) , ... ,      ;; 引数1つ: List Num
+bad : \ List Num , ... ,        ;; 引数2つ: List と Num
 ```
 
-型の適用は、値の世界の関数適用と同じ規則(先頭が関数、残りが引数)で読む。`List Int` は、型を受け取る関数 `List` に `Int` を渡す適用である。型注釈の右辺は式全体なので、括弧は要らない(例: `xs : List Int`)。
+型の適用は、値の世界の関数適用と同じ規則(先頭が関数、残りが引数)で読む。`List Num` は、型を受け取る関数 `List` に `Num` を渡す適用である。型注釈の右辺は式全体なので、括弧は要らない(例: `xs : List Num`)。
 
 == 位置による参照
 - 本体では、引数を `%1`、`%2`、... と位置で参照する。
@@ -330,7 +333,7 @@ some-like : \ _ , x : %1 , \ _ _ , %2 x ,
 + 末尾の位置で評価した関数の、本体の末尾の位置。
 
 ```
-loop : \ #(n Int) #(acc Int) ,
+loop : \ #(n Num) #(acc Num) ,
   next : + acc 1 ,
   strict next (#case((= n 0) (true , acc)
                              (false , loop (- n 1) next))) ,
@@ -346,7 +349,7 @@ strict : -> a b b
 ```
 
 - `strict a b` は、`a` を弱頭部正規形まで評価してから、`b` を返す。
-- 弱頭部正規形とは、値の一番外側の形が決まった状態をいう。`Int`、`Float`、`Text` は値そのものが決まる。`#sum` の値はコンストラクタまでが決まり、フィールドは評価しない(例: `some (+ 1 2)` は `some` であることまで)。関数はそれ以上評価しない。
+- 弱頭部正規形とは、値の一番外側の形が決まった状態をいう。`Num`、`Float`、`Text` は値そのものが決まる。`#sum` の値はコンストラクタまでが決まり、フィールドは評価しない(例: `some (+ 1 2)` は `some` であることまで)。関数はそれ以上評価しない。
 - Haskell の `seq` と同じである。
 
 == 再帰の深さ
@@ -361,24 +364,24 @@ strict : -> a b b
 処理系は初期環境に次の名前を用意する。
 
 - `Type`: 型の型。`Type` 自身の型も `Type` である。宇宙の階層は持たない。
-- `Int`、`Float`、`Text`、`Array`: 組み込みの型
+- `Num`、`Float`、`Text`、`Array`: 組み込みの型
 - `->`: 関数型を作る
 - `Sum`、`Fields`: 直和型を作る
 
-- 初期環境の型の世界の名前(`Type`、`Int`、`Float`、`Text`、`Array`、`->`、`Sum`、`Fields`)を定義し直すことはエラーとする。
-- 0.x の間は、型を作る `\` は型の定義でのみ使え、処理系が型検査の前に計算する。小文字の関数に型を値として渡すこと(例: `id Int 5`)は扱わない(範囲外)。
+- 初期環境の型の世界の名前(`Type`、`Num`、`Float`、`Text`、`Array`、`->`、`Sum`、`Fields`)を定義し直すことはエラーとする。
+- 0.x の間は、型を作る `\` は型の定義でのみ使え、処理系が型検査の前に計算する。小文字の関数に型を値として渡すこと(例: `id Num 5`)は扱わない(範囲外)。
 
 == 型の定義
 大文字の名前の定義を型の定義という。右辺に使えるのは、型の名前、`->`、型の適用、`Sum`、`Fields`、`Type` を受け取る `\`、およびその `\` の引数を指す `%n` だけである。値の関数(`show` など)は使えない。
 
 - 右辺そのもの、または右辺の `\` の本体が `Sum (Fields ...) ...` の形であれば、新しい名目的な型を作る(「直和型」を参照)。この判定は構文で行う。
-- それ以外の場合は別名(エイリアス)である。別名は、使った場所で右辺の型に置き換える。例: `X : Maybe Int` は別名である。
+- それ以外の場合は別名(エイリアス)である。別名は、使った場所で右辺の型に置き換える。例: `X : Maybe Num` は別名である。
 - 別名が自分自身を含む場合はエラーとする。別名どうしが互いを含む場合もエラーとする。再帰する型は `Sum` で定義する。
 - 同じ名前空間(または root の中)の `Sum` による型は、互いに参照してよい(例: 式の型の中で文の型を、文の型の中で式の型を使う)。
 
 == 種の検査
 - 型注釈の型、`\` の型の並び、`Fields` の各要素に使う型は、型引数をすべて渡した型でなければならない(例: `x : Maybe` はエラー)。
-- `->` には2つ以上の型を渡す。`->` 単独と `-> Int` はエラーとする。
+- `->` には2つ以上の型を渡す。`->` 単独と `-> Num` はエラーとする。
 - 型の定義の `\` の引数は、すべて `Type` でなければならない。
 
 == 推論と注釈
@@ -398,7 +401,7 @@ strict : -> a b b
 ```
 id : -> a a ,
 id : \ a , %1 ,
-id 5          ;; a = Int が補われる
+id 5          ;; a = Num が補われる
 ```
 
 == 型変数の範囲
@@ -428,7 +431,7 @@ describe : \ (List a) , "list" ,  ;; 実装: この a は実装の型 -> (List a
 ```
 #sum(Nested : \ Type , (flat %1) (nest (Nested (List %1)))) ,
 
-depth : -> (Nested a) Int ,
+depth : -> (Nested a) Num ,
 depth : \ #(n _) ,
   #case(n (flat _ , 0)
           (nest m , + 1 (depth m))) ,     ;; depth を Nested (List a) で呼ぶ
@@ -450,7 +453,7 @@ sum-all : \ _ _ ,
 
 f : \ _ ,
   twice : \ _ , + %1 %1 ,
-  (\ _ _ , %1) (twice 3) (twice "ab") ,   ;; エラー: twice は Int に決まる
+  (\ _ _ , %1) (twice 3) (twice "ab") ,   ;; エラー: twice は Num に決まる
 ```
 
 = 直和型
@@ -478,14 +481,14 @@ Maybe : \ Type , Sum (Fields) (Fields %1) ,
 - 直和型 `T` の値を関数適用の先頭に置いた場合(場合分け)に限り、`T` の型を1段だけ展開する。展開した型は、返り値の型 `r` を持つ関数型である(例: `Maybe a` は `-> r (-> a r) r`)。`r` は、展開するたびに新しい型変数とする。
 - 関数適用の先頭に置いた値の型がまだ決まっていない場合、処理系は、それが場合分けか関数呼び出しかの判断を保留する。推論が進んで型が直和型に決まれば場合分け、関数型に決まれば関数呼び出しとして扱う。その値を含むトップレベルの定義の推論の終わりまで決まらなければ、関数型とする。
 - 型検査の結果(受理されるかどうか、決まる型)は、式を検査する順序に依存しない。
-- 量化は型の定義の内側に閉じている。`List (Maybe Int)` の各要素のように、直和型の値を他の型の中に置いても、各値は `r` について多相のままである。
+- 量化は型の定義の内側に閉じている。`List (Maybe Num)` の各要素のように、直和型の値を他の型の中に置いても、各値は `r` について多相のままである。
 
 ```
-#list((\ _ _ , 5) (some 1))     ;; エラー: 関数型と Maybe Int は別の型(要素の順序によらない)
+#list((\ _ _ , 5) (some 1))     ;; エラー: 関数型と Maybe Num は別の型(要素の順序によらない)
 #list((some 1) (\ _ _ , 5))     ;; エラー: 同じ理由
 
-;; map : -> (-> a b) (List a) (List b) とし、ms : List (Maybe Int) とする
-map (\ _ , %1 0 (\ _ , %1)) ms  ;; %1 の判断を保留し、ms から Maybe Int と分かった時点で場合分けとする
+;; map : -> (-> a b) (List a) (List b) とし、ms : List (Maybe Num) とする
+map (\ _ , %1 0 (\ _ , %1)) ms  ;; %1 の判断を保留し、ms から Maybe Num と分かった時点で場合分けとする
 
 get-zero : \ _ , %1 0 (\ _ , %1) ,
 get-zero (some 1)               ;; エラー: get-zero の引数の型は最後まで決まらず、関数型になる
@@ -498,10 +501,10 @@ get-zero (some 1)               ;; エラー: get-zero の引数の型は最後�
 none-like : Maybe a ,
 none-like : \ _ _ , %1 ,      ;; 正しい: アーム %1 は型 r を持つ
 
-bad : Maybe Int ,
-bad : \ _ _ , 5 ,             ;; エラー: 5 は Int であり、r と一致しない
+bad : Maybe Num ,
+bad : \ _ _ , 5 ,             ;; エラー: 5 は Num であり、r と一致しない
 
-bad2 : -> Int (Maybe Int) ,
+bad2 : -> Num (Maybe Num) ,
 bad2 : \ _ , \ _ _ , 5 ,      ;; エラー: 返り値の位置でも同じ検査を行う
 ```
 
@@ -528,7 +531,7 @@ m 0 (\ _ , * %1 2)     ;; none なら 0、some x なら x * 2
 - 直和型の値を受け取る再帰関数には、型注釈か引数の型の指定が必要である。指定がない場合、処理系は注釈を要求する(エラーとする)。
 
 ```
-sum : -> (List Int) Int ,
+sum : -> (List Num) Num ,
 sum : \ _ , %1 0 (\ _ _ , + %1 (sum %2)) ,
 
 sum2 : \ (List _) , %1 0 (\ _ _ , + %1 (sum2 %2)) ,
@@ -547,7 +550,7 @@ sum2 : \ (List _) , %1 0 (\ _ _ , + %1 (sum2 %2)) ,
   - D の型変数にあたる位置に `_` だけが書かれている場合、その型変数は決まらない。型の内側の `_`(例: `(List _)`)は、新しい型変数として扱う。
   - 小文字の名前(例: `b`)は、その名前の型変数に決まる。
   - D の同じ型変数が2つ以上の位置にあり、それぞれに型の内側の `_` を含む型が割り当たる場合は、それらの `_` どうしを単一化してよい(例: 宣言の型 `-> a a Text` に `\ (List _) (List _)` は、実装の型 `-> (List t) (List t) Text` になる)。単一化できない場合は矛盾である。
-  - D のすべての型変数が決まり、そのうち1つ以上が具体的な型に決まり、照らし合わせに矛盾がない場合(矛盾の例: Pi が `List a` で Wi が `Int`)、実装の型が決まる。実装の型は、D に割り当てを代入した型である。
+  - D のすべての型変数が決まり、そのうち1つ以上が具体的な型に決まり、照らし合わせに矛盾がない場合(矛盾の例: Pi が `List a` で Wi が `Num`)、実装の型が決まる。実装の型は、D に割り当てを代入した型である。
   - それ以外の場合、ラムダの型から実装の型は決まらない。返り値 R にしか現れない型変数や、右辺が `\` で始まらない定義は、ラムダの型からは決まらない。
 
 名前空間 M の直下の名前 N について、次の手順で判別する。
@@ -563,19 +566,19 @@ sum2 : \ (List _) , %1 0 (\ _ _ , + %1 (sum2 %2)) ,
 
 ```
 describe : -> a Text ,                      ;; 宣言(続く定義がすべて実装になる)
-describe : \ Int , int.to-text %1 ,         ;; -> Int Text の実装
+describe : \ Num , num.to-text %1 ,         ;; -> Num Text の実装
 describe : \ Bool , %1 "true" "false" ,     ;; -> Bool Text の実装
 describe : \ (List _) , "list" ,            ;; -> (List a) Text の実装
 
-from-int : -> Int a ,                       ;; 宣言(定義が続かない)
-from-int : -> Int Float ,                   ;; 宣言の型を真に具体化した注釈
-from-int : \ _ , int.to-float %1 ,          ;; -> Int Float の実装
+from-int : -> Num a ,                       ;; 宣言(定義が続かない)
+from-int : -> Num Float ,                   ;; 宣言の型を真に具体化した注釈
+from-int : \ _ , num.to-float %1 ,          ;; -> Num Float の実装
 
 id : -> a a ,
 id : \ _ , %1 ,                             ;; 実装にならないので、id は普通の多相関数
 
 conv : -> a b Text ,
-conv : \ Int Int , "ii" ,                   ;; -> Int Int Text の実装
+conv : \ Num Num , "ii" ,                   ;; -> Num Num Text の実装
 conv : \ Text b , "t" ,                     ;; -> Text b Text の実装(b は名前で書いたので決まる)
 ```
 
@@ -583,11 +586,11 @@ conv : \ Text b , "t" ,                     ;; -> Text b Text の実装(b は名
 
 ```
 #ns(m
-  describe : \ _ , int.to-text %1      ;; 宣言の型変数の位置が _ だけなので、実装の型が決まらない。
+  describe : \ _ , num.to-text %1      ;; 宣言の型変数の位置が _ だけなので、実装の型が決まらない。
 )                                      ;; m の新しい名前 describe になり、外側の describe を隠す(警告)
 ```
 
-本体を推論すると引数が `Int` に決まる場合でも、実装にはならない。実装にするには `\ Int` と書くか、`describe : -> Int Text` という注釈を付ける。
+本体を推論すると引数が `Num` に決まる場合でも、実装にはならない。実装にするには `\ Num` と書くか、`describe : -> Num Text` という注釈を付ける。
 
 == 実装の集まり
 + 実装は、実装を持つ名前ごとに、プログラム全体で1つの集まりとして登録される。実装は名前に付き、束縛には付かない。
@@ -609,13 +612,13 @@ conv : \ Text b , "t" ,                     ;; -> Text b Text の実装(b は名
 
 == 一貫性
 + 1つの実装を持つ名前と1つの型(型変数の名前の違いは無視する)の組に対して、自動で選ばれる実装はプログラム全体で1つだけである。同じ組の実装が2つ以上ある場合は、定義の時点でエラーとする。
-+ 同じ名前の2つの実装の型が同じではなく、両方に合う型が1つでもある場合(2つの型が単一化できる場合)は、重なり合う実装として、定義の時点でエラーとする。一方が他方を含む場合(例: `List a` と `List Int`)も、一部だけ重なる場合(例: `Pair b Int` と `Pair Int c` は `Pair Int Int` で両方に合う)も含む。
++ 同じ名前の2つの実装の型が同じではなく、両方に合う型が1つでもある場合(2つの型が単一化できる場合)は、重なり合う実装として、定義の時点でエラーとする。一方が他方を含む場合(例: `List a` と `List Num`)も、一部だけ重なる場合(例: `Pair b Num` と `Pair Num c` は `Pair Num Num` で両方に合う)も含む。
 
 == 孤児の実装
 + 実装を持つ名前 N の、型 T の実装は、次のどちらかの名前空間で足した場合に限り、自動で選ばれる候補になる。
   - N を宣言した名前空間(その内側の名前空間を含む)
   - T の先頭の型の名前を定義した名前空間(その内側の名前空間を含む)
-+ 先頭の型の名前とは、型を関数適用として読んだときの先頭の名前である(例: `Color` は `Color`、`List Color` は `List`、`-> Int Text` は `->`)。
++ 先頭の型の名前とは、型を関数適用として読んだときの先頭の名前である(例: `Color` は `Color`、`List Color` は `List`、`-> Num Text` は `->`)。
 + root は、上の「名前空間」に数えない。初期環境で宣言・定義されたものは、初期環境(プレリュード)が定義した名前空間とみなす。
 + それ以外の場所で足した実装を、孤児の実装という。孤児の実装は、名前の実装の集まりに入らず、自動では選ばれない。孤児の実装を足した名前空間 `m` の中では、`m.N` という名前が作られる。`m.N` は、N の実装の集まりを引き継ぎ、孤児の実装を足した名前として扱われる。
 
@@ -634,7 +637,7 @@ conv : \ Text b , "t" ,                     ;; -> Text b Text の実装(b は名
 == 実装の選択
 + 実装は、返り値を含め、推論した型全体から1つ選ぶ。
 + 実装を持つ名前の宣言の型の型変数を a1 から an とし、ある使用で、それぞれが型 T1 から Tn に決まるとする(宣言の型に a1 から an を代入した型が、その使用で必要な型である)。
-+ T1 から Tn の先頭がすべて型の名前または `->` である場合(例: `show` の使用で T1 が `Forest a`)は、型変数が残っていても、その場で実装を選ぶ。選ぶのは、必要な型が実装の型を具体化した形になっている実装である(重なり合う実装は禁止されているので、多くても1つ)。そのような実装がなければエラーとする(例: 実装が `Pair Int b` だけで、T1 が `Pair a b`)。選んだ実装が型変数について必要とする実装の分だけを、辞書として受け取る(文脈の簡約)。
++ T1 から Tn の先頭がすべて型の名前または `->` である場合(例: `show` の使用で T1 が `Forest a`)は、型変数が残っていても、その場で実装を選ぶ。選ぶのは、必要な型が実装の型を具体化した形になっている実装である(重なり合う実装は禁止されているので、多くても1つ)。そのような実装がなければエラーとする(例: 実装が `Pair Num b` だけで、T1 が `Pair a b`)。選んだ実装が型変数について必要とする実装の分だけを、辞書として受け取る(文脈の簡約)。
 + T1 から Tn のどれか1つでも先頭が型変数である場合(例: `show` の使用で T1 が `a`)は、実装を選ばず、a1 から an の組全体に対する辞書で受け取り、多相のままにする。T1 から Tn の先頭がすべて決まった時点で選ぶ。
 + 辞書で受け取る使用で、必要な型が、どの実装の型とも単一化できない場合は、その定義の時点でエラーとする。その定義が使われない場合もエラーとする。
 + エントリポイント(`main.main`)で型変数が残り実装を選べない場合、または型が具体的でも実装が見つからない場合はエラーとする。
@@ -647,17 +650,17 @@ conv : \ Text b , "t" ,                     ;; -> Text b Text の実装(b は名
 
 ```
 describe : -> a Text ,
-describe : \ Int , int.to-text %1 ,
+describe : \ Num , num.to-text %1 ,
 describe : \ Bool , %1 "true" "false" ,
 
 describe 5          ;; "5"
 
 conv : -> a b Text ,
-conv : \ Int Int , "ii" ,
-conv : \ Int Text , "it" ,
+conv : \ Num Num , "ii" ,
+conv : \ Num Text , "it" ,
 
-f : \ _ , conv 1 %1 ,  ;; b の先頭が型変数なので選ばない。f は -> Int b Text の辞書を受け取る
-f 2                    ;; ここで b が Int に決まり "ii"
+f : \ _ , conv 1 %1 ,  ;; b の先頭が型変数なので選ばない。f は -> Num b Text の辞書を受け取る
+f 2                    ;; ここで b が Num に決まり "ii"
 g : \ _ , conv "x" %1  ;; エラー: a が Text の実装がないので、b が何でも選べない
 ```
 
@@ -720,7 +723,7 @@ g : \ _ , conv "x" %1  ;; エラー: a が Text の実装がないので、b が
 
 ```
 #ns(main
-  fact : \ Int , #case((= %1 0) (true , 1)
+  fact : \ Num , #case((= %1 0) (true , 1)
                                 (false , * %1 (fact (- %1 1)))) ,
   main : fact 5
 )
@@ -757,8 +760,8 @@ g : \ _ , conv "x" %1  ;; エラー: a が Text の実装がないので、b が
 
 ```
 #ns(util
-  sum-sq : \ Int Int , + (_sq %1) (_sq %2) ,
-  _sq : \ Int , * %1 %1
+  sum-sq : \ Num Num , + (_sq %1) (_sq %2) ,
+  _sq : \ Num , * %1 %1
 ) ,
 
 #ns(main
@@ -768,8 +771,8 @@ g : \ _ , conv "x" %1  ;; エラー: a が Text の実装がないので、b が
 ```
 
 == 初期環境の名前空間
-- 初期環境の `.` を含む名前(`int.add`、`test.eq`、`result.then` など)は、初期環境が持つ名前空間 `int`、`float`、`text`、`array`、`list`、`map`、`set`、`maybe`、`result`、`math`、`io`、`path`、`random`、`regex`、`test`、`run`、`pair` の中の名前とみなす。`run` と `pair` は、プレリュードの `Run` と `Pair` の取り出す関数を入れる名前空間である。
-- root の中に、利用者が同じ名前の名前空間(例: `#ns(int ...)`)を作った場合は、利用者の名前空間を優先する。`int.x` は利用者の名前空間の `x` を指し、初期環境の名前空間 `int` は、利用者のプログラムからは見えなくなる。処理系は、初期環境の名前空間を隠したという警告を出す。
+- 初期環境の `.` を含む名前(`num.add`、`test.eq`、`result.then` など)は、初期環境が持つ名前空間 `num`、`float`、`text`、`bytes`、`array`、`list`、`map`、`set`、`maybe`、`result`、`math`、`io`、`path`、`random`、`regex`、`debug`、`test`、`run`、`pair` の中の名前とみなす。`run` と `pair` は、プレリュードの `Run` と `Pair` の取り出す関数を入れる名前空間である。
+- root の中に、利用者が同じ名前の名前空間(例: `#ns(num ...)`)を作った場合は、利用者の名前空間を優先する。`num.x` は利用者の名前空間の `x` を指し、初期環境の名前空間 `num` は、利用者のプログラムからは見えなくなる。処理系は、初期環境の名前空間を隠したという警告を出す。
 - 隠しても、プレリュードの定義と、構文糖が挿入する名前(`array.of-list` など)は、初期環境の名前空間を指し続ける。
 
 == 意味
@@ -795,11 +798,11 @@ g : \ _ , conv "x" %1  ;; エラー: a が Text の実装がないので、b が
 == 展開の段階
 - 構文糖は、構文解析の後、型検査の前に、構文木の書き換えとして通常の構文へ展開する。展開後の式の意味が、その構文糖の意味である。
 - 展開は次の2つの段階で行う。
-  + 構文の段階: 構文解析の直後に展開する。`#list`、`#array`、`#map`、`#set`、`#pipe`、`#pipef`、`#( )`、`#then`、`#io`、`#re`、`#fmt`、`#ns`、`#sum`、`#derive`、`#deprecated`、`#extern`、`#project` が当たる。
+  + 構文の段階: 構文解析の直後に展開する。`#list`、`#array`、`#map`、`#set`、`#bytes`、`#pipe`、`#pipef`、`#( )`、`#then`、`#io`、`#re`、`#fmt`、`#ns`、`#sum`、`#derive`、`#deprecated`、`#extern`、`#project` が当たる。
   + 名前の解決の段階: 名前の解決(`#as` の別名の置き換えを含む)の後、型検査の前に展開する。展開に、コンストラクタがどの型の何番目か、どのフィールドを持つかの情報を使う構文糖が当たる。`#case`、`#new`、`#copy`、束縛での分解である。この情報は `#sum` の定義から得られ、型検査は要らない。
 - 構文の段階では、名前の解決の段階の構文糖はそのまま残し、atom または束縛として扱う。各段階の中では、構文糖を内側から順に展開する。
 - `#as` は、名前の解決のときに処理する(「`#as`: 名前空間の別名」を参照)。
-- 展開で処理系が挿入する名前(`cons`、`nil`、`array.of-list`、`map.from-list`、`set.from-list`、`pair`、`display`、`text.concat`、`result.then`、`io.then`、`#case` のリテラルのパターンで使う `=` など)は、初期環境の定義を指し、利用者の束縛に影響されない。利用者が同じ名前を定義し直しても、構文糖の意味は変わらない。
+- 展開で処理系が挿入する名前(`cons`、`nil`、`array.of-list`、`map.from-list`、`set.from-list`、`bytes.of-list`、`pair`、`display`、`text.concat`、`result.then`、`io.then`、`#case` のリテラルのパターンで使う `=` など)は、初期環境の定義を指し、利用者の束縛に影響されない。利用者が同じ名前を定義し直しても、構文糖の意味は変わらない。
 - 展開で挿入する引数の参照(`%k`)は、名前ではなく、位置による参照そのものであり、展開の規則が定める `\` の引数を指す。
 - 展開で挿入した `\` は、利用者が書いた `%n` の数え方に含めない。利用者が書いた `%n` は、展開の後も、利用者が書いた一番内側の `\` の引数を指す。例: `get : \ _ _ , #case(%1 (none , %2) (some x , x))` の `%2` は、`#case` の展開で挿入される `\` ではなく、`get` の2つ目の引数を指す。
 - 展開した構文木の各部分は、元のソースの位置を保持する。エラーは元のソースの位置で報告する。
@@ -809,7 +812,7 @@ g : \ _ , conv "x" %1  ;; エラー: a が Text の実装がないので、b が
 - `#` の直後に構文糖の名前、続けて `(` を置く。`#`、名前、`(` の間に空白を置いてはならない(エラー)。
 - 括弧の中には、その構文糖の規則が適用される。
 - 名前のない `#( ... )` の意味は、置かれた場所で決まる。
-- 構文糖には、atom の位置に置くもの(`#list`、`#array`、`#map`、`#set`、`#pipe`、`#pipef`、`#then`、`#io`、`#re`、`#fmt`、`#case`、`#new`、`#copy`、`#( )`)と、束縛の位置に置くもの(`#ns`、`#sum`、`#derive`、`#as`、`#deprecated`、`#extern`、`#project`)がある。違う位置に置いた場合はエラーとする。
+- 構文糖には、atom の位置に置くもの(`#list`、`#array`、`#map`、`#set`、`#bytes`、`#pipe`、`#pipef`、`#then`、`#io`、`#re`、`#fmt`、`#case`、`#new`、`#copy`、`#( )`)と、束縛の位置に置くもの(`#ns`、`#sum`、`#derive`、`#as`、`#deprecated`、`#extern`、`#project`)がある。違う位置に置いた場合はエラーとする。
 - 束縛の位置の構文糖のうち、`#sum`、`#derive`、`#deprecated`、`#extern` は名前空間の直下にだけ置ける。`#ns` はソースの直下か名前空間の直下に、`#project` はソースの直下にだけ置ける。`#as` は名前空間の直下と、式の中の束縛の位置の両方に置ける。
 - 一覧にない名前、または意味の定まらない場所の `#( ... )` はエラーとする。
 
@@ -849,6 +852,16 @@ g : \ _ , conv "x" %1  ;; エラー: a が Text の実装がないので、b が
 ```
 
 - 2つの要素が同じ値のリテラルである場合(例: `1` と `0x1`)は、エラーとする。リテラルでない要素の重なりは確かめない(`set.from-list` により1つにまとまる)。
+
+== `#bytes`: バイト列のリテラル
+`#bytes(n...)` は `bytes.of-list #list(n...)` に展開する。括弧の中は数値リテラルの並びでなければならない。
+
+```
+#bytes(0 255 0x10)   ;; 3 バイト
+#bytes()             ;; 空のバイト列
+```
+
+- 各要素は 0 以上 255 以下の整数のリテラルでなければならない。そうでなければエラーとする。
 
 == `#pipe` と `#pipef`: パイプ
 括弧の中は atom の並びでなければならない。最初の atom が初期値、残りの atom が段である。前の段の結果を次の段に渡す。
@@ -894,8 +907,8 @@ g : \ _ , conv "x" %1  ;; エラー: a が Text の実装がないので、b が
 
 ```
 per-month : \ #(s Text) ,
-  #then((text.to-int s)
-        (int.checked-div 1200)
+  #then((text.to-num s)
+        (num.checked-div 1200)
         (\ _ , ok (* %1 2))) ,
 
 ;; per-month "12"  は ok 200
@@ -952,15 +965,15 @@ name : "rei" , age : 20 ,
 `\` の後ろに置いた `#( ... )` は、名前付きの引数1つを表す。括弧の中の先頭が引数の名前、残り全体が引数の型である。
 
 ```
-sum : \ #(xs List Int) #(acc Int) , + acc (len xs) ,
+sum : \ #(xs List Num) #(acc Num) , + acc (len xs) ,
 
 ;; 展開後
-sum : \ (List Int) Int , xs : %1 , acc : %2 , + acc (len xs) ,
+sum : \ (List Num) Num , xs : %1 , acc : %2 , + acc (len xs) ,
 ```
 
 - 名前は ASCII の小文字の英字(`a`〜`z`)で始まる識別子とする。それ以外(大文字、`%`、`_`、記号で始まる名前)はエラーとする。
 - 展開では、名前付きの引数ごとに `名前 : %k ,` を本体の先頭に置く。`k` は、名前のない引数を含めた位置である。
-- 名前のない引数と混ぜて書ける(例: `\ #(xs List Int) Int , ...`)。
+- 名前のない引数と混ぜて書ける(例: `\ #(xs List Num) Num , ...`)。
 - 名前を付けた引数も、`%k` で参照できる。
 - 型は省略できない。名前だけの `#(x)` はエラーとする。型を推論に任せる場合は `#(x _)` と書く。
 
@@ -1010,10 +1023,10 @@ sum : \ (List Int) Int , xs : %1 , acc : %2 , + acc (len xs) ,
 
 area : \ #(s Shape) ,
   #case(s (rect (w) (h) , * w h)
-          (circle (r) , * 3.14 (* r r))) ,
+          (circle (r) , * 3.14f (* r r))) ,
 
 describe : \ #(s Shape) ,
-  #case(s (rect (name "unit") (w 1.0) (h 1.0) , "単位正方形")
+  #case(s (rect (name "unit") (w 1.0f) (h 1.0f) , "単位正方形")
           (rect (w width) (h height) , show (* width height))
           (circle (r radius) , show radius)) ,
 ```
@@ -1028,7 +1041,7 @@ describe : \ #(s Shape) ,
 
 === 漏れと、届かないアーム
 - どのアームにも合わない値がありうる場合はエラーとする。エラーには、漏れている値の例を示す(例: 「`some nil` の場合がありません」)。
-- `Int`、`Float`、`Text` のリテラルは値が限られないので、リテラルで分ける位置には、`_` または変数のパターンを持つアームが必要である。
+- `Num`、`Float`、`Text` のリテラルは値が限られないので、リテラルで分ける位置には、`_` または変数のパターンを持つアームが必要である。
 - どの値でも、それより前のアームに先に合うアームは、届かないアームとして警告を出す。
 - これらの検査は、名前の解決の段階で行う。
 
@@ -1056,25 +1069,25 @@ v 0 (\ _ , x : %1 , * x 2)
 
 === 例
 ```
-first-or-zero : \ #(m (Maybe (List Int))) ,
+first-or-zero : \ #(m (Maybe (List Num))) ,
   #case(m (some (cons x _) , x)
           (_ , 0)) ,
 
-describe : \ #(n Int) ,
+describe : \ #(n Num) ,
   #case(n (0 , "zero")
           (1 , "one")
           (_ , "many")) ,
 
-#sum(Expr : (num Int) (add Expr Expr) (mul Expr Expr)) ,
+#sum(Expr : (lit Num) (add Expr Expr) (mul Expr Expr)) ,
 
 simplify : \ #(e Expr) ,
-  #case(e (add (num 0) x , simplify x)
-          (add x (num 0) , simplify x)
-          (mul (num 1) x , simplify x)
-          (mul (num 0) _ , num 0)
+  #case(e (add (lit 0) x , simplify x)
+          (add x (lit 0) , simplify x)
+          (mul (lit 1) x , simplify x)
+          (mul (lit 0) _ , lit 0)
           (_ , e)) ,
 
-count : \ #(xs (List Int)) ,
+count : \ #(xs (List Num)) ,
   #case(xs (cons _ nil , "one")
            (cons _ _ , "many")
            (nil , "none")) ,
@@ -1103,12 +1116,12 @@ len2 : \ #(p Three-d) ,
 #sum(Pair : \ Type Type , (pair %1 %2)) ,
 
 f : \ _ ,
-  q : Pair Int Text ,
+  q : Pair Num Text ,
   q : pair 1 "x" ,
   (pair a b) : q ,             ;; 型は q の注釈で指定する
   ...
 
-g : \ #(m (Maybe Int)) ,
+g : \ #(m (Maybe Num)) ,
   (some x) : m ,               ;; エラー: Maybe はコンストラクタが2つある
   ...
 ```
@@ -1150,13 +1163,13 @@ some : \ _ , x : %1 , \ _ _ , %2 x ,
 コンストラクタのフィールドには名前を付けられる。
 
 ```
-#sum(Three-d : (three-d (x Int) (y Int) (z Int))) ,
+#sum(Three-d : (three-d (x Num) (y Num) (z Num))) ,
 #sum(Shape : (rect (name Text) (w Float) (h Float))
              (circle (name Text) (r Float))) ,
 #sum(Pair : \ Type Type , (pair (fst %1) (snd %2))) ,
 ```
 
-- 名前付きのフィールドは `(名前 型...)` の形で書く。括弧の中の先頭が ASCII の小文字の英字で始まる識別子であれば、名前付きのフィールドである。先頭がフィールドの名前、残り全体がフィールドの型である(例: `(xs List Int)`)。
+- 名前付きのフィールドは `(名前 型...)` の形で書く。括弧の中の先頭が ASCII の小文字の英字で始まる識別子であれば、名前付きのフィールドである。先頭がフィールドの名前、残り全体がフィールドの型である(例: `(xs List Num)`)。
 - フィールドの名前は ASCII の小文字の英字で始まる識別子とし(`-` を含んでよい。`.` は含まない)、1つのコンストラクタの中で重複してはならない。
 - 1つのコンストラクタの中で、名前付きのフィールドと名前のないフィールドを混ぜた場合はエラーとする。コンストラクタごとに、どちらかに揃える。
 - 名前付きのフィールドを持つコンストラクタも、値は位置で作れる(例: `three-d 1 2 3`)。名前で作るには `#new` を使う。
@@ -1173,7 +1186,7 @@ some : \ _ , x : %1 , \ _ _ , %2 x ,
 - 取り出す関数は、`#case` に展開される。
 
 ```
-s : rect "box" 2.0 3.0 ,
+s : rect "box" 2.0f 3.0f ,
 n : rect.name s ,           ;; "box"
 w : rect.w s ,              ;; エラー: circle に w がないので rect.w は作られない
 
@@ -1187,7 +1200,7 @@ rect.name : \ _ , #case(%1 (rect n _ _ , n)
 `#new(コンストラクタ (フィールド 式)...)` は、フィールドを名前で指定して値を作る。名前の解決の段階で展開する。
 
 ```
-#sum(User : (user (name Text) (age Int) (admin Bool))) ,
+#sum(User : (user (name Text) (age Num) (admin Bool))) ,
 
 u : #new(user (age 20)
               (name "rei")
@@ -1255,7 +1268,7 @@ s2 : #copy(rect s (name "big")) ,     ;; s が circle でも使える
 #sum(Size : (small) (medium) (large)) ,
 #derive(Size = show <) ,
 
-#sum(Version : (version (major Int) (minor Int))) ,
+#sum(Version : (version (major Num) (minor Num))) ,
 #derive(Version = <) ,
 
 < small large                         ;; true
@@ -1305,20 +1318,20 @@ s2 : #copy(rect s (name "big")) ,     ;; s が circle でも使える
 f : \ _ , #as(util u) , u.get-or %1 0 ,
 ```
 
-- 1つ目の atom は、別名を付ける名前空間の、root からの完全な名前である(例: `util`、`colors.text`)。初期環境の名前空間(`int` など)も指定できる。ほかの別名を通した名前は書けない。名前空間でない名前を指定した場合はエラーとする。
+- 1つ目の atom は、別名を付ける名前空間の、root からの完全な名前である(例: `util`、`colors.text`)。初期環境の名前空間(`num` など)も指定できる。ほかの別名を通した名前は書けない。名前空間でない名前を指定した場合はエラーとする。
 - 2つ目の atom は別名である。ASCII の小文字の英字で始まる識別子とし、`.` を含まない。
 - 名前空間の直下と、式の中の束縛の位置に置ける。普通の束縛と同じく `,` を1つ受け取る。
 - 名前空間の直下に置いた別名は、ほかの束縛と同じく順序に関係なく、その名前空間の中全体(入れ子の名前空間を含む)で有効である。式の中に置いた別名は、その `,` の右側で有効である。
 - 名前の解決のとき、別名から始まる名前を、元の名前空間の名前に置き換える(`u.fold` は `util.fold` になる)。
 - 内側の別名は、外側の同じ別名を隠す。同じ名前空間の直下に同じ別名を2つ置いた場合はエラーとする。
-- 別名が、既存の名前空間の名前(初期環境の名前空間 `int` などを含む)と同じ場合は、別名を優先し、処理系は警告を出す。
+- 別名が、既存の名前空間の名前(初期環境の名前空間 `num` などを含む)と同じ場合は、別名を優先し、処理系は警告を出す。
 - 別名を通しても、外に見せない名前(`_` で始まる名前)は外から参照できない。
 - 名前空間にだけ別名を付けられる。関数などに別の名前を付けるには、普通の定義を使う(例: `f : util.fold`)。
 
 = 組み込みの型と演算
 
 == 組み込みの型
-- `Int`: 整数。大きさに上限のない多倍長の整数である。演算の結果が範囲を超えることはない。処理系は、小さい値を機械の整数で持つなど、結果を変えない範囲で表現を工夫してよい。
+- `Num`: 整数。大きさに上限のない多倍長の整数である。演算の結果が範囲を超えることはない。処理系は、小さい値を機械の整数で持つなど、結果を変えない範囲で表現を工夫してよい。
 - `Float`: IEEE 754 倍精度浮動小数点数
 - `Text`: 文字列。Unicode のスカラー値の並びである。
 - `Array a`: 要素の型 `a` を引数に取る型。永続ベクタで、更新は新しい配列を返す。処理系は、参照が1つしかない配列をその場で書き換えるなど、結果を変えない範囲で最適化してよい。
@@ -1337,14 +1350,17 @@ f : \ _ , #as(util u) , u.get-or %1 0 ,
 == 組み込み関数の一覧
 位置は 0 から数える。処理の対象(文字列や配列)は最後の引数に置く(`#pipe` で渡しやすくするため)。
 
-整数:
+数:
 ```
-int.add int.sub int.mul int.div int.mod int.pow : -> Int Int Int
-int.neg                            : -> Int Int
-int.eq? int.lt? int.gt? int.le? int.ge? : -> Int Int Bool
-int.to-text                        : -> Int Text
-int.to-float                       : -> Int Float
-int.checked-div int.checked-mod    : -> Int Int (Result Int Error)
+num.add num.sub num.mul num.div num.mod num.pow : -> Num Num Num
+num.neg                            : -> Num Num
+num.eq? num.lt? num.gt? num.le? num.ge? : -> Num Num Bool
+num.to-text                        : -> Num Text
+num.to-float                       : -> Num Float
+num.to-fixed                       : -> Num Num Text   ;; 小数点以下の桁数、値
+num.checked-div num.checked-mod    : -> Num Num (Result Num Error)
+num.integer?                       : -> Num Bool
+num.numerator num.denominator      : -> Num Num
 ```
 
 浮動小数点数:
@@ -1353,35 +1369,35 @@ float.add float.sub float.mul float.div float.mod float.pow : -> Float Float Flo
 float.neg                                    : -> Float Float
 float.eq? float.lt? float.gt? float.le? float.ge? : -> Float Float Bool
 float.to-text                                : -> Float Text
-float.to-int                                 : -> Float Int
+float.to-num                                 : -> Float Num
 float.total-compare                          : -> Float Float Order
-float.to-fixed                               : -> Int Float Text   ;; 小数点以下の桁数、値
+float.to-fixed                               : -> Num Float Text   ;; 小数点以下の桁数、値
 ```
 
-- `float.to-fixed n x` は、`x` を小数点以下 `n` 桁の 10 進数の文字列にする(例: `float.to-fixed 2 3.14159` は `"3.14"`、`float.to-fixed 0 2.5` は `"2"`、`float.to-fixed 2 -1.005` は `"-1.00"`)。丸めは、`x` の正確な 2 進数の値を、最も近い桁に丸める(ちょうど中間なら偶数側)。指数表記は使わない。負の数は `-` で始める。丸めた結果が 0 になる場合は、元の値が負でも負のゼロでも `-` を付けない(例: `float.to-fixed 2 -0.001` と `float.to-fixed 2 ~0.0` は `"0.00"`)。数学では 0 に符号がないためである。`n` が負なら 0 として扱う。NaN は `"nan"`、無限大は `"inf"` と `"-inf"` とする。
-- `float.total-compare` は、IEEE 754 の totalOrder で比べる。`nan` も含めすべての値に順序を付ける(負の符号の `nan` < `~inf` < 負の数 < `~0.0` < `0.0` < 正の数 < `inf` < 正の符号の `nan`)。
+- `num.integer?` は、値が整数(分母が 1)であるかを返す。`num.numerator` と `num.denominator` は、約分した形の分子と分母を返す(分母は正。`num.numerator -3/6` は `-1`、`num.denominator -3/6` は `2`)。
+- `num.to-fixed n x` は、`x` を小数点以下 `n` 桁の 10 進数の文字列にする。`x` の正確な値を、最も近い桁に丸める(ちょうど中間なら偶数側)(例: `num.to-fixed 2 1/3` は `"0.33"`、`num.to-fixed 0 5/2` は `"2"`)。`float.to-fixed n x` は、`Float` の正確な 2 進数の値を同じ規則で丸める(例: `float.to-fixed 2 3.14159f` は `"3.14"`、`float.to-fixed 2 -1.005f` は `"-1.00"`)。どちらも、指数表記は使わず、負の数は `-` で始める。丸めた結果が 0 になる場合は、元の値が負でも負のゼロでも `-` を付けない(例: `num.to-fixed 2 -0.001` と `float.to-fixed 2 ~0.0f` は `"0.00"`)。数学では 0 に符号がないためである。`n` は切り捨てて整数として扱い、負なら 0 として扱う。`float.to-fixed` は、NaN を `"nan"`、無限大を `"inf"` と `"-inf"` とする。
+- `float.total-compare` は、IEEE 754 の totalOrder で比べる。`nan` も含めすべての値に順序を付ける(負の符号の `nan` < 負の無限大 < 負の数 < `~0.0f` < `0.0f` < 正の数 < `inf` < 正の符号の `nan`)。
 
 文字列:
 ```
 text.concat                             : -> Text Text Text
-text.length                             : -> Text Int                  ;; 書記素の数
+text.length                             : -> Text Num                  ;; 書記素の数
 text.eq? text.lt? text.gt? text.le? text.ge? : -> Text Text Bool
-text.get                                : -> Int Text (Maybe Text)     ;; i 番目の書記素
-text.slice                              : -> Int Int Text (Maybe Text) ;; [start, end)
-text.code-points                        : -> Text (List Int)
-text.to-int                             : -> Text (Result Int Error)
-text.to-float                           : -> Text (Result Float Error)
+text.get                                : -> Num Text (Maybe Text)     ;; i 番目の書記素
+text.slice                              : -> Num Num Text (Maybe Text) ;; [start, end)
+text.code-points                        : -> Text (List Num)
+text.to-num                             : -> Text (Result Num Error)
 text.join                               : -> Text (List Text) Text     ;; 区切り、並び
 text.split                              : -> Text Text (List Text)     ;; 区切り、対象
 text.lines text.words text.chars        : -> Text (List Text)
 text.trim text.trim-start text.trim-end : -> Text Text
 text.upper text.lower                   : -> Text Text
 text.starts-with? text.ends-with? text.contains? : -> Text Text Bool  ;; 探す文字列、対象
-text.index-of                           : -> Text Text (Maybe Int)     ;; 探す文字列、対象
+text.index-of                           : -> Text Text (Maybe Num)     ;; 探す文字列、対象
 text.replace                            : -> Text Text Text Text       ;; 探す文字列、置き換え先、対象
-text.repeat                             : -> Int Text Text
+text.repeat                             : -> Num Text Text
 text.reverse                            : -> Text Text
-text.pad-start text.pad-end             : -> Int Text Text Text        ;; 幅、埋める文字列、対象
+text.pad-start text.pad-end             : -> Num Text Text Text        ;; 幅、埋める文字列、対象
 text.empty?                             : -> Text Bool
 ```
 
@@ -1389,9 +1405,9 @@ text.empty?                             : -> Text Bool
 ```
 array.empty   : Array a
 array.push    : -> a (Array a) (Array a)            ;; 末尾に追加
-array.get     : -> Int (Array a) (Maybe a)
-array.set     : -> Int a (Array a) (Maybe (Array a))
-array.length  : -> (Array a) Int
+array.get     : -> Num (Array a) (Maybe a)
+array.set     : -> Num a (Array a) (Maybe (Array a))
+array.length  : -> (Array a) Num
 array.of-list : -> (List a) (Array a)
 array.to-list : -> (Array a) (List a)
 ```
@@ -1410,37 +1426,39 @@ array.to-list : -> (Array a) (List a)
 - `text.repeat n s` は `s` を `n` 回つなげる。`n` が 0 以下なら空文字列を返す。
 - `text.reverse` は書記素の並びを逆にする。
 - `text.pad-start w fill s` は、`s` の長さが `w` になるまで、前に `fill` を繰り返して足す(最後の繰り返しは途中で切る)。`text.pad-end` は後ろに足す。`s` の長さが `w` 以上か、`fill` が空文字列なら `s` をそのまま返す。足す前の長さで数え、`w - 長さ` 個の書記素を足す。足した文字列が隣の文字と合わさって1つの書記素になる場合があるので、結果の長さが `w` になることは保証しない。
-- `text.to-int` は整数の形のリテラル(10 進数、16 進数、2 進数、桁の区切りを含む。負の数は `-` か `~` で始まる)だけを受け付ける。`text.to-float` は整数の形、小数の形、指数表記を受け付ける。前後の空白は受け付けない。それ以外の文字列には `err invalid-number` を返す。`Int` は多倍長なので、整数の形であれば桁数によらず `ok` を返す。
-- `int.to-text` は整数リテラルの形で出力する。負の数は `-` で始める(例: `int.to-text ~5` は `"-5"`)。`text.to-int (int.to-text n)` は常に `ok n` になる。
-- `float.to-text` は、有限の値を `show` と同じ形(小数の形か指数表記)で出力する。負の数は `-` で始める。NaN は `"nan"`、正と負の無限大は `"inf"` と `"-inf"` とする。
+- `text.to-num` は、`f` のない数値リテラルの形(10 進数、16 進数、2 進数の整数の形、小数の形、指数表記、分数の形、桁の区切りを含む。負の数は `-` か `~` で始まる)だけを受け付ける。前後の空白は受け付けない。それ以外の文字列には `err invalid-number` を返す。`Float` が要る場合は、`num.to-float` で変換する。
+- `num.to-text` は `show` と同じ形で出力する(「show の形式」を参照。例: `num.to-text -5` は `"-5"`、`num.to-text 3/2` は `"1.5"`、`num.to-text 1/3` は `"1/3"`)。`text.to-num (num.to-text n)` は常に `ok n` になる。
+- `float.to-text` は、有限の値を、`show` の形から末尾の `f` を除いた形で出力する(例: `float.to-text 0.5f` は `"0.5"`)。NaN は `"nan"`、正と負の無限大は `"inf"` と `"-inf"` とする。
 
 == 演算
 次の名前は実装を持つ名前であり、型による実装の選択で、次の型の実装を持つ。
 
-- `+`: `Int`、`Float`、`Text`(結合)
-- `-`、`*`、`/`、`^`、`mod`: `Int`、`Float`
-- `~`: `Int`、`Float`
-- `partial-compare`: `Int`、`Float`、`Text`、`Bool`、`Order`、`Unit`
-- `compare`: `Int`、`Text`、`Bool`、`Order`、`Unit`(`Float` は持たない)
-- `math.abs`: `Int`、`Float`
+- `+`: `Num`、`Float`、`Text`(結合)
+- `-`、`*`、`/`、`^`、`mod`: `Num`、`Float`
+- `~`: `Num`、`Float`
+- `partial-compare`: `Num`、`Float`、`Text`、`Bool`、`Order`、`Unit`
+- `compare`: `Num`、`Text`、`Bytes`、`Bool`、`Order`、`Unit`(`Float` は持たない)
+- `math.abs`、`math.floor`、`math.ceil`、`math.round`、`math.round-away`: `Num`、`Float`
 
 `<`、`>`、`<=`、`>=`、`min`、`max` は、`partial-compare` または `compare` を使うプレリュードの普通の関数である(「Order と比較」を参照)。
-- `=`: `Int`、`Float`、`Text`、`Bool`、`Unit`、`Order`、`Error`、`Pair a b`、`Maybe a`、`Result a e`、`List a`、`Array a`、`Map k v`、`Set a`、`Test`(返り値は `Bool`。型引数を持つ型は、要素の `=` を使う)。`Io a` と関数は持たない。
-- `show`: `Int`、`Float`、`Text`、`Bool`、`Unit`、`Order`、`Error`、`Maybe a`、`Result a e`、`List a`、`Array a`、`Map k v`、`Set a`、`Test`(「show の形式」を参照)。`Io a` と関数は持たない。
+- `=`: `Num`、`Float`、`Text`、`Bytes`、`Bool`、`Unit`、`Order`、`Error`、`Pair a b`、`Maybe a`、`Result a e`、`List a`、`Array a`、`Map k v`、`Set a`、`Test`(返り値は `Bool`。型引数を持つ型は、要素の `=` を使う)。`Io a` と関数は持たない。
+- `show`: `Num`、`Float`、`Text`、`Bytes`、`Bool`、`Unit`、`Order`、`Error`、`Maybe a`、`Result a e`、`List a`、`Array a`、`Map k v`、`Set a`、`Test`(「show の形式」を参照)。`Io a` と関数は持たない。
 
 == 演算の規則
-- `Int` と `Float` の暗黙の変換は行わない。変換関数で明示する。
-- 整数の `/` と `mod` はユークリッド除算とする。`b ≠ 0` のとき、`a = b * (/ a b) + (mod a b)` かつ `0 <= mod a b < |b|` を満たす。
-- 整数を 0 で割った場合、`/` と `mod` は `0` を返す。`Int` の `/` と `mod` の実装は、`int.div` と `int.mod` である。
-- `Result` を返す版として、`int.checked-div` と `int.checked-mod` を用意する。0 で割った場合は `err division-by-zero` を返す。それ以外は `/` と `mod` と同じ結果を `ok` で返す。
+- `Num` は正確な有理数である。`+`、`-`、`*`、`/` の結果は、丸めのない正確な値である(`+ 0.1 0.2` は `0.3` に等しい。`/ 6 4` は `3/2`)。
+- `Num` と `Float` の暗黙の変換は行わない。`num.to-float` と `float.to-num` で明示する。
+- `Num` を 0 で割った場合、`/` と `mod` は `0` を返す。`Result` を返す版として、`num.checked-div` と `num.checked-mod` を用意する。0 で割った場合は `err division-by-zero` を返し、それ以外は `/` と `mod` と同じ結果を `ok` で返す。
+- `num.div a b` は、`b ≠ 0` のとき、`a = b * (num.div a b) + (mod a b)` かつ `0 <= mod a b < |b|` を満たす整数を返す(ユークリッド除算の商)。`Num` の `mod` は、この式の剰余である(`a` と `b` が整数でなくてもよい。例: `mod 7/2 1` は `1/2`)。`num.div` は 0 で割ると `0` を返す。
+- `Num` の `^ b e` は、指数 `e` を切り捨てて整数として扱う。指数が 0 以上なら `b` を `e` 回掛けた値、負なら `/ 1 (^ b (~ e))` である(`^ 2 -2` は `1/4`)。`^ 0 0` は `1`、`^ 0 -1` は 0 で割るので `0` とする。整数でない数のリテラルを指数に書いた場合(`^ 2 1/2`)、処理系は警告を出してよい。近似の累乗には `math.pow` を使う。
+- 整数でなければならない引数: 位置(`list.get`、`text.get`、`array.get`、`array.set`、`text.slice` など)に整数でない値を渡した場合は、範囲の外として扱う(`none` を返す)。回数、個数、長さ、幅、桁数(`list.take`、`list.drop`、`list.repeat`、`list.chunk`、`list.split-at`、`text.repeat`、`text.pad-start`、`num.to-fixed` など)に整数でない値を渡した場合は、切り捨てて整数として扱う。`list.range`、`list.range-by` は整数でない値もそのまま扱う(`list.range 1/2 2` は `#list(1/2 3/2)`)。
 - `Float` の `mod a b` は、`a - |b| * floor(a / |b|)` を IEEE 754 の演算で順に計算した値とする。無限大や NaN を含む場合の結果も、この式から決まる。丸めがなければ `0 <= mod a b < |b|` を満たすが、丸めによって結果が `|b|` に等しくなる場合がある。0 での剰余は `nan` になる。
-- `Int` の `^` で指数が負の場合は `0` を返す。`^ 0 0` は `1` とする。
 - `Float` の `^` は IEEE 754 の `pow` に従う。
 - `Float` の演算は IEEE 754 に従う。0 での割り算は無限大または NaN になり、`= nan nan` は `false` である。
-- `Float` から `Int` への変換(`float.to-int`)は、有限の値を 0 の方向に切り捨てた整数とする。`Int` は多倍長なので、どの有限の値も正確に変換できる。`nan`、`inf`、`~inf` は `0` とする。
-- `Int` から `Float` への変換(`int.to-float`)は、最も近い `Float` の値とする(ちょうど中間なら偶数に丸める)。`Float` の範囲を超える場合は `inf` または `~inf` とする。
+- `Float` から `Num` への変換(`float.to-num`)は、有限の値を正確に変換する(`Float` の有限の値はどれも有理数である)。`nan`、`inf`、負の無限大は `0` とする。
+- `Num` から `Float` への変換(`num.to-float`)は、最も近い `Float` の値とする(ちょうど中間なら偶数に丸める)。`Float` の範囲を超える場合は `inf` または負の無限大とする。
 - `Text` の比較は Unicode コードポイントによる辞書順とする。
-- プレリュードの `~` の `Int` の実装は、負の数のリテラルと同じ値を返す(`~ 5` は `~5` と `-5` に等しい)。関数としての `-` は引き算のみである。
+- プレリュードの `~` の `Num` の実装は、符号を反転した値を返す(`~ 5` は `-5` に等しい)。関数としての `-` は引き算のみである。
+- 処理系は、`Num` の中の持ち方(整数だけの計算を速くする道など)を自由に選んでよい。結果は、正確な有理数の計算と同じでなければならない。
 
 = 標準の型
 
@@ -1472,7 +1490,7 @@ or : \ _ _ , #case(%1 (true , true)
 - 核の書き方として、`Bool` の値を関数適用の先頭に置いても分岐になる(`c a b` は、`c` が `true` なら `a`、`false` なら `b`)。この書き方は書き方の慣習では使わない。
 
 ```
-abs : \ Int , #case((< %1 0) (true , ~ %1)
+abs : \ Num , #case((< %1 0) (true , ~ %1)
                              (false , %1)) ,
 ```
 
@@ -1498,14 +1516,14 @@ abs : \ Int , #case((< %1 0) (true , ~ %1)
 乱数は、純粋な生成器と種で扱う。同じ種からは、どの処理系でも同じ並びが出る。
 
 ```
-random.seed-of : -> Int Seed                       ;; 整数から種を作る(テストなどで再現するため)
-random.int     : -> Int Int Seed (Pair Int Seed)    ;; 下限、上限、種 → 値と次の種
-random.float   : -> Seed (Pair Float Seed)          ;; 0.0 以上 1.0 未満
+random.seed-of : -> Num Seed                       ;; 整数から種を作る(テストなどで再現するため)
+random.int     : -> Num Num Seed (Pair Num Seed)    ;; 下限、上限、種 → 値と次の種
+random.float   : -> Seed (Pair Float Seed)          ;; 0.0f 以上 1.0f 未満
 ```
 
 - `Seed` は乱数の生成器の状態を表す組み込みの型である。`=` と `show` を持たない。種は `io.seed` か `random.seed-of` で作る。
-- 生成器は xoshiro256\*\* とする。`random.seed-of n` は、`n` を 2 の 64 乗で割った余りを SplitMix64 に与えて、状態の4つの 64 ビットの値を順に作る。
-- `random.int lo hi` は、`lo` 以上 `hi` 以下の整数を偏りなく返す(`lo` が `hi` より大きい場合は入れ替える)。処理系の間で結果が一致するように、次の手順で決める。
+- 生成器は xoshiro256\*\* とする。`random.seed-of n` は、`n` を切り捨てた整数を 2 の 64 乗で割った余りを SplitMix64 に与えて、状態の4つの 64 ビットの値を順に作る。
+- `random.int lo hi` は、`lo` 以上 `hi` 以下の整数を偏りなく返す(`lo` と `hi` は切り捨てて整数として扱う。`lo` が `hi` より大きい場合は入れ替える)。処理系の間で結果が一致するように、次の手順で決める。
   + 範囲の大きさを `n = hi - lo + 1` とし、`n` を表すのに必要なビット数を 64 で割って切り上げた数を `k` とする。
   + 生成器から 64 ビットの値を `k` 個取り出し、最初に取り出したものを上位として並べた整数を `x` とする(`0 <= x < 2^(64k)`)。
   + `x` が `2^(64k)` 以下で最大の `n` の倍数より小さければ、`lo + (x mod n)` を返す。そうでなければ、2 に戻って取り出し直す(棄却)。
@@ -1519,6 +1537,28 @@ random.float   : -> Seed (Pair Float Seed)          ;; 0.0 以上 1.0 未満
 )
 ```
 
+== Bytes
+0 以上 255 以下の整数(バイト)の、不変の並びである。`Text` と違い、UTF-8 として正しい必要がない。組み込みの型である。
+
+```
+bytes.length      : -> Bytes Num
+bytes.get         : -> Num Bytes (Maybe Num)
+bytes.slice       : -> Num Num Bytes (Maybe Bytes)     ;; [start, end)
+bytes.concat      : -> Bytes Bytes Bytes
+bytes.of-list     : -> (List Num) Bytes
+bytes.to-list     : -> Bytes (List Num)
+bytes.of-text     : -> Text Bytes                      ;; UTF-8 に変える
+bytes.to-text     : -> Bytes (Result Text Error)       ;; UTF-8 として読む
+bytes.to-hex      : -> Bytes Text                      ;; 小文字の 16 進数
+bytes.of-hex      : -> Text (Result Bytes Error)
+```
+
+- `bytes.get`、`bytes.slice` の位置の扱いは、`text.get`、`text.slice` と同じである(範囲の外と整数でない位置は `none`)。
+- `bytes.of-list` は、各要素を切り捨てて整数にし、256 で割った余り(0 以上 255 以下)にする。
+- `bytes.to-text` は、UTF-8 として正しくなければ `err invalid-utf8` を返す。
+- `bytes.to-hex` は1バイトを2文字の小文字の 16 進数にする(`bytes.to-hex #bytes(0 255)` は `"00ff"`)。`bytes.of-hex` は大文字と小文字を受け付け、文字数が奇数の場合や 16 進数でない文字がある場合は `err invalid-number` を返す。
+- `=` と `show` の実装を持つ。`show` は `#bytes(...)` の形で、各バイトを 10 進数で並べる(`"#bytes(0 255)"`)。`compare` の実装を持ち、辞書順で比べる。
+
 == Error
 プレリュードの関数の失敗を表す型である。
 
@@ -1528,21 +1568,23 @@ random.float   : -> Seed (Pair Float Seed)          ;; 0.0 以上 1.0 未満
              (file-not-found Text)
              (permission-denied Text)
              (io-error Text)
-             (invalid-regex Text)) ,
+             (invalid-regex Text)
+             (invalid-utf8)) ,
 #derive(Error = show) ,
 ```
 
-- `invalid-number`: `text.to-int` と `text.to-float` が、数として読めない文字列を受け取った。
-- `division-by-zero`: `int.checked-div` と `int.checked-mod` が 0 で割ろうとした。
+- `invalid-number`: `text.to-num` と `bytes.of-hex` が、数として読めない文字列を受け取った。
+- `division-by-zero`: `num.checked-div` と `num.checked-mod` が 0 で割ろうとした。
 - `file-not-found`、`permission-denied`: ファイルなどが見つからない、または使う許可がない。`Text` は対象のパス。
 - `io-error`: そのほかの入出力の失敗。`Text` は説明(内容は処理系が定める)。
 - `invalid-regex`: `regex.compile` が正しくない正規表現を受け取った。`Text` は説明(内容は標準の拡張が定める)。
+- `invalid-utf8`: `bytes.to-text` が UTF-8 として正しくないバイト列を受け取った。
 - `Error` にコンストラクタを足すのは、プレリュードと標準の拡張に限る。
 - 失敗の種類はコンストラクタで分ける。
 - 利用者の失敗の型と混ぜる場合は、`result.map-err` で変換する。失敗の型を自動で変換する仕組みはない。
 
 ```
-#case((text.to-int s) (ok n , n)
+#case((text.to-num s) (ok n , n)
                       (err invalid-number , 0)
                       (err _ , ~1))
 ```
@@ -1617,8 +1659,8 @@ result.flatten : \ #(r _) ,
                 (math-error Error)) ,
 
 ratio : \ #(s Text) ,
-  #then((result.map-err bad-input (text.to-int s))
-        (\ _ , result.map-err math-error (int.checked-div 100 %1))) ,
+  #then((result.map-err bad-input (text.to-num s))
+        (\ _ , result.map-err math-error (num.checked-div 100 %1))) ,
 ```
 
 == List
@@ -1631,44 +1673,44 @@ ratio : \ #(s Text) ,
 
 ```
 ;; 作る
-list.range       : -> Int Int (List Int)                 ;; 始まり、終わり(終わりを含む)
-list.range-by    : -> Int Int Int (List Int)             ;; 刻み、始まり、終わり
-list.indices     : -> (List a) (List Int)
-list.repeat      : -> Int a (List a)
+list.range       : -> Num Num (List Num)                 ;; 始まり、終わり(終わりを含む)
+list.range-by    : -> Num Num Num (List Num)             ;; 刻み、始まり、終わり
+list.indices     : -> (List a) (List Num)
+list.repeat      : -> Num a (List a)
 list.iterate     : -> (-> a a) a (List a)                ;; 無限のリスト
 
 ;; 調べる
-list.length      : -> (List a) Int
+list.length      : -> (List a) Num
 list.empty?      : -> (List a) Bool
 list.head        : -> (List a) (Maybe a)
 list.last        : -> (List a) (Maybe a)
-list.get         : -> Int (List a) (Maybe a)
+list.get         : -> Num (List a) (Maybe a)
 list.find        : -> (-> a Bool) (List a) (Maybe a)
 list.has?        : -> a (List a) Bool                    ;; = を使う
 list.any?        : -> (-> a Bool) (List a) Bool
 list.all?        : -> (-> a Bool) (List a) Bool
-list.count       : -> (-> a Bool) (List a) Int
+list.count       : -> (-> a Bool) (List a) Num
 
 ;; 変える
 list.map         : -> (-> a b) (List a) (List b)
-list.map-index   : -> (-> Int a b) (List a) (List b)
+list.map-index   : -> (-> Num a b) (List a) (List b)
 list.filter      : -> (-> a Bool) (List a) (List a)
 list.filter-map  : -> (-> a (Maybe b)) (List a) (List b)
 list.concat-map  : -> (-> a (List b)) (List a) (List b)
 list.reverse     : -> (List a) (List a)
 list.append      : -> (List a) (List a) (List a)
 list.concat      : -> (List (List a)) (List a)
-list.take        : -> Int (List a) (List a)
-list.drop        : -> Int (List a) (List a)
+list.take        : -> Num (List a) (List a)
+list.drop        : -> Num (List a) (List a)
 list.take-while  : -> (-> a Bool) (List a) (List a)
 list.drop-while  : -> (-> a Bool) (List a) (List a)
-list.split-at    : -> Int (List a) (Pair (List a) (List a))
+list.split-at    : -> Num (List a) (Pair (List a) (List a))
 list.partition   : -> (-> a Bool) (List a) (Pair (List a) (List a))
 list.zip         : -> (List a) (List b) (List (Pair a b))
 list.zip-with    : -> (-> a b c) (List a) (List b) (List c)
 list.intersperse : -> a (List a) (List a)
 list.unique      : -> (List a) (List a)                  ;; compare を使う
-list.chunk       : -> Int (List a) (List (List a))
+list.chunk       : -> Num (List a) (List (List a))
 list.sort        : -> (List a) (List a)                  ;; compare を使う
 list.sort-by     : -> (-> a a Order) (List a) (List a)
 
@@ -1695,7 +1737,7 @@ list.minimum     : -> (List a) (Maybe a)
 - `list.unique` は、同じ値(`compare` で `eq`)の2つ目以降を除く。最初に現れたものを残し、順序は保つ。
 - `list.chunk n xs` は、`xs` を前から `n` 個ずつに分ける。最後の組は `n` 個より少なくてもよい。`n` が 0 以下なら空のリストを返す。
 - `list.fold f a xs` は、前から順に `f 要素 途中の値` を積み重ねる(`map.fold` と同じ並び)。1段ごとに途中の値(`f` の結果)を弱頭部正規形まで評価する(遅延した計算が積み重なってメモリを使い切るのを防ぐため)。最初の値 `a` は、`f` が使うまで評価しない。`list.fold-right` は後ろから順に積み重ね、途中の値を遅延のままにする(途中で打ち切る使い方ができる)。
-- `list.sum` と `list.product` は、`+` と `*` で前から畳む。空のリストの `list.sum` は `+` の単位元(`Int` は `0`、`Float` は `0.0`、`Text` は `""`)、`list.product` は `*` の単位元(`1`、`1.0`)を返す。単位元を持つのは、`+` と `*` のプレリュードの実装の型だけである(利用者が `+` の実装を足した型には使えない)。
+- `list.sum` と `list.product` は、`+` と `*` で前から畳む。空のリストの `list.sum` は `+` の単位元(`Num` は `0`、`Float` は `0.0f`、`Text` は `""`)、`list.product` は `*` の単位元(`1`、`1.0f`)を返す。単位元を持つのは、`+` と `*` のプレリュードの実装の型だけである(利用者が `+` の実装を足した型には使えない)。
 - `list.sort` と `list.sort-by` は安定な並べ替えである(等しい要素の順序を保つ)。結果は小さい順に並ぶ。
 - `list.sort` は要素の型に `compare` の実装を要求する。`Float` のリストは `list.sort-by float.total-compare` で並べ替える。
 
@@ -1704,7 +1746,7 @@ list.minimum     : -> (List a) (Maybe a)
 ;; 1 から 100 までの偶数の2乗の合計
 ```
 
-配列にも、`list.iterate` を除く上の関数を、同じ名前と同じ意味で `array.*` として用意する(型の中の `List` を `Array` に置き換える。例: `array.map : -> (-> a b) (Array a) (Array b)`、`array.indices : -> (Array a) (Array Int)`、`array.range : -> Int Int (Array Int)`)。`array.length`、`array.get` は組み込み関数の一覧にあるものと同じである。
+配列にも、`list.iterate` を除く上の関数を、同じ名前と同じ意味で `array.*` として用意する(型の中の `List` を `Array` に置き換える。例: `array.map : -> (-> a b) (Array a) (Array b)`、`array.indices : -> (Array a) (Array Num)`、`array.range : -> Num Num (Array Num)`)。`array.length`、`array.get` は組み込み関数の一覧にあるものと同じである。
 
 == Map
 キーで値を引く、不変の連想配列である。
@@ -1732,7 +1774,7 @@ map.remove         : -> k (Map k v) (Map k v)
 map.update         : -> (-> (Maybe v) (Maybe v)) k (Map k v) (Map k v)
 map.get            : -> k (Map k v) (Maybe v)
 map.has?           : -> k (Map k v) Bool
-map.size           : -> (Map k v) Int
+map.size           : -> (Map k v) Num
 map.to-list        : -> (Map k v) (List (Pair k v))
 map.keys           : -> (Map k v) (List k)
 map.values         : -> (Map k v) (List v)
@@ -1782,7 +1824,7 @@ set.from-list    : -> (List a) (Set a)
 set.insert       : -> a (Set a) (Set a)
 set.remove       : -> a (Set a) (Set a)
 set.has?         : -> a (Set a) Bool
-set.size         : -> (Set a) Int
+set.size         : -> (Set a) Num
 set.to-list      : -> (Set a) (List a)
 set.union        : -> (Set a) (Set a) (Set a)
 set.intersection : -> (Set a) (Set a) (Set a)
@@ -1836,15 +1878,15 @@ max : \ _ _ ,
 
 - 順序は、実装を持つ名前 `partial-compare` と `compare` の2つで表す。`partial-compare` は比べられない組に `none` を返してよい。`compare` は必ず比べられる型だけが持つ(Rust の `PartialOrd` と `Ord` にあたる)。
 - `<`、`>`、`<=`、`>=` は `partial-compare` を使う普通の関数である。4つの比較は食い違わない。`min` と `max` は `compare` を使う。等しい場合は1つ目の引数を返す。
-- `Int`、`Text`、`Bool`、`Order`、`Unit` は両方の実装を持つ。`Text` はコードポイントの辞書順、`Order` は定義の順(`lt` < `eq` < `gt`)である。`Bool` は `false` < `true` とする。`Bool` は、値を先頭に置いた場合分け `c a b` が真の場合を先に取るように `true` を先に定義しているので、定義の順とは逆になる。そのため `Bool` の順序の実装は `#derive` ではなく手で書く。
-- `Float` は `partial-compare` だけを持つ。`nan` が絡む組には `none` を返す。そのため `< nan 1.0` と `>= nan 1.0` はどちらも `false` で、IEEE 754 の比較と同じ結果になる。`~0.0` と `0.0` は `some eq` である。
+- `Num`、`Text`、`Bool`、`Order`、`Unit` は両方の実装を持つ。`Text` はコードポイントの辞書順、`Order` は定義の順(`lt` < `eq` < `gt`)である。`Bool` は `false` < `true` とする。`Bool` は、値を先頭に置いた場合分け `c a b` が真の場合を先に取るように `true` を先に定義しているので、定義の順とは逆になる。そのため `Bool` の順序の実装は `#derive` ではなく手で書く。
+- `Float` は `partial-compare` だけを持つ。`nan` が絡む組には `none` を返す。そのため `< nan 1.0f` と `>= nan 1.0f` はどちらも `false` で、IEEE 754 の比較と同じ結果になる。`~0.0` と `0.0` は `some eq` である。
 - `partial-compare`、`compare`、`=` の実装が互いに食い違わないようにするのは、実装を書く側の責任である。`#derive` で作った実装は食い違わない。
-- 処理系は、`Int`、`Float`、`Text` の比較を、`partial-compare` を通さない直接の比較に置き換えてよい。結果は変わらない。
+- 処理系は、`Num`、`Float`、`Text` の比較を、`partial-compare` を通さない直接の比較に置き換えてよい。結果は変わらない。
 - 比較できない型に `<` などを使った場合、処理系は `partial-compare` の実装がないことを示す。
 
 ```
 partial-compare 1 2           ;; some lt
-partial-compare nan 1.0       ;; none
+partial-compare nan 1.0f      ;; none
 < "a" "b"                     ;; true
 min 3 1                       ;; 1
 list.sort #list(3 1 2)        ;; #list(1 2 3)
@@ -1854,20 +1896,21 @@ list.sort #list(3 1 2)        ;; #list(1 2 3)
 数学関数を置く初期環境の名前空間である。
 
 ```
-math.abs        : -> a a                ;; 実装を持つ名前(Int と Float の実装)
-math.sqrt math.exp math.log             : -> Float Float
-math.sin math.cos math.tan              : -> Float Float   ;; ラジアン
-math.floor math.ceil                    : -> Float Float
-math.round math.round-away              : -> Float Float
+math.abs        : -> a a                ;; 実装を持つ名前(Num と Float の実装)
+math.floor math.ceil                    : -> a a   ;; 実装を持つ名前(Num と Float の実装)
+math.round math.round-away              : -> a a   ;; 実装を持つ名前(Num と Float の実装)
+math.sqrt math.exp math.log             : -> a Float   ;; 実装を持つ名前(Num と Float の実装)
+math.sin math.cos math.tan              : -> a Float   ;; ラジアン。実装を持つ名前(Num と Float の実装)
+math.pow                                : -> Float Float Float
 ```
 
-- `math.floor x` は x 以下の最大の整数、`math.ceil x` は x 以上の最小の整数を、`Float` で返す。`Int` が要る場合は `float.to-int` で変換する。
-- `math.round` は最も近い整数に丸め、ちょうど中間の値は偶数に丸める(IEEE 754 の roundTiesToEven。`2.5` は `2.0`、`3.5` は `4.0`、`~2.5` は `~2.0`)。
-- `math.round-away` は最も近い整数に丸め、ちょうど中間の値は 0 から遠い方に丸める(四捨五入。`2.5` は `3.0`、`~2.5` は `~3.0`)。
-- 丸めの関数は、`nan`、`inf`、`~inf`、すでに整数の値をそのまま返す。
-- `math.abs` の `Int` の実装は `~` を使う。`Float` の実装は符号を取り除く(`math.abs nan` は `nan`)。
-- `math.sqrt`、`math.exp`、`math.log`、三角関数は IEEE 754 の規則に従う(例: `math.sqrt ~1.0` は `nan`、`math.log 0.0` は `~inf`)。`math.sqrt` は正しく丸めた値を返す。それ以外の関数の精度は処理系が定める。そのため、`math.exp`、`math.log`、三角関数の結果の最後の桁は、処理系や環境によって変わりうる(同じ処理系でも、ネイティブ版とブラウザ版で違うことがある)。結果を比べるテストでは、誤差を許して比べることを推奨する。
-- 同じ関数を `float.*` や `int.*` には置かない。
+- `math.floor x` は x 以下の最大の整数、`math.ceil x` は x 以上の最小の整数を、`x` と同じ型で返す。
+- `math.round` は最も近い整数に丸め、ちょうど中間の値は偶数に丸める(`math.round 5/2` は `2`、`math.round 7/2` は `4`、`math.round -5/2` は `-2`。`Float` では IEEE 754 の roundTiesToEven)。
+- `math.round-away` は最も近い整数に丸め、ちょうど中間の値は 0 から遠い方に丸める(四捨五入。`math.round-away 5/2` は `3`、`math.round-away -5/2` は `-3`)。
+- `Float` の丸めの関数は、`nan`、`inf`、負の無限大、すでに整数の値をそのまま返す。
+- `math.abs` は絶対値を返す。`Float` の実装は符号を取り除く(`math.abs nan` は `nan`)。
+- `math.sqrt`、`math.exp`、`math.log`、三角関数、`math.pow` は、結果が無理数になりうるので `Float` を返す。`Num` を受け取った場合は、`num.to-float` で変換してから計算する(`math.sqrt 2` は `1.4142135623730951f`)。IEEE 754 の規則に従う(例: `math.sqrt -1` は `nan`、`math.log 0` は負の無限大)。`math.sqrt` は正しく丸めた値を返す。それ以外の関数の精度は処理系が定める。そのため、`math.exp`、`math.log`、三角関数、`math.pow` の結果の最後の桁は、処理系や環境によって変わりうる(同じ処理系でも、ネイティブ版とブラウザ版で違うことがある)。結果を比べるテストでは、誤差を許して比べることを推奨する。
+- 同じ関数を `float.*` や `num.*` には置かない。
 
 == Io と入出力
 `Io a` は、実行すると `a` の値を返す入出力の説明を表す組み込みの型である。
@@ -1887,19 +1930,22 @@ io.println    : -> Text (Io Unit)                     ;; 標準出力(最後に�
 io.eprint     : -> Text (Io Unit)                     ;; 標準エラー出力(最後に改行)
 io.read-line  : Io (Maybe Text)                       ;; 1行読む。入力の終わりなら none
 io.read-all   : Io Text                               ;; 標準入力の残りをすべて読む
+io.read-all-bytes : Io Bytes                          ;; 標準入力の残りをバイト列として読む
 
 io.read-file  : -> Text (Io (Result Text Error))
 io.write-file : -> Text Text (Io (Result Unit Error)) ;; パス、内容
+io.read-bytes : -> Text (Io (Result Bytes Error))
+io.write-bytes : -> Text Bytes (Io (Result Unit Error)) ;; パス、内容
 
 io.args       : Io (List Text)                        ;; コマンドラインの引数
-io.exit       : -> Int (Io a)                         ;; 終了コードを指定して終わる
+io.exit       : -> Num (Io a)                         ;; 終了コードを指定して終わる
 io.run        : -> Text (List Text) Text (Io (Result Run Error))
 
-#sum(Run : (run (code Int) (out Text) (err Text))) ,
+#sum(Run : (run (code Num) (out Text) (err Text))) ,
 #derive(Run = show) ,
 
-io.now        : Io Int                                ;; 1970-01-01T00:00:00Z からのミリ秒
-io.monotonic  : Io Int                                ;; 経過時間を測る単調な時計(ナノ秒)
+io.now        : Io Num                                ;; 1970-01-01T00:00:00Z からのミリ秒
+io.monotonic  : Io Num                                ;; 経過時間を測る単調な時計(ナノ秒)
 io.seed       : Io Seed                               ;; 乱数の種
 io.env        : -> Text (Io (Maybe Text))             ;; 環境変数
 io.list-dir   : -> Text (Io (Result (List Text) Error))
@@ -1921,8 +1967,16 @@ io.glob       : -> Text (Io (Result (List Text) Error))
 - `io.remove-file` は、ファイルを1つ削除する。フォルダは削除しない(フォルダを指した場合は `err (io-error ...)`)。ファイルがない場合は `err (file-not-found パス)`、許可がない場合は `err (permission-denied パス)` を返す。
 - `io.file?` はパスが通常のファイルであるかを、`io.dir?` はフォルダであるかを返す。デバイスや名前付きパイプなど、通常のファイルでもフォルダでもないものには、どちらも `false` を返す(`io.exists?` は `true`)。パスに何もなければ、どちらも `false` を返す。シンボリックリンクはたどった先で判断する。
 - `io.real-path` は、シンボリックリンクをたどり、`.` と `..` を除いた絶対パスを返す。パスに何もなければ `err (file-not-found パス)` を返す。結果のパスが UTF-8 として正しくない場合は `err (io-error ...)` を返す。リンクを読む関数や作る関数は持たない。
-- `io.current-dir` は、処理系を起動したフォルダの絶対パスを返す。入出力の関数に渡す相対パスの基準である。
-- `io.glob` は、パターンに合うファイルとフォルダのパスを、コードポイントの辞書順に並べて返す。パターンの `*` は区切り `/` を含まない任意の文字の並び、区切りに挟まれた `**` は 0 個以上のフォルダの並びに合う。それ以外の文字はそのまま合わせる。相対パスのパターンは起動したフォルダを基準にし、結果も同じ形の相対パスで返す。名前が UTF-8 として正しくない項目は結果に含めない。パターンの固定の部分のフォルダが読めない場合は `err` を返す。
+- `io.read-bytes` と `io.write-bytes` は、`io.read-file` と `io.write-file` と同じく読み書きするが、中身をそのままのバイト列として扱う(UTF-8 として確かめない)。失敗の扱いも同じである。
+- `io.current-dir` は、処理系を起動したフォルダの絶対パスを返す。入出力の関数に渡す相対パスの基準である。パスが UTF-8 として正しくない場合は、正しくないバイトを置き換え文字(U+FFFD)にして返す(`err` を返せない型のため)。
+- `io.glob` は、パターンに合うファイルとフォルダのパスを、コードポイントの辞書順に並べて返す。
+  - パターンの `*` は、区切り `/` を含まない任意の文字の並びに合う。
+  - 区切りに挟まれた `**` と、パターンの先頭の `**`(`**/a.txt`)は、0 個以上のフォルダの並びに合う。パターンの末尾の `**`(`src/**`)は、0 個以上の部分の並びに合う(ファイルも含む)。そのため `src/**` は、`src` 自身と、その下のすべてのファイルとフォルダに合う。
+  - `*` と `**` は、`.` で始まる名前に合わない。パターンの部分が `.` で始まる場合(`.config/**`、`.*`)だけ、`.` で始まる名前に合う。
+  - それ以外の文字はそのまま合わせる。
+  - `**` は、シンボリックリンクのフォルダの中には入らない(止まらない展開を避けるため)。
+  - 相対パスのパターンは起動したフォルダを基準にし、結果も同じ形の相対パスで返す。名前が UTF-8 として正しくない項目は結果に含めない。
+  - `*` を含まないパターンは、そのパスがあれば1件、なければ空のリストを返す。`*` を含むパターンで、パターンの固定の部分のフォルダが読めない場合は `err` を返す。
 - `io.make-dir` は、フォルダを1つ作る。途中のフォルダは作らない(親がない場合は `err (file-not-found パス)`)。すでに同じ名前のフォルダがある場合は `ok unit` を返す。同じ名前のファイルがある場合は `err (io-error ...)` を返す。
 - OS から得た名前や値が UTF-8 として正しくない場合、`io.list-dir` は `err (io-error ...)` を返し、`io.env` は `none` を返す。`io.args` は、引数の正しくない部分を置き換え文字(U+FFFD)にして返す(引数を落とすと、後ろの引数の位置がずれるため)。`Text` は正しい UTF-8 の文字列しか持てないためである。
 
@@ -1942,6 +1996,22 @@ io.glob       : -> Text (Io (Result (List Text) Error))
              (\ _ , #case(%1 (some name , io.println (text.concat "hello, " name))
                              (none , io.exit 1))))
 )
+```
+
+== デバッグ
+```
+debug.trace : -> Text a a
+```
+
+- `debug.trace msg x` は、評価されたときに `msg` を標準エラー出力に書き、`x` を返す。
+- 純粋な計算の中で入出力を起こす、ただ1つの例外である。デバッグのためだけに使う。
+- 評価は遅延なので、出力が起きるか、何回起きるか、どの順で起きるかは保証しない(値が使われなければ出力されないし、処理系が計算の結果を再利用すれば1回しか出ないこともある)。
+- プログラムの結果は、`debug.trace` を取り除いた場合と同じでなければならない。
+
+```
+fact : \ Num , debug.trace #fmt("fact {%1}")
+                            #case((= %1 0) (true , 1)
+                                           (false , * %1 (fact (- %1 1)))) ,
 ```
 
 == パス
@@ -1965,13 +2035,13 @@ path.under?        : -> Text Text Bool            ;; 基準、パス
 ```
 
 - 区切りは `/` とする。`/` で始まるパスを絶対パスとする。Windows などの別の区切りへの対応は処理系が定める。
-- パスの部分とは、区切りで分けた、空でない文字列である。重なった区切りと末尾の区切りは、部分を作らない。
+- パスの部分とは、区切りで分けた、空でない文字列である。重なった区切りと末尾の区切りは、部分を作らない。`.` の部分は、ないものとして扱う(`path.split "a/./b"` は `#list("a" "b")`、`path.name "a/."` は `some "a"`)。パス全体が `.` だけなら、部分のないパスとして扱う。`..` の部分は打ち消さずに残す(打ち消すのは `path.normalize`)。
 - `path.join a b`: `b` が絶対パスなら `b`、`a` が空なら `b`、それ以外は `a` と `b` を区切り1つでつなぐ(`a` が `/` で終わっていれば区切りを足さない)。
 - `path.split p`: 部分の並びを返す。絶対パスなら先頭に `"/"` を置く(`path.split "/usr/bin"` は `#list("/" "usr" "bin")`)。`path.join-all` はその逆で、並びを前から `path.join` でつなぐ。空の並びは `""` を返す。
 - `path.parent p`: 最後の部分を除いたパスを返す。絶対パスの部分が1つなら `some "/"`。相対パスの部分が1つの場合、`""`、`"/"` には `none` を返す。
 - `path.name p`: 最後の部分を返す。部分がない場合と、最後の部分が `..` の場合は `none` を返す。
 - `path.extension p`: 名前の最後の `.` より後ろを返す。名前が `.` を含まない場合、`.` が名前の先頭にしかない場合(`.bashrc`)、`.` が名前の最後にある場合は `none` を返す(`path.extension "a.tar.gz"` は `some "gz"`)。`path.stem` は、名前から `.` と拡張子を除いたものを返す(拡張子がなければ名前そのもの)。
-- `path.with-name n p` は、`p` の名前を `n` に替える(親がなければ `n`)。`path.with-stem s p` は、拡張子を残して名前の拡張子以外を `s` に替える。`path.with-extension e p` は、拡張子を `e` に替える(なければ足す。`e` が空なら拡張子を消す)。名前がない場合は、どれも `p` をそのまま返す。
+- `path.with-name n p` は、`p` の名前を `n` に替える(親がなければ `n`)。`path.with-stem s p` は、拡張子を残して名前の拡張子以外を `s` に替える。`path.with-extension e p` は、拡張子を `e` に替える(なければ足す。`e` が `.` で始まる場合は、先頭の `.` を1つ取り除いてから使う。`e` が空なら拡張子を消す)。名前がない場合は、どれも `p` をそのまま返す。
 - `path.normalize p` は、文字列の上だけでパスを整える。重なった区切りを1つにし、`.` の部分を除き、`..` の部分を直前の部分と打ち消し、末尾の区切りを除く。相対パスの先頭の `..` は残す。絶対パスの `/..` は `/` とする。結果が空なら `"."` を返す。シンボリックリンクは考えない(実際の場所が要る場合は `io.real-path` を使う)。
 - `path.relative-to base p`: 両方を `path.normalize` した上で、`p` が `base` の下にあれば、`base` から見た相対パスを返す(同じなら `some "."`)。下になければ、また一方だけが絶対パスなら `none` を返す。比べるのは部分の単位である(`src2/a` は `src` の下ではない)。
 - `path.under? base p` は、`path.relative-to base p` が `some` であるかを返す。
@@ -2031,8 +2101,8 @@ show : -> a Text ,
 display : -> a Text ,
 ```
 
-- `Text` の `display` は、その文字列をそのまま返す(引用符もエスケープも付けない)。
-- プレリュードのほかの型(`Int`、`Float`、`Bool`、`Unit`、`Order`、`Pair`、`Maybe`、`Result`、`List`、`Array`、`Map`、`Set`、`Error`、`Run` など)は、`show` の実装を持つ型について、`show` と同じ文字列を返す実装を持つ。要素の中の `Text` は `show` の形(引用符付き)になる(例: `display #list("a")` は `"#list(\"a\")"`)。
+- `Text` の `display` は、その文字列をそのまま返す(引用符もエスケープも付けない)。`Float` の `display` は `float.to-text` と同じ(末尾の `f` を付けない)。
+- プレリュードのほかの型(`Num`、`Bytes`、`Bool`、`Unit`、`Order`、`Pair`、`Maybe`、`Result`、`List`、`Array`、`Map`、`Set`、`Error`、`Run` など)は、`show` の実装を持つ型について、`show` と同じ文字列を返す実装を持つ。要素の中の `Text` は `show` の形(引用符付き)になる(例: `display #list("a")` は `"#list(\"a\")"`)。
 - 利用者の型は、`#derive(T = display)` で、`show` と同じ文字列を返す実装を作れる。手で書いてもよい。
 
 ```
@@ -2044,12 +2114,12 @@ display (some "rei")     ;; "some \"rei\""
 == show の形式
 `show` の結果は、Ranuncula の式として書けば同じ値になる文字列とする。プレリュードの実装と、`#derive` で作る実装は、すべてこの形式に従う。
 
-+ `Int`: 整数リテラルの形。負の数は `-` で始める(例: `"5"`、`"-3"`)。
-+ `Float`: 有限の値は、元の値に戻せる最短の桁数のリテラルの形とする。絶対値が `1e21` 以上か `1e-7` 未満(0 を除く)なら指数表記(例: `"1.0e21"`、`"-1.5e-8"`)、それ以外は小数の形(例: `"5.0"`、`"-0.1"`)。指数表記の仮数は小数点を含む形とする。NaN は `"nan"`、正の無限大は `"inf"`、負の無限大は `"(~ inf)"`(`-inf` は識別子として読まれるため)。
++ `Num`: 分母が 1 なら整数の形(例: `"5"`、`"-3"`)。分母の素因数が 2 と 5 だけなら、10 進数で終わるので、正確な小数の形(例: `"1.5"`、`"-0.125"`)。それ以外は分数の形(例: `"1/3"`、`"-22/7"`)。指数表記は使わない。負の数は `-` で始める。
++ `Float`: 有限の値は、元の値に戻せる最短の桁数のリテラルの形に `f` を付けたものとする。絶対値が `1e21` 以上か `1e-7` 未満(0 を除く)なら指数表記(例: `"1.0e21f"`、`"-1.5e-8f"`)、それ以外は小数の形(例: `"5.0f"`、`"-0.1f"`)。指数表記の仮数は小数点を含む形とする。NaN は `"nan"`、正の無限大は `"inf"`、負の無限大は `"(~ inf)"`(`-inf` は識別子として読まれるため)。
 + `Text`: 引用符とエスケープ付きの文字列リテラルの形(例: `show "a\n"` は `"\"a\\n\""`)。エスケープは字句規則の5つを使う。
 + `#sum` で定義した型: コンストラクタの名前の後に、各フィールドの `show` を空白で区切って並べる。
 + 名前付きのフィールドを持つコンストラクタ: `#new` の形で、`#new(コンストラクタの名前 (フィールドの名前 値の show)...)` とする。フィールドは定義の順に並べる。値の `show` には、下の括弧の規則を適用する。`#new(...)` 全体は1つの atom なので、外側のフィールドや要素の中に入っても括弧で囲まない。
-+ 括弧の規則: フィールドや要素の `show` の結果を、Ranuncula の式として読んだときに、最上位が2つ以上の atom からなる関数適用である場合(例: `some 5`)に限り、その部分を括弧で囲む。それ以外(値を持たないコンストラクタ、数値、負の数 `-3`、文字列、`#list(...)`、`#array(...)`、`#map(...)`、`#set(...)`、`nan`、`inf`、`(~ inf)`)は囲まない。手書きの `show` の実装の結果にも、この規則を適用する。
++ 括弧の規則: フィールドや要素の `show` の結果を、Ranuncula の式として読んだときに、最上位が2つ以上の atom からなる関数適用である場合(例: `some 5`)に限り、その部分を括弧で囲む。それ以外(値を持たないコンストラクタ、数値(分数の形 `1/3` と `Float` の `0.5f` を含む)、負の数 `-3`、文字列、`#list(...)`、`#array(...)`、`#map(...)`、`#set(...)`、`nan`、`inf`、`(~ inf)`)は囲まない。手書きの `show` の実装の結果にも、この規則を適用する。
 + コンストラクタの名前: プレリュードのコンストラクタ(`true`、`some`、`ok`、`pass` など)は名前だけで出す。それ以外は root からの完全な名前で出す(例: `colors.red`、`main.red`)。
 + `List`: `#list(...)` の形で、各要素の `show` を空白で区切って並べる。括弧の規則を要素に適用する(例: `"#list(1 2)"`、`"#list((some 1) none)"`)。
 + `Array`: `List` と同じ規則で、`#array(...)` の形。
@@ -2064,6 +2134,9 @@ show colors.red          ;; "colors.red"
 show #list(1 2)          ;; "#list(1 2)"
 show (some #list(1 2))   ;; "some #list(1 2)"
 show (some (~ inf))      ;; "some (~ inf)"
+show (some 1/3)          ;; "some 1/3"
+show 0.5                 ;; "0.5"(Num)
+show 0.5f                ;; "0.5f"(Float)
 show u                   ;; "#new(main.user (name \"rei\") (age 20) (admin false))"
 show (some u)            ;; "some #new(main.user (name \"rei\") (age 20) (admin false))"
 ```
@@ -2077,7 +2150,7 @@ wasm のモジュールの関数を、`#extern` で宣言して呼び出せる�
 - `#extern(名前 (型) "モジュールのファイル" "関数名")` で宣言する。宣言した名前は、普通の定義と同じく、名前空間の中の名前として使える(例: `crypto.sha256`)。
 - モジュールのファイルのパスは、`#project` の `sources` と同じく、プロジェクトのフォルダからの相対パスである。
 - 型は具体的な型でなければならない。型変数を含む型はエラーとする。
-- 型は関数型か、関数でない `Io a` の型である。関数でない `Io a` の型(例: `(Io Int)`)で宣言した場合は、その `Io` が実行された時点で、引数のバイト列を空にしてモジュールの関数を呼ぶ。`Io` を含まない関数でない型(定数)はエラーとする。関数型の引数と返り値に使えるのは、`Int`、`Float`、`Text`、`#sum` で定義した型(`Bool`、`Unit`、`Maybe`、`Result`、`List`、`Order`、`Error`、利用者の型を含む)の値だけである。関数、`Array` を含む型はエラーとする。`Io` は、返り値の一番外側にだけ置ける(例: `-> Text (Io Text)`)。
+- 型は関数型か、関数でない `Io a` の型である。関数でない `Io a` の型(例: `(Io Num)`)で宣言した場合は、その `Io` が実行された時点で、引数のバイト列を空にしてモジュールの関数を呼ぶ。`Io` を含まない関数でない型(定数)はエラーとする。関数型の引数と返り値に使えるのは、`Num`、`Float`、`Text`、`Bytes`、`#sum` で定義した型(`Bool`、`Unit`、`Maybe`、`Result`、`List`、`Order`、`Error`、利用者の型を含む)の値だけである。関数、`Array` を含む型はエラーとする。`Io` は、返り値の一番外側にだけ置ける(例: `-> Text (Io Text)`)。
 - 宣言した関数はカリー化された普通の関数である。すべての引数がそろい、結果が要求された時点で、モジュールの関数を呼ぶ。返り値が `Io` の関数は、その `Io` が実行された時点で呼ぶ。
 
 == 純粋さ
@@ -2104,7 +2177,7 @@ wasm のモジュールの関数を、`#extern` で宣言して呼び出せる�
 == 受け渡しの形
 値は、決まった形のバイト列にしてモジュールとやりとりする。モジュールは 32 ビットの wasm(wasm32)とする。
 
-+ モジュールは、受け渡しの形の版を返す関数 `ranuncula_abi_version : () -> i32` を公開する。この版の形は 1 である。処理系は、この関数を公開していないモジュールと、知らない版を返すモジュールを、読み込みの段階でエラーとする。標準の拡張も同じである。
++ モジュールは、受け渡しの形の版を返す関数 `ranuncula_abi_version : () -> i32` を公開する。この版の形は 2 である(0.23 で `Num` の形を変え、`Bytes` を足したため)。処理系は、この関数を公開していないモジュールと、知らない版を返すモジュールを、読み込みの段階でエラーとする。標準の拡張も同じである。
 + モジュールは、線形メモリを `memory` という名前で、メモリを確保する関数 `alloc : (i32) -> i32`(大きさを受け取り、位置を返す)を公開する。
 + 処理系は、引数の値を下の形で順に並べたバイト列を作り、`alloc` で確保した場所に書く。
 + 処理系は、関数を `(i32 位置, i32 長さ) -> i32` として呼ぶ。関数は、結果のバイト列の位置(u32)と長さ(u32)を並べた 8 バイトの場所の位置を返す。
@@ -2112,7 +2185,8 @@ wasm のモジュールの関数を、`#extern` で宣言して呼び出せる�
 
 値の形(数はすべてリトルエンディアン):
 
-- `Int`: 符号の 1 バイト(0 は 0 以上、1 は負)、絶対値のバイト数(u32)、絶対値のバイト列(下位から)。
+- `Num`: 符号の 1 バイト(0 は 0 以上、1 は負)、分子の絶対値のバイト数(u32)、分子の絶対値のバイト列(下位から)、分母のバイト数(u32)、分母のバイト列(下位から)。分子と分母は約分した形で、分母は 1 以上とする。
+- `Bytes`: バイト数(u32)と、そのままのバイト列。
 - `Float`: IEEE 754 倍精度の 8 バイト。
 - `Text`: バイト数(u32)と、UTF-8 のバイト列。
 - `#sum` で定義した型の値: コンストラクタの番号(u32。定義の順に 0 から)と、続けて各フィールドの値を順に並べたもの。`List` も `#sum` なので、`cons` の連なりとして並べる。
@@ -2159,7 +2233,7 @@ test.eq    : -> Text a a Test ,
 
 == テストの実行
 - テスト用のコマンド(名前と使い方は処理系が定める)は、すべての名前空間(入れ子を含む)のトップレベルの定義のうち、型が `Test` のものをすべて評価し、root からの完全な名前(例: `parity.even-4`)とともに結果を報告する。報告の形式は処理系が定める。
-- テストを実行したときの終了コードは、すべて成功(テストが1つもない場合を含む)なら 0、失敗したテストがあれば 1、検査の段階のエラーで実行できなかった場合は 2、テストの評価の途中で実行時の失敗が起きた場合は 3 とする。
+- テストを実行したときの終了コードは、すべて成功(テストが1つもない場合を含む)なら 0、失敗したテストがあれば 1、検査の段階のエラーで実行できなかった場合は 2、テストの評価の途中で実行時の失敗が起きた場合は 3 とする。失敗したテストと実行時の失敗の両方がある場合は 3 とする。実行時の失敗が起きても、残りのテストは評価して結果を報告する。
 - プレリュードの定義と、`#sum` が自動で定義したコンストラクタと取り出す関数は集めない。
 - 外に見せない名前(`_` で始まる名前)の定義も集める。
 - テスト用のコマンドで実行するときも、`main.main` を含むプログラム全体を型検査する。`main.main` は評価しない。`main.main` がない場合も、テスト用のコマンドではエラーとしない。
@@ -2175,7 +2249,7 @@ test.eq    : -> Text a a Test ,
 
 ```
 double : \ _ , * %1 2 ,
-add : \ Int Int , + %1 %2 ,
+add : \ Num Num , + %1 %2 ,
 
 fold : -> (-> b a b) b (List a) b ,
 fold : \ #(f _) #(acc _) #(xs _) ,
@@ -2187,7 +2261,7 @@ fold : \ #(f _) #(acc _) #(xs _) ,
 意味的に並列な要素(`#case` のアーム、`#new` のフィールド、`#then` の段など)を複数行に分けるときは、2つ目以降の要素を、1つ目の要素の開始位置に揃える。
 
 ```
-first-or-zero : \ #(m (Maybe (List Int))) ,
+first-or-zero : \ #(m (Maybe (List Num))) ,
   #case(m (none , 0)
           (some xs , #case(xs (nil , 0)
                               (cons x _ , x)))) ,
@@ -2197,7 +2271,7 @@ first-or-zero : \ #(m (Maybe (List Int))) ,
 `Bool` による分岐は `#case` で書く。`true` と `false` のアームを名前で書くので、どちらがどちらの場合かが読める。`Bool` の値を関数適用の先頭に置く核の書き方は使わない。
 
 ```
-sign : \ Int , #case((< %1 0) (true , ~1)
+sign : \ Num , #case((< %1 0) (true , ~1)
                               (false , #case((= %1 0) (true , 0)
                                                       (false , 1)))) ,
 ```
@@ -2205,7 +2279,7 @@ sign : \ Int , #case((< %1 0) (true , ~1)
 == 名前の `?`
 - `Bool` を返す関数の名前の末尾に `?` を付ける(例: `even?`、`regex.matches?`)。`Io Bool` を返す関数にも付ける(例: `io.exists?`)。
 - 演算子に近い名前(`=`、`<`、`>`、`<=`、`>=`、`and`、`or`、`not`)には付けない。
-- プレリュードと初期環境の関数は、この慣習に従う(組み込みの比較 `int.eq?`、`int.lt?` なども含む)。
+- プレリュードと初期環境の関数は、この慣習に従う(組み込みの比較 `num.eq?`、`num.lt?` なども含む)。
 - `Io` を返す関数に `!` を付ける慣習は採らない。`Io` は型で分かり、`io.` の名前空間でも分かるからである。
 - `!` と `?` は、字句の規則の上では、先頭を含めて識別子のどこにでも置ける。
 
@@ -2239,14 +2313,14 @@ sign : \ Int , #case((< %1 0) (true , ~1)
 ) ,
 
 #ns(geo
-  #sum(Three-d : (three-d (x Int) (y Int) (z Int))) ,
+  #sum(Three-d : (three-d (x Num) (y Num) (z Num))) ,
   #derive(Three-d = show) ,
 
   len2 : \ #(p Three-d) ,
     (three-d x y z) : p ,
     + (_sq x) (+ (_sq y) (_sq z)) ,
 
-  _sq : \ Int , * %1 %1                  ;; 外に見せない名前
+  _sq : \ Num , * %1 %1                  ;; 外に見せない名前
 )
 ```
 
@@ -2255,7 +2329,7 @@ sign : \ Int , #case((< %1 0) (true , ~1)
 #ns(main
   #as(util u) ,
 
-  fact : -> Int Int ,
+  fact : -> Num Num ,
   fact : \ _ , #case((= %1 0) (true , 1)
                               (false , * %1 (fact (- %1 1)))) ,
 
@@ -2266,7 +2340,7 @@ sign : \ Int , #case((< %1 0) (true , ~1)
   q : #copy(geo.three-d p (z 0)) ,       ;; x 1、y 2、z 0
 
   twice : \ #(s Text) ,
-    #then((text.to-int s)
+    #then((text.to-num s)
           (\ _ , ok (* %1 2))) ,
 
   fact-5 : test.eq "fact 5" (fact 5) 120 ,
@@ -2284,7 +2358,7 @@ sign : \ Int , #case((< %1 0) (true , ~1)
 )
 ```
 
-= v0.22 の範囲外
+= v0.23 の範囲外
 
 - プロジェクトファイル(読み込むファイルやバージョンの指定)
 - 利用者による構文糖(マクロ)の定義(やらない)
@@ -2304,6 +2378,15 @@ sign : \ Int , #case((< %1 0) (true , ~1)
 - `#fmt` の埋め込みの中の式(関数の適用など)と、書式の指定(桁数、幅など)
 
 = 変更履歴
+
+== 0.23
+- 数の型を変えた。`Int` をやめ、正確な有理数の型 `Num` にした。名前空間 `int` は `num` になった。`f` のない数値リテラル(`3`、`0.1`、`1e3`)は `Num` で、丸めは起きない。分数のリテラル `1/3`(空白を挟まない)を足した。`/` は正確な割り算で、0 で割ると 0 を返す。`^` の指数は切り捨てて整数として扱う。`show` は `Num` を整数、正確な小数、分数のどれかの形で表す(D61)。
+- `Float` は近似の数として残し、リテラルを接尾辞 `f` で書くようにした(`0.1f`)。`show` も `0.1f` の形で表す。`math.sqrt` などは `Float` を返し、`Num` も受け取る。`math.pow` を足した。`text.to-float` を消し、`text.to-num` にまとめた。`float.to-int` は `float.to-num` に、`int.to-float` は `num.to-float` になった。`num.to-fixed`、`num.integer?`、`num.numerator`、`num.denominator` を足した(D61)。
+- 位置に整数でない値を渡すと範囲の外として扱い、回数や個数に整数でない値を渡すと切り捨てる、と定めた(D61)。
+- バイト列の型 `Bytes`、`bytes.*`、構文糖 `#bytes`、`io.read-bytes`、`io.write-bytes`、`io.read-all-bytes`、`Error` の `invalid-utf8` を足した(D64)。
+- `debug.trace` を足した(D62)。
+- 拡張の受け渡しの形を版 2 にした。`Num` を分子と分母で表し、`Bytes` の形を足した。
+- `path` の関数は `.` の部分をないものとして扱う(N61)。`path.with-extension` は `.` で始まる拡張子の先頭の `.` を取り除く(N62)。`io.glob` の `*` と `**` は `.` で始まる名前に合わない(N63)。末尾の `**` はファイルにも合う(N64)。`**` はシンボリックリンクのフォルダに入らない(N65)。`*` を含まないパターンの結果を定めた(N66)。`io.current-dir` は UTF-8 として正しくないバイトを置き換え文字にする(N67)。テストの失敗と実行時の失敗が両方あれば終了コードは 3(N68)。
 
 == 0.22
 - コメントの規則を変えた。範囲のコメントを廃止し、文字列の外の `;` から行末までをコメントとした。`;` の数による区別はない。`;` は識別子に使えなくなった。`;;;` を文書のためのコメントとして拾うのは処理系の道具の慣習とし、余談として書いた(D60、D59)。

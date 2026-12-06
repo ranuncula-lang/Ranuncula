@@ -1,0 +1,7 @@
+;; expect: #list("2" "4" "-2" "3" "-3" "-1" "0" "2.0f" "3.0f" "1.4142135623730951f" "1.4142135623730951f" "1.0f" "1.5" "8.0f" "0.0f" "1.0f")
+;; 0.23 (D61) 仕様「math」: floor ceil round round-away は Num と Float の実装。sqrt などは Num を受け取り Float を返す。math.pow
+#ns(main
+  main : #list((show (math.round 5/2)) (show (math.round 7/2)) (show (math.round -5/2)) (show (math.round-away 5/2)) (show (math.round-away -5/2))
+               (show (math.floor -1/2)) (show (math.ceil -1/2)) (show (math.round 2.5f)) (show (math.round-away 2.5f)) (show (math.sqrt 2)) (show (math.sqrt 2.0f))
+               (show (math.exp 0)) (show (math.abs -3/2)) (show (math.pow 2.0f 3.0f)) (show (math.sin 0)) (show (math.cos 0)))
+)

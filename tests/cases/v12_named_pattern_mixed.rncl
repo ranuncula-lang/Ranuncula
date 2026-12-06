@@ -1,6 +1,6 @@
 ;; error: 名前で書いたフィールドと位置で書いたフィールドを混ぜられません
 #ns(main
-  #sum(T : (c (x Int) (y Int))) ,
+  #sum(T : (c (x Num) (y Num))) ,
   f : \ _ , #case(%1 (c (x) _ , x)) ,
   main : 1
 )

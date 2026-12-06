@@ -1,6 +1,6 @@
 ;; error: は関数 `nothing` を公開していません
 ;; 仕様「受け渡しの形」: モジュールは関数を公開している必要がある
 #ns(main
-  #extern(f (-> Int Int) "wasm_modules/ext_pure.wasm" "nothing") ,
+  #extern(f (-> Num Num) "wasm_modules/ext_pure.wasm" "nothing") ,
   main : f 1
 )

@@ -1,5 +1,5 @@
 ;; expect: #list(1 0 -4 0)
-;; 仕様「演算の規則」: int.div と int.mod (/ と mod の Int の実装) は 0 で割ると 0
+;; 仕様「演算の規則」: num.div と num.mod (/ と mod の Num の実装) は 0 で割ると 0
 #ns(main
-  main : #list((int.mod ~7 2) (int.mod 1 0) (int.div ~7 2) (int.div 1 0))
+  main : #list((num.mod ~7 2) (num.mod 1 0) (num.div ~7 2) (num.div 1 0))
 )

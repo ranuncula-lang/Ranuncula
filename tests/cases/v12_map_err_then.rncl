@@ -4,7 +4,7 @@
                   (math-error Error)) ,
   #derive(AppError = show) ,
   ratio : \ #(s Text) ,
-    #then((result.map-err bad-input (text.to-int s))
-          (\ _ , result.map-err math-error (int.checked-div 100 %1))) ,
+    #then((result.map-err bad-input (text.to-num s))
+          (\ _ , result.map-err math-error (num.checked-div 100 %1))) ,
   main : #list((ratio "2") (ratio "x") (ratio "0"))
 )

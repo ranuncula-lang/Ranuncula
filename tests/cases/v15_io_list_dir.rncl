@@ -1,4 +1,4 @@
-;; out: ok #list("ext_abi2.wasm" "ext_envimport.wasm" "ext_init.wasm" "ext_noabi.wasm" "ext_pure.wasm" "ext_wasi.wasm")
+;; out: ok #list("ext_abi1.wasm" "ext_envimport.wasm" "ext_init.wasm" "ext_noabi.wasm" "ext_pure.wasm" "ext_wasi.wasm")
 ;; out: err (file-not-found "no_such_dir_15")
 ;; 仕様「Io と入出力」: io.list-dir は名前をコードポイントの辞書順で返す。. と .. は含めない
 #ns(main

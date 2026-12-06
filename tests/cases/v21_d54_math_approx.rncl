@@ -2,11 +2,11 @@
 ;; D54: math.exp、math.log、三角関数の最後の桁は環境によって変わりうるので、誤差を許して比べる
 #ns(main
   near : -> Float Float Bool ,
-  near : \ _ _ , < (math.abs (- %1 %2)) 1e-12 ,
-  main : #list((near (math.exp 1.0) 2.718281828459045)
-               (near (math.log 10.0) 2.302585092994046)
-               (near (math.sin 1.0) 0.8414709848078965)
-               (near (math.cos 1.0) 0.5403023058681398)
-               (near (math.tan 1.0) 1.5574077246549023)
-               (near (math.exp (math.log 3.0)) 3.0))
+  near : \ _ _ , < (math.abs (- %1 %2)) 1e-12f ,
+  main : #list((near (math.exp 1.0f) 2.718281828459045f)
+               (near (math.log 10.0f) 2.302585092994046f)
+               (near (math.sin 1.0f) 0.8414709848078965f)
+               (near (math.cos 1.0f) 0.5403023058681398f)
+               (near (math.tan 1.0f) 1.5574077246549023f)
+               (near (math.exp (math.log 3.0f)) 3.0f))
 )

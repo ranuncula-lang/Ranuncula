@@ -2,8 +2,8 @@
 ;; 仕様「#then」の例 (0.13.0)
 #ns(main
   per-month : \ #(s Text) ,
-    #then((text.to-int s)
-          (int.checked-div 1200)
+    #then((text.to-num s)
+          (num.checked-div 1200)
           (\ _ , ok (* %1 2))) ,
   main : #list((per-month "12") (per-month "abc") (per-month "0"))
 )

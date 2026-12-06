@@ -1,10 +1,10 @@
 ;; expect: #list("1000" "499500" "#list(0 1 2)" "500")
 ;; D40: 多くの要素 (平衡木) と、半分を消した後
 #ns(main
-  build : \ #(i Int) #(m (Map Int Int)) ,
+  build : \ #(i Num) #(m (Map Num Num)) ,
     #case((= i 1000) (true , m) (false , build (+ i 1) (map.insert (mod (* i 7919) 1000) (mod (* i 7919) 1000) m))) ,
-  drop : \ #(i Int) #(m (Map Int Int)) ,
+  drop : \ #(i Num) #(m (Map Num Num)) ,
     #case((= i 1000) (true , m) (false , drop (+ i 2) (map.remove i m))) ,
   m : build 0 map.empty ,
-  main : #list((show (map.size m)) (show (map.fold (\ Int Int Int , + %2 %3) 0 m)) (show (#case((map.keys m) (cons a (cons b (cons c _)) , #list(a b c)) (_ , #list())))) (show (map.size (drop 0 m))))
+  main : #list((show (map.size m)) (show (map.fold (\ Num Num Num , + %2 %3) 0 m)) (show (#case((map.keys m) (cons a (cons b (cons c _)) , #list(a b c)) (_ , #list())))) (show (map.size (drop 0 m))))
 )

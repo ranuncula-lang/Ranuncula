@@ -1,7 +1,7 @@
 ;; error: 自分自身を含んでいます
 ;; 仕様「型の定義」: 別名どうしが互いを含む場合はエラー
 #ns(main
-  A : -> Int B ,
-  B : -> Int A ,
+  A : -> Num B ,
+  B : -> Num A ,
   main : 1
 )

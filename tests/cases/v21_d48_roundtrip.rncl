@@ -1,8 +1,9 @@
-;; expect: #list(true true true true)
-;; D48: text.to-int (int.to-text n) は ok n、text.to-float (float.to-text x) は ok x
+;; expect: #list(true true true true true)
+;; D48: text.to-num (num.to-text n) は ok n。float.to-text の結果を text.to-num で読むと、元の Float の正確な値
 #ns(main
-  main : #list((= (text.to-int (int.to-text -7)) (ok -7))
-               (= (text.to-int (int.to-text -123456789012345678901234567890)) (ok -123456789012345678901234567890))
-               (= (text.to-float (float.to-text -1.5e-8)) (ok -1.5e-8))
-               (= (text.to-float (float.to-text -0.1)) (ok -0.1)))
+  main : #list((= (text.to-num (num.to-text -7)) (ok -7))
+               (= (text.to-num (num.to-text -123456789012345678901234567890)) (ok -123456789012345678901234567890))
+               (= (text.to-num (num.to-text -22/7)) (ok -22/7))
+               (= (maybe.map num.to-float (result.to-maybe (text.to-num (float.to-text -1.5e-8f)))) (some -1.5e-8f))
+               (= (maybe.map num.to-float (result.to-maybe (text.to-num (float.to-text -0.1f)))) (some -0.1f)))
 )

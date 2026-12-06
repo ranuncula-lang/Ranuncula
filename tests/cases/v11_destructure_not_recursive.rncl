@@ -1,7 +1,7 @@
 ;; error: 名前 `a` は定義されていません
 ;; パターンの変数は右辺から見えない
 #ns(main
-  #sum(P : (pair Int Int)) ,
+  #sum(P : (pair Num Num)) ,
   g : \ _ , (pair a b) : pair 1 a , b ,
   main : g 0
 )

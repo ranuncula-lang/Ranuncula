@@ -1,6 +1,6 @@
 ;; error: モジュールのファイル `wasm_modules/none.wasm` が読めません
 ;; 仕様「宣言」: モジュールのファイルはプロジェクトのフォルダからの相対パス
 #ns(main
-  #extern(f (-> Int Int) "wasm_modules/none.wasm" "f") ,
+  #extern(f (-> Num Num) "wasm_modules/none.wasm" "f") ,
   main : f 1
 )

@@ -1,5 +1,5 @@
 ;; error: 名前 `float.ge` は定義されていません
 ;; 仕様 0.16.0: 古い名前 float.ge は残さない (float.ge? に改名した)
 #ns(main
-  main : float.ge 1.0 1.0
+  main : float.ge 1.0f 1.0f
 )

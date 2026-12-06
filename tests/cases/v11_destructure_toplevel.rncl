@@ -1,6 +1,6 @@
 ;; error: 束縛での分解は名前空間の直下には置けません
 #ns(main
-  #sum(P : (pair Int Int)) ,
+  #sum(P : (pair Num Num)) ,
   (pair a b) : pair 1 2 ,
   main : 1
 )

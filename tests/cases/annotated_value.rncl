@@ -1,6 +1,6 @@
 ;; expect: 10
 #ns(main
-  x : (Maybe Int) ,
+  x : (Maybe Num) ,
   x : (some 5) ,
   main : x 0 (\ _ , * %1 2)
 )

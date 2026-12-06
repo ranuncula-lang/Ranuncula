@@ -1,6 +1,6 @@
 ;; error: 取り出す関数 `a.v` はありません
 ;; 同じ名前でも型 (書かれた型) が違うフィールドは共通ではない
 #ns(main
-  #sum(T : (a (v Int)) (b (v Text))) ,
+  #sum(T : (a (v Num)) (b (v Text))) ,
   main : a.v (a 1)
 )

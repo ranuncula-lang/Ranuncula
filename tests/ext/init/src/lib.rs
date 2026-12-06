@@ -1,8 +1,8 @@
 //! テスト用の、import を持たず _initialize を公開するモジュール
-/// 受け渡しの形の版 (仕様「拡張」D55)。Rana はこれが 1 でないモジュールを読み込まない
+/// 受け渡しの形の版 (仕様「拡張」D55)。Rana はこれが 2 でないモジュールを読み込まない (0.23 で版 2)
 #[no_mangle]
 pub extern "C" fn ranuncula_abi_version() -> i32 {
-    1
+    2
 }
 
 #[no_mangle]
@@ -41,6 +41,8 @@ pub extern "C" fn count(_p: i32, _n: i32) -> i32 {
         let mut o = vec![0u8];
         o.extend_from_slice(&4u32.to_le_bytes());
         o.extend_from_slice(&COUNT.to_le_bytes());
+        o.extend_from_slice(&1u32.to_le_bytes()); // 分母 1
+        o.push(1);
         ret(o)
     }
 }

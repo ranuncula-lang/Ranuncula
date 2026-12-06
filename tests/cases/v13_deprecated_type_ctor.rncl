@@ -3,7 +3,7 @@
 ;; warning: shape.old-c は非推奨です。
 ;; 仕様「#deprecated」: 型とコンストラクタも対象。パターンでの参照でも警告する
 #ns(shape
-  #sum(Old : (old-c Int)) ,
+  #sum(Old : (old-c Num)) ,
   #deprecated(Old "New を使ってください") ,
   #deprecated(old-c "new-c を使ってください")
 ) ,

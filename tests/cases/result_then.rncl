@@ -1,7 +1,7 @@
 ;; expect: #list((ok 30) (err "small"))
 #ns(main
   check : \ _ , #case((> %1 2) (true , ok (* %1 10)) (false , err "small")) ,
-  pair : -> (Result Int Text) (Result Int Text) (List (Result Int Text)) ,
+  pair : -> (Result Num Text) (Result Num Text) (List (Result Num Text)) ,
   pair : \ _ _ , cons %1 (cons %2 nil) ,
   main : pair (result.then (ok 3) check) (result.then (ok 1) check)
 )

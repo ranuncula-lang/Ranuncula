@@ -1,6 +1,6 @@
 ;; expect: #list("zero" "one" "many")
 #ns(main
-  describe : \ #(n Int) ,
+  describe : \ #(n Num) ,
     #case(n (0 , "zero")
             (1 , "one")
             (_ , "many")) ,

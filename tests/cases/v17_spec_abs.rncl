@@ -1,7 +1,7 @@
 ;; expect: #list(3 0 4)
 ;; 仕様 0.17.0「Bool」の例: abs を #case で書く
 #ns(main
-  abs : \ Int , #case((< %1 0) (true , ~ %1)
+  abs : \ Num , #case((< %1 0) (true , ~ %1)
                                (false , %1)) ,
   main : #list((abs ~3) (abs 0) (abs 4))
 )

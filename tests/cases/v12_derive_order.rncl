@@ -3,7 +3,7 @@
 #ns(main
   #sum(Size : (small) (medium) (large)) ,
   #derive(Size = show <) ,
-  #sum(Version : (version (major Int) (minor Int))) ,
+  #sum(Version : (version (major Num) (minor Num))) ,
   #derive(Version = <) ,
   main : #list((show (< small large)) (show (< (version 1 9) (version 2 0))) (show (< (version 2 1) (version 2 3)))
                (show (> (version 2 1) (version 2 1))) (show (list.sort #list(large small medium))))

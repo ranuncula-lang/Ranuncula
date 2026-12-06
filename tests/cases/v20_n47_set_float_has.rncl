@@ -1,3 +1,3 @@
 ;; error: v20_n47_set_float_has.rncl:3:17: 型エラー: `compare` の型 `-> Float Float Order` に対する実装がありません
 ;; N47 / D42: Set の要素を比べる関数 (set.has?) は compare を要求する
-#ns(main main : set.has? 1.0 (set.singleton 1.0))
+#ns(main main : set.has? 1.0f (set.singleton 1.0f))

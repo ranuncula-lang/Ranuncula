@@ -2,7 +2,7 @@
 ;; 実装の中で別の実装を使う (仕様「型による実装の選択」)
 #ns(main
   show : -> a Text ,
-  show : \ Int , int.to-text %1 ,
+  show : \ Num , num.to-text %1 ,
   show : \ Bool , %1 "true" "false" ,
   show : \ (List a) ,
     rest : \ (List _) , %1 "" (\ _ _ , + ", " (+ (show %1) (rest %2))) ,

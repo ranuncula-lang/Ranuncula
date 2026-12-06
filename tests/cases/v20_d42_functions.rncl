@@ -3,7 +3,7 @@
 #ns(main
   s : #set(3 1 2) ,
   main : #list((show (set.union s #set(5 1))) (show (set.intersection s #set(2 3 9))) (show (set.difference s #set(2)))
-               (show (set.subset? #set(1 2) s)) (show (set.subset? #set(1 4) s)) (show (set.filter (\ Int , int.gt? %1 1) s))
-               (show (set.fold (\ Int Int , int.add %1 %2) 0 s)) (show (set.remove 1 s)) (show (set.singleton 4)) (show (set.size s))
-               (show (set.remove 1 (set.singleton 1))) (show (= (set.to-list (set.fold (\ Int (Set Int) , set.insert %1 %2) set.empty s)) #list(1 2 3))))
+               (show (set.subset? #set(1 2) s)) (show (set.subset? #set(1 4) s)) (show (set.filter (\ Num , num.gt? %1 1) s))
+               (show (set.fold (\ Num Num , num.add %1 %2) 0 s)) (show (set.remove 1 s)) (show (set.singleton 4)) (show (set.size s))
+               (show (set.remove 1 (set.singleton 1))) (show (= (set.to-list (set.fold (\ Num (Set Num) , set.insert %1 %2) set.empty s)) #list(1 2 3))))
 )

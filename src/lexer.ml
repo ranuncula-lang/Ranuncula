@@ -1,7 +1,7 @@
 (* 字句解析 (仕様「字句規則」) *)
 open Errors
 
-type tok = Sym of char | Name of string | Int of Z.t | Float of float | Str of string | Eof
+type tok = Sym of char | Name of string | Num of Q.t | Float of float | Str of string | Eof
 type token = { tok : tok; pos : pos }
 
 let is_space c = c = ' ' || c = '\t' || c = '\n' || c = '\r'
@@ -169,10 +169,14 @@ let tokenize ?(internal = false) src =
       let pos = { src; off = !i } in
       (* 数字 (または - や ~ に続く数字) で始まるトークンは、数値リテラルの規則を優先する (N46) *)
       if is_digit c || ((c = '~' || c = '-') && String.length w > 1 && is_digit w.[1]) then begin
-        match Numlit.parse w with
-        | Some (Numlit.Int z) -> push (Int z) !i
-        | Some (Numlit.Float f) -> push (Float f) !i
-        | None -> syntax_err pos (Printf.sprintf "数値リテラル `%s` の形式が正しくありません" w)
+        match Numlit.parse_full w with
+        | Ok (Numlit.Num q) -> push (Num q) !i
+        | Ok (Numlit.Float f) -> push (Float f) !i
+        | Error Numlit.Zero_denominator -> syntax_err pos (Printf.sprintf "数値リテラル `%s`: 分数の分母が 0 です" w)
+        | Error Numlit.Too_big ->
+            syntax_err pos
+              (Printf.sprintf "処理系の限界: 数値リテラル `%s` の指数が大きすぎます (Num の指数表記の指数は絶対値 %d まで)" w Numlit.max_exponent)
+        | Error Numlit.Bad -> syntax_err pos (Printf.sprintf "数値リテラル `%s` の形式が正しくありません" w)
       end
       else if (check_invisible src !i !j; w.[0] = '%' && not (valid_pct w)) then
         syntax_err pos (Printf.sprintf "`%s`: `%%` で始まるトークンは `%%n` (0 で始まらない10進数) の形だけです" w)

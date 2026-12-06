@@ -33,7 +33,7 @@ let uncommon_fields : string list ref = ref []
 (* 利用者の名前空間の完全な名前 (#as の対象の検査に使う) *)
 let user_namespaces : string list ref = ref []
 
-let initial_namespaces = [ "int"; "float"; "text"; "array"; "list"; "map"; "set"; "maybe"; "result"; "math"; "io"; "path"; "random"; "regex"; "test"; "run"; "pair" ]
+let initial_namespaces = [ "num"; "float"; "text"; "bytes"; "array"; "list"; "map"; "set"; "maybe"; "result"; "math"; "io"; "path"; "random"; "regex"; "debug"; "test"; "run"; "pair" ]
 
 let list_chunk = 64
 
@@ -82,12 +82,12 @@ let apply_alias al name =
   | _ -> name
 
 (* ---- #map (仕様「#map: 連想配列のリテラル」): map.from-list #list((pair k v)...) ---- *)
-let num_text = function NInt z -> Z.to_string z | NFloat f -> Printf.sprintf "%h" f
+let num_text = function NNum q -> Q.to_string q | NFloat f -> Printf.sprintf "%h" f
 
 (* 同じ値のリテラルの判定に使う鍵と、表示 (1 と 0x1、"a" と "\u{61}" も同じ) *)
 let literal_key = function
-  | Num (NInt z, _) -> Some ("i" ^ Z.to_string z, Prims.int_text z)
-  | Num (NFloat f, _) when not (Float.is_nan f) -> Some ("f" ^ num_text (NFloat f), Prims.float_text f)
+  | Num (NNum q, _) -> Some ("i" ^ Q.to_string q, Num.to_text q)
+  | Num (NFloat f, _) when not (Float.is_nan f) -> Some ("f" ^ num_text (NFloat f), Prims.float_show f)
   | Str (t, _) -> Some ("s" ^ t, Prims.quote_text t)
   | _ -> None
 

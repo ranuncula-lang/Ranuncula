@@ -1,6 +1,6 @@
-;; error: 名前 `int.add` は定義されていません
-;; 0.13.0 (N22 の補足): 見つかった名前空間 int に add がなくても、初期環境の int には戻らない
-#ns(int x : 1) ,
+;; error: 名前 `num.add` は定義されていません
+;; 0.13.0 (N22 の補足): 見つかった名前空間 num に add がなくても、初期環境の num には戻らない
+#ns(num x : 1) ,
 #ns(main
-  main : int.add 1 2
+  main : num.add 1 2
 )

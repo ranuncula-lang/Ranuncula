@@ -1,5 +1,5 @@
 ;; expect: #list(true false false true false true true)
 ;; < > <= >= は partial-compare を使う普通の関数。nan が絡む比較は false
 #ns(main
-  main : #list((< "a" "b") (< nan 1.0) (>= nan 1.0) (<= 2 2) (> 1 2) (< false true) (< lt gt))
+  main : #list((< "a" "b") (< nan 1.0f) (>= nan 1.0f) (<= 2 2) (> 1 2) (< false true) (< lt gt))
 )

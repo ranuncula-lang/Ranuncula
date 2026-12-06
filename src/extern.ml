@@ -5,7 +5,7 @@
 open Runtime
 
 (* 受け渡す値の型。#sum の型は再帰するので、コンストラクタのフィールドの型は後から入れる *)
-type xty = XInt | XFloat | XText | XSum of xsum
+type xty = XNum | XFloat | XText | XSum of xsum
 and xsum = { sname : string; mutable sctors : xty list array }
 
 (* ---- 書き出し ---- *)
@@ -32,17 +32,23 @@ let encode (vals : (thunk * xty) list) =
     | (th, ty) :: rest -> (
         stack := rest;
         match ty with
-        | XInt -> (
-            match force th with
-            | VInt z ->
-                let mag = Z.to_bits (Z.abs z) in
-                (* 上位の 0 のバイトは除く *)
-                let n = ref (String.length mag) in
-                while !n > 0 && mag.[!n - 1] = '\000' do decr n done;
-                Buffer.add_char b (if Z.sign z < 0 then '\001' else '\000');
-                w_u32 b !n;
-                Buffer.add_string b (String.sub mag 0 !n)
-            | _ -> Errors.runtime_err "内部エラー: Int ではありません")
+        | XNum ->
+            (* 符号、分子の絶対値、分母 (約分した形。分母は 1 以上) *)
+            let num, den = match force th with
+              | VInt z -> (z, Z.one)
+              | VRat q -> (q.num, q.den)
+              | _ -> Errors.runtime_err "内部エラー: Num ではありません" in
+            let mag z =
+              let m = Z.to_bits (Z.abs z) in
+              (* 上位の 0 のバイトは除く *)
+              let n = ref (String.length m) in
+              while !n > 0 && m.[!n - 1] = '\000' do decr n done;
+              w_u32 b !n;
+              Buffer.add_string b (String.sub m 0 !n)
+            in
+            Buffer.add_char b (if Z.sign num < 0 then '\001' else '\000');
+            mag num;
+            mag den
         | XFloat -> (
             match force th with
             | VFloat f ->
@@ -93,16 +99,24 @@ let decode (ty : xty) (bytes : string) : value =
   let cur = ref ty in
   while !result = None do
     (match !cur with
-    | XInt ->
+    | XNum ->
         need 1;
         let c = bytes.[!pos] in
         if c <> '\000' && c <> '\001' then raise Mismatch;
         incr pos;
-        let len = u32 () in
-        need len;
-        let z = Z.of_bits (String.sub bytes !pos len) in
-        pos := !pos + len;
-        deliver (VInt (if c = '\001' then Z.neg z else z))
+        let mag () =
+          let len = u32 () in
+          need len;
+          let z = Z.of_bits (String.sub bytes !pos len) in
+          pos := !pos + len;
+          z
+        in
+        let num = mag () in
+        let den = mag () in
+        (* 分母が 0 なら合わないものとする。約分していなければ約分する *)
+        if Z.sign den = 0 then raise Mismatch;
+        let num = if c = '\001' then Z.neg num else num in
+        deliver (if Z.equal den Z.one then VInt num else num_v (Q.make num den))
     | XFloat ->
         need 8;
         let x = ref 0L in
@@ -154,7 +168,7 @@ let base_dir = ref "."
 let modules : (string, Wasm.t) Hashtbl.t = Hashtbl.create 4
 
 (* 受け渡しの形の版 (仕様「拡張」D55)。Rana が知っている版は 1 だけ *)
-let abi_supported = 1
+let abi_supported = 2
 
 let check_abi shown m =
   match Wasm.abi_version m with

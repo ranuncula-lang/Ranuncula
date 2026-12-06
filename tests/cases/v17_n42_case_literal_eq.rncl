@@ -3,7 +3,7 @@
 #ns(main
   = : -> a a Bool ,
   = : \ _ _ , true ,
-  f : \ Int , #case(%1 (0 , "zero") (_ , "other")) ,
+  f : \ Num , #case(%1 (0 , "zero") (_ , "other")) ,
   g : \ Text , #case(%1 ("help" , "help") (_ , "other")) ,
   main : #list((f 0) (f 5) (g "help") (g "x"))
 )

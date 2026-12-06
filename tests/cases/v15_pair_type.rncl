@@ -1,5 +1,5 @@
 ;; error: 引数の型が合いません
 ;; 仕様「Pair」: pair.fst の型は -> (Pair a b) a
 #ns(main
-  main : int.add (pair.fst (pair "a" 1)) 1
+  main : num.add (pair.fst (pair "a" 1)) 1
 )

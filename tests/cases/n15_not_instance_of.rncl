@@ -1,9 +1,9 @@
 ;; error: どの実装の型を具体化した形にもなっていないので、実装を選べません
-;; 仕様「実装の選択」: 必要な型が、ある実装の型を具体化した形になっていなければエラー (実装が Pair Int b だけで、必要な型が Pair a b)
+;; 仕様「実装の選択」: 必要な型が、ある実装の型を具体化した形になっていなければエラー (実装が Pair Num b だけで、必要な型が Pair a b)
 #ns(main
   #sum(Pair : \ Type Type , (pair %1 %2)) ,
   describe : -> x Text ,
-  describe : \ (Pair Int b) , "pair" ,
+  describe : \ (Pair Num b) , "pair" ,
   f : \ (Pair _ _) , describe %1 ,
   main : f (pair 1 2)
 )

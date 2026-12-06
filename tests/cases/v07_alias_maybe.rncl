@@ -1,6 +1,6 @@
 ;; expect: some 1
 ;; 仕様「型の定義」: Sum の形でない右辺は別名
 #ns(main
-  X : Maybe Int , x : X , x : (some 1) ,
+  X : Maybe Num , x : X , x : (some 1) ,
   main : x
 )

@@ -2,6 +2,6 @@
 ;; 仕様「#array」: #array は array.of-list #list(...)
 #ns(main
   xs : #array(1 2 3) ,
-  e : -> (Array Int) (Array Int) , e : \ _ , %1 ,
+  e : -> (Array Num) (Array Num) , e : \ _ , %1 ,
   main : #list(xs (e #array()))
 )

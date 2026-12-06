@@ -2,5 +2,5 @@
 ;; 注釈のない多相関数の中の + は辞書渡しに変換される
 #ns(main
   double : \ _ , + %1 %1 ,
-  main : cons (double "ab") (cons (int.to-text (double 3)) nil)
+  main : cons (double "ab") (cons (num.to-text (double 3)) nil)
 )

@@ -1,7 +1,7 @@
 ;; expect: #list(-1 0 1)
 ;; 仕様 0.17.0「書き方の慣習」「条件による分岐」の例
 #ns(main
-  sign : \ Int , #case((< %1 0) (true , ~1)
+  sign : \ Num , #case((< %1 0) (true , ~1)
                                 (false , #case((= %1 0) (true , 0)
                                                         (false , 1)))) ,
   main : #list((sign ~5) (sign 0) (sign 7))

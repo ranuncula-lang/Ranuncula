@@ -1,10 +1,10 @@
 //! テスト用の、WASI 0.1 の import を持つモジュール
 use std::io::Write;
 
-/// 受け渡しの形の版 (仕様「拡張」D55)。Rana はこれが 1 でないモジュールを読み込まない
+/// 受け渡しの形の版 (仕様「拡張」D55)。Rana はこれが 2 でないモジュールを読み込まない (0.23 で版 2)
 #[no_mangle]
 pub extern "C" fn ranuncula_abi_version() -> i32 {
-    1
+    2
 }
 
 #[no_mangle]
@@ -28,7 +28,7 @@ fn ret(v: Vec<u8>) -> i32 {
     }
 }
 
-/// 呼ばれた回数を Int で返す。インスタンスは使い続けるので 1、2、3 と増える (-> Unit (Io Int))
+/// 呼ばれた回数を Num で返す。インスタンスは使い続けるので 1、2、3 と増える (-> Unit (Io Num))
 #[no_mangle]
 pub extern "C" fn count(_p: i32, _n: i32) -> i32 {
     unsafe {
@@ -36,6 +36,8 @@ pub extern "C" fn count(_p: i32, _n: i32) -> i32 {
         let mut o = vec![0u8];
         o.extend_from_slice(&4u32.to_le_bytes());
         o.extend_from_slice(&COUNT.to_le_bytes());
+        o.extend_from_slice(&1u32.to_le_bytes()); // 分母 1
+        o.push(1);
         ret(o)
     }
 }
@@ -58,12 +60,14 @@ pub extern "C" fn _initialize() {
     unsafe { COUNT += 100 }
 }
 
-/// 引数のバイト列の長さを Int で返す (関数でない Io Int の宣言で、引数が空であることを確かめる)
+/// 引数のバイト列の長さを Num で返す (関数でない Io Num の宣言で、引数が空であることを確かめる)
 #[no_mangle]
 pub extern "C" fn arglen(_p: i32, n: i32) -> i32 {
     let mut o = vec![0u8];
     o.extend_from_slice(&4u32.to_le_bytes());
     o.extend_from_slice(&(n as u32).to_le_bytes());
+    o.extend_from_slice(&1u32.to_le_bytes()); // 分母 1
+    o.push(1);
     ret(o)
 }
 

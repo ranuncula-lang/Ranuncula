@@ -2,7 +2,7 @@
 #ns(main
   #sum(Tree : \ Type , (leaf %1) (node (List (Tree %1)))) ,
   describe : -> a Text ,
-  describe : \ Int , "i" ,
+  describe : \ Num , "i" ,
   describe : \ (List a) , #case(%1 (nil , "") (cons x r , + (describe x) (describe r))) ,
   describe : \ (Tree a) , #case(%1 (leaf x , describe x) (node f , describe f)) ,
   main : describe (node #list((leaf 1) (leaf 2)))

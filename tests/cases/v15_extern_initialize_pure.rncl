@@ -1,6 +1,6 @@
 ;; expect: #list(11 11 11)
 ;; 仕様「拡張」: import を持たないモジュールは呼ぶたびに戻す。_initialize は作り直したインスタンスごとに呼ぶ (N37、0.17.0 で明記)
 #ns(main
-  #extern(count (-> Unit Int) "wasm_modules/ext_init.wasm" "count") ,
+  #extern(count (-> Unit Num) "wasm_modules/ext_init.wasm" "count") ,
   main : #list((count unit) (count unit) (count unit))
 )

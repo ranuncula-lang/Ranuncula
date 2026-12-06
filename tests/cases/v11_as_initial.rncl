@@ -1,5 +1,5 @@
 ;; expect: 3
 #ns(main
-  #as(int i) ,
+  #as(num i) ,
   main : i.add 1 2
 )

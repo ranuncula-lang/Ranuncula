@@ -1,5 +1,5 @@
-;; error: 名前 `int.ge` は定義されていません
-;; 仕様 0.16.0: 古い名前 int.ge は残さない (int.ge? に改名した)
+;; error: 名前 `num.ge` は定義されていません
+;; 仕様 0.16.0: 古い名前 num.ge は残さない (num.ge? に改名した)
 #ns(main
-  main : int.ge 1 1
+  main : num.ge 1 1
 )

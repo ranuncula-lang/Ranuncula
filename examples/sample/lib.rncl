@@ -22,12 +22,12 @@
 ) ,
 
 #ns(geo
-  #sum(Three-d : (three-d (x Int) (y Int) (z Int))) ,
+  #sum(Three-d : (three-d (x Num) (y Num) (z Num))) ,
   #derive(Three-d = show) ,
 
   len2 : \ #(p Three-d) ,
     (three-d x y z) : p ,
     + (_sq x) (+ (_sq y) (_sq z)) ,
 
-  _sq : \ Int , * %1 %1                  ;; 外に見せない名前
+  _sq : \ Num , * %1 %1                  ;; 外に見せない名前
 )

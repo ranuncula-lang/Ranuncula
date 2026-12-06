@@ -2,7 +2,7 @@
 ;; g は多相のままなので、Text で呼ぶと実装がない
 #ns(main
   f : -> a a ,
-  f : \ Int , %1 ,
+  f : \ Num , %1 ,
   g : \ _ , f %1 ,
   main : g "x"
 )

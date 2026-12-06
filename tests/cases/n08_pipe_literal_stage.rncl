@@ -1,4 +1,4 @@
-;; error: 関数ではない値 (型 `Int`) に引数を適用しています
+;; error: 関数ではない値 (型 `Num`) に引数を適用しています
 ;; N8 / 仕様「#pipe と #pipef」: どの atom も段に置ける。#pipe(1 2) は 2 1 となり型エラー
 #ns(main
   main : #pipe(1 2)

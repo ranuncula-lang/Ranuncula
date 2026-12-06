@@ -1,7 +1,7 @@
 ;; out: 100000
 ;; 仕様「末尾の位置」と「Io と入出力」: Io の繰り返しも一定の記憶で動く
 #ns(main
-  loop : \ #(n Int) #(acc Int) ,
+  loop : \ #(n Num) #(acc Num) ,
     #case((= n 0) (true , io.println (show acc)) (false , io.then (io.pure 1) (\ _ , loop (- n 1) (strict acc (+ acc %1))))) ,
   main : loop 100000 0
 )

@@ -1,8 +1,8 @@
-;; error: `Int` の位置に `Text` の値は置けません
+;; error: `Num` の位置に `Text` の値は置けません
 ;; 仕様「式の中の束縛の型」: 式の中の束縛は自分自身では多相にならない
 #ns(main
   f : \ _ ,
     twice : \ _ , + %1 %1 ,
-    cons (int.to-text (twice 3)) (cons (twice "ab") nil) ,
+    cons (num.to-text (twice 3)) (cons (twice "ab") nil) ,
   main : f 0
 )

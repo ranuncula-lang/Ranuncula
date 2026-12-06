@@ -1,6 +1,6 @@
 ;; error: `#case` で `some nil` の場合がありません
 #ns(main
-  f : \ #(m (Maybe (List Int))) ,
+  f : \ #(m (Maybe (List Num))) ,
     #case(m (none , 0)
             (some (cons x _) , x)) ,
   main : 1

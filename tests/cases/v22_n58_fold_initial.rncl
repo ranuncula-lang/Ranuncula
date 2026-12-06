@@ -1,10 +1,10 @@
 ;; expect: #list(3 3 2 2 7)
 ;; N58: fold の最初の値は、f が使うまで評価しない (list.fold、array.fold、map.fold、set.fold)
 #ns(main
-  bad : int.add bad 1 ,
-  main : #list((list.fold (\ Int Int , %1) bad #list(1 2 3))
-               (array.fold (\ Int Int , %1) bad #array(1 2 3))
-               (map.fold (\ Int Int Int , %2) bad #map((1 1) (2 2)))
-               (set.fold (\ Int Int , %1) bad #set(1 2))
-               (#case((list.fold (\ Int Int , %1) bad #list()) (_ , 7))))
+  bad : num.add bad 1 ,
+  main : #list((list.fold (\ Num Num , %1) bad #list(1 2 3))
+               (array.fold (\ Num Num , %1) bad #array(1 2 3))
+               (map.fold (\ Num Num Num , %2) bad #map((1 1) (2 2)))
+               (set.fold (\ Num Num , %1) bad #set(1 2))
+               (#case((list.fold (\ Num Num , %1) bad #list()) (_ , 7))))
 )

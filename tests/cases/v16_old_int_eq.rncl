@@ -1,5 +1,5 @@
-;; error: 名前 `int.eq` は定義されていません
-;; 仕様 0.16.0: 古い名前 int.eq は残さない (int.eq? に改名した)
+;; error: 名前 `num.eq` は定義されていません
+;; 仕様 0.16.0: 古い名前 num.eq は残さない (num.eq? に改名した)
 #ns(main
-  main : int.eq 1 1
+  main : num.eq 1 1
 )

@@ -10,7 +10,7 @@ open Errors
 module A = Parser
 module R = Runtime
 
-let d_int = { dname = "Int"; arity = 0; is_sum = false; ctors = []; cnames = []; dns = None }
+let d_num = { dname = "Num"; arity = 0; is_sum = false; ctors = []; cnames = []; dns = None }
 let d_float = { dname = "Float"; arity = 0; is_sum = false; ctors = []; cnames = []; dns = None }
 let d_text = { dname = "Text"; arity = 0; is_sum = false; ctors = []; cnames = []; dns = None }
 let d_type = { dname = "Type"; arity = 0; is_sum = false; ctors = []; cnames = []; dns = None }
@@ -118,7 +118,7 @@ let full_name path n = String.concat "." (path @ [ n ])
 let is_prefix pre l = let rec go a b = match (a, b) with [], _ -> true | x :: a, y :: b when x = y -> go a b | _ -> false in go pre l
 
 let base_tenv =
-  List.fold_left (fun m d -> SMap.add d.dname (D d) m) SMap.empty [ d_int; d_float; d_text; d_type; d_array; d_io; d_regex; d_seed; d_map; d_set ]
+  List.fold_left (fun m d -> SMap.add d.dname (D d) m) SMap.empty [ d_num; d_float; d_text; d_type; d_array; d_io; d_regex; d_seed; d_map; d_set ]
 
 let tenv = ref base_tenv
 let codes : R.code option array ref = ref [||]
@@ -452,7 +452,7 @@ let xty_of pos t =
   let rec go depth t =
     if depth > 200 then type_err pos "`#extern`: 型の入れ子が深すぎます";
     match prune t with
-    | TCon (d, []) when d == d_int -> Extern.XInt
+    | TCon (d, []) when d == d_num -> Extern.XNum
     | TCon (d, []) when d == d_float -> Extern.XFloat
     | TCon (d, []) when d == d_text -> Extern.XText
     | TCon (d, args) as t when d.is_sum -> (
@@ -466,7 +466,7 @@ let xty_of pos t =
             Extern.XSum s)
     | t ->
         type_err pos
-          (Printf.sprintf "`#extern`: 受け渡せるのは Int、Float、Text と #sum で定義した型の値だけです (`%s` は使えません)" (show_type t))
+          (Printf.sprintf "`#extern`: 受け渡せるのは Num、Float、Text と #sum で定義した型の値だけです (`%s` は使えません)" (show_type t))
   in
   go 0 t
 
@@ -506,7 +506,7 @@ let annotation_scheme e =
   let t = conv_type (Some vm) e in
   { sty = t; cons = [] }
 
-let reserved_types = [ "Type"; "Int"; "Float"; "Text"; "Array"; "Io"; "Regex"; "Seed"; "->"; "Sum"; "Fields" ]
+let reserved_types = [ "Type"; "Num"; "Float"; "Text"; "Array"; "Io"; "Regex"; "Seed"; "->"; "Sum"; "Fields" ]
 
 let define_type ?(local = false) name rhs =
   let add name d =
@@ -620,10 +620,18 @@ let rigidify_var t = match prune t with TVar v -> let r = new_rigid (Option.valu
 let rec infer e =
   match e with
   | A.Var (name, pos) -> infer_var name pos
-  | A.Num (A.NInt i, _) -> (TCon (d_int, []), R.lit (R.VInt i))
+  | A.Num (A.NNum q, _) -> (TCon (d_num, []), R.lit (R.num_v q))
   | A.Num (A.NFloat f, _) -> (TCon (d_float, []), R.lit (R.VFloat f))
   | A.Str (s, _) -> (TCon (d_text, []), R.lit (R.VText s))
   | A.App (f, args, _) ->
+      (* 仕様「演算の規則」: ^ の指数に整数でない数のリテラルを書いた場合は警告 (指数は切り捨てる) *)
+      (match (f, args) with
+      | A.Var ("^", fp), [ _; A.Num (A.NNum q, qp) ]
+        when (not (Num.is_int q)) && (not (locally_bound "^"))
+             && (match (resolve_value "^", prelude_value "^") with Some a, Some b -> a == b | _ -> false) ->
+          ignore fp;
+          warn qp (Printf.sprintf "`^` の指数 %s は整数ではありません (切り捨てて %s として扱います。近似の累乗には math.pow を使います)" (Num.to_text q) (Z.to_string (Num.trunc q)))
+      | _ -> ());
       let tf, cf = infer f in
       let targs = List.map (fun a -> let ta, ca = infer a in ((ta, A.pos_of a), ca)) args in
       let app = { head = tf; args = List.map fst targs; result = new_var !level; alevel = !level; apos = A.pos_of f } in
@@ -1104,8 +1112,8 @@ type pat = PWild | PVar of string * pos | PLit of A.expr | PCon of ctor_info * p
 
 let rec pat_text ?(top = true) = function
   | PWild | PVar _ -> "_"
-  | PLit (A.Num (A.NInt i, _)) -> Prims.int_text i
-  | PLit (A.Num (A.NFloat f, _)) -> string_of_float f
+  | PLit (A.Num (A.NNum q, _)) -> Num.to_text q
+  | PLit (A.Num (A.NFloat f, _)) -> Prims.float_show f
   | PLit (A.Str (s, _)) -> "\"" ^ s ^ "\""
   | PLit _ -> "?"
   | PCon (c, []) -> c.c_short
@@ -1222,7 +1230,7 @@ let same_ctor_type pos (cs : ctor_info list) =
 
 let lit_eq a b =
   match (a, b) with
-  | A.Num (A.NInt x, _), A.Num (A.NInt y, _) -> Z.equal x y
+  | A.Num (A.NNum x, _), A.Num (A.NNum y, _) -> Q.equal x y
   | A.Num (A.NFloat x, _), A.Num (A.NFloat y, _) -> x = y
   | A.Str (x, _), A.Str (y, _) -> x = y
   | _ -> false

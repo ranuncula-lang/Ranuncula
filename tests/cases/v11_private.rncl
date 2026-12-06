@@ -1,7 +1,7 @@
 ;; expect: 5
 #ns(util
-  sum-sq : \ Int Int , + (_sq %1) (_sq %2) ,
-  _sq : \ Int , * %1 %1 ,
+  sum-sq : \ Num Num , + (_sq %1) (_sq %2) ,
+  _sq : \ Num , * %1 %1 ,
   #ns(inner y : _sq 2)
 ) ,
 #ns(main

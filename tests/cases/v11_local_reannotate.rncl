@@ -1,6 +1,6 @@
 ;; expect: "i"
 ;; warning: 実装を持つ名前 `show` を隠します
 #ns(main
-  f : \ _ , show : -> a Text , show : \ Int , "i" , show %1 ,
+  f : \ _ , show : -> a Text , show : \ Num , "i" , show %1 ,
   main : f 1
 )

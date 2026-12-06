@@ -1,8 +1,8 @@
-;; expect: #list(#new(main.rect (name "big") (w 2.0) (h 3.0)) #new(main.circle (name "big") (r 1.0)))
+;; expect: #list(#new(main.rect (name "big") (w 2.0f) (h 3.0f)) #new(main.circle (name "big") (r 1.0f)))
 #ns(main
   #sum(Shape : (rect (name Text) (w Float) (h Float))
                (circle (name Text) (r Float))) ,
   #derive(Shape = show) ,
-  main : #list(#copy(rect (rect "box" 2.0 3.0) (name "big"))
-               #copy(rect (circle "c" 1.0) (name "big")))
+  main : #list(#copy(rect (rect "box" 2.0f 3.0f) (name "big"))
+               #copy(rect (circle "c" 1.0f) (name "big")))
 )

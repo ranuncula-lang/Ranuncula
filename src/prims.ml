@@ -70,30 +70,59 @@ let list_of_thunks l = List.fold_left (fun acc h -> cons_v h (ready acc)) nil_v 
 
 let boolean b = if b then true_v else false_v
 
-let int th = match force th with VInt i -> i | _ -> Errors.runtime_err "内部エラー: Int ではありません"
+(* Num の値 (Q.t。整数も) *)
+let numq th = match force th with VInt i -> Q.of_bigint i | VRat q -> q | _ -> Errors.runtime_err "内部エラー: Num ではありません"
+
+(* 回数、個数、長さ、幅、桁数: 整数でなければ切り捨てる (D61) *)
+let int th = match force th with VInt i -> i | VRat q -> Num.trunc q | _ -> Errors.runtime_err "内部エラー: Num ではありません"
+
+(* 位置: 整数でなければ None (範囲の外として扱う。D61) *)
+let index th = match force th with VInt i -> Some i | VRat _ -> None | _ -> Errors.runtime_err "内部エラー: Num ではありません"
+
 let flt th = match force th with VFloat f -> f | _ -> Errors.runtime_err "内部エラー: Float ではありません"
 let txt th = match force th with VText s -> s | _ -> Errors.runtime_err "内部エラー: Text ではありません"
 let arr th = match force th with VArray a -> a | _ -> Errors.runtime_err "内部エラー: Array ではありません"
 
-(* ---- Int (多倍長) ---- *)
-(* 仕様「演算の規則」: 剰余は 0 以上 |b| 未満。0 で割ると 0 *)
-let euclid a b = if Z.equal b Z.zero then (Z.zero, Z.zero) else Z.ediv_rem a b
+(* ---- Num (正確な有理数。D61) ----
+   整数どうしは Z のまま計算する (整数の速い道)。どちらかが分数なら Q で計算し、Runtime.num_v で整える *)
+let num_bin fz fq a b =
+  match (force a, force b) with
+  | VInt x, VInt y -> fz x y
+  | _ -> fq (numq a) (numq b)
 
-let int_pow a e =
-  if Z.sign e < 0 then Z.zero
-  else if Z.equal a Z.zero then (if Z.sign e = 0 then Z.one else Z.zero)
-  else if Z.equal a Z.one then Z.one
-  else if Z.equal a Z.minus_one then (if Z.is_even e then Z.one else Z.minus_one)
-  (* 上限は 2^40 (Z で比べる。int が 31 ビットのブラウザ版では 1 lsl 40 を作れない)。
-     |a| >= 2 で指数が int に収まらない場合 (ブラウザ版の 2^30 以上) も、結果は大きすぎる *)
-  else if Z.gt e (Z.shift_left Z.one 40) || not (Z.fits_int e) then Runtime.out_of_memory ()
-  else Z.pow a (Z.to_int e)
+let num_add = num_bin (fun x y -> VInt (Z.add x y)) (fun x y -> num_v (Q.add x y))
+let num_sub = num_bin (fun x y -> VInt (Z.sub x y)) (fun x y -> num_v (Q.sub x y))
+let num_mul = num_bin (fun x y -> VInt (Z.mul x y)) (fun x y -> num_v (Q.mul x y))
 
-(* 負の数は - で始める (D48) *)
-let int_text i = Z.to_string i
+(* 正確な割り算。0 で割ると 0 *)
+let num_div =
+  num_bin
+    (fun x y -> if Z.sign y = 0 then VInt Z.zero else num_v (Q.make x y))
+    (fun x y -> if Q.sign y = 0 then VInt Z.zero else num_v (Q.div x y))
 
-(* 有限の値は 0 の方向に切り捨て、nan と無限大は 0 (仕様「演算の規則」) *)
-let float_to_int x = if Float.is_nan x || Float.is_integer (x *. 0.0 +. 0.0) = false then Z.zero else Z.of_float x
+(* ユークリッド除算の商と剰余。0 で割ると 0 *)
+let num_ediv =
+  num_bin
+    (fun x y -> if Z.sign y = 0 then (VInt Z.zero, VInt Z.zero) else let q, r = Z.ediv_rem x y in (VInt q, VInt r))
+    (fun x y -> if Q.sign y = 0 then (VInt Z.zero, VInt Z.zero) else let q, r = Num.ediv x y in (VInt q, num_v r))
+
+let num_cmp a b = match (force a, force b) with VInt x, VInt y -> Z.compare x y | _ -> Q.compare (numq a) (numq b)
+
+let num_pow a e =
+  match (force a, force e) with
+  | VInt x, VInt y when Z.sign y >= 0 ->
+      if Z.equal x Z.zero then VInt (if Z.sign y = 0 then Z.one else Z.zero)
+      else if Z.equal x Z.one then VInt Z.one
+      else if Z.equal x Z.minus_one then VInt (if Z.is_even y then Z.one else Z.minus_one)
+      (* 上限は 2^40 (Z で比べる。int が 31 ビットのブラウザ版では 1 lsl 40 を作れない) *)
+      else if Z.gt y Num.pow_big || not (Z.fits_int y) then Runtime.out_of_memory ()
+      else VInt (Z.pow x (Z.to_int y))
+  | _ -> num_v (Num.pow ~too_big:Runtime.out_of_memory (numq a) (int e))
+
+let num_text th = match force th with VInt i -> Z.to_string i | VRat q -> Num.to_text q | _ -> "?"
+
+(* 有限の値は正確に、nan と無限大は 0 (仕様「演算の規則」) *)
+let float_to_num x = num_v (Num.of_float x)
 
 (* ---- Float ---- *)
 let float_div a b =
@@ -137,13 +166,16 @@ let float_repr x =
       else String.sub digits 0 point ^ "." ^ String.sub digits point (len - point)
   end
 
+(* 桁数 (切り捨てた整数。負なら 0、大きすぎれば out_of_memory) *)
+let digits_count n = if Z.sign n < 0 then 0 else if Z.gt n (Z.of_int 100_000) then Runtime.out_of_memory () else Z.to_int n
+
 (* float.to-fixed (D43): 正確な 2 進数の値を、小数点以下 n 桁に丸める (ちょうど中間なら偶数側) *)
 let to_fixed n x =
   if Float.is_nan x then "nan"
   else if x = Float.infinity then "inf"
   else if x = Float.neg_infinity then "-inf"
   else begin
-    let n = if Z.sign n < 0 then 0 else if Z.gt n (Z.of_int 100_000) then Runtime.out_of_memory () else Z.to_int n in
+    let n = digits_count n in
     let fr, ex = Float.frexp (Float.abs x) in
     (* |x| = m * 2^e (m は 53 ビットの整数) *)
     let m = Z.of_float (Float.ldexp fr 53) and e = ex - 53 in
@@ -170,6 +202,9 @@ let float_text x =
   else if x = Float.neg_infinity then "-inf"
   else if Float.sign_bit x then "-" ^ float_repr (Float.neg x)
   else float_repr x
+
+(* show の Float (仕様「show の形式」): 有限の値は末尾に f を付ける。nan、inf、(~ inf) *)
+let float_show x = if x = Float.neg_infinity then "(~ inf)" else if Float.is_finite x then float_text x ^ "f" else float_text x
 
 let _utf8_length s =
   let n = ref 0 in
@@ -208,19 +243,13 @@ let list_items th =
 
 let invalid_number () = err_e invalid_number_e
 
-(* 仕様「text.to-int」「text.to-float」: 数値リテラルと同じ形 (前後の空白は受け付けない) *)
-let text_to_int th =
-  match Numlit.parse (txt th) with
-  | Some (Numlit.Int z) -> ok_v (ready (VInt z))
+(* 仕様「text.to-num」: f のない数値リテラルと同じ形 (前後の空白は受け付けない)。
+   指数が大きすぎる形は、リテラルと同じく処理系の限界 *)
+let text_to_num th =
+  match Numlit.parse_full (txt th) with
+  | Ok (Numlit.Num q) -> ok_v (ready (num_v q))
+  | Error Numlit.Too_big -> Errors.runtime_err "処理系の限界: text.to-num の数の指数が大きすぎます"
   | _ -> invalid_number ()
-
-let text_to_float th =
-  match Numlit.parse (txt th) with
-  | Some (Numlit.Int z) ->
-      (* 10 進数の文字列にして strtod で読むと、最も近い Float に丸められる *)
-      (match float_of_string_opt (Z.to_string z) with Some v -> ok_v (ready (VFloat v)) | None -> invalid_number ())
-  | Some (Numlit.Float f) -> ok_v (ready (VFloat f))
-  | None -> invalid_number ()
 
 (* show の形式 (仕様「show の形式」) の補助 *)
 let quote_text s =
@@ -369,15 +398,15 @@ let io_table : (string * (string * (int * (thunk list -> value)))) list =
     ( "io.args",
       ("Io (List Text)", action "io.args" 0 (fun _ -> list_of_thunks (List.map (fun a -> ready (VText a)) (visible_args ())))) );
     ( "io.exit",
-      ( "-> Int (Io a)",
+      ( "-> Num (Io a)",
         action "io.exit" 1 (fun l -> raise (Exit_code (exit_code (int (arg l 0))))) ) );
     ( "io.run",
       ( "-> Text (List Text) Text (Io (Result Run Error))",
         action "io.run" 3 (fun l ->
             let args = List.map txt (list_items (arg l 1)) in
             run_program (txt (arg l 0)) args (txt (arg l 2))) ) );
-    ("io.now", ("Io Int", action "io.now" 0 (fun _ -> VInt (Z.of_float (Float.floor (Sysio.now_ms ()))))));
-    ("io.monotonic", ("Io Int", action "io.monotonic" 0 (fun _ -> VInt (Z.of_int64 (Sysio.monotonic_ns ())))));
+    ("io.now", ("Io Num", action "io.now" 0 (fun _ -> VInt (Z.of_float (Float.floor (Sysio.now_ms ()))))));
+    ("io.monotonic", ("Io Num", action "io.monotonic" 0 (fun _ -> VInt (Z.of_int64 (Sysio.monotonic_ns ())))));
     ("io.seed", ("Io Seed", action "io.seed" 0 (fun _ -> seed_v (Xoshiro.from_os ()))));
     ( "io.env",
       ( "-> Text (Io (Maybe Text))",
@@ -414,37 +443,44 @@ let pad f l =
 let in_range i n = Z.sign i >= 0 && Z.lt i (Z.of_int n)
 
 let bin f = fun l -> f (arg l 0) (arg l 1)
-let ii f = bin (fun a b -> VInt (f (int a) (int b)))
 let ff f = bin (fun a b -> VFloat (f (flt a) (flt b)))
 let cmp conv f = bin (fun a b -> boolean (f (conv a) (conv b)))
 
 (* 名前: (型, 引数の数, 実装)。引数の数 0 は定数 (実装は引数を見ない) *)
 let table : (string * (string * int * (thunk list -> value))) list =
   [
-    ("int.add", ("-> Int Int Int", 2, ii Z.add));
-    ("int.sub", ("-> Int Int Int", 2, ii Z.sub));
-    ("int.mul", ("-> Int Int Int", 2, ii Z.mul));
-    ("int.div", ("-> Int Int Int", 2, ii (fun a b -> fst (euclid a b))));
-    ("int.mod", ("-> Int Int Int", 2, ii (fun a b -> snd (euclid a b))));
-    ( "int.checked-div",
-      ( "-> Int Int (Result Int Error)", 2,
-        bin (fun a b ->
-            let b = int b in
-            if Z.equal b Z.zero then err_e division_by_zero_e else ok_v (ready (VInt (fst (euclid (int a) b))))) ) );
-    ( "int.checked-mod",
-      ( "-> Int Int (Result Int Error)", 2,
-        bin (fun a b ->
-            let b = int b in
-            if Z.equal b Z.zero then err_e division_by_zero_e else ok_v (ready (VInt (snd (euclid (int a) b))))) ) );
-    ("int.pow", ("-> Int Int Int", 2, ii int_pow));
-    ("int.neg", ("-> Int Int", 1, fun l -> VInt (Z.neg (int (arg l 0)))));
-    ("int.eq?", ("-> Int Int Bool", 2, cmp int (fun a b -> Z.equal a b)));
-    ("int.lt?", ("-> Int Int Bool", 2, cmp int (fun a b -> Z.lt a b)));
-    ("int.gt?", ("-> Int Int Bool", 2, cmp int (fun a b -> Z.gt a b)));
-    ("int.le?", ("-> Int Int Bool", 2, cmp int (fun a b -> Z.leq a b)));
-    ("int.ge?", ("-> Int Int Bool", 2, cmp int (fun a b -> Z.geq a b)));
-    ("int.to-text", ("-> Int Text", 1, fun l -> VText (int_text (int (arg l 0)))));
-    ("int.to-float", ("-> Int Float", 1, fun l -> VFloat (Z.to_float (int (arg l 0)))));
+    ("num.add", ("-> Num Num Num", 2, bin num_add));
+    ("num.sub", ("-> Num Num Num", 2, bin num_sub));
+    ("num.mul", ("-> Num Num Num", 2, bin num_mul));
+    (* 仕様「演算の規則」: / は正確な割り算、num.div はユークリッド除算の商、mod は剰余。0 で割ると 0 *)
+    ("#num.divide", ("-> Num Num Num", 2, bin num_div));
+    ("num.div", ("-> Num Num Num", 2, bin (fun a b -> fst (num_ediv a b))));
+    ("num.mod", ("-> Num Num Num", 2, bin (fun a b -> snd (num_ediv a b))));
+    ( "num.checked-div",
+      ( "-> Num Num (Result Num Error)", 2,
+        bin (fun a b -> if Q.sign (numq b) = 0 then err_e division_by_zero_e else ok_v (ready (num_div a b))) ) );
+    ( "num.checked-mod",
+      ( "-> Num Num (Result Num Error)", 2,
+        bin (fun a b -> if Q.sign (numq b) = 0 then err_e division_by_zero_e else ok_v (ready (snd (num_ediv a b)))) ) );
+    ("num.pow", ("-> Num Num Num", 2, bin num_pow));
+    ("num.neg", ("-> Num Num", 1, fun l -> match force (arg l 0) with VInt i -> VInt (Z.neg i) | _ -> num_v (Q.neg (numq (arg l 0)))));
+    ("num.eq?", ("-> Num Num Bool", 2, bin (fun a b -> boolean (num_cmp a b = 0))));
+    ("num.lt?", ("-> Num Num Bool", 2, bin (fun a b -> boolean (num_cmp a b < 0))));
+    ("num.gt?", ("-> Num Num Bool", 2, bin (fun a b -> boolean (num_cmp a b > 0))));
+    ("num.le?", ("-> Num Num Bool", 2, bin (fun a b -> boolean (num_cmp a b <= 0))));
+    ("num.ge?", ("-> Num Num Bool", 2, bin (fun a b -> boolean (num_cmp a b >= 0))));
+    ("num.to-text", ("-> Num Text", 1, fun l -> VText (num_text (arg l 0))));
+    ("num.to-float", ("-> Num Float", 1, fun l -> VFloat (Num.to_float (numq (arg l 0)))));
+    ("num.to-fixed", ("-> Num Num Text", 2, bin (fun n x -> VText (Num.to_fixed (digits_count (int n)) (numq x)))));
+    ("num.integer?", ("-> Num Bool", 1, fun l -> boolean (match force (arg l 0) with VInt _ -> true | _ -> false)));
+    ("num.numerator", ("-> Num Num", 1, fun l -> VInt (numq (arg l 0)).num));
+    ("num.denominator", ("-> Num Num", 1, fun l -> VInt (numq (arg l 0)).den));
+    (* 内部: 切り捨て (回数などの引数をプレリュードで整数にする)、床、天井、丸め *)
+    ("#num.trunc", ("-> Num Num", 1, fun l -> VInt (int (arg l 0))));
+    ("#num.floor", ("-> Num Num", 1, fun l -> VInt (Num.floor (numq (arg l 0)))));
+    ("#num.ceil", ("-> Num Num", 1, fun l -> VInt (Num.ceil (numq (arg l 0)))));
+    ("#num.round", ("-> Num Num", 1, fun l -> VInt (Num.round_even (numq (arg l 0)))));
+    ("#num.round-away", ("-> Num Num", 1, fun l -> VInt (Num.round_away (numq (arg l 0)))));
     ("float.add", ("-> Float Float Float", 2, ff ( +. )));
     ("float.sub", ("-> Float Float Float", 2, ff ( -. )));
     ("float.mul", ("-> Float Float Float", 2, ff ( *. )));
@@ -458,33 +494,35 @@ let table : (string * (string * int * (thunk list -> value))) list =
     ("float.le?", ("-> Float Float Bool", 2, cmp flt (fun a b -> a <= b)));
     ("float.ge?", ("-> Float Float Bool", 2, cmp flt (fun a b -> a >= b)));
     ("float.to-text", ("-> Float Text", 1, fun l -> VText (float_text (flt (arg l 0)))));
-    ("float.to-fixed", ("-> Int Float Text", 2, bin (fun n x -> VText (to_fixed (int n) (flt x)))));
-    ("float.to-int", ("-> Float Int", 1, fun l -> VInt (float_to_int (flt (arg l 0)))));
+    ("#float.show", ("-> Float Text", 1, fun l -> VText (float_show (flt (arg l 0)))));
+    ("float.to-fixed", ("-> Num Float Text", 2, bin (fun n x -> VText (to_fixed (int n) (flt x)))));
+    ("float.to-num", ("-> Float Num", 1, fun l -> float_to_num (flt (arg l 0))));
     ("#float.nan", ("Float", 0, fun _ -> VFloat Float.nan));
     ("#float.inf", ("Float", 0, fun _ -> VFloat Float.infinity));
     ("text.concat", ("-> Text Text Text", 2, bin (fun a b -> VText (txt a ^ txt b))));
-    ("text.length", ("-> Text Int", 1, fun l -> VInt (Z.of_int (Grapheme.length (txt (arg l 0))))));
+    ("text.length", ("-> Text Num", 1, fun l -> VInt (Z.of_int (Grapheme.length (txt (arg l 0))))));
     ( "text.get",
-      ( "-> Int Text (Maybe Text)", 2,
+      ( "-> Num Text (Maybe Text)", 2,
         bin (fun i t ->
-            let i = int i and t = txt t in
-            if Z.sign i < 0 || not (Z.fits_int i) then none_v
-            else match Grapheme.nth t (Z.to_int i) with Some g -> some_v (ready (VText g)) | None -> none_v) ) );
+            let t = txt t in
+            match index i with
+            | Some i when Z.sign i >= 0 && Z.fits_int i -> (match Grapheme.nth t (Z.to_int i) with
+                | Some g -> some_v (ready (VText g)) | None -> none_v)
+            | _ -> none_v) ) );
     ( "text.slice",
-      ( "-> Int Int Text (Maybe Text)", 3,
+      ( "-> Num Num Text (Maybe Text)", 3,
         fun l ->
-          let a = int (arg l 0) and b = int (arg l 1) and t = txt (arg l 2) in
-          let fits x = Z.sign x >= 0 && Z.fits_int x in
-          if not (fits a && fits b) then none_v
-          else
+          let t = txt (arg l 2) in
+          match (index (arg l 0), index (arg l 1)) with
+          | Some a, Some b when Z.sign a >= 0 && Z.fits_int a && Z.sign b >= 0 && Z.fits_int b -> (
             match Grapheme.slice t (Z.to_int a) (Z.to_int b) with
             | Some s -> some_v (ready (VText s))
-            | None -> none_v ) );
+            | None -> none_v)
+          | _ -> none_v ) );
     ( "text.code-points",
-      ( "-> Text (List Int)", 1,
+      ( "-> Text (List Num)", 1,
         fun l -> list_of_thunks (List.rev (List.rev_map (fun c -> ready (VInt (Z.of_int c))) (Grapheme.code_points (txt (arg l 0))))) ) );
-    ("text.to-int", ("-> Text (Result Int Error)", 1, fun l -> text_to_int (arg l 0)));
-    ("text.to-float", ("-> Text (Result Float Error)", 1, fun l -> text_to_float (arg l 0)));
+    ("text.to-num", ("-> Text (Result Num Error)", 1, fun l -> text_to_num (arg l 0)));
     ("text.eq?", ("-> Text Text Bool", 2, cmp txt String.equal));
     (* D46 *)
     ("text.join", ("-> Text (List Text) Text", 2, bin (fun sep l -> VText (String.concat (txt sep) (List.map txt (list_items l))))));
@@ -501,10 +539,10 @@ let table : (string * (string * int * (thunk list -> value))) list =
     ("text.ends-with?", ("-> Text Text Bool", 2, cmp txt Textfns.ends_with));
     ("text.contains?", ("-> Text Text Bool", 2, cmp txt Textfns.contains));
     ( "text.index-of",
-      ("-> Text Text (Maybe Int)", 2, bin (fun p s -> match Textfns.index_of (txt p) (txt s) with Some i -> some_v (ready (VInt (Z.of_int i))) | None -> none_v)) );
+      ("-> Text Text (Maybe Num)", 2, bin (fun p s -> match Textfns.index_of (txt p) (txt s) with Some i -> some_v (ready (VInt (Z.of_int i))) | None -> none_v)) );
     ("text.replace", ("-> Text Text Text Text", 3, fun l -> VText (Textfns.replace (txt (arg l 0)) (txt (arg l 1)) (txt (arg l 2)))));
     ( "text.repeat",
-      ( "-> Int Text Text", 2,
+      ( "-> Num Text Text", 2,
         bin (fun n s ->
             let n = int n and s = txt s in
             if Z.sign n <= 0 || s = "" then VText ""
@@ -526,8 +564,8 @@ let table : (string * (string * int * (thunk list -> value))) list =
     ("path.normalize", ("-> Text Text", 1, fun l -> VText (Pathfns.normalize (txt (arg l 0)))));
     ("path.relative-to", ("-> Text Text (Maybe Text)", 2, bin (fun b p -> maybe_text (Pathfns.relative_to (txt b) (txt p)))));
     ("path.under?", ("-> Text Text Bool", 2, bin (fun b p -> boolean (Pathfns.under (txt b) (txt p)))));
-    ("text.pad-start", ("-> Int Text Text Text", 3, fun l -> VText (pad Textfns.pad_start l)));
-    ("text.pad-end", ("-> Int Text Text Text", 3, fun l -> VText (pad Textfns.pad_end l)));
+    ("text.pad-start", ("-> Num Text Text Text", 3, fun l -> VText (pad Textfns.pad_start l)));
+    ("text.pad-end", ("-> Num Text Text Text", 3, fun l -> VText (pad Textfns.pad_end l)));
     ("text.empty?", ("-> Text Bool", 1, fun l -> boolean (txt (arg l 0) = "")));
     ("text.lt?", ("-> Text Text Bool", 2, cmp txt (fun a b -> String.compare a b < 0)));
     ("text.gt?", ("-> Text Text Bool", 2, cmp txt (fun a b -> String.compare a b > 0)));
@@ -536,36 +574,39 @@ let table : (string * (string * int * (thunk list -> value))) list =
     ("array.empty", ("Array a", 0, fun _ -> VArray [||]));
     ("array.push", ("-> a (Array a) (Array a)", 2, bin (fun x a -> VArray (Array.append (arr a) [| x |]))));
     ( "array.get",
-      ( "-> Int (Array a) (Maybe a)", 2,
+      ( "-> Num (Array a) (Maybe a)", 2,
         bin (fun i a ->
-            let i = int i and a = arr a in
-            if in_range i (Array.length a) then some_v a.(Z.to_int i) else none_v) ) );
+            let a = arr a in
+            match index i with Some i when in_range i (Array.length a) -> some_v a.(Z.to_int i) | _ -> none_v) ) );
     ( "array.set",
-      ( "-> Int a (Array a) (Maybe (Array a))", 3,
+      ( "-> Num a (Array a) (Maybe (Array a))", 3,
         fun l ->
-          let i = int (arg l 0) and a = arr (arg l 2) in
-          if in_range i (Array.length a) then begin
+          let a = arr (arg l 2) in
+          match index (arg l 0) with
+          | Some i when in_range i (Array.length a) -> begin
             let a = Array.copy a in
             a.(Z.to_int i) <- arg l 1;
             some_v (ready (VArray a))
           end
-          else none_v ) );
+          | _ -> none_v ) );
     ( "float.total-compare",
       ( "-> Float Float Order", 2,
         bin (fun a b -> order_v (1 + compare (total_key (flt a)) (total_key (flt b)))) ) );
-    (* 内部名: プレリュードの compare の Int と Text の実装が使う (Map と Set の比較を速くする) *)
-    ("#int.compare", ("-> Int Int Order", 2, bin (fun a b -> order_v (1 + Z.compare (int a) (int b)))));
+    (* 内部名: プレリュードの compare の Num と Text の実装が使う (Map と Set の比較を速くする) *)
+    ("#num.compare", ("-> Num Num Order", 2, bin (fun a b -> order_v (1 + Int.min 1 (Int.max (-1) (num_cmp a b))))));
     ("#text.compare", ("-> Text Text Order", 2, bin (fun a b -> order_v (1 + Int.min 1 (Int.max (-1) (String.compare (txt a) (txt b)))))));
-    ("math.sqrt", ("-> Float Float", 1, fun l -> VFloat (Float.sqrt (flt (arg l 0)))));
-    ("math.exp", ("-> Float Float", 1, fun l -> VFloat (Float.exp (flt (arg l 0)))));
-    ("math.log", ("-> Float Float", 1, fun l -> VFloat (Float.log (flt (arg l 0)))));
-    ("math.sin", ("-> Float Float", 1, fun l -> VFloat (Float.sin (flt (arg l 0)))));
-    ("math.cos", ("-> Float Float", 1, fun l -> VFloat (Float.cos (flt (arg l 0)))));
-    ("math.tan", ("-> Float Float", 1, fun l -> VFloat (Float.tan (flt (arg l 0)))));
-    ("math.floor", ("-> Float Float", 1, fun l -> VFloat (Float.floor (flt (arg l 0)))));
-    ("math.ceil", ("-> Float Float", 1, fun l -> VFloat (Float.ceil (flt (arg l 0)))));
-    ("math.round", ("-> Float Float", 1, fun l -> VFloat (round_even (flt (arg l 0)))));
-    ("math.round-away", ("-> Float Float", 1, fun l -> VFloat (round_away (flt (arg l 0)))));
+    (* math.* の Float の実装 (Num の実装はプレリュードで num.to-float してから呼ぶ) *)
+    ("#math.sqrt", ("-> Float Float", 1, fun l -> VFloat (Float.sqrt (flt (arg l 0)))));
+    ("#math.exp", ("-> Float Float", 1, fun l -> VFloat (Float.exp (flt (arg l 0)))));
+    ("#math.log", ("-> Float Float", 1, fun l -> VFloat (Float.log (flt (arg l 0)))));
+    ("#math.sin", ("-> Float Float", 1, fun l -> VFloat (Float.sin (flt (arg l 0)))));
+    ("#math.cos", ("-> Float Float", 1, fun l -> VFloat (Float.cos (flt (arg l 0)))));
+    ("#math.tan", ("-> Float Float", 1, fun l -> VFloat (Float.tan (flt (arg l 0)))));
+    ("#math.floor", ("-> Float Float", 1, fun l -> VFloat (Float.floor (flt (arg l 0)))));
+    ("#math.ceil", ("-> Float Float", 1, fun l -> VFloat (Float.ceil (flt (arg l 0)))));
+    ("#math.round", ("-> Float Float", 1, fun l -> VFloat (round_even (flt (arg l 0)))));
+    ("#math.round-away", ("-> Float Float", 1, fun l -> VFloat (round_away (flt (arg l 0)))));
+    ("math.pow", ("-> Float Float Float", 2, bin (fun a b -> VFloat (Float.pow (flt a) (flt b)))));
     (* 内部名: プレリュードの math.abs の Float の実装が使う *)
     ("#float.abs", ("-> Float Float", 1, fun l -> VFloat (Float.abs (flt (arg l 0)))));
     (* 内部名: プレリュードの show の実装だけが使う (利用者は #名前 を書けない) *)
@@ -579,9 +620,9 @@ let table : (string * (string * int * (thunk list -> value))) list =
     ("array.of-list", ("-> (List a) (Array a)", 1, fun l -> VArray (Array.of_list (list_items (arg l 0)))));
     (* strict a b: a を弱頭部正規形まで評価してから b を返す (b は末尾の位置で評価する) *)
     ("strict", ("-> a b b", 2, fun l -> VTail (arg l 1)));
-    ("random.seed-of", ("-> Int Seed", 1, fun l -> seed_v (Xoshiro.seed_of (int (arg l 0)))));
+    ("random.seed-of", ("-> Num Seed", 1, fun l -> seed_v (Xoshiro.seed_of (int (arg l 0)))));
     ( "random.int",
-      ( "-> Int Int Seed (Pair Int Seed)", 3,
+      ( "-> Num Num Seed (Pair Num Seed)", 3,
         fun l ->
           let v, s = Xoshiro.int (int (arg l 0)) (int (arg l 1)) (seed (arg l 2)) in
           pair_v (ready (VInt v)) (ready (seed_v s)) ) );
@@ -590,7 +631,7 @@ let table : (string * (string * int * (thunk list -> value))) list =
         fun l ->
           let v, s = Xoshiro.float (seed (arg l 0)) in
           pair_v (ready (VFloat v)) (ready (seed_v s)) ) );
-    ("array.length", ("-> (Array a) Int", 1, fun l -> VInt (Z.of_int (Array.length (arr (arg l 0))))));
+    ("array.length", ("-> (Array a) Num", 1, fun l -> VInt (Z.of_int (Array.length (arr (arg l 0))))));
   ]
 
 (* 呼ぶ前に評価しない引数の位置 (それ以外の引数は正格) *)

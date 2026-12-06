@@ -1,5 +1,5 @@
 ;; error: `#new` は名前付きのフィールドを持つコンストラクタにだけ使えます
 #ns(main
-  #sum(T : (c Int)) ,
+  #sum(T : (c Num)) ,
   main : #new(c (x 1))
 )

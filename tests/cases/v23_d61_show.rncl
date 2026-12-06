@@ -1,0 +1,5 @@
+;; expect: #list("5" "-3" "1.5" "-0.125" "1/3" "-22/7" "5.0f" "-0.1f" "1.0e21f" "-1.5e-8f" "#list(1/3 -0.5 2)" "some 1/3" "some -1/3")
+;; 0.23 (D61) 仕様「show の形式」: Num は整数、正確な小数、分数のどれか。Float は末尾に f。分数と負の数は括弧で囲まない
+#ns(main
+  main : #list((show 5) (show -3) (show 3/2) (show -1/8) (show 1/3) (show -22/7) (show 5f) (show -0.1f) (show 1e21f) (show -1.5e-8f) (show #list(1/3 -0.5 2)) (show (some 1/3)) (show (some -1/3)))
+)

@@ -3,5 +3,5 @@
 #ns(main
   main : #list((show (list.range 1 3)) (show (list.range 3 1)) (show (list.range-by 3 1 10)) (show (list.range-by -2 5 0)) (show (list.range-by 0 1 2))
                (show (list.range-by -3 10 4)) (show (list.indices #list("a" "b"))) (show (list.repeat 2 "x")) (show (list.repeat -1 "x"))
-               (show (list.take 5 (list.iterate (\ Int , * %1 2) 1))))
+               (show (list.take 5 (list.iterate (\ Num , * %1 2) 1))))
 )

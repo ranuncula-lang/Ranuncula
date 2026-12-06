@@ -1,7 +1,7 @@
 ;; expect: #list("3.14" "2" "-1.00" "4" "0.2" "8" "nan" "inf" "-inf" "0.10000000000000000555" "1000000000000000000000" "0.00")
 ;; D43 / 仕様「float.to-fixed」: 正確な 2 進数の値を丸め (中間は偶数側)、負の数は -、n が負なら 0、指数表記は使わない
 #ns(main
-  main : #list((float.to-fixed 2 3.14159) (float.to-fixed 0 2.5) (float.to-fixed 2 -1.005) (float.to-fixed 0 3.5) (float.to-fixed 1 0.25)
-               (float.to-fixed -3 7.7) (float.to-fixed 3 nan) (float.to-fixed 1 inf) (float.to-fixed 1 (~ inf)) (float.to-fixed 20 0.1) (float.to-fixed 0 1e21)
-               (float.to-fixed 2 ~0.0))
+  main : #list((float.to-fixed 2 3.14159f) (float.to-fixed 0 2.5f) (float.to-fixed 2 -1.005f) (float.to-fixed 0 3.5f) (float.to-fixed 1 0.25f)
+               (float.to-fixed -3 7.7f) (float.to-fixed 3 nan) (float.to-fixed 1 inf) (float.to-fixed 1 (~ inf)) (float.to-fixed 20 0.1f) (float.to-fixed 0 1e21f)
+               (float.to-fixed 2 ~0.0f))
 )

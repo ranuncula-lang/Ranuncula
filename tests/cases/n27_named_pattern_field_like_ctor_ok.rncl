@@ -1,7 +1,7 @@
 ;; expect: 4
 ;; N27 (0.13.0 で決定): (c (c x) , x) と別の名前で受ければよい
 #ns(main
-  #sum(T : (c (c Int) (y Int))) ,
+  #sum(T : (c (c Num) (y Num))) ,
   f : \ _ , #case(%1 (c (c x) , x)) ,
   main : f (c 4 5)
 )

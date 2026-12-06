@@ -1,5 +1,5 @@
-;; expect: #list((ok -4) (err division-by-zero))
-;; 仕様「演算の規則」: Result を返す版は int.checked-div
+;; expect: #list((ok -3.5) (err division-by-zero) (ok 1) (err division-by-zero))
+;; 仕様「演算の規則」: Result を返す版は num.checked-div と num.checked-mod
 #ns(main
-  main : #list((int.checked-div ~7 2) (int.checked-div 1 0))
+  main : #list((num.checked-div ~7 2) (num.checked-div 1 0) (num.checked-mod ~7 2) (num.checked-mod 1 0))
 )

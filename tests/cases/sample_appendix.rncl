@@ -1,7 +1,7 @@
 ;; expect: 240
 #ns(main
   + : -> a a a ,
-  + : \ Int Int , int.add %1 %2 ,
+  + : \ Num Num , num.add %1 %2 ,
   + : \ Text Text , text.concat %1 %2 ,
   get-or : -> (Maybe a) a a ,
   get-or : \ _ _ , %1 %2 (\ _ , %1) ,
@@ -10,7 +10,7 @@
     %3 acc (\ _ _ , fold f (f acc %1) %2) ,
   reduce : -> (-> a a a) (List a) (Maybe a) ,
   reduce : \ _ _ , f : %1 , %2 none (\ _ _ , some (fold f %1 %2)) ,
-  fact : -> Int Int ,
+  fact : -> Num Num ,
   fact : \ _ , #case((= %1 0) (true , 1)
                               (false , * %1 (fact (- %1 1)))) ,
   xs : cons 1 (cons 2 (cons 3 (cons 4 nil))) ,

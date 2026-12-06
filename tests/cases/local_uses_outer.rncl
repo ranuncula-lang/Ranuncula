@@ -7,7 +7,7 @@
       acc : %2 , %1 acc (\ _ _ , go %2 (+ acc %1)) ,
     go %1 %2 ,
   show : -> a Text ,
-  show : \ Int , int.to-text %1 ,
+  show : \ Num , num.to-text %1 ,
   show : \ Text , %1 ,
   main : cons (show (sum-all (cons 1 (cons 2 (cons 3 (cons 4 nil)))) 0)) (cons (show (sum-all (cons "b" (cons "c" nil)) "a")) nil)
 )

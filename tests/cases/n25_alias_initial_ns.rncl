@@ -1,8 +1,8 @@
 ;; expect: 5
-;; warning: 別名 `int` は、同じ名前の名前空間を隠します
+;; warning: 別名 `num` は、同じ名前の名前空間を隠します
 ;; N25 (0.12.0 で決定): 初期環境の名前空間と同じ名前の別名も、別名を優先して警告
 #ns(util x : 5) ,
 #ns(main
-  #as(util int) ,
-  main : int.x
+  #as(util num) ,
+  main : num.x
 )

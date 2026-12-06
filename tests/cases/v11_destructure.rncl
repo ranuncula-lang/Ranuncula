@@ -1,6 +1,6 @@
 ;; expect: 14
 #ns(main
-  #sum(Three-d : (three-d (x Int) (y Int) (z Int))) ,
+  #sum(Three-d : (three-d (x Num) (y Num) (z Num))) ,
   len2 : \ #(p Three-d) ,
     (three-d x y z) : p ,
     + (* x x) (+ (* y y) (* z z)) ,

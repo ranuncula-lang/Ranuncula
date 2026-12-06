@@ -4,6 +4,6 @@
   #ns(result
     then : \ _ _ , err "user"
   ) ,
-  check : \ Int , #case((> %1 2) (true , ok %1) (false , err "small")) ,
+  check : \ Num , #case((> %1 2) (true , ok %1) (false , err "small")) ,
   main : #list(#then((check 3) (\ _ , ok (* %1 4))) #then((check 1) (\ _ , ok (* %1 4))))
 )

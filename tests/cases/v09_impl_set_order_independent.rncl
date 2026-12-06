@@ -3,7 +3,7 @@
 ;; Bool の実装を足すより前に定義した f からも見える
 #ns(main
   describe : -> a Text ,
-  describe : \ Int , "int" ,
+  describe : \ Num , "int" ,
   f : \ _ , describe %1 ,
   describe : -> a Text ,
   describe : \ Bool , "bool" ,

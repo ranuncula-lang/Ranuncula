@@ -1,7 +1,7 @@
 ;; expect: 240
 ;; 仕様「付録: サンプル」: 2つのソース (lib.rncl と main.rncl) を読み込む。_ で始まるファイルは読まない
 #ns(main
-  fact : -> Int Int ,
+  fact : -> Num Num ,
   fact : \ _ , #case((= %1 0) (true , 1) (false , * %1 (fact (- %1 1)))) ,
   xs : #list(1 2 3 4) ,
   greeting : + "hello, " "world" ,

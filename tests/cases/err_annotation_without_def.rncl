@@ -1,6 +1,6 @@
 ;; error: 宣言には型変数が必要です
 #ns(main
-  f : -> Int Int ,
+  f : -> Num Num ,
   g : 1 ,
   main : g
 )

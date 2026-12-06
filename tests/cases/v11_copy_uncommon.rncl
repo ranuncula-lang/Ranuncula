@@ -2,5 +2,5 @@
 #ns(main
   #sum(Shape : (rect (name Text) (w Float) (h Float))
                (circle (name Text) (r Float))) ,
-  main : #copy(rect (circle "c" 1.0) (w 5.0))
+  main : #copy(rect (circle "c" 1.0f) (w 5.0f))
 )

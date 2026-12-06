@@ -2,6 +2,6 @@
 ;; N3 / 仕様「注釈付きの定義の分類」: 注釈の型変数が具体的な型に決まる定義は実装
 #ns(main
   show : -> a Text ,
-  show : \ Int , int.to-text %1 ,
+  show : \ Num , num.to-text %1 ,
   main : show 5
 )

@@ -2,12 +2,12 @@
 ;; 仕様「Error」の例: 失敗の種類をコンストラクタで分ける
 #ns(main
   f : \ #(s Text) ,
-    #case((text.to-int s) (ok n , n)
+    #case((text.to-num s) (ok n , n)
                           (err invalid-number , 0)
                           (err _ , ~1)) ,
-  g : \ #(r (Result Int Error)) ,
+  g : \ #(r (Result Num Error)) ,
     #case(r (ok n , n)
             (err invalid-number , 0)
             (err _ , ~1)) ,
-  main : #list((f "x") (g (int.checked-div 1 0)) (f "5"))
+  main : #list((f "x") (g (num.checked-div 1 0)) (f "5"))
 )

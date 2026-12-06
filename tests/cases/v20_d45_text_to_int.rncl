@@ -1,6 +1,6 @@
-;; expect: #list("ok -12" "ok -12" "ok -31" "err invalid-number" "err invalid-number" "err invalid-number" "ok -2500.0" "ok -0.5")
-;; D45 / 仕様「text.to-int」「text.to-float」: - で始まる数も受け付ける
+;; expect: #list("ok -12" "ok -12" "ok -31" "err invalid-number" "err invalid-number" "err invalid-number" "ok -2500" "ok -0.5")
+;; D45 / 仕様「text.to-num」: - で始まる数も受け付ける
 #ns(main
-  main : #list((show (text.to-int "-12")) (show (text.to-int "~12")) (show (text.to-int "-0x1F")) (show (text.to-int "--1")) (show (text.to-int "-")) (show (text.to-int "-~1"))
-               (show (text.to-float "-2.5e3")) (show (text.to-float "-0.5")))
+  main : #list((show (text.to-num "-12")) (show (text.to-num "~12")) (show (text.to-num "-0x1F")) (show (text.to-num "--1")) (show (text.to-num "-")) (show (text.to-num "-~1"))
+               (show (text.to-num "-2.5e3")) (show (text.to-num "-0.5")))
 )

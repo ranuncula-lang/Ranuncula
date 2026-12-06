@@ -1,6 +1,6 @@
 ;; error: 別名 `Loop` が自分自身を含んでいます
 ;; Q5 / 仕様「定義と型注釈」 規則 3: 自分自身を含む別名はエラー
 #ns(main
-  Loop : -> Int Loop ,
+  Loop : -> Num Loop ,
   main : 0
 )

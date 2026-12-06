@@ -1,6 +1,6 @@
 ;; expect: 3
 #ns(main
-  #sum(P : (p (inner (Maybe Int)) (k Int))) ,
+  #sum(P : (p (inner (Maybe Num)) (k Num))) ,
   f : \ _ , #case(%1 (p (inner (some x)) , x) (p (k) , k)) ,
   main : + (f (p (some 1) 9)) (f (p none 2))
 )

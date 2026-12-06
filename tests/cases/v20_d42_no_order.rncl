@@ -1,3 +1,3 @@
-;; error: v20_d42_no_order.rncl:3:17: 型エラー: `compare` の型 `-> (Set Int) (Set Int) Order` に対する実装がありません
+;; error: v20_d42_no_order.rncl:3:17: 型エラー: `compare` の型 `-> (Set Num) (Set Num) Order` に対する実装がありません
 ;; D42 / 仕様「Set」: Set は compare と partial-compare の実装を持たない
 #ns(main main : compare #set(1) #set(2))

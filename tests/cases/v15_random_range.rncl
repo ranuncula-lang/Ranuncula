@@ -1,7 +1,7 @@
 ;; expect: true
 ;; 仕様「乱数」: 1 から 6 の値を 200 回取り出し、すべて範囲に入る
 #ns(main
-  go : \ Int Seed Bool ,
+  go : \ Num Seed Bool ,
     #case((= %1 0) (true , %3)
                    (false , r : random.int 1 6 %2 ,
                             v : pair.fst r ,

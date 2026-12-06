@@ -1,5 +1,5 @@
-;; error: 名前 `int.le` は定義されていません
-;; 仕様 0.16.0: 古い名前 int.le は残さない (int.le? に改名した)
+;; error: 名前 `num.le` は定義されていません
+;; 仕様 0.16.0: 古い名前 num.le は残さない (num.le? に改名した)
 #ns(main
-  main : int.le 1 1
+  main : num.le 1 1
 )

@@ -1,8 +1,8 @@
 ;; expect: 1
 ;; 遅延評価: 使われない変数の部分は評価しない (右辺も、使われた変数の分だけ)
 #ns(main
-  #sum(P : (pair Int Int)) ,
-  loop : -> Int Int ,
+  #sum(P : (pair Num Num)) ,
+  loop : -> Num Num ,
   loop : \ _ , loop %1 ,
   g : \ _ , (pair a b) : pair 1 (loop 0) , a ,
   main : g 0

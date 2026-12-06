@@ -10,7 +10,7 @@
 open Errors
 open Lexer
 
-type num = NInt of Z.t | NFloat of float
+type num = NNum of Q.t | NFloat of float
 
 type expr =
   | Var of string * pos
@@ -77,7 +77,7 @@ let rec first_name = function
 let tok_text = function
   | Sym c -> String.make 1 c
   | Name s -> s
-  | Int i -> Z.to_string i
+  | Num q -> Num.to_text q
   | Float f -> string_of_float f
   | Str s -> "\"" ^ s ^ "\""
   | Eof -> "終端"
@@ -89,7 +89,7 @@ let parse_tokens toks =
   let next () = let t = toks.(!i) in incr i; t in
   let is_sym t c = t.tok = Sym c in
   let atom_start t =
-    match t.tok with Name _ | Int _ | Float _ | Str _ | Sym '(' | Sym '#' -> true | _ -> false
+    match t.tok with Name _ | Num _ | Float _ | Str _ | Sym '(' | Sym '#' -> true | _ -> false
   in
   (* 直前に終わった parse_apply が2つ以上の atom を読んだか *)
   let last_multi = ref false in
@@ -377,7 +377,7 @@ let parse_tokens toks =
     let t = next () in
     match t.tok with
     | Name n -> (Var (n, t.pos), false)
-    | Int v -> (Num (NInt v, t.pos), false)
+    | Num v -> (Num (NNum v, t.pos), false)
     | Float v -> (Num (NFloat v, t.pos), false)
     | Str s -> (Str (s, t.pos), false)
     | Sym '(' ->

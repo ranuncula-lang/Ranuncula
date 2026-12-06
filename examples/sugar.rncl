@@ -3,7 +3,7 @@
   map : -> (-> a b) (List a) (List b) ,
   map : \ #(f -> a b) #(xs List a) , xs nil (\ _ _ , cons (f %1) (map f %2)) ,
 
-  sum : -> (List Int) Int ,
+  sum : -> (List Num) Num ,
   sum : \ _ , %1 0 (\ _ _ , + %1 (sum %2)) ,
 
   double : \ _ , * %1 2 ,

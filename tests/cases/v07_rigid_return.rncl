@@ -1,7 +1,7 @@
 ;; error: 直和型の値の定義では
 ;; 仕様「値の定義の検査」: 返り値の位置でも r は剛性型変数
 #ns(main
-  bad2 : -> Int (Maybe Int) ,
+  bad2 : -> Num (Maybe Num) ,
   bad2 : \ _ , \ _ _ , 5 ,
   main : 0
 )

@@ -4,10 +4,10 @@ extern "C" {
     fn host_thing() -> i32;
 }
 
-/// 受け渡しの形の版 (仕様「拡張」D55)。Rana はこれが 1 でないモジュールを読み込まない
+/// 受け渡しの形の版 (仕様「拡張」D55)。Rana はこれが 2 でないモジュールを読み込まない (0.23 で版 2)
 #[no_mangle]
 pub extern "C" fn ranuncula_abi_version() -> i32 {
-    1
+    2
 }
 
 #[no_mangle]

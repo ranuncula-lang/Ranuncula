@@ -8,10 +8,10 @@
   ;;; 図形の面積
   area : -> Shape Float ,
   area : \ _ , #case(%1 (rect w h , * w h)
-                        (circle r , * 3.0 (* r r))) ,
+                        (circle r , * 3.0f (* r r))) ,
 
   ;; ふつうのコメントは説明にしない
-  perimeter : \ Shape , 0.0 ,
+  perimeter : \ Shape , 0.0f ,
 
   ;;; 外に見せない名前は既定では出さない
   _helper : 1 ,

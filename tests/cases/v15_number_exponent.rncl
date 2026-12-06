@@ -1,5 +1,5 @@
-;; expect: #list("1000.0" "0.0015" "-10000000000.0" "1.0e21" "0.0000001" "0.000001")
+;; expect: #list("1000.0f" "0.0015f" "-10000000000.0f" "1.0e21f" "0.0000001f" "0.000001f")
 ;; 仕様「数値リテラル」: 指数表記は常に Float (1e3 も 1000.0)。e は小文字、- は書ける
 #ns(main
-  main : #list((show 1e3) (show 1.5e-3) (show ~1e10) (show 1e21) (show 1e-7) (show 1e-6))
+  main : #list((show 1e3f) (show 1.5e-3f) (show ~1e10f) (show 1e21f) (show 1e-7f) (show 1e-6f))
 )

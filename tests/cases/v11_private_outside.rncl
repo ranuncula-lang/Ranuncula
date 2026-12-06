@@ -1,6 +1,6 @@
 ;; error: `util._sq` は外に見せない名前
 #ns(util
-  _sq : \ Int , * %1 %1
+  _sq : \ Num , * %1 %1
 ) ,
 #ns(main
   main : util._sq 3

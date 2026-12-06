@@ -1,7 +1,7 @@
 ;; expect: 300000
 ;; 仕様 0.17.0「末尾の位置」: 直和型の値を先頭に置いた場合分けで選ばれたアームの評価も末尾の位置
 #ns(main
-  loop : \ #(n Int) #(acc Int) ,
+  loop : \ #(n Num) #(acc Num) ,
     next : + acc 1 ,
     strict next ((= n 0) acc (loop (- n 1) next)) ,
   main : loop 300000 0

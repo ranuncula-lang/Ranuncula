@@ -1,10 +1,10 @@
-;; expect: #list("単位正方形" "4.0" "1.5")
+;; expect: #list("単位正方形" "4.0f" "1.5f")
 #ns(main
   #sum(Shape : (rect (name Text) (x Float) (y Float) (w Float) (h Float))
                (circle (name Text) (x Float) (y Float) (r Float))) ,
   describe : \ #(s Shape) ,
-    #case(s (rect (name "unit") (w 1.0) (h 1.0) , "単位正方形")
+    #case(s (rect (name "unit") (w 1.0f) (h 1.0f) , "単位正方形")
             (rect (w width) (h height) , show (* width height))
             (circle (r radius) , show radius)) ,
-  main : #list((describe (rect "unit" 0.0 0.0 1.0 1.0)) (describe (rect "b" 0.0 0.0 2.0 2.0)) (describe (circle "c" 0.0 0.0 1.5)))
+  main : #list((describe (rect "unit" 0.0f 0.0f 1.0f 1.0f)) (describe (rect "b" 0.0f 0.0f 2.0f 2.0f)) (describe (circle "c" 0.0f 0.0f 1.5f)))
 )

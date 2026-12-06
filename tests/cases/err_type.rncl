@@ -1,4 +1,4 @@
-;; error: `Int` の位置に `Text` の値は置けません
+;; error: `Num` の位置に `Text` の値は置けません
 #ns(main
   main : + 1 "x"
 )

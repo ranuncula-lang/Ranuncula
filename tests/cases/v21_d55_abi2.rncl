@@ -1,6 +1,0 @@
-;; error: v21_d55_abi2.rncl:4:11: 型エラー: `#extern`: モジュール `wasm_modules/ext_abi2.wasm` の受け渡しの形の版 (ranuncula_abi_version) は 2 です (Rana が扱えるのは 1)
-;; D55: ranuncula_abi_version が 1 以外を返すモジュールは、読み込みの段階でエラー
-#ns(main
-  #extern(answer (-> Int Int) "wasm_modules/ext_abi2.wasm" "answer") ,
-  main : 1
-)

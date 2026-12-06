@@ -78,8 +78,9 @@ let select th d =
   | _ -> Errors.runtime_err "直和型の値がアームを呼びませんでした"
 
 let show_dynamic = function
-  | VInt i -> Prims.int_text i
-  | VFloat f -> Prims.float_text f
+  | VInt i -> Z.to_string i
+  | VRat q -> Num.to_text q
+  | VFloat f -> Prims.float_show f
   | VText s -> quote s
   | _ -> "<?>"
 
@@ -89,7 +90,7 @@ let rec show ?(nested = false) th t =
   match prune t with
   | TFun _ -> "<関数>"
   | TCon (d, args) ->
-      if d == Checker.d_int || d == Checker.d_float then show_dynamic (force th)
+      if d == Checker.d_num || d == Checker.d_float then show_dynamic (force th)
       else if d == Checker.d_text then show_dynamic (force th)
       else if d == Checker.d_array then (
         match force th with

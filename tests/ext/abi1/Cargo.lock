@@ -3,5 +3,5 @@
 version = 4
 
 [[package]]
-name = "ext-abi2"
+name = "ext-abi1"
 version = "0.1.0"

@@ -30,14 +30,14 @@ let () =
   let toks, t = time (fun () -> Highlight.tokenize src) in
   report "tokenize 10 万行" (List.length toks = (10 * n) + 8) (Printf.sprintf "%d トークン、%s" (List.length toks) t);
   (match run ~mode:Driver.Check "check" src with
-  | Ok out, t -> report "check 10 万行" (String.ends_with ~suffix:";; main.main の型: Int" out) t
+  | Ok out, t -> report "check 10 万行" (String.ends_with ~suffix:";; main.main の型: Num" out) t
   | Error m, _ -> report "check 10 万行" false m);
   (match run "run" src with Ok out, t -> report "run 10 万行" (out = "2") t | Error m, _ -> report "run 10 万行" false m);
   (* 2. 10 万要素の #list と #array *)
   let xs = String.concat " " (List.init n string_of_int) in
   let src =
     Printf.sprintf
-      "#ns(main\n  xs : #list(%s) ,\n  ys : #array(%s) ,\n  sum : \\ #(l (List Int)) #(k Int) , strict k (#case(l (nil , k) (cons x r , sum r (+ k x)))) ,\n  main : #list((sum xs 0) (array.length ys))\n)\n"
+      "#ns(main\n  xs : #list(%s) ,\n  ys : #array(%s) ,\n  sum : \\ #(l (List Num)) #(k Num) , strict k (#case(l (nil , k) (cons x r , sum r (+ k x)))) ,\n  main : #list((sum xs 0) (array.length ys))\n)\n"
       xs xs
   in
   (match run "list" src with
@@ -50,7 +50,7 @@ let () =
   let src = "#ns(main\n  main : text.length \"" ^ String.concat "" (List.init n (fun _ -> "あ")) ^ "\"\n)\n" in
   (match run "str" src with Ok out, t -> report "10 万文字の文字列" (out = "100000") t | Error m, _ -> report "10 万文字の文字列" false m);
   (* 5. 入れ子の深さは処理系の限界: スタックが溢れたら診断にする (落ちない) *)
-  let src = "#ns(main\n  inc : \\ #(x Int) , + x 1 ,\n  main : #pipe(0 " ^ String.concat " " (List.init n (fun _ -> "inc")) ^ ")\n)\n" in
+  let src = "#ns(main\n  inc : \\ #(x Num) , + x 1 ,\n  main : #pipe(0 " ^ String.concat " " (List.init n (fun _ -> "inc")) ^ ")\n)\n" in
   (match run ~mode:Driver.Check "pipe" src with
   | Error m, _ -> report "長さ 10 万の #pipe は限界の診断" (m = Driver.nesting_limit_msg) m
   | Ok _, _ -> report "長さ 10 万の #pipe は限界の診断" true "検査できた");
@@ -69,12 +69,12 @@ let () =
       | Error msg, _ -> report ("100 万要素の " ^ name) false msg)
     [
       ("list.length", "list.length xs", "1000000");
-      ("list.map", "list.length (list.map (\\ Int , + %1 1) xs)", "1000000");
-      ("list.fold", "list.fold (\\ Int Int , + %1 %2) 0 xs", "500000500000");
+      ("list.map", "list.length (list.map (\\ Num , + %1 1) xs)", "1000000");
+      ("list.fold", "list.fold (\\ Num Num , + %1 %2) 0 xs", "500000500000");
       ("list.sum", "list.sum xs", "500000500000");
       ("list.reverse", "list.length (list.reverse xs)", "1000000");
       ("list.sort", "list.head (list.sort (list.reverse xs))", "some 1");
-      ("list.fold-right", "list.length (list.fold-right (\\ Int (List Int) , cons %1 %2) nil xs)", "1000000");
-      ("list.iterate と list.take", "list.sum (list.take 1000000 (list.iterate (\\ Int , + %1 1) 1))", "500000500000");
+      ("list.fold-right", "list.length (list.fold-right (\\ Num (List Num) , cons %1 %2) nil xs)", "1000000");
+      ("list.iterate と list.take", "list.sum (list.take 1000000 (list.iterate (\\ Num , + %1 1) 1))", "500000500000");
     ];
   if !fails > 0 then (Printf.printf "大きな入力: %d 件失敗\n" !fails; exit 1) else print_endline "大きな入力: すべて成功"

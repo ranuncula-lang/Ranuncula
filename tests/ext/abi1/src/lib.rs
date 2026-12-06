@@ -1,7 +1,7 @@
-//! テスト用: ranuncula_abi_version が 1 以外 (2) を返すモジュール (D55。読み込みの段階でエラーになる)
+//! テスト用: ranuncula_abi_version が古い版 1 を返すモジュール (0.23 から版 2。読み込みの段階でエラーになる)
 #[no_mangle]
 pub extern "C" fn ranuncula_abi_version() -> i32 {
-    2
+    1
 }
 
 #[no_mangle]

@@ -1,5 +1,5 @@
-;; expect: #list((ok -1.5) (ok 2.0) (err invalid-number))
-;; 仕様「組み込み関数の一覧」: text.to-float は整数の形と小数の形を受け付ける
+;; expect: #list((ok -1.5) (ok 2) (err invalid-number) (err invalid-number))
+;; 0.23 (D61): text.to-float はなくなり text.to-num にまとめた。f の付いた形は受け付けない
 #ns(main
-  main : #list((text.to-float "~1.5") (text.to-float "2") (text.to-float "1."))
+  main : #list((text.to-num "~1.5") (text.to-num "2") (text.to-num "1.") (text.to-num "1.5f"))
 )

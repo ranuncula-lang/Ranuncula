@@ -1,6 +1,6 @@
-;; error: 受け渡せるのは Int、Float、Text と #sum で定義した型の値だけです (`Io Int` は使えません)
+;; error: 受け渡せるのは Num、Float、Text と #sum で定義した型の値だけです (`Io Num` は使えません)
 ;; 仕様「宣言」: Io は返り値の一番外側にだけ置ける
 #ns(main
-  #extern(echo (-> Int (Maybe (Io Int))) "wasm_modules/ext_pure.wasm" "echo") ,
+  #extern(echo (-> Num (Maybe (Io Num))) "wasm_modules/ext_pure.wasm" "echo") ,
   main : 1
 )

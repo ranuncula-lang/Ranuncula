@@ -48,7 +48,7 @@ let ord_slow fv a b =
       | VHit (k, _) -> k - 1
       | _ -> Errors.runtime_err "内部エラー: compare が Order を返しませんでした")
 
-(* compare の実装が「2つの引数をそのまま正格な組み込み関数に渡す関数」(プレリュードの Int と Text の実装) なら、
+(* compare の実装が「2つの引数をそのまま正格な組み込み関数に渡す関数」(プレリュードの Num と Text の実装) なら、
    評価器を通さずにその組み込み関数を呼ぶ。結果は評価器で呼んだ場合と同じ *)
 let direct_prim fv =
   match fv with
@@ -179,7 +179,7 @@ let table : (string * (string * int * (thunk list -> value) * int list)) list =
     ( "#map.get",
       ("-> " ^ cmp_ty ^ " k (Map k v) (Maybe v)", 3, (fun l -> match find (arg l 0) (arg l 1) (tree (arg l 2)) with Some v -> some_v v | None -> none_v), []) );
     ("#map.has?", ("-> " ^ cmp_ty ^ " k (Map k v) Bool", 3, (fun l -> boolean (find (arg l 0) (arg l 1) (tree (arg l 2)) <> None)), []));
-    ("map.size", ("-> (Map k v) Int", 1, (fun l -> VInt (Z.of_int (size (tree (arg l 0))))), []));
+    ("map.size", ("-> (Map k v) Num", 1, (fun l -> VInt (Z.of_int (size (tree (arg l 0))))), []));
     ("map.to-list", ("-> (Map k v) (List (Pair k v))", 1, (fun l -> list_of_thunks (List.map (fun (k, v) -> ready (pair_v k v)) (to_list (tree (arg l 0))))), []));
     ("map.keys", ("-> (Map k v) (List k)", 1, (fun l -> list_of_thunks (List.map fst (to_list (tree (arg l 0))))), []));
     ("map.values", ("-> (Map k v) (List v)", 1, (fun l -> list_of_thunks (List.map snd (to_list (tree (arg l 0))))), []));
@@ -224,7 +224,7 @@ let table : (string * (string * int * (thunk list -> value) * int list)) list =
     ("#set.insert", ("-> (-> a a Order) a (Set a) (Set a)", 3, (fun l -> tv (insert (arg l 0) (fun _ ov -> ov) (arg l 1) unit_th (tree (arg l 2)))), []));
     ("#set.remove", ("-> (-> a a Order) a (Set a) (Set a)", 3, (fun l -> tv (remove (arg l 0) (arg l 1) (tree (arg l 2)))), []));
     ("#set.has?", ("-> (-> a a Order) a (Set a) Bool", 3, (fun l -> boolean (find (arg l 0) (arg l 1) (tree (arg l 2)) <> None)), []));
-    ("set.size", ("-> (Set a) Int", 1, (fun l -> VInt (Z.of_int (size (tree (arg l 0))))), []));
+    ("set.size", ("-> (Set a) Num", 1, (fun l -> VInt (Z.of_int (size (tree (arg l 0))))), []));
     ("set.to-list", ("-> (Set a) (List a)", 1, (fun l -> list_of_thunks (List.map fst (to_list (tree (arg l 0))))), []));
     ( "#set.union",
       ("-> (-> a a Order) (Set a) (Set a) (Set a)", 3, (fun l -> tv (merge (arg l 0) true true true (to_list (tree (arg l 1))) (to_list (tree (arg l 2))))), []) );
@@ -255,9 +255,10 @@ let table : (string * (string * int * (thunk list -> value) * int list)) list =
 let self_ref : (string, value) Hashtbl.t = Hashtbl.create 8
 let self name = ready (Hashtbl.find self_ref name)
 
+(* 整数でない値もそのまま扱う (list.range 1/2 2 は 1/2 3/2)。整数どうしは Z のまま *)
 let range_fn l =
-  let a = int (arg l 0) and b = arg l 1 in
-  if Z.gt a (int b) then nil_v else cons_v (ready (VInt a)) (lazy_app (self "list.range") [ ready (VInt (Z.succ a)); b ])
+  let a = arg l 0 and b = arg l 1 in
+  if num_cmp a b > 0 then nil_v else cons_v a (lazy_app (self "list.range") [ ready (num_add a (ready (VInt Z.one))); b ])
 
 let map_fn l =
   let f = arg l 0 in
@@ -292,11 +293,11 @@ let list_length th =
 
 let list_table : (string * (string * int * (thunk list -> value) * int list)) list =
   [
-    ("list.range", ("-> Int Int (List Int)", 2, range_fn, []));
+    ("list.range", ("-> Num Num (List Num)", 2, range_fn, []));
     ("list.map", ("-> (-> a b) (List a) (List b)", 2, map_fn, [ 0 ]));
     ("list.filter", ("-> (-> a Bool) (List a) (List a)", 2, filter_fn, []));
     ("#list.unique", ("-> (-> a a Order) (Set a) (List a) (List a)", 3, unique_fn, []));
-    ("list.length", ("-> (List a) Int", 1, (fun l -> VInt (Z.of_int (list_length (arg l 0)))), []));
+    ("list.length", ("-> (List a) Num", 1, (fun l -> VInt (Z.of_int (list_length (arg l 0)))), []));
     ( "list.reverse",
       ( "-> (List a) (List a)", 1,
         (fun l -> let rec go th acc = match uncons th with None -> acc | Some (h, t) -> go t (cons_v h (ready acc)) in go (arg l 0) nil_v),
@@ -314,7 +315,7 @@ let list_table : (string * (string * int * (thunk list -> value) * int list)) li
         [] ) );
     (* compare の結果が o (gt なら最大、lt なら最小) の要素。等しければ先のもの *)
     ( "#list.best",
-      ( "-> (-> a a Order) Int (List a) (Maybe a)", 3,
+      ( "-> (-> a a Order) Num (List a) (Maybe a)", 3,
         (fun l -> let c = arg l 0 and o = Z.to_int (int (arg l 1)) in
           match list_items (arg l 2) with
           | [] -> none_v

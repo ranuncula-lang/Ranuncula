@@ -1,7 +1,7 @@
 ;; out: 102
 ;; N32 (0.15 で決定): 同じファイルを複数の #extern で宣言しても、同じインスタンスを共有する (_initialize で数え始めは 100)
 #ns(main
-  #extern(a (-> Unit (Io Int)) "wasm_modules/ext_wasi.wasm" "count") ,
-  #extern(b (-> Unit (Io Int)) "wasm_modules/ext_wasi.wasm" "count") ,
+  #extern(a (-> Unit (Io Num)) "wasm_modules/ext_wasi.wasm" "count") ,
+  #extern(b (-> Unit (Io Num)) "wasm_modules/ext_wasi.wasm" "count") ,
   main : #io((a unit) (\ _ , b unit) (\ _ , io.println (show %1)))
 )

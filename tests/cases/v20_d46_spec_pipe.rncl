@@ -1,6 +1,6 @@
 ;; expect: 171700
 ;; D46 / 仕様「List」の例: 1 から 100 までの偶数の2乗の合計
 #ns(main
-  even? : \ Int , = (mod %1 2) 0 ,
+  even? : \ Num , = (mod %1 2) 0 ,
   main : #pipe((list.range 1 100) (list.filter even?) (list.map (\ _ , * %1 %1)) list.sum)
 )

@@ -1,0 +1,7 @@
+;; expect: true
+;; 0.23 (D61) 仕様「random」: random.int の下限と上限、random.seed-of の値は切り捨てて整数にする
+#ns(main
+  a : random.int 1.9 6.9 (random.seed-of 42.7) ,
+  b : random.int 1 6 (random.seed-of 42) ,
+  main : = (pair.fst a) (pair.fst b)
+)

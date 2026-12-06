@@ -1,7 +1,7 @@
 ;; expect: #list("one" "many" "none")
 ;; no-warning
 #ns(main
-  count : \ #(xs (List Int)) ,
+  count : \ #(xs (List Num)) ,
     #case(xs (cons _ nil , "one")
              (cons _ _ , "many")
              (nil , "none")) ,

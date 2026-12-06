@@ -1,10 +1,10 @@
-;; expect: #list("#list(3 2 1)" "#list(1 2 3)" "6" "0" "0.0" "\"\"" "\"ab\"" "24" "1" "1.0" "some 9" "none" "some \"a\"" "#list(1 2 3)")
+;; expect: #list("#list(3 2 1)" "#list(1 2 3)" "6" "0" "0.0f" "\"\"" "\"ab\"" "24" "1" "1.0f" "some 9" "none" "some \"a\"" "#list(1 2 3)")
 ;; D46 / 仕様「List」: fold (前から f 要素 途中の値)、fold-right、sum と product (空なら単位元)、maximum、minimum、sort
 #ns(main
-  ei : List Int , ei : #list() ,
+  ei : List Num , ei : #list() ,
   ef : List Float , ef : #list() ,
   et : List Text , et : #list() ,
-  main : #list((show (list.fold (\ Int (List Int) , cons %1 %2) nil #list(1 2 3))) (show (list.fold-right (\ Int (List Int) , cons %1 %2) nil #list(1 2 3)))
+  main : #list((show (list.fold (\ Num (List Num) , cons %1 %2) nil #list(1 2 3))) (show (list.fold-right (\ Num (List Num) , cons %1 %2) nil #list(1 2 3)))
                (show (list.sum #list(1 2 3))) (show (list.sum ei)) (show (list.sum ef)) (show (list.sum et)) (show (list.sum #list("a" "b")))
                (show (list.product #list(2 3 4))) (show (list.product ei)) (show (list.product ef))
                (show (list.maximum #list(3 9 2))) (show (list.maximum ei)) (show (list.minimum #list("b" "a"))) (show (list.sort #list(3 1 2))))

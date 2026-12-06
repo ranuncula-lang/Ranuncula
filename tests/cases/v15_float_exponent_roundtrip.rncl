@@ -1,6 +1,6 @@
 ;; expect: true
-;; 仕様「show の形式」: 指数表記の出力も、リテラルとして読むと元の値に戻る
+;; 仕様「show の形式」: 指数表記の出力も、リテラルとして読むと元の値に戻る (0.23: text.to-num で読み、num.to-float で戻す)
 #ns(main
-  x : float.div 1.0 3e30 ,
-  main : #case((text.to-float (float.to-text x)) (ok y , float.eq? x y) (_ , false))
+  x : float.div 1.0f 3e30f ,
+  main : #case((text.to-num (float.to-text x)) (ok y , float.eq? x (num.to-float y)) (_ , false))
 )

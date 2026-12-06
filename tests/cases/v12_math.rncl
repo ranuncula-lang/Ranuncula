@@ -1,7 +1,7 @@
-;; expect: #list("3" "2.5" "2.0" "-2.0" "4.0" "3.0" "-3.0" "3.0" "2.0" "nan" "-inf")
+;; expect: #list("3" "2.5f" "2.0f" "-2.0f" "4.0f" "3.0f" "-3.0f" "3.0f" "2.0f" "nan" "-inf")
 #ns(main
-  main : #list((show (math.abs ~3)) (show (math.abs ~2.5))
-               (show (math.round 2.5)) (show (math.round ~2.5)) (show (math.round 3.5))
-               (show (math.round-away 2.5)) (show (math.round-away ~2.5))
-               (show (math.ceil 2.1)) (show (math.sqrt 4.0)) (show (math.sqrt ~1.0)) (float.to-text (math.log 0.0)))
+  main : #list((show (math.abs ~3)) (show (math.abs ~2.5f))
+               (show (math.round 2.5f)) (show (math.round ~2.5f)) (show (math.round 3.5f))
+               (show (math.round-away 2.5f)) (show (math.round-away ~2.5f))
+               (show (math.ceil 2.1f)) (show (math.sqrt 4.0f)) (show (math.sqrt ~1.0f)) (float.to-text (math.log 0.0f)))
 )

@@ -1,5 +1,5 @@
 ;; expect: #list("0.00" "0.00" "0" "-0.01" "-1.00" "0.0")
 ;; N52: float.to-fixed は丸めた結果が 0 なら - を付けない
 #ns(main
-  main : #list((float.to-fixed 2 -0.001) (float.to-fixed 2 ~0.0) (float.to-fixed 0 -0.4) (float.to-fixed 2 -0.005001) (float.to-fixed 2 -1.005) (float.to-fixed 1 -0.04))
+  main : #list((float.to-fixed 2 -0.001f) (float.to-fixed 2 ~0.0f) (float.to-fixed 0 -0.4f) (float.to-fixed 2 -0.005001f) (float.to-fixed 2 -1.005f) (float.to-fixed 1 -0.04f))
 )

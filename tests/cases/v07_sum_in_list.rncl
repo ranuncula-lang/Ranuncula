@@ -1,7 +1,7 @@
 ;; expect: #list(none (some 1))
 ;; 仕様「値の表現」: 直和型の値を他の型の中に置いても、各値は r について多相のまま
 #ns(main
-  xs : List (Maybe Int) ,
+  xs : List (Maybe Num) ,
   xs : #list(none (some 1)) ,
   main : xs
 )

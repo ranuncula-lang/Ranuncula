@@ -1,10 +1,10 @@
 ;; テストの例 (仕様「テスト」)。rana test examples/tests.rncl で実行する
 #ns(main
-  fact : -> Int Int ,
+  fact : -> Num Num ,
   fact : \ _ , #case((= %1 0) (true , 1)
                               (false , * %1 (fact (- %1 1)))) ,
 
-  sum : -> (List Int) Int ,
+  sum : -> (List Num) Num ,
   sum : \ _ , %1 0 (\ _ _ , + %1 (sum %2)) ,
 
   fact-5 : test.eq "fact 5 は 120" (fact 5) 120 ,

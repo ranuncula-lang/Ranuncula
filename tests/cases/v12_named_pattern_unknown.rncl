@@ -1,6 +1,6 @@
 ;; error: コンストラクタ `c` にフィールド `z` はありません
 #ns(main
-  #sum(T : (c (x Int) (y Int))) ,
+  #sum(T : (c (x Num) (y Num))) ,
   f : \ _ , #case(%1 (c (x) (z) , x)) ,
   main : 1
 )

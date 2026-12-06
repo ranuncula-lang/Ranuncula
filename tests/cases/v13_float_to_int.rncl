@@ -1,5 +1,5 @@
-;; expect: #list(0 0 0 -2 1000000000000000019884624838656)
-;; 0.13.0: float.to-int は nan と無限大を 0 とし、有限の値は 0 の方向に切り捨てて正確に変換する
+;; expect: #list(0 0 0 -2.70000000000000017763568394002504646778106689453125 1000000000000000019884624838656 -0.25)
+;; 0.23 (D61) 仕様「演算の規則」: float.to-num は nan と無限大を 0 とし、有限の値は正確に変換する
 #ns(main
-  main : #list((float.to-int nan) (float.to-int inf) (float.to-int (~ inf)) (float.to-int ~2.7) (float.to-int (float.pow 10.0 30.0)))
+  main : #list((float.to-num nan) (float.to-num inf) (float.to-num (~ inf)) (float.to-num ~2.7f) (float.to-num (float.pow 10.0f 30.0f)) (float.to-num -0.25f))
 )

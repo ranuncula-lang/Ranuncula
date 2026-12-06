@@ -1,6 +1,6 @@
 ;; expect: 5
 ;; 仕様「strict」: 弱頭部正規形まで。some のフィールドは評価しない
 #ns(main
-  bad : \ Int , bad %1 ,
+  bad : \ Num , bad %1 ,
   main : strict (some (bad 1)) 5
 )

@@ -1,5 +1,5 @@
-;; expect: #list((ok -12) (ok 7) (err invalid-number) (err invalid-number))
-;; 仕様「組み込み関数の一覧」: text.to-int は整数の形だけを受け付ける。前後の空白は受け付けない
+;; expect: #list((ok -12) (ok 7) (ok 1.5) (err invalid-number))
+;; 仕様「組み込み関数の一覧」: text.to-num は f のない数値リテラルのすべての形を受け付ける。前後の空白は受け付けない
 #ns(main
-  main : #list((text.to-int "~12") (text.to-int "007") (text.to-int "1.5") (text.to-int " 1"))
+  main : #list((text.to-num "~12") (text.to-num "007") (text.to-num "1.5") (text.to-num " 1"))
 )

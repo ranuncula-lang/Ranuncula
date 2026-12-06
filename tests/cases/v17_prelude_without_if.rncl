@@ -1,8 +1,8 @@
-;; expect: #list("lt" "gt" "eq" "eq" "some lt" "none" "some gt" "gt" "3" "2.5" "(~ inf)" "false" "true")
+;; expect: #list("lt" "gt" "eq" "eq" "some lt" "none" "some gt" "gt" "3" "2.5f" "(~ inf)" "false" "true")
 ;; 仕様 0.17.0: if を削除したプレリュードの比較、math.abs、show は以前と同じ結果を返す
 #ns(main
   main : #list((show (compare false true)) (show (compare true false)) (show (compare true true)) (show (compare false false))
-               (show (partial-compare 1.0 2.0)) (show (partial-compare 1.0 nan)) (show (partial-compare "b" "a"))
-               (show (compare 5 2)) (show (math.abs ~3)) (show (math.abs ~2.5)) (show (~ inf))
+               (show (partial-compare 1.0f 2.0f)) (show (partial-compare 1.0f nan)) (show (partial-compare "b" "a"))
+               (show (compare 5 2)) (show (math.abs ~3)) (show (math.abs ~2.5f)) (show (~ inf))
                (show (< true false)) (show (max false true)))
 )

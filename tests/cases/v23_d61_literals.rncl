@@ -1,0 +1,5 @@
+;; expect: #list("0.1" "1/3" "-22/7" "1000" "0.0015" "16" "-5" "0.1f" "1.0f" "-2500.0f" "true" "1.5")
+;; 0.23 (D61) 仕様「数値リテラル」: f のない形はすべて Num (正確)。分数の形。f の付いた形は Float
+#ns(main
+  main : #list((show 0.1) (show 1/3) (show -22/7) (show 1e3) (show 1.5e-3) (show 0x10) (show -5) (show 0.1f) (show 1f) (show -2.5e3f) (show (= (+ 0.1 0.2) 0.3)) (show 3/2))
+)

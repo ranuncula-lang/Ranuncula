@@ -3,6 +3,6 @@
 #ns(main
   show : -> a Text ,
   show : \ (List b) , "list" ,
-  show : \ (List Int) , "ints" ,
+  show : \ (List Num) , "ints" ,
   main : 0
 )

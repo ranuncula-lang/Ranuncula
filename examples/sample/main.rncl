@@ -2,7 +2,7 @@
 #ns(main
   #as(util u) ,
 
-  fact : -> Int Int ,
+  fact : -> Num Num ,
   fact : \ _ , #case((= %1 0) (true , 1)
                               (false , * %1 (fact (- %1 1)))) ,
 
@@ -13,7 +13,7 @@
   q : #copy(geo.three-d p (z 0)) ,       ;; x 1、y 2、z 0
 
   twice : \ #(s Text) ,
-    #then((text.to-int s)
+    #then((text.to-num s)
           (\ _ , ok (* %1 2))) ,
 
   fact-5 : test.eq "fact 5" (fact 5) 120 ,

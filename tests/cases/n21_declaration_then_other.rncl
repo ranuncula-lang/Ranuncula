@@ -4,6 +4,6 @@
   d : -> a Text ,
   x : 1 ,
   d : -> a Text ,
-  d : \ Int , "i" ,
+  d : \ Num , "i" ,
   main : d x
 )

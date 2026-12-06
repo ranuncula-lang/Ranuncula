@@ -2,7 +2,7 @@
 ;; 仕様「型による実装の選択」: 実装の本体では、実装の型の型変数を含む型で同じ名前を使える
 #ns(main
   describe : -> a Text ,
-  describe : \ Int , int.to-text %1 ,
+  describe : \ Num , num.to-text %1 ,
   describe : \ (List a) , %1 "" (\ _ _ , describe %1) ,
   main : describe #list(5)
 )

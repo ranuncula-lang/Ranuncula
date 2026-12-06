@@ -2,10 +2,10 @@
 ;; D46 / 仕様「List」: 調べる関数 (該当する要素がなければ none)
 #ns(main
   xs : #list(1 2 3) ,
-  e : List Int ,
+  e : List Num ,
   e : #list() ,
   main : #list((show (list.length xs)) (show (list.empty? e)) (show (list.empty? xs)) (show (list.head xs)) (show (list.head e)) (show (list.last xs))
-               (show (list.get 1 xs)) (show (list.get 3 xs)) (show (list.get -1 xs)) (show (list.find (\ Int , > %1 3) #list(1 4 5)))
-               (show (list.has? 2 xs)) (show (list.has? 9 xs)) (show (list.any? (\ Int , > %1 2) xs)) (show (list.all? (\ Int , > %1 0) xs))
-               (show (list.all? (\ Int , > %1 1) xs)) (show (list.count (\ Int , > %1 1) xs)))
+               (show (list.get 1 xs)) (show (list.get 3 xs)) (show (list.get -1 xs)) (show (list.find (\ Num , > %1 3) #list(1 4 5)))
+               (show (list.has? 2 xs)) (show (list.has? 9 xs)) (show (list.any? (\ Num , > %1 2) xs)) (show (list.all? (\ Num , > %1 0) xs))
+               (show (list.all? (\ Num , > %1 1) xs)) (show (list.count (\ Num , > %1 1) xs)))
 )

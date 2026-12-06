@@ -1,7 +1,7 @@
 ;; error: `d` の注釈に続く定義の一部だけが実装になります
 #ns(main
   d : -> a Text ,
-  d : \ Int , "i" ,
+  d : \ Num , "i" ,
   d : \ _ , "x" ,
   main : 1
 )

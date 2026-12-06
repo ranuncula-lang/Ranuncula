@@ -1,6 +1,6 @@
 ;; error: ASCII の小文字の英字で始めてください
 ;; 仕様「名前付きの引数」: 名前は ASCII の小文字の英字で始める
 #ns(main
-  f : \ #(Xs Int) , 1 ,
+  f : \ #(Xs Num) , 1 ,
   main : 0
 )

@@ -1,4 +1,4 @@
 ;; expect: #list((some lt) none (some eq))
 #ns(main
-  main : #list((partial-compare 1 2) (partial-compare nan 1.0) (partial-compare (~ 0.0) 0.0))
+  main : #list((partial-compare 1 2) (partial-compare nan 1.0f) (partial-compare (~ 0.0f) 0.0f))
 )

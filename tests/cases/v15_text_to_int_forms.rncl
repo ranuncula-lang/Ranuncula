@@ -1,5 +1,5 @@
-;; expect: #list((ok 255) (ok -3) (ok 1000) (err invalid-number) (err invalid-number) (err invalid-number) (err invalid-number) (ok 340282366920938463463374607431768211456))
-;; 仕様「text.to-int」: 16 進数、2 進数、桁の区切りも受け付ける。小数、指数表記、誤った形、前後の空白は err
+;; expect: #list((ok 255) (ok -3) (ok 1000) (ok 1000) (err invalid-number) (err invalid-number) (ok 1) (ok 340282366920938463463374607431768211456))
+;; 仕様「text.to-num」: 16 進数、2 進数、桁の区切り、小数、指数表記も受け付ける。誤った形と前後の空白は err
 #ns(main
-  main : #list((text.to-int "0xff") (text.to-int "~0b11") (text.to-int "1_000") (text.to-int "1e3") (text.to-int "1_") (text.to-int " 1") (text.to-int "1.0") (text.to-int "0x1_0000_0000_0000_0000_0000_0000_0000_0000"))
+  main : #list((text.to-num "0xff") (text.to-num "~0b11") (text.to-num "1_000") (text.to-num "1e3") (text.to-num "1_") (text.to-num " 1") (text.to-num "1.0") (text.to-num "0x1_0000_0000_0000_0000_0000_0000_0000_0000"))
 )

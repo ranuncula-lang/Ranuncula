@@ -3,6 +3,6 @@
 #ns(main
   #sum(F : (f Float)) ,
   #derive(F = <) ,
-  ok : < (f 1.0) (f 2.0) ,
-  main : min (f 1.0) (f 2.0)
+  ok : < (f 1.0f) (f 2.0f) ,
+  main : min (f 1.0f) (f 2.0f)
 )

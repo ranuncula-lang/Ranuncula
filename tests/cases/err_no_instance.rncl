@@ -1,6 +1,6 @@
 ;; error: `main.describe` の型 `-> Bool Text` に対する実装がありません
 #ns(main
   describe : -> a Text ,
-  describe : \ Int , int.to-text %1 ,
+  describe : \ Num , num.to-text %1 ,
   main : describe true
 )

@@ -1,6 +1,6 @@
 ;; expect: main.num 7
 #ns(main
-  #sum(Expr : (num Int) (add Expr Expr) (mul Expr Expr)) ,
+  #sum(Expr : (num Num) (add Expr Expr) (mul Expr Expr)) ,
   #derive(Expr = show) ,
   simplify : \ #(e Expr) ,
     #case(e (add (num 0) x , simplify x)

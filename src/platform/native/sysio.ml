@@ -1,3 +1,6 @@
+(* OCaml の Unix のシグナルの番号を OS の番号にする (sys_stubs.c) *)
+external os_signal_number : int -> int = "rana_os_signal_number"
+
 (* 入出力のうち環境に依存するもの: ネイティブ版 (Unix) *)
 
 type error = Not_found | Denied | Other of string
@@ -79,7 +82,8 @@ let run_program prog args input =
       | Error e -> Error (unix_error prog e)
       | Ok pid ->
           let _, st = Unix.waitpid [] pid in
-          let code = match st with Unix.WEXITED c -> c | Unix.WSIGNALED s | Unix.WSTOPPED s -> 128 + abs s in
+          (* シグナルで終わったら 128 にシグナルの番号 (OS の番号) を足す (0.26、D-2) *)
+          let code = match st with Unix.WEXITED c -> c | Unix.WSIGNALED s | Unix.WSTOPPED s -> 128 + os_signal_number s in
           let rd f = In_channel.with_open_bin f In_channel.input_all in
           Ok (code, rd tout, rd terr))
 

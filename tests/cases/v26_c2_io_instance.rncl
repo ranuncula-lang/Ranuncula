@@ -1,0 +1,10 @@
+;; out: #list(11 12 11 13 11)
+;; 0.26 (C-2) 仕様「拡張」: Io で宣言した関数は、import を持たないモジュールでも、ファイルごとに1つのインスタンスを
+;; 使い続ける (_initialize は作ったときに一度だけ。状態は呼び出しの間で続く)。Io なしで宣言した関数は、毎回リセットする
+;; 別のインスタンスを使い、Io で宣言した関数の状態を見たり変えたりしない
+#extern(count-io (-> Unit (Io Num)) "wasm_modules/ext_init.wasm" "count") ,
+#extern(count (-> Unit Num) "wasm_modules/ext_init.wasm" "count") ,
+main : #io((count-io unit) (\ #(a Num) ,
+       #io((count-io unit) (\ #(b Num) ,
+       #io((count-io unit) (\ #(c Num) ,
+         io.println (show #list(a b (count unit) c (count unit)))))))))

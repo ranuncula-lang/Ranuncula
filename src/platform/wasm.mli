@@ -14,8 +14,9 @@ val exports : t -> string list
 
 type outcome = Done of string | Trap of string | Exit of int
 
-(** 関数を呼ぶ。引数と結果は仕様「受け渡しの形」のバイト列 *)
-val call : t -> string -> string -> outcome
+(** 関数を呼ぶ。引数と結果は仕様「受け渡しの形」のバイト列。io は Io で宣言した関数の呼び出し (0.26、C-2):
+    Io で宣言した関数はモジュールごとに1つのインスタンスを使い続け、Io なしの関数は呼ぶたびに新しいインスタンスを使う *)
+val call : t -> io:bool -> string -> string -> outcome
 
 type abi = Abi of int | Abi_missing | Abi_trap of string
 

@@ -36,6 +36,8 @@ export const overrides = {
   // ファイル、フォルダ、別のプログラム、環境変数
   "v13_io_files.rncl": { out: [na("_v13_io_files.tmp"), na("_v13_io_files.tmp"), na("_no_such_dir/x.txt")] },
   "v13_io_run.rncl": { out: [na("sh"), "[exit 1]"] },
+  "v26_d2_run_signal.rncl": { out: ["err", "err"] },
+  "v26_d1_write_file_errors.rncl": { out: [na("_no_such_v26/x.txt"), "true"] },
   "v15_io_env.rncl": { out: ["false", "none"] },
   "v15_io_exists.rncl": { out: ["#list(false false false)"] },
   "v16_io_exists.rncl": { out: ["#list(false false)"] },

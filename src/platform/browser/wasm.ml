@@ -7,7 +7,8 @@
    位置と長さの計算は、31 ビットの int を避けて JS の側で行う。 *)
 open Js_of_ocaml
 
-type t = { modl : Js.Unsafe.any; imports : (string * string) list; exports : string list }
+(* shared: Io で宣言した関数が使い続けるインスタンスを入れておく JS のオブジェクト ({ inst: null }) *)
+type t = { modl : Js.Unsafe.any; shared : Js.Unsafe.any; imports : (string * string) list; exports : string list }
 type outcome = Done of string | Trap of string | Exit of int
 
 let u8_of_string s = Typed_array.Bytes.to_uint8Array (Bytes.unsafe_of_string s)
@@ -30,10 +31,16 @@ let js_load : Js.Unsafe.any =
 (* [0, 結果のバイト列] か [1, 説明] を返す *)
 let js_call : Js.Unsafe.any =
   Js.Unsafe.js_expr
-    {|(function (m, fname, args) {
+    {|(function (m, fname, args, io, shared) {
   try {
-    const ex = new WebAssembly.Instance(m, {}).exports;
-    if (typeof ex._initialize === "function") ex._initialize();
+    // Io で宣言した関数はインスタンスを使い続け、Io なしの関数は呼ぶたびに新しく作る (0.26、C-2)
+    let ex;
+    if (io && shared.inst) ex = shared.inst;
+    else {
+      ex = new WebAssembly.Instance(m, {}).exports;
+      if (typeof ex._initialize === "function") ex._initialize();
+      if (io) shared.inst = ex;
+    }
     const p = ex.alloc(args.length) >>> 0;
     new Uint8Array(ex.memory.buffer).set(args, p);
     const r = ex[fname](p, args.length) >>> 0;
@@ -42,7 +49,10 @@ let js_call : Js.Unsafe.any =
     const dv = new DataView(buf);
     const pos = dv.getUint32(r, true), len = dv.getUint32(r + 4, true);
     if (pos + len > buf.byteLength) return [1, "結果がメモリの範囲の外です"];
-    return [0, new Uint8Array(buf, pos, len).slice()];
+    const out = new Uint8Array(buf, pos, len).slice();
+    // dealloc を公開していれば、引数と結果の場所を返す (0.26、D-3)
+    if (typeof ex.dealloc === "function") { ex.dealloc(p, args.length); ex.dealloc(pos, len); }
+    return [0, out];
   } catch (e) {
     return [1, String((e && e.message) || e)];
   }
@@ -57,13 +67,13 @@ let load bytes =
     let exports = List.map Js.to_string (strs (Js.Unsafe.get r 3)) in
     match imports with
     | (mn, n) :: _ -> Error (Printf.sprintf "ブラウザ版では import を持つモジュール (WASI など) は使えません (import: %s.%s)" mn n)
-    | [] -> Ok { modl = Js.Unsafe.get r 1; imports; exports }
+    | [] -> Ok { modl = Js.Unsafe.get r 1; shared = Js.Unsafe.obj [| ("inst", Js.Unsafe.inject Js.null) |]; imports; exports }
 
 let imports m = m.imports
 let exports m = m.exports
 
-let call m fname args =
-  let r = Js.Unsafe.fun_call js_call [| m.modl; Js.Unsafe.inject (Js.string fname); Js.Unsafe.inject (u8_of_string args) |] in
+let call m ~io fname args =
+  let r = Js.Unsafe.fun_call js_call [| m.modl; Js.Unsafe.inject (Js.string fname); Js.Unsafe.inject (u8_of_string args); Js.Unsafe.inject (Js.bool io); m.shared |] in
   if Js.float_of_number (Js.Unsafe.get r 0) = 1.0 then Trap (Js.to_string (Js.Unsafe.get r 1)) else Done (string_of_u8 (Js.Unsafe.get r 1))
 
 let set_wasi _ ~args:_ ~env:_ = ()

@@ -12,7 +12,7 @@ extern RwBuf rw_exports(void *);
 extern void rw_free(RwBuf);
 extern void rw_set_wasi(void *, const unsigned char *, size_t, const unsigned char *, size_t);
 extern int rw_abi_version(void *, int *, RwBuf *);
-extern int rw_call(void *, const unsigned char *, size_t, const unsigned char *, size_t, RwBuf *);
+extern int rw_call(void *, const unsigned char *, size_t, const unsigned char *, size_t, int, RwBuf *);
 
 static value of_buf(RwBuf b) {
   value s = caml_alloc_initialized_string(b.len, (const char *)b.ptr);
@@ -52,15 +52,15 @@ value rana_wasm_exports(value h) {
 }
 
 /* nativeint -> string -> string -> int * string */
-value rana_wasm_call(value h, value fname, value args) {
-  CAMLparam3(h, fname, args);
+value rana_wasm_call(value h, value fname, value args, value io) {
+  CAMLparam4(h, fname, args, io);
   CAMLlocal2(r, s);
   size_t fn = caml_string_length(fname), an = caml_string_length(args);
   unsigned char *f = (unsigned char *)malloc(fn ? fn : 1), *a = (unsigned char *)malloc(an ? an : 1);
   memcpy(f, String_val(fname), fn);
   memcpy(a, String_val(args), an);
   RwBuf out = { NULL, 0 };
-  int code = rw_call((void *)Nativeint_val(h), f, fn, a, an, &out);
+  int code = rw_call((void *)Nativeint_val(h), f, fn, a, an, Bool_val(io), &out);
   free(f);
   free(a);
   s = of_buf(out);

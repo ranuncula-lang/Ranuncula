@@ -156,9 +156,9 @@ let decode (ty : xty) (bytes : string) : value =
   match !result with Some v -> v | None -> raise Mismatch
 
 (* ---- モジュールの呼び出し ---- *)
-let call_module (m : Wasm.t) what fname (args : (thunk * xty) list) ret =
+let call_module (m : Wasm.t) ~io what fname (args : (thunk * xty) list) ret =
   flush stdout;
-  match Wasm.call m fname (encode args) with
+  match Wasm.call m ~io fname (encode args) with
   | Wasm.Done bytes -> (
       try decode ret bytes
       with Mismatch | Invalid_argument _ ->
@@ -168,7 +168,7 @@ let call_module (m : Wasm.t) what fname (args : (thunk * xty) list) ret =
 
 (* #extern で宣言した関数の値。すべての引数がそろったときに呼ぶ (Io を返すなら、その Io の実行時に呼ぶ) *)
 let extern_value (m : Wasm.t) what fname (arg_tys : xty list) (ret : xty) ~io =
-  let run args = call_module m what fname (List.combine args arg_tys) ret in
+  let run args = call_module m ~io what fname (List.combine args arg_tys) ret in
   let pfn args = if io then VIo (IoAct ({ aname = what; arun = run }, args)) else run args in
   if arg_tys = [] then pfn [] (* 関数でない Io a *)
   else VPrim ({ pname = what; parity = List.length arg_tys; pstrict = []; pfn }, [])
@@ -222,7 +222,7 @@ let x_list t = let s = { sname = "List"; sctors = [||] } in s.sctors <- [| []; [
 let x_unit = XSum (sum "Unit" [| [] |])
 let x_result a e = XSum (sum "Result" [| [ a ]; [ e ] |])
 
-let std fname args ret = call_module (Lazy.force regex_module) ("regex." ^ fname) fname args ret
+let std fname args ret = call_module ~io:false (Lazy.force regex_module) ("regex." ^ fname) fname args ret
 let txt th = (th, XText)
 
 (* パターンが正しくなければ説明を返す (#re の構文の段階の確かめにも使う) *)

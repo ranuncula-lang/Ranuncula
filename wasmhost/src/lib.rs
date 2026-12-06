@@ -141,6 +141,11 @@ fn call_in<T>(store: &mut Store<T>, inst: &Instance, fname: &str, args: &[u8]) -
     let mut out = vec![0u8; len];
     mem.read(&*store, pos, &mut out)
         .map_err(|_| Fail::Trap("結果のバイト列がメモリの範囲外です".into()))?;
+    // dealloc : (i32 位置, i32 大きさ) -> () を公開していれば、引数と結果の場所を返す (0.26、D-3)
+    if let Ok(dealloc) = inst.get_typed_func::<(i32, i32), ()>(&mut *store, "dealloc") {
+        dealloc.call(&mut *store, (p, args.len() as i32)).map_err(fail)?;
+        dealloc.call(&mut *store, (pos as i32, len as i32)).map_err(fail)?;
+    }
     Ok(out)
 }
 
@@ -152,14 +157,16 @@ fn initialize<T>(store: &mut Store<T>, inst: &Instance) -> Result<(), Fail> {
     Ok(())
 }
 
-fn call(h: &mut Host, fname: &str, args: &[u8]) -> Result<Vec<u8>, Fail> {
-    if !h.has_imports {
-        // import を持たない: 呼ぶたびに読み込んだ直後の状態から始める
+fn call(h: &mut Host, fname: &str, args: &[u8], io: bool) -> Result<Vec<u8>, Fail> {
+    if !io && !h.has_imports {
+        // Io なしで宣言した関数 (import を持たないモジュールだけ): 呼ぶたびに読み込んだ直後の状態から始める。
+        // Io で宣言した関数のインスタンスとは別 (0.26、C-2)
         let mut store = Store::new(engine(), ());
         let inst = Instance::new(&mut store, &h.module, &[]).map_err(fail)?;
         initialize(&mut store, &inst)?;
         call_in(&mut store, &inst, fname, args)
     } else {
+        // Io で宣言した関数: モジュールのファイルごとに1つのインスタンスを実行の間使い続ける
         if h.io.is_none() {
             let mut linker: Linker<WasiP1Ctx> = Linker::new(engine());
             p1::add_to_linker_sync(&mut linker, |t| t).map_err(fail)?;
@@ -231,11 +238,12 @@ pub unsafe extern "C" fn rw_call(
     fname_len: usize,
     args: *const u8,
     args_len: usize,
+    io: i32,
     out: *mut RwBuf,
 ) -> i32 {
     let h = &mut *h;
     let fname = String::from_utf8_lossy(slice(fname, fname_len)).into_owned();
-    match call(h, &fname, slice(args, args_len)) {
+    match call(h, &fname, slice(args, args_len), io != 0) {
         Ok(v) => {
             *out = RwBuf::from_vec(v);
             0

@@ -46,3 +46,24 @@ pub extern "C" fn count(_p: i32, _n: i32) -> i32 {
         ret(o)
     }
 }
+
+static mut FREED: u32 = 0;
+
+/// 処理系が引数と結果の場所を返すときに呼ぶ (0.26、D-3)。呼ばれた回数を数える
+#[no_mangle]
+pub extern "C" fn dealloc(_p: i32, _n: i32) {
+    unsafe { FREED += 1 }
+}
+
+/// dealloc が呼ばれた回数を Num で返す
+#[no_mangle]
+pub extern "C" fn freed(_p: i32, _n: i32) -> i32 {
+    unsafe {
+        let mut o = vec![0u8];
+        o.extend_from_slice(&4u32.to_le_bytes());
+        o.extend_from_slice(&FREED.to_le_bytes());
+        o.extend_from_slice(&1u32.to_le_bytes());
+        o.push(1);
+        ret(o)
+    }
+}

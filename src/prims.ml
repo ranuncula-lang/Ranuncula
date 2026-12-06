@@ -417,6 +417,9 @@ let read_file path =
   | Ok s -> if String.is_valid_utf_8 s then ok_v (ready (VText s)) else err_e (io_error_e (path ^ ": UTF-8 として正しくありません"))
   | Error e -> err_e (sys_error_e path e)
 
+(* io.read-line は行の終わりの \n と \r\n をどちらも取り除く (0.26、C-9) *)
+let strip_cr s = let n = String.length s in if n > 0 && s.[n - 1] = '\r' then String.sub s 0 (n - 1) else s
+
 let write_file path content =
   match Sysio.write_file path content with Ok () -> ok_v (ready unit_v) | Error e -> err_e (sys_error_e path e)
 
@@ -432,7 +435,7 @@ let io_table : (string * (string * (int * (thunk list -> value)))) list =
     ("io.println", ("-> Text (Io Unit)", action "io.println" 1 (fun l -> !out_fn (txt (arg l 0) ^ "\n"); unit_v)));
     ("io.eprint", ("-> Text (Io Unit)", action "io.eprint" 1 (fun l -> !err_fn (txt (arg l 0) ^ "\n"); unit_v)));
     ( "io.read-line",
-      ("Io (Maybe Text)", action "io.read-line" 0 (fun _ -> match !read_line_fn () with Some s -> some_v (ready (VText (utf8_lossy s))) | None -> none_v)) );
+      ("Io (Maybe Text)", action "io.read-line" 0 (fun _ -> match !read_line_fn () with Some s -> some_v (ready (VText (utf8_lossy (strip_cr s)))) | None -> none_v)) );
     (* 標準入力が UTF-8 として正しくない場合は、正しくない部分を U+FFFD にする (N44、0.18.0) *)
     ("io.read-all", ("Io Text", action "io.read-all" 0 (fun _ -> VText (utf8_lossy (!read_all_fn ())))));
     ("io.read-file", ("-> Text (Io (Result Text Error))", action "io.read-file" 1 (fun l -> read_file (txt (arg l 0)))));

@@ -1,0 +1,12 @@
+;; out: 0.5
+;; out: true
+;; 0.26 (D-4) 仕様「受け渡しの形」: モジュールが返した Num が約分されていない場合、分子が 0 で符号が負の場合、
+;; 分子や分母の上位に余分なゼロのバイトが並ぶ場合は、処理系が正しい形に直して受け取る。
+;; 受け取ったまま返す echo を「Bytes を受け取り Num を返す」と宣言し、Bytes の長さの 4 バイトが Num の符号と
+;; 分子の長さの先頭になるように、残りのバイトを組み立てる
+;; 1つ目: 長さ 256 (00 01 00 00) -> 符号 0、分子の長さ 1、分子 2、分母の長さ 250、分母 4 と上位の 249 個の 0 -> 2/4 = 1/2
+;; 2つ目: 長さ 257 (01 01 00 00) -> 符号 1 (負)、分子の長さ 1、分子 0、分母の長さ 251、分母 1 と上位の 250 個の 0 -> 0
+#extern(raw (-> Bytes Num) "wasm_modules/ext_pure.wasm" "echo") ,
+half : bytes.of-list (list.concat #list(#list(0 2 250 0 0 0 4) (list.repeat 249 0))) ,
+negzero : bytes.of-list (list.concat #list(#list(0 0 251 0 0 0 1) (list.repeat 250 0))) ,
+main : io.all #list((io.println (show (raw half))) (io.println (show (= (raw negzero) 0))))

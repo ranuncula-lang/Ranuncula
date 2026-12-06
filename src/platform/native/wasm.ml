@@ -5,7 +5,7 @@ external imports_raw : nativeint -> string = "rana_wasm_imports"
 external exports_raw : nativeint -> string = "rana_wasm_exports"
 external set_wasi_raw : nativeint -> string -> string -> unit = "rana_wasm_set_wasi"
 external abi_raw : nativeint -> int * int * string = "rana_wasm_abi_version"
-external call_raw : nativeint -> string -> string -> int * string = "rana_wasm_call"
+external call_raw : nativeint -> string -> string -> bool -> int * string = "rana_wasm_call"
 
 type t = { handle : nativeint; imports : (string * string) list; exports : string list }
 
@@ -25,8 +25,8 @@ let exports m = m.exports
 
 type outcome = Done of string | Trap of string | Exit of int
 
-let call m fname args =
-  match call_raw m.handle fname args with
+let call m ~io fname args =
+  match call_raw m.handle fname args io with
   | 0, s -> Done s
   | 2, s -> Exit (int_of_string s)
   | _, s -> Trap s

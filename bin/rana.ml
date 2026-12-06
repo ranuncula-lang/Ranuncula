@@ -17,6 +17,10 @@ let exit_code_of = function Errors.Runtime -> 3 | _ -> 2
 let () =
   Driver.setup_memory ();
   let args = List.tl (Array.to_list Sys.argv) in
+  (* 道具のコマンド (仕様の外) *)
+  (match args with
+  | "fmt" :: r -> Tools.fmt r
+  | _ -> ());
   let mode, args =
     match args with
     | "run" :: r -> (Driver.Run, r)

@@ -1,0 +1,16 @@
+﻿#!/usr/bin/env -S rana run
+
+;;; 説明
+#ns(main   ; 名前空間
+  p : #pipe(xs (list.filter even?) (list.map double) list.sum) ,
+  t : #then((text.to-int s) (\ _ , ok (+ %1 1))) ,
+  m : #map(("あい" 1) ("b" 2)) ,
+  st : #set(1 2) , a : #array() , one : #list(1) ,
+  u : #new(user (name "x") (age 20)) ,
+  v : #copy(u (age 21) (name "y")) ,
+
+  r : #fmt("{p} ; not comment") ,
+  main : #io((io.println "a")
+             (\ _ , io.println "b")
+  )
+)

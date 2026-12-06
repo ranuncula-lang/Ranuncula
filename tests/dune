@@ -35,4 +35,14 @@
  (deps
   ../bin/rana.exe
   (source_tree cli)
+  (source_tree fmt)
   (source_tree cases/wasm_modules)))
+
+(test
+ (name fmt_test)
+ (modules fmt_test)
+ (libraries ranuncula rana_platform_native)
+ (deps
+  (source_tree fmt)
+  (source_tree cases)
+  (source_tree ../examples)))

@@ -5,7 +5,10 @@
 
     npm pack @unicode/unicode-18.0.0
     tar xzf unicode-unicode-18.0.0-*.tgz
-    python3 -I tools/gen_unicode.py <展開先>/package > src/unicode_data.ml
+    curl -O https://www.unicode.org/Public/18.0.0/ucd/EastAsianWidth.txt
+    python3 -I tools/gen_unicode.py <展開先>/package EastAsianWidth.txt > src/unicode_data.ml
+
+East_Asian_Width は npm パッケージに含まれないので、Unicode の EastAsianWidth.txt から読む (rana fmt の列の幅に使う)。
 
 パッケージのコードは実行せず、ranges.mjs の符号化された文字列だけを読んで復号する。
 `--check` を付けると、復号した範囲を regex.mjs の範囲 (BMP 部分) と照合して結果だけを表示する。
@@ -131,6 +134,22 @@ def emit(name, rs):
     print("|]\n")
 
 
+def east_asian_wide(path):
+    """EastAsianWidth.txt の W と F の範囲 (rana fmt は、この範囲の文字を幅 2 と数える)"""
+    rs = []
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            line = line.split("#", 1)[0].strip()
+            if not line:
+                continue
+            cps, prop = [x.strip() for x in line.split(";")]
+            if prop not in ("W", "F"):
+                continue
+            a, _, b = cps.partition("..")
+            rs.append((int(a, 16), int(b or a, 16)))
+    return merge(rs)
+
+
 def main():
     if len(sys.argv) == 3 and sys.argv[1] == "--check":
         check(sys.argv[2])
@@ -148,6 +167,8 @@ def main():
     print("(* 単純な大文字・小文字の対応 (Simple_Case_Mapping): [元; 先] の組をコードポイントの昇順に並べたもの *)")
     emit_mapping("upper_map", mapping(pkg, "Simple_Case_Mapping/Uppercase"))
     emit_mapping("lower_map", mapping(pkg, "Simple_Case_Mapping/Lowercase"))
+    print("(* East_Asian_Width が W (Wide) か F (Fullwidth) の文字。rana fmt が列の幅を 2 と数える *)")
+    emit("east_asian_wide", east_asian_wide(sys.argv[2]))
 
 
 if __name__ == "__main__":

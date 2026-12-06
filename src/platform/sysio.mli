@@ -25,10 +25,19 @@ val write_file : string -> string -> (unit, error) result
 val list_dir : string -> (string list, error) result
 val exists : string -> bool
 
-(** パスがファイルか、フォルダか (D51)。シンボリックリンクはたどる。パスに何もなければ false。
-    フォルダでないものはすべてファイルとする (exists = is_file || is_dir) *)
+(** パスが通常のファイルか、フォルダか (D51、N57)。シンボリックリンクはたどる。パスに何もなければ false。
+    デバイスや名前付きパイプなどは、どちらも false *)
 val is_file : string -> bool
 val is_dir : string -> bool
+
+(** シンボリックリンクか (たどらない。io.glob の ** がリンクのフォルダに入らないため) *)
+val is_link : string -> bool
+
+(** 処理系を起動したフォルダの絶対パス (io.current-dir)。ブラウザ版は "/" *)
+val current_dir : unit -> string
+
+(* io.glob が使えるか (ブラウザ版はファイルシステムがないので false。io.glob は err (io-error ...) を返す) *)
+val glob_supported : bool
 
 (** シンボリックリンクをたどり、. と .. を除いた絶対パス (io.real-path) *)
 val real_path : string -> (string, error) result

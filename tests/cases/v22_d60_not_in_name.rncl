@@ -1,0 +1,8 @@
+;; expect: #list("1" "\"a;b ;; c\"")
+;; D60: ; は識別子に使えない (x;y は名前 x と、;y から始まるコメント)。文字列の中の ; は普通の文字
+#ns(main
+  x : 1 ,
+  main : #list((show x;y)
+                     )
+               (show "a;b ;; c"))
+)

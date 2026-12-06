@@ -21,7 +21,7 @@ let unicode_space_at t i =
 
 let is_delim t i =
   let c = t.[i] in
-  is_space c || is_sym c || c = '"' || (c = ';' && i + 1 < String.length t && t.[i + 1] = ';')
+  is_space c || is_sym c || c = '"' || c = ';'
   || unicode_space_at t i <> None
 
 (* ---- 見えない文字 (仕様「見えない文字」) ---- *)
@@ -112,23 +112,10 @@ let read_string src start =
   in
   go (start + 1)
 
-(* 位置 i の `;;` から始まるコメントを読み飛ばし、コメントの後ろの位置を返す (仕様「コメント」)
-   - `;;;` なら行末まで (文書のためのコメント)
-   - 同じ行に次の `;;` があればそこまで (範囲のコメント)。その直後の `;` はエラー
-   - なければ行末まで *)
+(* コメント (仕様「コメント」、D60): 文字列の外の `;` から行末まで。行末の改行は含めない *)
 let skip_comment src i =
   let t = src.text in
-  let n = String.length t in
-  let eol = match String.index_from_opt t i '\n' with Some k -> k | None -> n in
-  if i + 2 < n && t.[i + 2] = ';' then eol
-  else
-    let rec find j = if j + 1 >= eol then None else if t.[j] = ';' && t.[j + 1] = ';' then Some j else find (j + 1) in
-    match find (i + 2) with
-    | None -> eol
-    | Some j ->
-        if j + 2 < n && t.[j + 2] = ';' then
-          syntax_err { src; off = j } "範囲のコメントを閉じる `;;` の直後に `;` は書けません";
-        j + 2
+  match String.index_from_opt t i '\n' with Some k -> k | None -> String.length t
 
 (* internal: プレリュード用。`#` の直後に名前が続き、その後ろが `(` でなければ、内部名 `#名前` を1つの識別子とする *)
 (* 最初の UTF-8 として正しくないバイトの位置 (仕様「ソースの文字コード」) *)
@@ -160,7 +147,7 @@ let tokenize ?(internal = false) src =
       syntax_err { src; off = !i }
         (Printf.sprintf "U+%04X は空白として使えません (空白はスペース、タブ、改行、復帰の4つだけです)" cp)
     end
-    else if c = ';' && !i + 1 < n && t.[!i + 1] = ';' then i := skip_comment src !i
+    else if c = ';' then i := skip_comment src !i
     else if internal && c = '#' && !i + 1 < n && not (is_delim t (!i + 1)) && (
         let j = ref (!i + 1) in
         while !j < n && not (is_delim t !j) do incr j done;

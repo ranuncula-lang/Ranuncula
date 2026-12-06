@@ -1,0 +1,6 @@
+;; expect: #list("some \"gz\"" "none" "none" "none" "some \"a.tar\"" "some \".bashrc\"" "some \"b\"" "none")
+;; D51: path.extension (最後の . より後ろ。. がない、先頭にしかない、最後にある場合は none) と path.stem
+#ns(main
+  main : #list((show (path.extension "a.tar.gz")) (show (path.extension ".bashrc")) (show (path.extension "a.")) (show (path.extension "dir/a"))
+               (show (path.stem "a.tar.gz")) (show (path.stem ".bashrc")) (show (path.stem "x/b")) (show (path.stem "/")))
+)

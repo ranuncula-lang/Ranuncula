@@ -21,6 +21,21 @@ let check name cmd want_code want_out =
   if not ok then incr fails;
   Printf.printf "%s %s (終了コード %d、出力 %s)\n" (if ok then "ok  " else "FAIL") name code out
 
+(* 標準エラー出力に want_err を含むことも確かめる *)
+let check_err name cmd want_code want_out want_err =
+  incr total;
+  let errf = Filename.temp_file "rana_cli" ".err" in
+  let outf = Filename.temp_file "rana_cli" ".out" in
+  let code = Sys.command (Printf.sprintf "%s > %s 2>%s" cmd (Filename.quote outf) (Filename.quote errf)) in
+  let out = String.trim (read outf) in
+  Sys.remove outf;
+  let err = read errf in
+  Sys.remove errf;
+  let has s sub = let n = String.length sub in let rec go i = i + n <= String.length s && (String.sub s i n = sub || go (i + 1)) in go 0 in
+  let ok = code = want_code && out = want_out && has err want_err in
+  if not ok then incr fails;
+  Printf.printf "%s %s (終了コード %d、出力 %s、標準エラー %s)\n" (if ok then "ok  " else "FAIL") name code out (String.trim err)
+
 let src s = Filename.quote s
 let r args = Printf.sprintf "%s %s" (Filename.quote rana) args
 
@@ -34,6 +49,16 @@ let () =
   check "メモリが足りないのは 3" (r ("--max-memory 64M -e " ^ src "#ns(main main : list.length (list.reverse (list.range 1 100000000)))")) 3 None;
   check "io.exit 5 は 5" (r ("-e " ^ src "#ns(main main : io.exit 5)")) 5 None;
   check "io.exit 300 は 1" (r ("-e " ^ src "#ns(main main : io.exit 300)")) 1 None;
+  (* rana test の終了コード (D57): すべて成功 (テストがない場合を含む) 0、失敗 1、検査のエラー 2、評価の途中の実行時の失敗 3 *)
+  check "test: すべて成功は 0" (r ("test -e " ^ src "#ns(main t : test.eq \"a\" 1 1 , main : 0)")) 0 None;
+  check "test: テストがないのは 0" (r ("test -e " ^ src "#ns(main main : 0)")) 0 None;
+  check "test: 失敗したテストがあれば 1" (r ("test -e " ^ src "#ns(main t : test.eq \"b\" 1 2 , u : test.eq \"a\" 1 1 , main : 0)")) 1 None;
+  check "test: 検査のエラーは 2" (r ("test -e " ^ src "#ns(main t : test.eq \"c\" 1 \"a\" , main : 0)")) 2 None;
+  check "test: 評価の途中の実行時の失敗は 3" (r ("test -e " ^ src "#ns(main x : + x 1 , t : test.eq \"d\" x 1 , main : 0)")) 3 None;
+  check "test: 失敗と実行時の失敗の両方は 3" (r ("test -e " ^ src "#ns(main x : + x 1 , a : test.eq \"b\" 1 2 , t : test.eq \"d\" x 1 , main : 0)")) 3 None;
+  (* N56: 指定したファイルだけを読む。その中の #project は無視して警告する (同じフォルダの他の .rncl も読まない) *)
+  check_err "N56: ファイルを指定すると #project は無視して警告" (r "run cli/n56/main.rncl") 0 "1"
+    "起動の対象として指定したファイルの `#project` は無視します";
   (* io.args: ファイルより後ろが、渡された順にプログラムへの引数になる。rana への指定とファイルの名前は含まない *)
   check "io.args はファイルより後ろ" (r "run --max-memory 1G cli/args.rncl a \"b c\" --x -- --max-memory") 0
     (Some "#list(\"a\" \"b c\" \"--x\" \"--\" \"--max-memory\")");

@@ -7,6 +7,14 @@ import { pathToFileURL } from "node:url";
 const dist = resolve(process.argv[2] ?? "_build/browser-dist");
 const { default: rana } = await import(pathToFileURL(resolve(dist, "rana.js")).href);
 let fails = 0, total = 0;
+const TEST_CASES = [
+  ["すべて成功は 0", "#ns(main t : test.eq "a" 1 1 , main : 0)", 0],
+  ["テストがないのは 0", "#ns(main main : 0)", 0],
+  ["失敗したテストがあれば 1", "#ns(main t : test.eq "b" 1 2 , u : test.eq "a" 1 1 , main : 0)", 1],
+  ["検査のエラーは 2", '#ns(main t : test.eq "c" 1 "a" , main : 0)', 2],
+  ["評価の途中の実行時の失敗は 3", "#ns(main x : + x 1 , t : test.eq "d" x 1 , main : 0)", 3],
+  ["失敗と実行時の失敗の両方は 3", "#ns(main x : + x 1 , a : test.eq "b" 1 2 , t : test.eq "d" x 1 , main : 0)", 3],
+];
 for (const [name, src, want] of [
   ["正常に終わる", "#ns(main main : 1)", 0],
   ["構文エラーは 2", "#ns(main main : (1)", 2],
@@ -22,6 +30,14 @@ for (const [name, src, want] of [
   const ok = r.exitCode === want;
   if (!ok) fails++;
   console.log(`${ok ? "ok  " : "FAIL"} ${name} (exitCode ${r.exitCode})`);
+}
+// テストの実行の exitCode (D57): すべて成功 (テストがない場合を含む) 0、失敗 1、検査のエラー 2、評価の途中の実行時の失敗 3
+for (const [name, src, want] of TEST_CASES) {
+  total++;
+  const r = rana.test(src);
+  const ok = r.exitCode === want;
+  if (!ok) fails++;
+  console.log(`${ok ? "ok  " : "FAIL"} test: ${name} (exitCode ${r.exitCode})`);
 }
 console.log(`終了コード: ${total - fails}/${total} passed`);
 if (fails) process.exit(1);

@@ -151,7 +151,7 @@ let check source =
 
 let test source =
   match source_text source with
-  | Error d -> Js.Unsafe.obj [| ("results", js_arr []); ("diagnostics", js_arr [ d ]) |]
+  | Error d -> Js.Unsafe.obj [| ("results", js_arr []); ("exitCode", Js.Unsafe.inject 2); ("diagnostics", js_arr [ d ]) |]
   | Ok text ->
   ignore (prepare Js.undefined);
   Driver.test_results := [];
@@ -161,15 +161,16 @@ let test source =
         Js.Unsafe.obj [| ("name", js_str name); ("pass", Js.Unsafe.inject (Js.bool pass)); ("message", js_str message) |])
       !Driver.test_results
   in
-  let diags =
+  (* 終了コード (D57): すべて成功 0、失敗したテストがあれば 1、検査の段階のエラー 2、テストの評価の途中の実行時の失敗 3 *)
+  let code, diags =
     match Driver.run_sources ~mode:Driver.Test [ (source_name, text) ] with
-    | _ -> warnings text
-    | exception Prims.Exit_code _ -> warnings text
-    | exception Errors.Error (k, msg, pos) -> warnings text @ [ error_diag text k msg pos ]
-    | exception e -> warnings text @ [ other_error text e ]
+    | _ -> ((if !Driver.test_runtime_failed then 3 else if !Driver.test_failed then 1 else 0), warnings text)
+    | exception Prims.Exit_code c -> (c, warnings text)
+    | exception Errors.Error (k, msg, pos) -> ((if k = Errors.Runtime then 3 else 2), warnings text @ [ error_diag text k msg pos ])
+    | exception e -> (3, warnings text @ [ other_error text e ])
   in
   Runtime.release ();
-  Js.Unsafe.obj [| ("results", js_arr (results ())); ("diagnostics", js_arr diags) |]
+  Js.Unsafe.obj [| ("results", js_arr (results ())); ("exitCode", Js.Unsafe.inject code); ("diagnostics", js_arr diags) |]
 
 let tokenize source =
   let text = Js.to_string source in

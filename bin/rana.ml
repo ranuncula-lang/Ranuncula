@@ -2,7 +2,7 @@
 
      rana [run|check|test] [--max-memory SIZE] [FILE [ARG...] | -e SOURCE [ARG...] | -- ARG...]
 
-   FILE を指定すれば、そのファイルを読み、そのファイルがあるフォルダをプロジェクトのフォルダとする。
+   FILE を指定すれば、そのファイルだけを読み (中の #project は無視して警告する。N56)、そのファイルがあるフォルダをプロジェクトのフォルダとする。
    指定しなければ、起動したフォルダをプロジェクトのフォルダとして読み込む (仕様「読み込むソース」)。
    FILE (または -e SOURCE、--) より後ろは、すべてプログラムが io.args で受け取る引数。
    SIZE は 512M や 2G の形 (0 は上限なし)。環境変数 RANA_MAX_MEMORY でも指定できる。 *)
@@ -58,17 +58,18 @@ let () =
           | exception Sys_error m -> prerr_endline ("ファイルを読めません: " ^ m); exit 2)
     in
     if sources = [] then (prerr_endline "読み込む .rncl ファイルがありません"; prerr_endline usage; exit 2);
-    let project_files =
-      match target with
-      | `Dir -> [ "proj.rncl"; "main.rncl" ]
-      | _ -> List.filter (fun f -> List.mem (Filename.basename f) [ "proj.rncl"; "main.rncl" ]) (List.map fst sources)
-    in
-    Driver.run_sources ~mode ~project_files sources
+    match target with
+    | `Dir -> Driver.run_sources ~mode sources
+    (* ファイルを指定した場合は、そのファイルだけを読み、その中の #project は無視して警告する (N56) *)
+    | `File _ -> Driver.run_sources ~mode ~project_files:[] ~ignored_msg:Driver.file_project_msg sources
+    | `Source _ -> Driver.run_sources ~mode ~project_files:[] sources
   with
   | out ->
       show_warnings ();
       if not !Driver.io_ran then print_endline out;
       flush stdout;
+      (* D57: テストの評価の途中の実行時の失敗は 3、失敗したテストがあれば 1 *)
+      if mode = Driver.Test && !Driver.test_runtime_failed then exit 3;
       if mode = Driver.Test && !Driver.test_failed then exit 1
   | exception Prims.Exit_code c -> flush stdout; show_warnings (); exit c
   | exception Errors.Error (k, msg, pos) -> flush stdout; fail k msg pos

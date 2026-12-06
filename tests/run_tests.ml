@@ -8,11 +8,6 @@ let contains sub s =
   let rec go i = i + n <= m && (String.sub s i n = sub || go (i + 1)) in
   go 0
 
-let find sub s =
-  let n = String.length sub and m = String.length s in
-  let rec go i = if i + n > m then None else if String.sub s i n = sub then Some i else go (i + 1) in
-  go 0
-
 (* path がディレクトリなら、その中の .rncl (_ で始まるものを除く) をすべてソースとして読み込む。
    期待する結果は main.rncl の先頭に書く *)
 let run_case path =
@@ -28,12 +23,15 @@ let run_case path =
   in
   (* #extern のモジュールのファイルは、プロジェクトのフォルダ (1つのファイルなら cases) からの相対パス *)
   Extern.base_dir := (if Sys.is_directory path then path else Filename.dirname path);
-  (* 指示の行は `;; ` か `;;; ` で始める (中に `;;` を含む指示は、行末までのコメントになる `;;;` で書く) *)
+  (* 指示の行は `;; ` か `;;; ` で始める (どちらもコメント。`;;; ` は `;; ` と同じに読む)。
+     `;; expect: ` と `;; error: ` の行は、ふつうは先頭行に書く。1 行目にコードが要る試験 (1 行目の列など) では、
+     2 行目以降に書いてよい (最初に見つかったものを使う) *)
   (* 先頭の BOM (いくつあっても) は指示を読むときだけ除く (N45 の試験のため) *)
   let rec strip_bom t = if starts_with "\xEF\xBB\xBF" t then strip_bom (String.sub t 3 (String.length t - 3)) else t in
-  let raw_first = List.hd (String.split_on_char '\n' (strip_bom text)) in
   let lines = List.map (fun l -> if starts_with ";;; " l then String.sub l 1 (String.length l - 1) else l) (String.split_on_char '\n' (strip_bom text)) in
-  let first = List.hd lines in
+  let first =
+    match List.find_opt (fun l -> starts_with ";; expect: " l || starts_with ";; error: " l) lines with Some l -> l | None -> List.hd lines
+  in
   (* ;; mode: test はテスト用のコマンドとして実行する *)
   let mode = if List.mem ";; mode: test" lines then Driver.Test else Driver.Run in
   (* ;; out: の行を並べたものが、複数行の期待する出力 *)
@@ -95,11 +93,6 @@ let run_case path =
     (result = Ok want, Printf.sprintf "期待 %s / 実際 %s" want (show result))
   else if starts_with ";; error: " first then
     let want = String.sub first 10 (String.length first - 10) in
-    (* `;; ` で始まる行 (範囲のコメント) なら、期待は次の ` ;;` まで (その後ろは 1 行目のコード) *)
-    let want =
-      if starts_with ";;; " raw_first then want
-      else match find " ;;" want with Some k -> String.sub want 0 k | None -> want
-    in
     ((match result with Error e -> contains want e | Ok _ -> false), Printf.sprintf "期待するエラー %s / 実際 %s" want (show result))
   else (false, "先頭行に ;; expect: か ;; error: (または ;; out: の行) がありません")
 
@@ -110,6 +103,9 @@ let () =
   let bad = "bad_utf8_dir" in
   (try Unix.mkdir bad 0o755 with Unix.Unix_error (Unix.EEXIST, _, _) -> ());
   close_out (open_out (Filename.concat bad "x\xff.txt"));
+  (* 名前が正しい UTF-8 で、たどった先の名前が正しくないシンボリックリンク (N60 の io.real-path の試験) *)
+  (try Unix.unlink "bad_utf8_link" with Unix.Unix_error _ -> ());
+  Unix.symlink (Filename.concat bad "x\xff.txt") "bad_utf8_link";
   let dir = "cases" in
   let files = Sys.readdir dir |> Array.to_list |> List.filter (fun f -> Filename.check_suffix f ".rncl" || Sys.file_exists (Filename.concat (Filename.concat dir f) "main.rncl")) |> List.sort compare in
   let failed = ref 0 in

@@ -1,0 +1,7 @@
+;; expect: #list("some \"/\"" "some \"a\"" "none" "none" "none" "some \"/a\"" "some \"c\"" "none" "none" "some \"..\"")
+;; D51: path.parent (絶対パスの部分が1つなら "/"。相対パスの部分が1つ、""、"/" は none)、path.name (部分がないか最後が .. なら none)
+#ns(main
+  main : #list((show (path.parent "/a")) (show (path.parent "a/b/")) (show (path.parent "a")) (show (path.parent ""))
+               (show (path.parent "/")) (show (path.parent "/a//b"))
+               (show (path.name "a/b/c/")) (show (path.name "/")) (show (path.name "a/..")) (show (path.parent "../x")))
+)

@@ -1,0 +1,7 @@
+;; expect: #list("/etc" "b" "a/b" "a/b" "#list(\"/\" \"usr\" \"bin\")" "#list(\"a\" \"b\")" "#list()" "/usr/bin" "a/b/c" "")
+;; D51: path.join (b が絶対パスなら b、a が空なら b、a が / で終われば区切りを足さない)、path.split と path.join-all
+#ns(main
+  main : #list((path.join "a" "/etc") (path.join "" "b") (path.join "a/" "b") (path.join "a" "b")
+               (show (path.split "/usr/bin")) (show (path.split "a//b/")) (show (path.split ""))
+               (path.join-all #list("/" "usr" "bin")) (path.join-all #list("a" "b" "c")) (path.join-all #list()))
+)

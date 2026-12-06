@@ -1,5 +1,5 @@
 ;; expect: 1
-;; warning: `#project` の spec "0.12" は、Rana が対象とする仕様の版 0.21 と違います
+;; warning: `#project` の spec "0.12" は、Rana が対象とする仕様の版 0.22 と違います
 ;; 仕様「#project」: 処理系が対象とする仕様の版 (Major.Patch) と違えば警告
 #project((spec "0.12")) ,
 #ns(main main : 1)

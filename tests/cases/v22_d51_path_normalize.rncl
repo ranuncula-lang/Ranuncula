@@ -1,0 +1,7 @@
+;; expect: #list("a/c" "../a" "/" "/b" "." "." "../.." "a" "/a/b")
+;; D51: path.normalize (重なった区切り、.、..、末尾の区切り。相対パスの先頭の .. は残し、絶対パスの /.. は /。空なら ".")
+#ns(main
+  main : #list((path.normalize "a//b/../c/") (path.normalize "../a") (path.normalize "/..") (path.normalize "/../b")
+               (path.normalize "") (path.normalize "a/..") (path.normalize "../../") (path.normalize "./a/.")
+               (path.normalize "//a///b//"))
+)

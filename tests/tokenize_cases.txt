@@ -82,3 +82,11 @@ comment	#!/usr/bin/env -S rana run ;; (1)
 == BOM の後の #! の行も comment (D50)
 <BOM>#!x "a"
 comment	#!x "a"
+== ; から行末までが comment。;;; で始まるものは doc-comment (D60)
+a;b ;; c
+identifier	a
+comment	;b ;; c
+== ;;; で始まるコメントは doc-comment
+x ;;; doc
+identifier	x
+doc-comment	;;; doc

@@ -46,6 +46,11 @@ export const overrides = {
   "v13_project_missing/main.rncl": { skip: "#project の sources のファイルを読む試験。ブラウザ版はファイルを読まない" },
   "v21_d51_file_dir.rncl": { out: ["#list(false false false false false false)"] },
   "v21_d51_real_path.rncl": { out: ['#list("false" "false" "err (io-error \\"_no_such_v21/x: ブラウザ版では使えません\\")")'] },
+  // 0.22: io.glob はブラウザ版では err (io-error ...)、io.current-dir は "/"、ファイルの情報はすべて false
+  "v22_d51_glob.rncl": { out: ["cases/glob_fixture/*.txt", "cases/glob_fixture/**/*.txt", "cases/glob_fixture/sub/*", "cases/glob_fixture/b.rncl", "cases/glob_fixture/none.txt", "cases/no_such_v22/*"].map(na) },
+  "v22_d51_current_dir.rncl": { out: ['#list(true false)'] },
+  "v22_n57_device.rncl": { out: ["#list(false false false)"] },
+  "v22_n60_real_path_invalid_utf8.rncl": { out: [na("bad_utf8_link")] },
   "v20_d43_make_remove.rncl": { out: [na("_v20_dir.tmp"), na("_v20_dir.tmp"), na("_v20_no_such/x"), na("_v20_file.tmp"), na("_v20_file.tmp"), na("_v20_file.tmp"), na("_v20_file.tmp"), na("_v20_dir.tmp")] },
 
   // JS の文字列は UTF-8 として正しくない引数を持てない。対になっていないサロゲートが U+FFFD になることを確かめる

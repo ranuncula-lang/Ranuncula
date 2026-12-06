@@ -47,7 +47,9 @@ let write_file path content =
 let exists = Sys.file_exists
 let stat_kind path = match Unix.stat path with s -> Some s.Unix.st_kind | exception Unix.Unix_error _ -> None
 let is_dir path = stat_kind path = Some Unix.S_DIR
-let is_file path = match stat_kind path with Some Unix.S_DIR | None -> false | Some _ -> true
+let is_file path = stat_kind path = Some Unix.S_REG
+let is_link path = match Unix.lstat path with s -> s.Unix.st_kind = Unix.S_LNK | exception Unix.Unix_error _ -> false
+let current_dir () = Sys.getcwd ()
 let real_path path = match Unix.realpath path with p -> Ok p | exception Unix.Unix_error (e, _, _) -> Error (unix_error path e)
 
 let remove_file path =
@@ -88,3 +90,5 @@ let stdext_regex () = Stdext_regex.data
 let heap_kb () = Some ((Gc.quick_stat ()).Gc.heap_words / 1024 * (Sys.word_size / 8))
 let provide _ _ = ()
 let over_limit_checks = 1
+
+let glob_supported = true

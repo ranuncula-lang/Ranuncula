@@ -1,0 +1,7 @@
+;; out: #list(true true)
+;; D51: io.current-dir は処理系を起動したフォルダの絶対パス (相対パスの基準なので io.real-path "." と同じ)
+#ns(main
+  report : -> Text (Result Text Error) (Io Unit) ,
+  report : \ _ _ , io.println (show #list((path.absolute? %1) (= (ok %1) %2))) ,
+  main : #io((io.current-dir) (\ _ , io.then (io.real-path ".") (report %1)))
+)

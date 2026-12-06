@@ -23,14 +23,8 @@ let word_kind w =
   else if is_type_name w then "type"
   else "identifier"
 
-(* 位置 i の `;;` から始まるコメントの終わり (Lexer.skip_comment と同じ。エラーにはしない) *)
-let comment_end t i =
-  let n = String.length t in
-  let eol = match String.index_from_opt t i '\n' with Some k -> k | None -> n in
-  if i + 2 < n && t.[i + 2] = ';' then eol
-  else
-    let rec find j = if j + 1 >= eol then None else if t.[j] = ';' && t.[j + 1] = ';' then Some j else find (j + 1) in
-    match find (i + 2) with None -> eol | Some j -> j + 2
+(* 位置 i の `;` から始まるコメントの終わり (行末。Lexer.skip_comment と同じ) *)
+let comment_end t i = match String.index_from_opt t i '\n' with Some k -> k | None -> String.length t
 
 let tokenize t =
   let n = String.length t in
@@ -48,9 +42,10 @@ let tokenize t =
     let c = t.[!i] in
     if Lexer.is_space c then incr i
     else if Lexer.unicode_space_at t !i <> None then i := !i + Uchar.utf_decode_length (String.get_utf_8_uchar t !i)
-    else if c = ';' && !i + 1 < n && t.[!i + 1] = ';' then begin
+    else if c = ';' then begin
+      (* `;;;` で始まるコメントは doc-comment (rana doc が拾う。道具の慣習で、仕様の意味には関わらない) *)
       let e = comment_end t !i in
-      push !i e (if !i + 2 < n && t.[!i + 2] = ';' then "doc-comment" else "comment");
+      push !i e (if !i + 2 < n && t.[!i + 1] = ';' && t.[!i + 2] = ';' then "doc-comment" else "comment");
       i := e
     end
     else if c = '#' then begin

@@ -31,6 +31,8 @@ let exists _ = false
 let is_file _ = false
 let is_dir _ = false
 let real_path path = unsupported path
+let is_link _ = false
+let current_dir () = "/"
 let remove_file path = unsupported path
 let make_dir path = unsupported path
 let run_program prog _ _ = unsupported prog
@@ -62,3 +64,5 @@ let heap_kb () =
 
 (* 1 回の確かめは評価の 65536 歩ごと。8 回続けて超えたら失敗にする *)
 let over_limit_checks = 8
+
+let glob_supported = false

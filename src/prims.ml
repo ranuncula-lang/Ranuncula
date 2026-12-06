@@ -330,6 +330,16 @@ let list_dir path =
       else ok_v (ready (list_of_thunks (List.map (fun n -> ready (VText n)) names)))
   | Error e -> err_e (sys_error_e path e)
 
+(* io.glob (D51): 固定の部分のフォルダが読めなければ err *)
+let glob pattern =
+  if not Sysio.glob_supported then err_e (io_error_e (pattern ^ ": ブラウザ版では使えません"))
+  else
+  match
+    Pathfns.glob ~list_dir:Sysio.list_dir ~is_dir:Sysio.is_dir ~is_link:Sysio.is_link ~exists:Sysio.exists pattern
+  with
+  | Ok l -> ok_v (ready (list_of_thunks (List.map (fun n -> ready (VText n)) l)))
+  | Error (dir, e) -> err_e (sys_error_e dir e)
+
 let read_file path =
   match Sysio.read_file path with
   | Ok s -> if String.is_valid_utf_8 s then ok_v (ready (VText s)) else err_e (io_error_e (path ^ ": UTF-8 として正しくありません"))
@@ -382,6 +392,8 @@ let io_table : (string * (string * (int * (thunk list -> value)))) list =
     ("io.exists?", ("-> Text (Io Bool)", action "io.exists?" 1 (fun l -> boolean (Sysio.exists (txt (arg l 0))))));
     ("io.file?", ("-> Text (Io Bool)", action "io.file?" 1 (fun l -> boolean (Sysio.is_file (txt (arg l 0))))));
     ("io.dir?", ("-> Text (Io Bool)", action "io.dir?" 1 (fun l -> boolean (Sysio.is_dir (txt (arg l 0))))));
+    ("io.current-dir", ("Io Text", action "io.current-dir" 0 (fun _ -> VText (utf8_lossy (Sysio.current_dir ())))));
+    ("io.glob", ("-> Text (Io (Result (List Text) Error))", action "io.glob" 1 (fun l -> glob (txt (arg l 0)))));
     ( "io.real-path",
       ("-> Text (Io (Result Text Error))", action "io.real-path" 1 (fun l -> let p = txt (arg l 0) in match Sysio.real_path p with Ok r when String.is_valid_utf_8 r -> ok_v (ready (VText r)) | Ok _ -> err_e (io_error_e (p ^ ": UTF-8 として正しくない名前があります")) | Error e -> err_e (sys_error_e p e))) );
     ("io.pure", ("-> a (Io a)", (1, fun l -> VIo (IoPure (arg l 0)))));
@@ -389,6 +401,7 @@ let io_table : (string * (string * (int * (thunk list -> value)))) list =
     ("io.all", ("-> (List (Io a)) (Io (List a))", (1, fun l -> VIo (IoAll (arg l 0)))));
   ]
 
+let maybe_text = function Some t -> some_v (ready (VText t)) | None -> none_v
 let texts l = list_of_thunks (List.map (fun s -> ready (VText s)) l)
 
 (* text.pad-start / text.pad-end: 幅が大きすぎる場合はメモリが足りない *)
@@ -498,6 +511,21 @@ let table : (string * (string * int * (thunk list -> value))) list =
             else if Z.gt (Z.mul n (Z.of_int (String.length s))) (Z.of_int (Sys.max_string_length / 2)) then Runtime.out_of_memory ()
             else VText (Textfns.repeat (Z.to_int n) s)) ) );
     ("text.reverse", ("-> Text Text", 1, fun l -> VText (Textfns.reverse (txt (arg l 0)))));
+    (* パス (仕様「パス」、D51): 文字列のまま扱う純粋な関数 *)
+    ("path.join", ("-> Text Text Text", 2, bin (fun a b -> VText (Pathfns.join (txt a) (txt b)))));
+    ("path.join-all", ("-> (List Text) Text", 1, fun l -> VText (Pathfns.join_all (List.map txt (list_items (arg l 0))))));
+    ("path.split", ("-> Text (List Text)", 1, fun l -> texts (Pathfns.split (txt (arg l 0)))));
+    ("path.parent", ("-> Text (Maybe Text)", 1, fun l -> maybe_text (Pathfns.parent (txt (arg l 0)))));
+    ("path.name", ("-> Text (Maybe Text)", 1, fun l -> maybe_text (Pathfns.name (txt (arg l 0)))));
+    ("path.stem", ("-> Text (Maybe Text)", 1, fun l -> maybe_text (Pathfns.stem (txt (arg l 0)))));
+    ("path.extension", ("-> Text (Maybe Text)", 1, fun l -> maybe_text (Pathfns.extension (txt (arg l 0)))));
+    ("path.with-name", ("-> Text Text Text", 2, bin (fun n p -> VText (Pathfns.with_name (txt n) (txt p)))));
+    ("path.with-stem", ("-> Text Text Text", 2, bin (fun n p -> VText (Pathfns.with_stem (txt n) (txt p)))));
+    ("path.with-extension", ("-> Text Text Text", 2, bin (fun e p -> VText (Pathfns.with_extension (txt e) (txt p)))));
+    ("path.absolute?", ("-> Text Bool", 1, fun l -> boolean (Pathfns.absolute (txt (arg l 0)))));
+    ("path.normalize", ("-> Text Text", 1, fun l -> VText (Pathfns.normalize (txt (arg l 0)))));
+    ("path.relative-to", ("-> Text Text (Maybe Text)", 2, bin (fun b p -> maybe_text (Pathfns.relative_to (txt b) (txt p)))));
+    ("path.under?", ("-> Text Text Bool", 2, bin (fun b p -> boolean (Pathfns.under (txt b) (txt p)))));
     ("text.pad-start", ("-> Int Text Text Text", 3, fun l -> VText (pad Textfns.pad_start l)));
     ("text.pad-end", ("-> Int Text Text Text", 3, fun l -> VText (pad Textfns.pad_end l)));
     ("text.empty?", ("-> Text Bool", 1, fun l -> boolean (txt (arg l 0) = "")));

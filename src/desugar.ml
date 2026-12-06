@@ -33,7 +33,7 @@ let uncommon_fields : string list ref = ref []
 (* 利用者の名前空間の完全な名前 (#as の対象の検査に使う) *)
 let user_namespaces : string list ref = ref []
 
-let initial_namespaces = [ "int"; "float"; "text"; "array"; "list"; "map"; "set"; "maybe"; "result"; "math"; "io"; "random"; "regex"; "test"; "run"; "pair" ]
+let initial_namespaces = [ "int"; "float"; "text"; "array"; "list"; "map"; "set"; "maybe"; "result"; "math"; "io"; "path"; "random"; "regex"; "test"; "run"; "pair" ]
 
 let list_chunk = 64
 
@@ -165,7 +165,7 @@ let fmt_parts (sp : pos) =
       | '{' ->
           flush ();
           let j = ref (i + 1) in
-          while !j < n && is_name_char t.[!j] && not (t.[!j] = ';' && !j + 1 < n && t.[!j + 1] = ';') do incr j done;
+          while !j < n && is_name_char t.[!j] && t.[!j] <> ';' do incr j done;
           let name = String.sub t (i + 1) (!j - i - 1) in
           let close_or_err () =
             if !j >= n || t.[!j] = '"' then syntax_err (at i) "`#fmt` の `{` が閉じていません"

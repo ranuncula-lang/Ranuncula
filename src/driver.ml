@@ -5,6 +5,9 @@ type mode = Run | Check | Test
 (* Test モードで失敗したテストがあったか *)
 let test_failed = ref false
 
+(* Test モードで、テストの評価の途中で実行時の失敗が起きたか (D57: 終了コード 3) *)
+let test_runtime_failed = ref false
+
 (* 直前の run_source で出た警告 (表示用に整形済み、出た順) と、位置と文 *)
 let warnings : string list ref = ref []
 let warning_list : (Errors.pos * string) list ref = ref []
@@ -27,6 +30,7 @@ let run_tests codes =
   in
   let tests = List.filter (fun (_, _, s, gen) -> (not gen) && is_test s) (List.rev !Checker.user_defs) in
   test_failed := false;
+  test_runtime_failed := false;
   let results =
     List.map
       (fun (name, slot, _, _) ->
@@ -39,8 +43,8 @@ let run_tests codes =
                 let r = match Runtime.force reason with Runtime.VText s -> s | _ -> "?" in
                 (name, false, r)
             | _ -> (name, false, "")
-            | exception Errors.Error (k, msg, pos) -> (name, false, Errors.render k msg pos)
-            | exception (Stack_overflow | Out_of_memory) -> (name, false, "メモリが足りません")))
+            | exception Errors.Error (k, msg, pos) -> test_runtime_failed := true; (name, false, Errors.render k msg pos)
+            | exception (Stack_overflow | Out_of_memory) -> test_runtime_failed := true; (name, false, "メモリが足りません")))
       tests
   in
   test_results := results;
@@ -52,11 +56,11 @@ let run_tests codes =
   String.concat "\n" (lines @ [ Printf.sprintf ";; %d 個中 %d 個成功" (List.length lines) passed ])
 
 (* 処理系が対象とする仕様の版 *)
-let spec_version = "0.21"
+let spec_version = "0.22"
 
 (* Rana の版と、対象とする仕様の版の表示 (ブラウザ版でも公開する) *)
-let version = "0.21.0"
-let spec_label = "Draft 0.21"
+let version = "0.22.0"
+let spec_label = "Draft 0.22"
 
 let nesting_limit_msg =
   "処理系の限界: 式の入れ子が深すぎて検査できません (括弧の入れ子、長い #pipe・#pipef・#then・#io、アームの多い #case を分けてください)"
@@ -81,14 +85,21 @@ let project_warnings (p : Parser.project) =
             | _ -> true
           in
           if differs then
-            Some (pos, Printf.sprintf "`#project` の spec \"%s\" は、Rana が対象とする仕様の版 %s と違います" v spec_version)
+            (* Major.Patch の形でない値には、書き方の案内を添える (N59) *)
+            let hint = if parse v = None then Printf.sprintf " (仕様の版は \"%s\" の形で書きます)" spec_version else "" in
+            Some (pos, Printf.sprintf "`#project` の spec \"%s\" は、Rana が対象とする仕様の版 %s と違います%s" v spec_version hint)
           else None
       | _ -> None)
     p.pitems
 
 (* sources: (ファイル名, 内容) の並び。各ソースは #ns と #project だけからなる (仕様「ソースと root」)。
    project_files: #project を読むファイルの名前。それ以外のソースの #project は無視して警告する *)
-let run_sources ?(mode = Run) ?(project_files = [ "proj.rncl"; "main.rncl" ]) (sources : (string * string) list) =
+let ignored_project_msg = "このソースの `#project` は無視します (`#project` は proj.rncl か main.rncl に書きます)"
+
+(* 起動の対象としてファイルを指定した場合 (N56): そのファイルだけを読み、その中の #project は無視する *)
+let file_project_msg = "起動の対象として指定したファイルの `#project` は無視します (ファイルを指定した場合は、そのファイルだけを読みます)"
+
+let run_sources ?(mode = Run) ?(project_files = [ "proj.rncl"; "main.rncl" ]) ?(ignored_msg = ignored_project_msg) (sources : (string * string) list) =
   Printer.name_cache := [];
   io_ran := false;
   (* 構文解析 -> 構文糖の展開 -> 型検査 *)
@@ -114,7 +125,7 @@ let run_sources ?(mode = Run) ?(project_files = [ "proj.rncl"; "main.rncl" ]) (s
             (fun (n, (_, ps)) ->
               if List.mem n project_files then ps
               else (
-                List.iter (fun (p : Parser.project) -> extra := (p.ppos, "このソースの `#project` は無視します (`#project` は proj.rncl か main.rncl に書きます)") :: !extra) ps;
+                List.iter (fun (p : Parser.project) -> extra := (p.ppos, ignored_msg) :: !extra) ps;
                 []))
             parsed
         in

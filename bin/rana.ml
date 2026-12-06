@@ -20,6 +20,8 @@ let () =
   (* 道具のコマンド (仕様の外) *)
   (match args with
   | "fmt" :: r -> Tools.fmt r
+  | "repl" :: r -> Tools.repl r
+  | "doc" :: r -> Tools.doc r
   | _ -> ());
   let mode, args =
     match args with

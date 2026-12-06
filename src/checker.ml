@@ -996,6 +996,17 @@ let scheme_text s =
     t ^ "   ;; 必要な実装: "
     ^ String.concat ", " (List.map (fun (g, ct) -> g.gname ^ " : " ^ show_type ~names ct) s.cons)
 
+(* プレリュードの名前の型 (rana doc 用) *)
+let prelude_type name =
+  match !prelude_globals with
+  | None -> None
+  | Some h -> (
+      match Hashtbl.find_opt h name with
+      | Some (GDef g) -> Some (scheme_text g.gsch)
+      | Some (GGroup g) -> Some (scheme_text g.gscheme)
+      | Some (GAnn sc) -> Some (scheme_text sc)
+      | _ -> None)
+
 let register g rhs =
   if not !in_prelude then user_defs := (g.name, g.slot, g.gsch, List.memq rhs !Desugar.generated) :: !user_defs;
   if g.gsch.cons = [] then printable := g :: !printable;

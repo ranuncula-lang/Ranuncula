@@ -1,0 +1,22 @@
+;; rana doc の試験のソース
+#ns(geo
+  ;;; 平面の図形。
+  ;;; 長方形と円がある。
+  #sum(Shape : (rect Float Float)
+               (circle Float)) ,
+
+  ;;; 図形の面積
+  area : -> Shape Float ,
+  area : \ _ , #case(%1 (rect w h , * w h)
+                        (circle r , * 3.0 (* r r))) ,
+
+  ;; ふつうのコメントは説明にしない
+  perimeter : \ Shape , 0.0 ,
+
+  ;;; 外に見せない名前は既定では出さない
+  _helper : 1 ,
+
+  ;;; 空行を挟んだ説明は付かない
+
+  scale : \ Float Shape , %2
+)

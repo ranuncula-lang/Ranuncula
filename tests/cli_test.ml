@@ -65,6 +65,14 @@ let () =
   check "fmt: 構文エラーは 2" ("echo '#ns(main main : (1)' | " ^ r "fmt") 2 None;
   check "fmt: 標準入力を整形する" ("echo '#ns(main main : #list(1 2))' | " ^ r "fmt") 0 (Some "#ns(main main : #list(1\n                      2))");
   check "fmt: --no-break" ("echo '#ns(main main : #list(1 2))' | " ^ r "fmt --no-break") 0 (Some "#ns(main main : #list(1 2))");
+  (* rana repl (道具): 定義を覚えて後で使う、複数の行の入力、:type、Io の実行 *)
+  check "repl" (Printf.sprintf "printf '%%s\\n' 'f : \\ Int ,' '  + %%1 1' 'f 41' ':type f' '#list(1 (f 2)' ' 3)' 'io.println \"hi\"' 'f : \\ Int , * %%1 10' 'f 4' 'g 1' 'io.exit 3' | %s repl 2>&1 | tail -n +2" (Filename.quote rana)) 0
+    (Some "rana> ....> ;; f\nrana> 42\nrana> -> Int Int\nrana> ....> #list(1 3 3)\nrana> hi\nrana> ;; f\nrana> 40\nrana> <repl>:4:1: 型エラー: 名前 `g` は定義されていません\n  g 1\n  ^\nrana> [exit 3]\nrana>");
+  (* rana doc (道具): ;;; の説明と名前と型を Markdown で出す。プレリュードも *)
+  check "doc" (r "doc cli/doc/geo.rncl") 0 (Some (String.trim (read "cli/doc/geo.md")));
+  check "doc --prelude" (r "doc --prelude | grep -c '^### '") 0 None;
+  check "doc --prelude の型" (r "doc --prelude | grep -A3 '^### `result.then`' | tail -1") 0
+    (Some "result.then : -> (Result a e) (-> a (Result b e)) (Result b e)");
   (* io.args: ファイルより後ろが、渡された順にプログラムへの引数になる。rana への指定とファイルの名前は含まない *)
   check "io.args はファイルより後ろ" (r "run --max-memory 1G cli/args.rncl a \"b c\" --x -- --max-memory") 0
     (Some "#list(\"a\" \"b c\" \"--x\" \"--\" \"--max-memory\")");

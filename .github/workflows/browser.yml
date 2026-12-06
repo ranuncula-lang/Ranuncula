@@ -1,5 +1,5 @@
 # ブラウザ版 (wasm_of_ocaml) を作り、Node.js で試験する。
-# Rana のリリースのタグ (rana-v0.26.0 の形。仕様 D47) を push したときは、GitHub のリリースに成果物を添付する。
+# Rana のリリースのタグ (rana-v0.27.0 の形。仕様 D47) を push したときは、GitHub のリリースに成果物を添付する。
 name: browser
 
 on:

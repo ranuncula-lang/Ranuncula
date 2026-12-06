@@ -1,0 +1,12 @@
+;; stdin-esc: a\nb\r
+;; out: #list("a" "b\r")
+;; out: #list("a" "b\r")
+;; out: #list("x" "y\rz" "w")
+;; 0.27 で決定 (N80): io.read-line は \n の続かない \r を行の中身として残す。text.lines と同じ扱い
+lines : #io(io.read-line
+            (\ (Maybe Text) , #case(%1 (none , io.pure nil)
+                                       (some s , #io(lines (\ (List Text) , io.pure (cons s %1))))))) ,
+main : #io(lines
+           (\ (List Text) , io.println (show %1))
+           (\ _ , io.println (show (text.lines "a\nb\r")))
+           (\ _ , io.println (show (text.lines "x\r\ny\rz\nw"))))

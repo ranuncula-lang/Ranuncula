@@ -345,7 +345,19 @@ exception Exit_code of int
 
 let out_fn : (string -> unit) ref = ref print_string
 let err_fn : (string -> unit) ref = ref (fun s -> flush stdout; prerr_string s; flush stderr)
-let read_line_fn : (unit -> string option) ref = ref (fun () -> flush stdout; In_channel.input_line stdin)
+(* 1行を、終わりの \n があれば含めて返す (\n の続かない \r を行の中身として残すため。0.27、N80) *)
+let read_line_stdin () =
+  flush stdout;
+  let b = Buffer.create 80 in
+  let rec go () =
+    match In_channel.input_char stdin with
+    | None -> if Buffer.length b = 0 then None else Some (Buffer.contents b)
+    | Some '\n' -> Buffer.add_char b '\n'; Some (Buffer.contents b)
+    | Some c -> Buffer.add_char b c; go ()
+  in
+  go ()
+
+let read_line_fn : (unit -> string option) ref = ref read_line_stdin
 let read_all_fn : (unit -> string) ref = ref (fun () -> flush stdout; In_channel.input_all stdin)
 let program_args : string list ref = ref []
 
@@ -369,9 +381,9 @@ let set_input s =
     (fun () ->
       if !pos >= String.length s then None
       else
-        let e = match String.index_from_opt s !pos '\n' with Some e -> e | None -> String.length s in
+        let e = match String.index_from_opt s !pos '\n' with Some e -> e + 1 | None -> String.length s in
         let l = String.sub s !pos (e - !pos) in
-        pos := e + 1;
+        pos := e;
         Some l);
   read_all_fn := (fun () -> let r = if !pos >= String.length s then "" else String.sub s !pos (String.length s - !pos) in pos := String.length s; r)
 
@@ -418,7 +430,12 @@ let read_file path =
   | Error e -> err_e (sys_error_e path e)
 
 (* io.read-line は行の終わりの \n と \r\n をどちらも取り除く (0.26、C-9) *)
-let strip_cr s = let n = String.length s in if n > 0 && s.[n - 1] = '\r' then String.sub s 0 (n - 1) else s
+(* 行の終わりの \n と \r\n を取り除く。\n の続かない \r は残す (0.27、N80。text.lines と同じ) *)
+let strip_cr s =
+  let n = String.length s in
+  if n >= 2 && s.[n - 2] = '\r' && s.[n - 1] = '\n' then String.sub s 0 (n - 2)
+  else if n >= 1 && s.[n - 1] = '\n' then String.sub s 0 (n - 1)
+  else s
 
 let write_file path content =
   match Sysio.write_file path content with Ok () -> ok_v (ready unit_v) | Error e -> err_e (sys_error_e path e)

@@ -46,8 +46,14 @@ let () =
   check "型エラーは 2" (r ("-e " ^ src "#ns(main main : + 1 \"a\")")) 2 None;
   check "#case の漏れは 2" (r ("-e " ^ src "#ns(main main : #case(some 1 (none , 0)))")) 2 None;
   check "実行時の失敗 (自分自身の結果が要る値) は 3" (r ("-e " ^ src "#ns(main x : + x 1 , main : x)")) 3 None;
+  check "B-1: 辞書の引数を持つ束縛の自己参照は 3" (r ("-e " ^ src "e : - e e , main : io.println (show (num.add e 1))")) 3 None;
   check "メモリが足りないのは 3" (r ("--max-memory 64M -e " ^ src "#ns(main main : list.length (list.reverse (list.range 1 100000000)))")) 3 None;
   check "io.exit 5 は 5" (r ("-e " ^ src "#ns(main main : io.exit 5)")) 5 None;
+  (* 0.27 で決定 (N81): コマンドラインに書いたソース (-e) と REPL の入力も、単独のソースのモード *)
+  check "N81: -e の束縛の並び" (r ("-e " ^ src "x : 20 , main : + x 1")) 0 (Some "21");
+  check "N81: -e で束縛の並びと #ns を混ぜるのはエラー" (r ("-e " ^ src "x : 1 , #ns(a y : 2)")) 2 None;
+  check "N81: REPL の束縛の並び" (Printf.sprintf "printf '%%s\\n' 'x : 20 , y : 1' '+ x y' | %s repl 2>&1 | tail -n +2" (Filename.quote rana)) 0
+    (Some "rana> ;; x y\nrana> 21\nrana>");
   check "io.exit 300 は 1" (r ("-e " ^ src "#ns(main main : io.exit 300)")) 1 None;
   (* rana test の終了コード (D57): すべて成功 (テストがない場合を含む) 0、失敗 1、検査のエラー 2、評価の途中の実行時の失敗 3 *)
   check "test: すべて成功は 0" (r ("test -e " ^ src "#ns(main t : test.eq \"a\" 1 1 , main : 0)")) 0 None;

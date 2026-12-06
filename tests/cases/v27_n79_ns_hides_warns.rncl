@@ -1,0 +1,5 @@
+;; out: true
+;; warning: 名前 `not` は初期環境の名前 `not` を隠します
+;; 0.27 で決定 (N79): 名前空間の直下の定義で初期環境の名前を隠すと警告を出す
+not : \ Bool , %1 ,
+main : io.println (show (not true))

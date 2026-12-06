@@ -1,0 +1,4 @@
+;; out: true
+;; 0.26 (A-6) の確認: random.seed-of -1 は、2^64 - 1 を SplitMix64 に与えたときと同じ並びになる (5 個の値を比べる)
+draws : \ Num Seed , #case(%1 (0 , nil) (_ , #case((random.int 0 1000000000 %2) (pair v s , cons v (draws (- %1 1) s))))) ,
+main : io.println (show (= (draws 5 (random.seed-of -1)) (draws 5 (random.seed-of (- (^ 2 64) 1)))))

@@ -1,5 +1,5 @@
 ;; expect: #list(-4 1 4 1 0 0 0.5 1024 -3.5)
-;; 仕様「演算の規則」: num.div はユークリッド除算の商、mod は剰余。0 で割ると 0。/ は正確な割り算
+;; 0.26 (B-8): ユークリッド除算の商は num.quot。仕様「演算の規則」: num.quot はユークリッド除算の商、mod は剰余。0 で割ると 0。/ は正確な割り算
 #ns(main
-  main : cons (num.div ~7 2) (cons (mod ~7 2) (cons (num.div ~7 ~2) (cons (mod ~7 ~2) (cons (num.div 5 0) (cons (mod 5 0) (cons (^ 2 ~1) (cons (^ 2 10) (cons (/ ~7 2) nil))))))))
+  main : cons (num.quot ~7 2) (cons (mod ~7 2) (cons (num.quot ~7 ~2) (cons (mod ~7 ~2) (cons (num.quot 5 0) (cons (mod 5 0) (cons (^ 2 ~1) (cons (^ 2 10) (cons (/ ~7 2) nil))))))))
 )

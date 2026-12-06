@@ -133,7 +133,8 @@ partial-compare : \ Float Float ,
 partial-compare : \ Text Text , #case((text.lt? %1 %2) (true , some lt) (false , #case((text.eq? %1 %2) (true , some eq) (false , some gt)))) ,
 compare : \ Num Num , #num.compare %1 %2 ,
 compare : \ Text Text , #text.compare %1 %2 ,
-compare : \ Bytes Bytes , #bytes.compare %1 %2 ,  ;; 辞書順 (仕様は partial-compare の実装を挙げていない)
+compare : \ Bytes Bytes , #bytes.compare %1 %2 ,  ;; 辞書順
+partial-compare : \ Bytes Bytes , some (#bytes.compare %1 %2) ,  ;; 0.24 (N73)
 
 ;; Bool は false < true (定義の順と逆なので手で書く)
 #bool-compare : -> Bool Bool Order ,
@@ -169,6 +170,7 @@ max : \ _ _ ,
 #derive(Unit = show <) ,
 
 #sum(Error : (invalid-number)
+             (out-of-range)
              (division-by-zero)
              (file-not-found Text)
              (permission-denied Text)

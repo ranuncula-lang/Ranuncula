@@ -1,5 +1,0 @@
-;; error: `partial-compare` の型 `-> Bytes Bytes (Maybe Order)` に対する実装がありません
-;; 0.23 (D64) 仕様「演算」: Bytes は compare を持つが、partial-compare の一覧にない (仮の解釈。仕様への問い)
-#ns(main
-  main : < #bytes(1) #bytes(2)
-)

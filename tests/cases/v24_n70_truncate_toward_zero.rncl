@@ -1,0 +1,10 @@
+;; out: #list(0.5 0.25 1)
+;; out: #list(#list() #list(1) #list() #list(2 3))
+;; warning: `^` の指数 -1.5 は整数ではありません
+;; warning: `^` の指数 -2.9 は整数ではありません
+;; warning: `^` の指数 0.9 は整数ではありません
+;; 0.24 で決定 (N70): 整数でない数の切り捨ては 0 の方向 (^ の指数、回数、個数)
+#ns(main
+  main : #io((io.println (show #list((^ 2 -1.5) (^ 2 -2.9) (^ 2 0.9))))
+             (\ _ , io.println (show #list((list.take -1.5 #list(1 2 3)) (list.take 1.5 #list(1 2 3)) (list.repeat -0.5 1) (list.drop 1.9 #list(1 2 3))))))
+)

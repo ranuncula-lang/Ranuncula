@@ -39,13 +39,14 @@ let unit_v = ctor_v 1 0 []
 let order_v k = ctor_v 3 k []
 
 (* Error の値 (仕様「Error」のコンストラクタの順) *)
-let invalid_number_e = ctor_v 7 0 []
-let division_by_zero_e = ctor_v 7 1 []
-let file_not_found_e path = ctor_v 7 2 [ ready (VText path) ]
-let permission_denied_e path = ctor_v 7 3 [ ready (VText path) ]
-let io_error_e msg = ctor_v 7 4 [ ready (VText msg) ]
-let invalid_regex_e msg = ctor_v 7 5 [ ready (VText msg) ]
-let invalid_utf8_e = ctor_v 7 6 []
+let invalid_number_e = ctor_v 8 0 []
+let out_of_range_e = ctor_v 8 1 []
+let division_by_zero_e = ctor_v 8 2 []
+let file_not_found_e path = ctor_v 8 3 [ ready (VText path) ]
+let permission_denied_e path = ctor_v 8 4 [ ready (VText path) ]
+let io_error_e msg = ctor_v 8 5 [ ready (VText msg) ]
+let invalid_regex_e msg = ctor_v 8 6 [ ready (VText msg) ]
+let invalid_utf8_e = ctor_v 8 7 []
 let err_e e = err_v (ready e)
 
 (* Run の値 *)
@@ -246,11 +247,11 @@ let list_items th =
 let invalid_number () = err_e invalid_number_e
 
 (* 仕様「text.to-num」: f のない数値リテラルと同じ形 (前後の空白は受け付けない)。
-   指数が大きすぎる形は、リテラルと同じく処理系の限界 *)
+   指数が大きすぎる形は err out-of-range (0.26、A-8。絶対値 10000 以下は必ず ok) *)
 let text_to_num th =
   match Numlit.parse_full (txt th) with
   | Ok (Numlit.Num q) -> ok_v (ready (num_v q))
-  | Error Numlit.Too_big -> Errors.runtime_err "処理系の限界: text.to-num の数の指数が大きすぎます"
+  | Error Numlit.Too_big -> err_e out_of_range_e
   | _ -> invalid_number ()
 
 (* show の形式 (仕様「show の形式」) の補助 *)
@@ -340,7 +341,7 @@ let pair_v a b = ctor_v 1 0 [ a; b ]
 let seed_v s = VText (Xoshiro.to_bytes s)
 let seed th = Xoshiro.of_bytes (txt th)
 
-(* 終了コード: 0 から 255 の外の値 (負の値を含む) は 1 (仕様「io.exit」「拡張」) *)
+(* 終了コード: 0 から 255 の外の値 (負の値を含む) は 1 (仕様「io.exit」「拡張」)。整数でない値も 1 (切り捨てない。0.26、A-5) *)
 let exit_code c = if Z.geq c Z.zero && Z.leq c (Z.of_int 255) then Z.to_int c else 1
 
 (* 引数を評価せずに受け取り、実行する処理を持つ Io の値を返す関数 *)
@@ -410,7 +411,7 @@ let io_table : (string * (string * (int * (thunk list -> value)))) list =
       ("Io (List Text)", action "io.args" 0 (fun _ -> list_of_thunks (List.map (fun a -> ready (VText a)) (visible_args ())))) );
     ( "io.exit",
       ( "-> Num (Io a)",
-        action "io.exit" 1 (fun l -> raise (Exit_code (exit_code (int (arg l 0))))) ) );
+        action "io.exit" 1 (fun l -> raise (Exit_code (match force (arg l 0) with VInt c -> exit_code c | _ -> 1))) ) );
     ( "io.run",
       ( "-> Text (List Text) Text (Io (Result Run Error))",
         action "io.run" 3 (fun l ->
@@ -454,7 +455,10 @@ let pad f l =
 let in_range i n = Z.sign i >= 0 && Z.lt i (Z.of_int n)
 
 let bin f = fun l -> f (arg l 0) (arg l 1)
-let ff f = bin (fun a b -> VFloat (f (flt a) (flt b)))
+(* 演算の結果が NaN なら符号が正の NaN にする (0.26、C-1。x86 の 0/0 などは符号が負の NaN を作る) *)
+let canon x = if Float.is_nan x then Float.copy_sign Float.nan 1.0 else x
+let ff f = bin (fun a b -> VFloat (canon (f (flt a) (flt b))))
+let fu f = fun l -> VFloat (canon (f (flt (arg l 0))))
 let cmp conv f = bin (fun a b -> boolean (f (conv a) (conv b)))
 
 (* 名前: (型, 引数の数, 実装)。引数の数 0 は定数 (実装は引数を見ない) *)
@@ -463,9 +467,10 @@ let table : (string * (string * int * (thunk list -> value))) list =
     ("num.add", ("-> Num Num Num", 2, bin num_add));
     ("num.sub", ("-> Num Num Num", 2, bin num_sub));
     ("num.mul", ("-> Num Num Num", 2, bin num_mul));
-    (* 仕様「演算の規則」: / は正確な割り算、num.div はユークリッド除算の商、mod は剰余。0 で割ると 0 *)
+    (* 仕様「演算の規則」: / と num.div は正確な割り算、num.quot はユークリッド除算の商 (0.26、B-8)、mod は剰余。0 で割ると 0 *)
     ("#num.divide", ("-> Num Num Num", 2, bin num_div));
-    ("num.div", ("-> Num Num Num", 2, bin (fun a b -> fst (num_ediv a b))));
+    ("num.div", ("-> Num Num Num", 2, bin num_div));
+    ("num.quot", ("-> Num Num Num", 2, bin (fun a b -> fst (num_ediv a b))));
     ("num.mod", ("-> Num Num Num", 2, bin (fun a b -> snd (num_ediv a b))));
     ( "num.checked-div",
       ( "-> Num Num (Result Num Error)", 2,
@@ -508,7 +513,7 @@ let table : (string * (string * int * (thunk list -> value))) list =
     ("#float.show", ("-> Float Text", 1, fun l -> VText (float_show (flt (arg l 0)))));
     ("float.to-fixed", ("-> Num Float Text", 2, bin (fun n x -> VText (to_fixed (int n) (flt x)))));
     ("float.to-num", ("-> Float Num", 1, fun l -> float_to_num (flt (arg l 0))));
-    ("#float.nan", ("Float", 0, fun _ -> VFloat Float.nan));
+    ("#float.nan", ("Float", 0, fun _ -> VFloat (canon Float.nan)));
     ("#float.inf", ("Float", 0, fun _ -> VFloat Float.infinity));
     ("text.concat", ("-> Text Text Text", 2, bin (fun a b -> VText (txt a ^ txt b))));
     ("text.length", ("-> Text Num", 1, fun l -> VInt (Z.of_int (Grapheme.length (txt (arg l 0))))));
@@ -607,17 +612,17 @@ let table : (string * (string * int * (thunk list -> value))) list =
     ("#num.compare", ("-> Num Num Order", 2, bin (fun a b -> order_v (1 + Int.min 1 (Int.max (-1) (num_cmp a b))))));
     ("#text.compare", ("-> Text Text Order", 2, bin (fun a b -> order_v (1 + Int.min 1 (Int.max (-1) (String.compare (txt a) (txt b)))))));
     (* math.* の Float の実装 (Num の実装はプレリュードで num.to-float してから呼ぶ) *)
-    ("#math.sqrt", ("-> Float Float", 1, fun l -> VFloat (Float.sqrt (flt (arg l 0)))));
-    ("#math.exp", ("-> Float Float", 1, fun l -> VFloat (Float.exp (flt (arg l 0)))));
-    ("#math.log", ("-> Float Float", 1, fun l -> VFloat (Float.log (flt (arg l 0)))));
-    ("#math.sin", ("-> Float Float", 1, fun l -> VFloat (Float.sin (flt (arg l 0)))));
-    ("#math.cos", ("-> Float Float", 1, fun l -> VFloat (Float.cos (flt (arg l 0)))));
-    ("#math.tan", ("-> Float Float", 1, fun l -> VFloat (Float.tan (flt (arg l 0)))));
-    ("#math.floor", ("-> Float Float", 1, fun l -> VFloat (Float.floor (flt (arg l 0)))));
-    ("#math.ceil", ("-> Float Float", 1, fun l -> VFloat (Float.ceil (flt (arg l 0)))));
-    ("#math.round", ("-> Float Float", 1, fun l -> VFloat (round_even (flt (arg l 0)))));
-    ("#math.round-away", ("-> Float Float", 1, fun l -> VFloat (round_away (flt (arg l 0)))));
-    ("math.pow", ("-> Float Float Float", 2, bin (fun a b -> VFloat (Float.pow (flt a) (flt b)))));
+    ("#math.sqrt", ("-> Float Float", 1, fu Float.sqrt));
+    ("#math.exp", ("-> Float Float", 1, fu Float.exp));
+    ("#math.log", ("-> Float Float", 1, fu Float.log));
+    ("#math.sin", ("-> Float Float", 1, fu Float.sin));
+    ("#math.cos", ("-> Float Float", 1, fu Float.cos));
+    ("#math.tan", ("-> Float Float", 1, fu Float.tan));
+    ("#math.floor", ("-> Float Float", 1, fu Float.floor));
+    ("#math.ceil", ("-> Float Float", 1, fu Float.ceil));
+    ("#math.round", ("-> Float Float", 1, fu round_even));
+    ("#math.round-away", ("-> Float Float", 1, fu round_away));
+    ("math.pow", ("-> Float Float Float", 2, ff Float.pow));
     (* 内部名: プレリュードの math.abs の Float の実装が使う *)
     ("#float.abs", ("-> Float Float", 1, fun l -> VFloat (Float.abs (flt (arg l 0)))));
     (* 内部名: プレリュードの show の実装だけが使う (利用者は #名前 を書けない) *)

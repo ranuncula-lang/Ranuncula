@@ -1,0 +1,14 @@
+;; out: err out-of-range
+;; out: err out-of-range
+;; out: true
+;; out: true
+;; out: err invalid-number
+;; 0.26 (A-8) 仕様「text.to-num」: 指数が大きく扱えない場合は err out-of-range (実行時の失敗にはしない)。指数の絶対値が 10000 以下なら必ず ok
+#ns(main
+  ok? : \ (Result Num Error) , #case(%1 (ok _ , true) (err _ , false)) ,
+  main : #io((io.println (show (text.to-num "1e99999999")))
+             (\ _ , #io((io.println (show (text.to-num "-1e-99999999")))
+             (\ _ , #io((io.println (show (ok? (text.to-num "1e10000"))))
+             (\ _ , #io((io.println (show (ok? (text.to-num "1e-10000"))))
+             (\ _ , io.println (show (text.to-num "1e"))))))))))
+)

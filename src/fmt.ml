@@ -102,7 +102,7 @@ let is_comment it = match it.node with Comment _ -> true | _ -> false
 let head_count prefix items =
   match prefix with
   | "#case" | "#new" | "#copy" -> Some 1
-  | "#pipe" | "#pipef" | "#then" | "#io" | "#list" | "#array" | "#set" | "#map" -> Some 0
+  | "#pipe" | "#pipef" | "#then" | "#io" | "#list" | "#array" | "#set" | "#bytes" | "#map" -> Some 0
   | "#sum" ->
       (* 末尾に続く括弧 (コンストラクタ) の前まで *)
       let code = List.filter (fun it -> not (is_comment it)) items in

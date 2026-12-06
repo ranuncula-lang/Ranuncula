@@ -1,0 +1,12 @@
+;; out: [stderr] fact 3
+;; out: [stderr] fact 2
+;; out: [stderr] fact 1
+;; out: [stderr] fact 0
+;; out: 6
+;; 0.23 (D62) 仕様「デバッグ」: debug.trace msg x は評価されたときに msg を標準エラー出力に書き、x を返す
+#ns(main
+  fact : \ Num , debug.trace #fmt("fact {%1}")
+                              #case((= %1 0) (true , 1)
+                                             (false , * %1 (fact (- %1 1)))) ,
+  main : io.println (show (fact 3))
+)

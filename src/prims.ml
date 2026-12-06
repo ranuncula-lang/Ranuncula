@@ -39,12 +39,13 @@ let unit_v = ctor_v 1 0 []
 let order_v k = ctor_v 3 k []
 
 (* Error の値 (仕様「Error」のコンストラクタの順) *)
-let invalid_number_e = ctor_v 6 0 []
-let division_by_zero_e = ctor_v 6 1 []
-let file_not_found_e path = ctor_v 6 2 [ ready (VText path) ]
-let permission_denied_e path = ctor_v 6 3 [ ready (VText path) ]
-let io_error_e msg = ctor_v 6 4 [ ready (VText msg) ]
-let invalid_regex_e msg = ctor_v 6 5 [ ready (VText msg) ]
+let invalid_number_e = ctor_v 7 0 []
+let division_by_zero_e = ctor_v 7 1 []
+let file_not_found_e path = ctor_v 7 2 [ ready (VText path) ]
+let permission_denied_e path = ctor_v 7 3 [ ready (VText path) ]
+let io_error_e msg = ctor_v 7 4 [ ready (VText msg) ]
+let invalid_regex_e msg = ctor_v 7 5 [ ready (VText msg) ]
+let invalid_utf8_e = ctor_v 7 6 []
 let err_e e = err_v (ready e)
 
 (* Run の値 *)
@@ -70,8 +71,8 @@ let list_of_thunks l = List.fold_left (fun acc h -> cons_v h (ready acc)) nil_v 
 
 let boolean b = if b then true_v else false_v
 
-(* Num の値 (Q.t。整数も) *)
-let numq th = match force th with VInt i -> Q.of_bigint i | VRat q -> q | _ -> Errors.runtime_err "内部エラー: Num ではありません"
+(* Num の値 (Rat.t。整数も) *)
+let numq th = match force th with VInt i -> Rat.of_bigint i | VRat q -> q | _ -> Errors.runtime_err "内部エラー: Num ではありません"
 
 (* 回数、個数、長さ、幅、桁数: 整数でなければ切り捨てる (D61) *)
 let int th = match force th with VInt i -> i | VRat q -> Num.trunc q | _ -> Errors.runtime_err "内部エラー: Num ではありません"
@@ -81,6 +82,7 @@ let index th = match force th with VInt i -> Some i | VRat _ -> None | _ -> Erro
 
 let flt th = match force th with VFloat f -> f | _ -> Errors.runtime_err "内部エラー: Float ではありません"
 let txt th = match force th with VText s -> s | _ -> Errors.runtime_err "内部エラー: Text ではありません"
+let byt th = match force th with VBytes s -> s | _ -> Errors.runtime_err "内部エラー: Bytes ではありません"
 let arr th = match force th with VArray a -> a | _ -> Errors.runtime_err "内部エラー: Array ではありません"
 
 (* ---- Num (正確な有理数。D61) ----
@@ -90,23 +92,23 @@ let num_bin fz fq a b =
   | VInt x, VInt y -> fz x y
   | _ -> fq (numq a) (numq b)
 
-let num_add = num_bin (fun x y -> VInt (Z.add x y)) (fun x y -> num_v (Q.add x y))
-let num_sub = num_bin (fun x y -> VInt (Z.sub x y)) (fun x y -> num_v (Q.sub x y))
-let num_mul = num_bin (fun x y -> VInt (Z.mul x y)) (fun x y -> num_v (Q.mul x y))
+let num_add = num_bin (fun x y -> VInt (Z.add x y)) (fun x y -> num_v (Rat.add x y))
+let num_sub = num_bin (fun x y -> VInt (Z.sub x y)) (fun x y -> num_v (Rat.sub x y))
+let num_mul = num_bin (fun x y -> VInt (Z.mul x y)) (fun x y -> num_v (Rat.mul x y))
 
 (* 正確な割り算。0 で割ると 0 *)
 let num_div =
   num_bin
-    (fun x y -> if Z.sign y = 0 then VInt Z.zero else num_v (Q.make x y))
-    (fun x y -> if Q.sign y = 0 then VInt Z.zero else num_v (Q.div x y))
+    (fun x y -> if Z.sign y = 0 then VInt Z.zero else num_v (Rat.make x y))
+    (fun x y -> if Rat.sign y = 0 then VInt Z.zero else num_v (Rat.div x y))
 
 (* ユークリッド除算の商と剰余。0 で割ると 0 *)
 let num_ediv =
   num_bin
     (fun x y -> if Z.sign y = 0 then (VInt Z.zero, VInt Z.zero) else let q, r = Z.ediv_rem x y in (VInt q, VInt r))
-    (fun x y -> if Q.sign y = 0 then (VInt Z.zero, VInt Z.zero) else let q, r = Num.ediv x y in (VInt q, num_v r))
+    (fun x y -> if Rat.sign y = 0 then (VInt Z.zero, VInt Z.zero) else let q, r = Num.ediv x y in (VInt q, num_v r))
 
-let num_cmp a b = match (force a, force b) with VInt x, VInt y -> Z.compare x y | _ -> Q.compare (numq a) (numq b)
+let num_cmp a b = match (force a, force b) with VInt x, VInt y -> Z.compare x y | _ -> Rat.compare (numq a) (numq b)
 
 let num_pow a e =
   match (force a, force e) with
@@ -393,6 +395,15 @@ let io_table : (string * (string * (int * (thunk list -> value)))) list =
     (* 標準入力が UTF-8 として正しくない場合は、正しくない部分を U+FFFD にする (N44、0.18.0) *)
     ("io.read-all", ("Io Text", action "io.read-all" 0 (fun _ -> VText (utf8_lossy (!read_all_fn ())))));
     ("io.read-file", ("-> Text (Io (Result Text Error))", action "io.read-file" 1 (fun l -> read_file (txt (arg l 0)))));
+    (* D64: 中身をそのままのバイト列として読み書きする (UTF-8 として確かめない) *)
+    ("io.read-all-bytes", ("Io Bytes", action "io.read-all-bytes" 0 (fun _ -> VBytes (!read_all_fn ()))));
+    ( "io.read-bytes",
+      ( "-> Text (Io (Result Bytes Error))",
+        action "io.read-bytes" 1 (fun l ->
+            let p = txt (arg l 0) in
+            match Sysio.read_file p with Ok s -> ok_v (ready (VBytes s)) | Error e -> err_e (sys_error_e p e)) ) );
+    ( "io.write-bytes",
+      ("-> Text Bytes (Io (Result Unit Error))", action "io.write-bytes" 2 (fun l -> write_file (txt (arg l 0)) (byt (arg l 1)))) );
     ( "io.write-file",
       ("-> Text Text (Io (Result Unit Error))", action "io.write-file" 2 (fun l -> write_file (txt (arg l 0)) (txt (arg l 1)))) );
     ( "io.args",
@@ -458,12 +469,12 @@ let table : (string * (string * int * (thunk list -> value))) list =
     ("num.mod", ("-> Num Num Num", 2, bin (fun a b -> snd (num_ediv a b))));
     ( "num.checked-div",
       ( "-> Num Num (Result Num Error)", 2,
-        bin (fun a b -> if Q.sign (numq b) = 0 then err_e division_by_zero_e else ok_v (ready (num_div a b))) ) );
+        bin (fun a b -> if Rat.sign (numq b) = 0 then err_e division_by_zero_e else ok_v (ready (num_div a b))) ) );
     ( "num.checked-mod",
       ( "-> Num Num (Result Num Error)", 2,
-        bin (fun a b -> if Q.sign (numq b) = 0 then err_e division_by_zero_e else ok_v (ready (snd (num_ediv a b)))) ) );
+        bin (fun a b -> if Rat.sign (numq b) = 0 then err_e division_by_zero_e else ok_v (ready (snd (num_ediv a b)))) ) );
     ("num.pow", ("-> Num Num Num", 2, bin num_pow));
-    ("num.neg", ("-> Num Num", 1, fun l -> match force (arg l 0) with VInt i -> VInt (Z.neg i) | _ -> num_v (Q.neg (numq (arg l 0)))));
+    ("num.neg", ("-> Num Num", 1, fun l -> match force (arg l 0) with VInt i -> VInt (Z.neg i) | _ -> num_v (Rat.neg (numq (arg l 0)))));
     ("num.eq?", ("-> Num Num Bool", 2, bin (fun a b -> boolean (num_cmp a b = 0))));
     ("num.lt?", ("-> Num Num Bool", 2, bin (fun a b -> boolean (num_cmp a b < 0))));
     ("num.gt?", ("-> Num Num Bool", 2, bin (fun a b -> boolean (num_cmp a b > 0))));
@@ -632,10 +643,61 @@ let table : (string * (string * int * (thunk list -> value))) list =
           let v, s = Xoshiro.float (seed (arg l 0)) in
           pair_v (ready (VFloat v)) (ready (seed_v s)) ) );
     ("array.length", ("-> (Array a) Num", 1, fun l -> VInt (Z.of_int (Array.length (arr (arg l 0))))));
+    (* ---- Bytes (仕様「Bytes」、D64) ---- *)
+    ("bytes.length", ("-> Bytes Num", 1, fun l -> VInt (Z.of_int (String.length (byt (arg l 0))))));
+    ( "bytes.get",
+      ( "-> Num Bytes (Maybe Num)", 2,
+        bin (fun i b ->
+            let b = byt b in
+            match index i with
+            | Some i when in_range i (String.length b) -> some_v (ready (VInt (Z.of_int (Char.code b.[Z.to_int i]))))
+            | _ -> none_v) ) );
+    ( "bytes.slice",
+      ( "-> Num Num Bytes (Maybe Bytes)", 3,
+        fun l ->
+          let b = byt (arg l 2) in
+          let n = Z.of_int (String.length b) in
+          match (index (arg l 0), index (arg l 1)) with
+          | Some a, Some e when Z.sign a >= 0 && Z.leq a e && Z.leq e n -> some_v (ready (VBytes (String.sub b (Z.to_int a) (Z.to_int (Z.sub e a)))))
+          | _ -> none_v ) );
+    ("bytes.concat", ("-> Bytes Bytes Bytes", 2, bin (fun a b -> VBytes (byt a ^ byt b))));
+    (* 各要素を切り捨てて整数にし、256 で割った余り (0〜255) にする *)
+    ( "bytes.of-list",
+      ( "-> (List Num) Bytes", 1,
+        fun l ->
+          let items = list_items (arg l 0) in
+          let b = Buffer.create (List.length items) in
+          List.iter (fun x -> Buffer.add_char b (Char.chr (Z.to_int (Z.erem (int x) (Z.of_int 256))))) items;
+          VBytes (Buffer.contents b) ) );
+    ( "bytes.to-list",
+      ( "-> Bytes (List Num)", 1,
+        fun l -> let b = byt (arg l 0) in list_of_thunks (List.init (String.length b) (fun i -> ready (VInt (Z.of_int (Char.code b.[i])))))) );
+    ("bytes.of-text", ("-> Text Bytes", 1, fun l -> VBytes (txt (arg l 0))));
+    ( "bytes.to-text",
+      ("-> Bytes (Result Text Error)", 1, fun l -> let b = byt (arg l 0) in if String.is_valid_utf_8 b then ok_v (ready (VText b)) else err_e invalid_utf8_e) );
+    ( "bytes.to-hex",
+      ( "-> Bytes Text", 1,
+        fun l -> let b = byt (arg l 0) in VText (String.concat "" (List.init (String.length b) (fun i -> Printf.sprintf "%02x" (Char.code b.[i])))) ) );
+    ( "bytes.of-hex",
+      ( "-> Text (Result Bytes Error)", 1,
+        fun l ->
+          let t = txt (arg l 0) in
+          let hex c = match c with '0' .. '9' -> Char.code c - 48 | 'a' .. 'f' -> Char.code c - 87 | 'A' .. 'F' -> Char.code c - 55 | _ -> -1 in
+          let n = String.length t in
+          if n mod 2 <> 0 || String.exists (fun c -> hex c < 0) t then invalid_number ()
+          else ok_v (ready (VBytes (String.init (n / 2) (fun i -> Char.chr ((hex t.[2 * i] * 16) + hex t.[(2 * i) + 1])))))) );
+    (* 内部名: プレリュードの Bytes の =、compare、show の実装が使う *)
+    ("#bytes.eq?", ("-> Bytes Bytes Bool", 2, cmp byt String.equal));
+    ("#bytes.compare", ("-> Bytes Bytes Order", 2, bin (fun a b -> order_v (1 + Int.min 1 (Int.max (-1) (String.compare (byt a) (byt b)))))));
+    ( "#bytes.show",
+      ( "-> Bytes Text", 1,
+        fun l -> let b = byt (arg l 0) in VText ("#bytes(" ^ String.concat " " (List.init (String.length b) (fun i -> string_of_int (Char.code b.[i]))) ^ ")") ) );
+    (* デバッグ (仕様「デバッグ」、D62): 評価されたときに msg を標準エラー出力に書き、x を返す *)
+    ("debug.trace", ("-> Text a a", 2, fun l -> !err_fn (txt (arg l 0) ^ "\n"); VTail (arg l 1)));
   ]
 
 (* 呼ぶ前に評価しない引数の位置 (それ以外の引数は正格) *)
-let lazy_args = ref [ ("array.push", [ 0 ]); ("array.set", [ 1 ]); ("strict", [ 1 ]) ]
+let lazy_args = ref [ ("array.push", [ 0 ]); ("array.set", [ 1 ]); ("strict", [ 1 ]); ("debug.trace", [ 1 ]) ]
 
 let table = table @ List.map (fun (n, (t, (k, f))) -> (n, (t, k, f))) io_table
 let io_names = List.map fst io_table

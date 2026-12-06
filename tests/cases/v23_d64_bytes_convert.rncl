@@ -1,0 +1,8 @@
+;; expect: #list("ok #bytes(0 255 160)" "err invalid-number" "err invalid-number" "ok #bytes()" "err invalid-utf8" "ok \"あ\"" "#bytes(227 129 130)" "#bytes(0 255 3 1)")
+;; 0.23 (D64) 仕様「Bytes」: of-hex (大文字も可。奇数の長さと 16 進数でない文字は invalid-number)、to-text (UTF-8 でなければ invalid-utf8)、
+;; of-text、of-list (切り捨てて 256 で割った余り)
+#ns(main
+  main : #list((show (bytes.of-hex "00FFa0")) (show (bytes.of-hex "0")) (show (bytes.of-hex "zz")) (show (bytes.of-hex ""))
+               (show (bytes.to-text #bytes(255))) (show (bytes.to-text (bytes.of-text "あ"))) (show (bytes.of-text "あ"))
+               (show (bytes.of-list #list(256 -1 3.7 -255))))
+)

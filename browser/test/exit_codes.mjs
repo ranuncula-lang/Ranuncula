@@ -20,7 +20,7 @@ for (const [name, src, want] of [
   ["構文エラーは 2", "#ns(main main : (1)", 2],
   ["型エラーは 2", '#ns(main main : + 1 "a")', 2],
   ["#case の漏れは 2", "#ns(main main : #case(some 1 (none , 0)))", 2],
-  ["拡張のモジュールが読めないのは 2", '#ns(main #extern(f (-> Int Int) "no_such.wasm" "f") , main : f 1)', 2],
+  ["拡張のモジュールが読めないのは 2", '#ns(main #extern(f (-> Num Num) "no_such.wasm" "f") , main : f 1)', 2],
   ["実行時の失敗 (自分自身の結果が要る値) は 3", "#ns(main x : + x 1 , main : x)", 3],
   ["io.exit 5 は 5", "#ns(main main : io.exit 5)", 5],
   ["io.exit 300 は 1", "#ns(main main : io.exit 300)", 1],

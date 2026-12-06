@@ -82,11 +82,11 @@ let apply_alias al name =
   | _ -> name
 
 (* ---- #map (仕様「#map: 連想配列のリテラル」): map.from-list #list((pair k v)...) ---- *)
-let num_text = function NNum q -> Q.to_string q | NFloat f -> Printf.sprintf "%h" f
+let num_text = function NNum q -> Rat.to_string q | NFloat f -> Printf.sprintf "%h" f
 
 (* 同じ値のリテラルの判定に使う鍵と、表示 (1 と 0x1、"a" と "\u{61}" も同じ) *)
 let literal_key = function
-  | Num (NNum q, _) -> Some ("i" ^ Q.to_string q, Num.to_text q)
+  | Num (NNum q, _) -> Some ("i" ^ Rat.to_string q, Num.to_text q)
   | Num (NFloat f, _) when not (Float.is_nan f) -> Some ("f" ^ num_text (NFloat f), Prims.float_show f)
   | Str (t, _) -> Some ("s" ^ t, Prims.quote_text t)
   | _ -> None
@@ -261,6 +261,16 @@ let rec expand ?(al = []) e =
       | _ -> syntax_err p "`#re` の括弧の中は文字列リテラル1つにしてください")
   | Sugar (Some "map", items, p) -> expand_map ex items p
   | Sugar (Some "set", items, p) -> expand_set ex items p
+  | Sugar (Some "bytes", items, p) ->
+      (* 仕様「#bytes」(D64): 要素は 0 以上 255 以下の整数のリテラル。bytes.of-list #list(n...) に展開する *)
+      List.iter
+        (fun (e, _) ->
+          match e with
+          | Num (NNum q, _) when Num.is_int q && Z.sign q.num >= 0 && Z.leq q.num (Z.of_int 255) -> ()
+          | Num (NNum q, np) -> syntax_err np (Printf.sprintf "`#bytes` の要素 %s は 0 以上 255 以下の整数ではありません" (Num.to_text q))
+          | e -> syntax_err (pos_of e) "`#bytes` の要素は 0 以上 255 以下の整数のリテラルにしてください")
+        items;
+      App (prelude "bytes.of-list" p, [ list_of p (List.map fst items) ], p)
   | Sugar (Some "fmt", items, p) -> expand_fmt items p
   | Sugar (Some ("new" | "copy" as name), items, p) ->
       (* 名前の解決の段階で展開する *)
@@ -272,7 +282,7 @@ let rec expand ?(al = []) e =
       | "array" -> App (prelude "array.of-list" p, [ list_of p items ], p)
       | _ ->
           syntax_err p
-            (Printf.sprintf "構文糖 `#%s` はありません (使えるのは #list #array #map #set #pipe #pipef #then #io #re #fmt #case #new #copy)" name))
+            (Printf.sprintf "構文糖 `#%s` はありません (使えるのは #list #array #map #set #bytes #pipe #pipef #then #io #re #fmt #case #new #copy)" name))
 
 (* \ の後ろの #(名前 型...) は、名前付きの引数1つ *)
 and expand_lambda ~al types body p =

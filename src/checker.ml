@@ -17,6 +17,7 @@ let d_type = { dname = "Type"; arity = 0; is_sum = false; ctors = []; cnames = [
 let d_array = { dname = "Array"; arity = 1; is_sum = false; ctors = []; cnames = []; dns = None }
 let d_io = { dname = "Io"; arity = 1; is_sum = false; ctors = []; cnames = []; dns = None }
 let d_regex = { dname = "Regex"; arity = 0; is_sum = false; ctors = []; cnames = []; dns = None }
+let d_bytes = { dname = "Bytes"; arity = 0; is_sum = false; ctors = []; cnames = []; dns = None }
 let d_seed = { dname = "Seed"; arity = 0; is_sum = false; ctors = []; cnames = []; dns = None }
 (* Map と Set は組み込みの型 (中身は Coll の木。仕様では中身の形を公開しない) *)
 let d_map = { dname = "Map"; arity = 2; is_sum = false; ctors = []; cnames = []; dns = None }
@@ -118,7 +119,7 @@ let full_name path n = String.concat "." (path @ [ n ])
 let is_prefix pre l = let rec go a b = match (a, b) with [], _ -> true | x :: a, y :: b when x = y -> go a b | _ -> false in go pre l
 
 let base_tenv =
-  List.fold_left (fun m d -> SMap.add d.dname (D d) m) SMap.empty [ d_num; d_float; d_text; d_type; d_array; d_io; d_regex; d_seed; d_map; d_set ]
+  List.fold_left (fun m d -> SMap.add d.dname (D d) m) SMap.empty [ d_num; d_float; d_text; d_bytes; d_type; d_array; d_io; d_regex; d_seed; d_map; d_set ]
 
 let tenv = ref base_tenv
 let codes : R.code option array ref = ref [||]
@@ -446,7 +447,7 @@ let () = conv_type_ref := fun n body -> conv_type ~nparams:n None body
 let extern_cache : (int, ty * R.code) Hashtbl.t = Hashtbl.create 4
 let reset_externs () = Coll.init (); Hashtbl.reset extern_cache; Hashtbl.reset Extern.modules
 
-(* 受け渡せる型 (Int、Float、Text、#sum で定義した型) を、受け渡しの形の型にする *)
+(* 受け渡せる型 (Num、Bytes、Float、Text、#sum で定義した型) を、受け渡しの形の型にする *)
 let xty_of pos t =
   let seen = ref [] in
   let rec go depth t =
@@ -455,6 +456,7 @@ let xty_of pos t =
     | TCon (d, []) when d == d_num -> Extern.XNum
     | TCon (d, []) when d == d_float -> Extern.XFloat
     | TCon (d, []) when d == d_text -> Extern.XText
+    | TCon (d, []) when d == d_bytes -> Extern.XBytes
     | TCon (d, args) as t when d.is_sum -> (
         let key = show_type t in
         match List.assoc_opt key !seen with
@@ -466,7 +468,7 @@ let xty_of pos t =
             Extern.XSum s)
     | t ->
         type_err pos
-          (Printf.sprintf "`#extern`: 受け渡せるのは Num、Float、Text と #sum で定義した型の値だけです (`%s` は使えません)" (show_type t))
+          (Printf.sprintf "`#extern`: 受け渡せるのは Num、Bytes、Float、Text と #sum で定義した型の値だけです (`%s` は使えません)" (show_type t))
   in
   go 0 t
 
@@ -506,7 +508,7 @@ let annotation_scheme e =
   let t = conv_type (Some vm) e in
   { sty = t; cons = [] }
 
-let reserved_types = [ "Type"; "Num"; "Float"; "Text"; "Array"; "Io"; "Regex"; "Seed"; "->"; "Sum"; "Fields" ]
+let reserved_types = [ "Type"; "Num"; "Float"; "Text"; "Bytes"; "Array"; "Io"; "Regex"; "Seed"; "->"; "Sum"; "Fields" ]
 
 let define_type ?(local = false) name rhs =
   let add name d =
@@ -1230,7 +1232,7 @@ let same_ctor_type pos (cs : ctor_info list) =
 
 let lit_eq a b =
   match (a, b) with
-  | A.Num (A.NNum x, _), A.Num (A.NNum y, _) -> Q.equal x y
+  | A.Num (A.NNum x, _), A.Num (A.NNum y, _) -> Rat.equal x y
   | A.Num (A.NFloat x, _), A.Num (A.NFloat y, _) -> x = y
   | A.Str (x, _), A.Str (y, _) -> x = y
   | _ -> false

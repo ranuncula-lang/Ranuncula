@@ -34,7 +34,7 @@ report("run 10 万行", r.value === "2", r.thrown ?? `${r.value}、${t}`);
 
 // 2. 10 万要素の #list と #array
 const xs = range(n, String).join(" ");
-src = `#ns(main\n  xs : #list(${xs}) ,\n  ys : #array(${xs}) ,\n  sum : \\ #(l (List Int)) #(k Int) , strict k (#case(l (nil , k) (cons x r , sum r (+ k x)))) ,\n  main : #list((sum xs 0) (array.length ys))\n)\n`;
+src = `#ns(main\n  xs : #list(${xs}) ,\n  ys : #array(${xs}) ,\n  sum : \\ #(l (List Num)) #(k Num) , strict k (#case(l (nil , k) (cons x r , sum r (+ k x)))) ,\n  main : #list((sum xs 0) (array.length ys))\n)\n`;
 // (この試験はスタックを確かめる。20 万要素を持つ値は既定の上限 256MB を超えるので、上限を 1GB にする)
 [r, t] = time(() => rana.run(src, { maxMemoryBytes: 1024 * 1024 * 1024 }));
 report("#list と #array の 10 万要素", r.value === "#list(4999950000 100000)", r.thrown ?? `${r.value ?? errs(r)}、${t}`);
@@ -51,7 +51,7 @@ report("10 万文字の文字列", r.value === "100000", r.thrown ?? `${r.value 
 
 // 5. 入れ子の深さは処理系の限界: スタックが溢れたら診断にする (例外を投げない)。その後も使える
 const limited = (r) => !r.thrown && (errs(r).length === 0 || errs(r)[0].includes("処理系の限界"));
-src = `#ns(main\n  inc : \\ #(x Int) , + x 1 ,\n  main : #pipe(0 ${"inc ".repeat(n)})\n)\n`;
+src = `#ns(main\n  inc : \\ #(x Num) , + x 1 ,\n  main : #pipe(0 ${"inc ".repeat(n)})\n)\n`;
 [r, t] = time(() => rana.check(src));
 report("長さ 10 万の #pipe は限界の診断", limited(r), r.thrown ?? errs(r)[0] ?? "検査できた");
 src = `#ns(main\n  main : ${"(+ 1 ".repeat(n)}0${")".repeat(n)}\n)\n`;
@@ -64,13 +64,13 @@ report("限界の後も使える", r.value === "1", r.thrown ?? String(r.value))
 //    list.iterate と list.take で作る無限のリストも動く (100 万要素を持つ値があるので、上限を 1GB にする)
 for (const [name, e, want] of [
   ["list.length", "list.length xs", "1000000"],
-  ["list.map", "list.length (list.map (\\ Int , + %1 1) xs)", "1000000"],
-  ["list.fold", "list.fold (\\ Int Int , + %1 %2) 0 xs", "500000500000"],
+  ["list.map", "list.length (list.map (\\ Num , + %1 1) xs)", "1000000"],
+  ["list.fold", "list.fold (\\ Num Num , + %1 %2) 0 xs", "500000500000"],
   ["list.sum", "list.sum xs", "500000500000"],
   ["list.reverse", "list.length (list.reverse xs)", "1000000"],
   ["list.sort", "list.head (list.sort (list.reverse xs))", "some 1"],
-  ["list.fold-right", "list.length (list.fold-right (\\ Int (List Int) , cons %1 %2) nil xs)", "1000000"],
-  ["list.iterate と list.take", "list.sum (list.take 1000000 (list.iterate (\\ Int , + %1 1) 1))", "500000500000"],
+  ["list.fold-right", "list.length (list.fold-right (\\ Num (List Num) , cons %1 %2) nil xs)", "1000000"],
+  ["list.iterate と list.take", "list.sum (list.take 1000000 (list.iterate (\\ Num , + %1 1) 1))", "500000500000"],
 ]) {
   src = `#ns(main\n  xs : list.range 1 1000000 ,\n  main : ${e}\n)\n`;
   [r, t] = time(() => rana.run(src, { maxMemoryBytes: 1024 * 1024 * 1024 }));

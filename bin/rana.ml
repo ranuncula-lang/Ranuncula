@@ -9,7 +9,10 @@
 open Ranuncula
 
 let usage =
-  "使い方: rana [run|check|test] [--max-memory SIZE] [FILE [ARG...] | -e SOURCE [ARG...] | -- ARG...]"
+  "使い方: rana [run|check|test] [--max-memory SIZE] [FILE [ARG...] | -e SOURCE [ARG...] | -- ARG...]\n\
+  \       rana fmt [--check] [--no-break] [FILE...]\n\
+  \       rana repl\n\
+  \       rana doc [--prelude] [--with-private] [FILE...]"
 
 (* 終了コード (仕様「Io と入出力」、D49): 検査の段階のエラーは 2、実行時の失敗は 3 *)
 let exit_code_of = function Errors.Runtime -> 3 | _ -> 2

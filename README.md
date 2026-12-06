@@ -75,6 +75,71 @@ rana run --max-memory 1G tool.rncl input.txt --verbose
 | 3 | 実行時の失敗で止まった (メモリが足りない、値が自分自身の結果を必要とする、拡張の中の trap など)。`rana test` でテストの評価の途中に実行時の失敗が起きた (ほかのテストは最後まで評価して結果を表示する。テストの失敗より優先する、D57) |
 | `n` | `io.exit n` (0〜255) |
 
+## 道具 (仕様の外)
+
+### rana fmt
+
+```bash
+rana fmt main.rncl lib.rncl
+```
+
+```bash
+rana fmt --check *.rncl
+```
+
+| 使い方 | 内容 |
+|---|---|
+| `rana fmt FILE...` | ファイルを整形して書き換える |
+| `rana fmt` | 標準入力を整形して標準出力に出す |
+| `--check` | 書き換えない。整形が要るファイルの名前を出し、終了コード 1 (要らなければ 0、構文エラーは 2) |
+| `--no-break` | 並列の要素の改行を足さない (元の改行の位置で揃えるだけ) |
+
+規則 (`src/fmt.ml`):
+- トークンの間の空白は 1 つにする。`(` の直後と `)` の直前には空白を置かない。改行は元のソースのものを保ち (空行は 1 つまで)、改行した後の字下げは、括弧を開いた行の字下げ + 2。行の先頭の `)` は、括弧を開いた行の字下げに揃える。
+- 並列の要素を持つ構文糖 (`#case` のアーム、`#pipe` `#pipef` `#then` `#io` の段、`#list` `#array` `#set` の要素、`#map` の組、`#new` `#copy` のフィールド、`#sum` のコンストラクタ) は、要素が 2 つ以上なら 1 要素ずつ改行し、2 つ目以降を最初の要素の列に揃える。`#case` の値、`#new` のコンストラクタ、`#copy` の元の値、`#sum` の型の名前は最初の要素と同じ行に置く。
+- 列の幅は書記素クラスタごとに数え、East_Asian_Width が W か F の文字を含むものを 2 とする (表は `tools/gen_unicode.py` で Unicode 18.0 の `EastAsianWidth.txt` から生成)。
+- コメントはすべて保つ。行末のコメントの前の空白の数も保つ。行末のコメントの後ろは必ず改行する。先頭の BOM と `#!` の行はそのまま。
+- トークンの並びと `#名前(` の形は変えないので、構文木は変わらない。`tests/fmt_test.ml` が、試験のソース、例、プレリュードのすべてで、構文木が変わらないことと、2 回整形しても同じこと (冪等) を確かめる。
+
+### rana repl
+
+```bash
+rlwrap rana repl
+```
+
+入力を `#ns(main ...)` に包んで評価し、結果を表示します (行の編集と履歴は `rlwrap` などを使ってください)。
+
+- `名前 : 式` (`,` で区切って複数書ける) と `#sum(...)` は定義として覚え、後の入力で使えます。同じ名前を定義し直すと、前の定義を含む入力を捨てます。型の宣言と実装は 1 つの入力にまとめて書きます。
+- それ以外の入力は式として `main.main` にして評価します。型が `Io` なら実行します。
+- 括弧と文字列が閉じるまで、または行が `,` で終わる間は、続きの行 (`....>`) を読みます。
+- `:type 式` で型、`:defs` で覚えている定義、`:reset` で定義を捨てる、`:quit` (または入力の終わり) で終わります。
+- エラーの位置は、包んだ後のソース (`<repl>`) の行と列です。
+
+```
+rana> sq : \ Int , * %1 %1
+;; sq
+rana> sq 12
+144
+rana> :type sq
+-> Int Int
+```
+
+### rana doc
+
+```bash
+rana doc geo.rncl > geo.md
+```
+
+```bash
+rana doc --prelude
+```
+
+定義の直前の行に続けて書いた `;;;` のコメントを、定義の名前と型 (`rana check` と同じ表示) と一緒に Markdown で出します。ファイルを指定しなければ、起動したフォルダのソースを読みます。`#sum` はコンストラクタの型も出します。`_` で始まる外に見せない名前は `--with-private` を付けたときだけ出します。`main.main` のないソース (ライブラリ) も読めます。`--prelude` はプレリュードの名前と型を出します (プレリュードにはまだ `;;;` の説明を書いていません)。
+
+### 編集器
+
+tree-sitter の文法と強調表示のクエリは [rei78-4e/tree-sitter-ranuncula](https://github.com/rei78-4e/tree-sitter-ranuncula) にあります (Draft 0.22 の字句規則、`#fmt` の `{名前}`、先頭の `#!` の行に対応)。
+
 ## ブラウザ版
 
 playground が読み込む wasm 版です。wasm_of_ocaml で作り、ES モジュール `rana.js` の default export から使います。
@@ -132,6 +197,8 @@ sh browser/test.sh dist
 | `src/io_exec.ml` | `main.main` の `Io` の値を解釈して入出力を実行する |
 | `src/extern.ml` | wasm の拡張の値の受け渡し (仕様「受け渡しの形」)、`#extern` の関数の値、標準の拡張 (正規表現) の関数 `regex.*` |
 | `src/highlight.ml` | 強調表示のための字句の切り分け (ブラウザ版の `tokenize`。エラーで止まらない) |
+| `src/fmt.ml` | `rana fmt` の整形 |
+| `src/pathfns.ml` | `path.*` と `io.glob` のパターンの照合 (D51) |
 | `src/platform/` | 環境に依存する部分の差し替え口 (dune の virtual library `rana_platform`)。`wasm.mli` (拡張の読み込みと呼び出し) と `sysio.mli` (時計、乱数、環境変数、ファイル、`io.run`、メモリの使用量) |
 | `src/platform/native/` | ネイティブ版の実装。`wasm.ml` と `wasm_stubs.c` (`wasmhost` を呼ぶ C のスタブ)、`sysio.ml` (Unix)、`sys_stubs.c` (`io.monotonic` の時計)。正規表現の標準の拡張を埋め込む |
 | `src/platform/browser/` | ブラウザ版の実装。拡張は JS の WebAssembly API、入出力は playground との取り決めのとおり |
@@ -146,7 +213,10 @@ sh browser/test.sh dist
 | `src/printer.ml` | 最後の式の値を型にもとづいて表示 |
 | `src/driver.ml` | 全体の流れ、読み込むソースと `#project`、テストの実行、メモリの上限と GC の設定 |
 | `bin/rana.ml` | コマンドライン (`rana`) |
+| `bin/tools.ml` | 道具のコマンド (`rana fmt`、`rana repl`、`rana doc`) |
 | `tests/run_tests.ml` | `tests/cases/*.rncl` を実行して期待する結果と照合する |
+| `tests/fmt_test.ml` | `rana fmt` の期待する結果 (`tests/fmt/`)、構文木が変わらないこと、冪等 |
+| `tests/cli_test.ml` | コマンドライン (終了コード、`io.args`、`fmt`、`repl`、`doc`) |
 | `tests/random_test.ml` | 乱数の生成器を、公開されている参照の値 (xoshiro256\*\*、SplitMix64) と比べる |
 | `tests/grapheme_test.ml` | Unicode 18.0 の公式の試験データ `tests/unicode/GraphemeBreakTest.txt` の全件で書記素の分割を確かめる |
 

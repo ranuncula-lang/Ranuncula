@@ -1,6 +1,6 @@
 # Rana
 
-言語 Ranuncula の標準実装 Rana です。言語仕様 Draft 0.21 (`docs/spec.typ`) に従います。コマンド名は `rana`、ソースファイルの拡張子は `.rncl` です。
+言語 Ranuncula の標準実装 Rana です。言語仕様 Draft 0.22 (`docs/spec.typ`) に従います。コマンド名は `rana`、ソースファイルの拡張子は `.rncl` です。
 
 ## 使い方
 
@@ -48,12 +48,12 @@ dune test
 | 使い方 | 内容 |
 |---|---|
 | `rana [run]` | 起動したフォルダをプロジェクトのフォルダとして、仕様「読み込むソース」のとおりに読み込み (`proj.rncl` か `main.rncl` の `#project`、なければ直下の `.rncl`)、`main.main` を評価して表示する。型が `Io` なら実行する |
-| `rana [run] FILE [ARG...]` | 指定したファイルだけを読み込む。プロジェクトのフォルダ (`#extern` のパスの基準) は、そのファイルがあるフォルダ (D49) |
+| `rana [run] FILE [ARG...]` | 指定したファイルだけを読み込む。そのファイルの `#project` は無視して警告する (N56)。プロジェクトのフォルダ (`#extern` のパスの基準) は、そのファイルがあるフォルダ (D49) |
 | `rana [run] -e SOURCE [ARG...]` | ソースを直接与える (Rana の拡張)。プロジェクトのフォルダは起動したフォルダ |
 | `rana [run] -- ARG...` | ファイルを指定せずに、プログラムへの引数を渡す |
 | `rana [run] --max-memory SIZE ...` | 使うメモリの上限 (`512M`、`2G` など。`0` は上限なし)。環境変数 `RANA_MAX_MEMORY` でも指定できる。既定は物理メモリの半分 |
 | `rana check ...` | 実行せず、定義の型 (実装・必要な辞書を含む) を完全な名前で表示する |
-| `rana test ...` | すべての名前空間の、型が `Test` のトップレベルの定義を評価し、完全な名前で結果を表示する。失敗があれば終了コード 1 |
+| `rana test ...` | すべての名前空間の、型が `Test` のトップレベルの定義を評価し、完全な名前で結果を表示する。終了コードは下の表 (D57) |
 
 警告は標準エラー出力に `ファイル:行:列: 警告: ...` の形で出します。
 
@@ -70,9 +70,9 @@ rana run --max-memory 1G tool.rncl input.txt --verbose
 | 終了コード | 意味 |
 |---|---|
 | 0 | 正常に終わった |
-| 1 | `io.exit n` の `n` が 0〜255 の外だった。`rana test` でテストの失敗があった |
+| 1 | `io.exit n` の `n` が 0〜255 の外だった。`rana test` でテストの失敗があった (D57) |
 | 2 | 検査の段階のエラーで実行しなかった (構文エラー、型エラー、`#case` の漏れ、拡張のモジュールが読めないなど)。コマンドラインの誤りとソースのファイルが読めない場合も 2 |
-| 3 | 実行時の失敗で止まった (メモリが足りない、値が自分自身の結果を必要とする、拡張の中の trap など) |
+| 3 | 実行時の失敗で止まった (メモリが足りない、値が自分自身の結果を必要とする、拡張の中の trap など)。`rana test` でテストの評価の途中に実行時の失敗が起きた (ほかのテストは最後まで評価して結果を表示する。テストの失敗より優先する、D57) |
 | `n` | `io.exit n` (0〜255) |
 
 ## ブラウザ版
@@ -91,12 +91,12 @@ const r = rana.run(source, { stdin: "", args: [], maxMemoryBytes: 256 * 1024 * 1
 | `check(source)` | `{ diagnostics }` |
 | `test(source)` | `{ results: [{ name, pass, message }], diagnostics }` |
 | `tokenize(source)` | `[{ from, to, kind }]`。kind は comment、doc-comment、string、escape、number、type、sugar、positional、wildcard、private、identifier、symbol。負の数のリテラル (`-3`、`~3`) は number、`-x` と `-` は identifier。`#map`、`#set`、`#fmt` は sugar。`#fmt("...")` の文字列の中の `{` と `}` は sugar、`{{` と `}}` は escape、`{名前}` の名前は名前の kind (identifier、positional など) |
-| `version`、`specVersion` | `"0.21.0"`、`"Draft 0.21"` |
+| `version`、`specVersion` | `"0.22.0"`、`"Draft 0.22"` |
 
 - 診断は `{ severity: "error" | "warning", message, from, to }`。位置はソースの先頭からの UTF-16 のコード単位。位置のない診断 (実行時エラー) は `from` と `to` が 0。
 - ソースは1つだけで、名前は `main.rncl` として扱います (`#project` も読みます)。
 - 文字コード: ソースに対になっていないサロゲートがあれば、その位置で構文エラーにします (置き換えない。N43)。`args` と `stdin` の対になっていないサロゲートは、1つを U+FFFD 1つにします (N44)。`tokenize` だけは止まらないように置き換えてから切り分けます。
-- 入出力: `io.print`、`io.println`、`io.eprint` は `events` に積みます。`io.read-line` と `io.read-all` は `stdin` を、`io.args` は `args` を読みます。`io.exit` は実行を止めて `exitCode` を返します。`io.now` は `Date.now`、`io.monotonic` は `performance.now`、`io.seed` は `crypto.getRandomValues` を使います。`io.read-file`、`io.write-file`、`io.list-dir`、`io.run`、`io.remove-file`、`io.make-dir`、`io.real-path` は `err (io-error ...)`、`io.exists?`、`io.file?`、`io.dir?` は `false`、`io.env` は `none` です。`exitCode` はネイティブ版の終了コードと同じです (検査の段階のエラーは 2、実行時の失敗は 3、D49)。
+- 入出力: `io.print`、`io.println`、`io.eprint` は `events` に積みます。`io.read-line` と `io.read-all` は `stdin` を、`io.args` は `args` を読みます。`io.exit` は実行を止めて `exitCode` を返します。`io.now` は `Date.now`、`io.monotonic` は `performance.now`、`io.seed` は `crypto.getRandomValues` を使います。`io.read-file`、`io.write-file`、`io.list-dir`、`io.run`、`io.remove-file`、`io.make-dir`、`io.real-path`、`io.glob` は `err (io-error ...)`、`io.current-dir` は `"/"`、`io.exists?`、`io.file?`、`io.dir?` は `false`、`io.env` は `none` です。`exitCode` はネイティブ版の終了コードと同じです (検査の段階のエラーは 2、実行時の失敗は 3、D49)。`test` の結果にも `exitCode` があります (D57)。
 - 拡張: import を持つモジュール (WASI など) は読み込みの段階でエラーです。ファイルを読めないので、`#extern` で使えるのは正規表現の標準の拡張 (`regex.wasm`) だけです。
 - メモリの上限 (`maxMemoryBytes`、既定 256MB): JS のヒープの使用量で確かめます (Node.js は `process.memoryUsage().heapUsed`、Chrome の画面のスレッドは `performance.memory`)。使用量には回収されていないゴミも入るので、実行を始めたときの使用量を足した値を上限とし、8 回続けて (評価の 65536 歩ごとに確かめる) 超えた場合に「メモリが足りません」で終えます。使用量を測れない環境 (ブラウザの Worker) では、評価のスタックの深さ (1 段 512 バイトとする) で見積もります。この場合、深い再帰は止まりますが、スタックを使わずに大きなデータを作るプログラムは止まりません。
 - 実行のメモリの基準の使用量は、型検査が終わって評価を始めるときに取ります (検査のゴミを実行の分に数えないため)。
@@ -113,7 +113,7 @@ sh browser/build.sh dist
 sh browser/test.sh dist
 ```
 
-出力は `rana.js`、`rana_web.js` (wasm_of_ocaml の読み込み用の JS)、`code-*.wasm` (本体)、`regex.wasm`。Rana のリリースのタグ (`rana-v0.21.0` の形。仕様 D47: Rana の版は仕様の版 0.21 に修正の回数を付けたもの) を push すると、CI (`.github/workflows/browser.yml`) がこれらを作り、試験し、GitHub のリリースに添付します。
+出力は `rana.js`、`rana_web.js` (wasm_of_ocaml の読み込み用の JS)、`code-*.wasm` (本体)、`regex.wasm`。Rana のリリースのタグ (`rana-v0.22.0` の形。仕様 D47: Rana の版は仕様の版 0.22 に修正の回数を付けたもの) を push すると、CI (`.github/workflows/browser.yml`) がこれらを作り、試験し、GitHub のリリースに添付します。
 
 ネイティブ版と同じソースから作り、環境に依存する部分 (`src/platform/`) だけを差し替えます。ブラウザ版の多倍長整数は [ocaml-wasm/zarith_stubs_js](https://github.com/ocaml-wasm/zarith_stubs_js) の `wasm-latest` ブランチ (コミットを固定して `browser/vendor/` に取り込んだもの) で、`int` は 31 ビットです。
 
@@ -247,7 +247,7 @@ Rana は、仕様にない独自の名前を初期環境に置いていません
 
 | 項目 | Rana |
 |---|---|
-| 読み込むソース | 仕様「読み込むソース」のとおり。拡張として `-e`。ファイルを指定した場合は、そのファイルだけを読む (名前が `proj.rncl` か `main.rncl` なら `#project` の `spec` と `entry` だけを読み、`sources` は使わない) |
+| 読み込むソース | 仕様「読み込むソース」のとおり。拡張として `-e`。ファイルを指定した場合は、そのファイルだけを読み、その中の `#project` は無視して警告する (N56)。`-e` のソースの `#project` も無視して警告する |
 | `show` を持たない値の表示 | 関数は `<関数>`、直和型はコンストラクタの完全な名前、リストの形の型は `[1 2]` |
 | メモリの上限 | 既定は物理メモリの半分 (分からなければ 4GB)。`--max-memory` か `RANA_MAX_MEMORY` で変える |
 | 起動の対象のファイルの指定 (D49) | `rana run FILE` の `FILE`。プロジェクトのフォルダは `FILE` があるフォルダ。`-e` の場合は起動したフォルダ |
@@ -256,6 +256,7 @@ Rana は、仕様にない独自の名前を初期環境に置いていません
 | どれがプログラムへの引数か (D49) | ファイル (または `-e SOURCE`、`--`) より後ろのすべて |
 | `io.run` のプログラムの探し方 | `PATH` から探す (`execvp` と同じ) |
 | `io-error` の説明 | パスと OS のエラーの説明 |
+| `io.glob` | `*` は先頭の `.` にも合う。`**` はシンボリックリンクのフォルダの中には入らない。パターンに `*` がなければ、そのパスがあれば 1 つだけの結果 |
 | `io.monotonic` の起点 | OS の `CLOCK_MONOTONIC` の起点 |
 | `io.seed` の種 | `/dev/urandom` の 32 バイト (読めなければ時刻) |
 | 実装の探索の深さの上限 | 64 |
@@ -265,7 +266,7 @@ Rana は、仕様にない独自の名前を初期環境に置いていません
 
 ## 仕様への問い
 
-仕様に書かれていないこと、2通りに読めることは、再現プログラム付きの「仕様への問い」として仕様側に報告しています。決定が返ったものは `tests/cases/` (`qNN_*`、`nNN_*`、`v07_*`、`v08_*`、`v09_*`、`v11_*`、`v12_*`、`v13_*`、`v14_*`〜`v21_*` など) にテストとして追加しています。コマンドライン (終了コード、`io.args`、プロジェクトのフォルダ、`#!` の行のファイルの直接実行) の試験は `tests/cli_test.ml` です。
+仕様に書かれていないこと、2通りに読めることは、再現プログラム付きの「仕様への問い」として仕様側に報告しています。決定が返ったものは `tests/cases/` (`qNN_*`、`nNN_*`、`v07_*`、`v08_*`、`v09_*`、`v11_*`、`v12_*`、`v13_*`、`v14_*`〜`v22_*` など) にテストとして追加しています。コマンドライン (終了コード、`rana test` の終了コード、`#project` の無視、`io.args`、プロジェクトのフォルダ、`#!` の行のファイルの直接実行) の試験は `tests/cli_test.ml` です。
 
 テストの書き方:
 - 1つのファイル、またはディレクトリ (プロジェクトのフォルダとして読み込む。期待する結果は `main.rncl` に書く)
@@ -288,7 +289,8 @@ Rana は、仕様にない独自の名前を初期環境に置いていません
 - 浮動小数点数: `float.add sub mul div mod pow neg eq? lt? gt? le? ge? to-text to-int total-compare to-fixed` (`nan` と `inf` はプレリュードの名前。D52 で `float.nan` と `float.inf` は消えた)
 - 数学関数: `math.sqrt exp log sin cos tan floor ceil round round-away` (`math.abs` はプレリュードの実装を持つ名前)
 - 乱数: `random.seed-of int float`
-- 入出力: `io.print println eprint read-line read-all read-file write-file remove-file make-dir args exit run now monotonic seed env list-dir exists? file? dir? real-path pure then all`
+- 入出力: `io.print println eprint read-line read-all read-file write-file remove-file make-dir args exit run now monotonic seed env list-dir exists? file? dir? real-path current-dir glob pure then all`
+- パス (D51): `path.join join-all split parent name stem extension with-name with-stem with-extension absolute? normalize relative-to under?` (`src/pathfns.ml`。文字列だけで計算し、ファイルシステムは見ない)
 - 文字列: `text.concat length eq? lt? gt? le? ge? get slice code-points to-int to-float join split lines words chars trim trim-start trim-end upper lower starts-with? ends-with? contains? index-of replace repeat reverse pad-start pad-end empty?`
 - 配列: `array.empty push get set length of-list to-list` (ほかの `array.*` はプレリュード)
 - リスト: `list.range length map filter reverse fold sort-by` (ほかの `list.*` はプレリュード)

@@ -152,6 +152,24 @@ let float_repr x =
     let k = String.index s 'e' in
     let mant = String.sub s 0 k and exp = int_of_string (String.sub s (k + 1) (String.length s - k - 1)) in
     let digits = String.concat "" (String.split_on_char '.' mant) in
+    (* 0.26 (C-10): 同じ桁数で戻せる候補が複数あれば、元の値に最も近いもの (等しければ最後の桁が偶数のもの)。
+       printf の丸め (ブラウザ版は JS の toExponential で、中間は大きい側) に任せず、隣の候補と正確に比べる *)
+    let digits, exp =
+      let scale = exp - (String.length digits - 1) in
+      let d = Z.of_string digits in
+      let back c = float_of_string (Z.to_string c ^ "e" ^ string_of_int scale) = x in
+      let cands = List.filter (fun c -> Z.sign c > 0 && back c) [ Z.pred d; d; Z.succ d ] in
+      match cands with
+      | [ _ ] | [] -> (digits, exp)
+      | _ ->
+          let xq = Rat.of_float x in
+          let value c = if scale >= 0 then Rat.of_bigint (Z.mul c (Z.pow (Z.of_int 10) scale)) else Rat.make c (Z.pow (Z.of_int 10) (- scale)) in
+          let dist c = Rat.abs (Rat.sub (value c) xq) in
+          let better a b = let c = Rat.compare (dist a) (dist b) in c < 0 || (c = 0 && Z.is_even a) in
+          let best = List.fold_left (fun a b -> if better a b then a else b) (List.hd cands) (List.tl cands) in
+          let ds = Z.to_string best in
+          (ds, scale + String.length ds - 1)
+    in
     (* 末尾の 0 を除く (先頭の1桁は残す) *)
     let digits =
       let n = ref (String.length digits) in
@@ -255,48 +273,70 @@ let text_to_num th =
   | _ -> invalid_number ()
 
 (* show の形式 (仕様「show の形式」) の補助 *)
+(* show の Text の形 (仕様「show の形式」、0.26 C-3): 引用符とバックスラッシュと改行、タブ、復帰はエスケープ。そのほかの制御文字と
+   見えない文字 (U+0020 を除く) は \u{大文字の 16 進数}。絵文字の列の部品 U+200D、U+FE0F、タグ文字はそのまま *)
 let quote_text s =
   let b = Buffer.create (String.length s + 2) in
   Buffer.add_char b '"';
-  String.iter
-    (fun c ->
-      match c with
-      | '"' -> Buffer.add_string b "\\\""
-      | '\\' -> Buffer.add_string b "\\\\"
-      | '\n' -> Buffer.add_string b "\\n"
-      | '\t' -> Buffer.add_string b "\\t"
-      | c when Char.code c < 0x20 || Char.code c = 0x7F -> Buffer.add_string b (Printf.sprintf "\\u{%X}" (Char.code c))
-      | c -> Buffer.add_char b c)
-    s;
+  let n = String.length s in
+  let i = ref 0 in
+  while !i < n do
+    let d = String.get_utf_8_uchar s !i in
+    let len = Uchar.utf_decode_length d in
+    let cp = Uchar.to_int (Uchar.utf_decode_uchar d) in
+    (match cp with
+    | 0x22 -> Buffer.add_string b "\\\""
+    | 0x5C -> Buffer.add_string b "\\\\"
+    | 0x0A -> Buffer.add_string b "\\n"
+    | 0x09 -> Buffer.add_string b "\\t"
+    | 0x0D -> Buffer.add_string b "\\r"
+    | 0x20 | 0x200D | 0xFE0F -> Buffer.add_string b (String.sub s !i len)
+    | c when c >= 0xE0020 && c <= 0xE007F -> Buffer.add_string b (String.sub s !i len)
+    | c when Grapheme.in_ranges Unicode_data.invisible c -> Buffer.add_string b (Printf.sprintf "\\u{%X}" c)
+    | _ -> Buffer.add_string b (String.sub s !i len));
+    i := !i + len
+  done;
   Buffer.add_char b '"';
   Buffer.contents b
 
-(* 仕様「show の形式」の括弧の規則: show の結果を式として読んだとき、最上位が2つ以上の atom からなる
-   関数適用なら括弧で囲む。最上位の atom の数を数える (文字列と括弧の中は1つの atom) *)
-let show_field s =
-  let n = String.length s in
-  let atoms = ref 0 and i = ref 0 in
-  while !i < n do
-    if s.[!i] = ' ' then incr i
-    else begin
-      incr atoms;
-      (* 1つの atom を読み飛ばす *)
-      let depth = ref 0 and fin = ref false in
-      while (not !fin) && !i < n do
-        let c = s.[!i] in
-        if c = '"' then begin
-          incr i;
-          while !i < n && s.[!i] <> '"' do if s.[!i] = '\\' then i := !i + 2 else incr i done;
-          incr i
-        end
-        else if c = '(' then (incr depth; incr i)
-        else if c = ')' then (decr depth; incr i)
-        else if c = ' ' && !depth = 0 then fin := true
-        else incr i
-      done
-    end
-  done;
-  if !atoms >= 2 then "(" ^ s ^ ")" else s
+(* 仕様「show の形式」の括弧の規則 (0.26、C-4): show の結果を字句規則と文法の規則で読み、1つの atom として
+   読めるなら囲まない (空の文字列もそのまま)。それ以外 (2つ以上の atom の関数適用、`,` を含むもの、
+   構文として正しくないもの) はすべて括弧で囲む *)
+let is_one_atom s =
+  let open Lexer in
+  let src = Errors.make_source "show" s in
+  match (try Some (Array.of_list (tokenize src)) with _ -> None) with
+  | None -> false
+  | Some toks ->
+      let n = Array.length toks in
+      (* 最後は Eof。位置 k から始まる括弧の組の終わりの次の位置 *)
+      let close_from k =
+        let depth = ref 0 and j = ref k and fin = ref None in
+        while !fin = None && !j < n do
+          (match toks.(!j).tok with
+          | Sym '(' -> incr depth
+          | Sym ')' -> decr depth; if !depth = 0 then fin := Some (!j + 1)
+          | Eof -> fin := Some (-1)
+          | _ -> ());
+          incr j
+        done;
+        match !fin with Some e when e > 0 -> e | _ -> -1
+      in
+      let ends_at e = e > 0 && e = n - 1 && toks.(e).tok = Eof in
+      let shape_ok =
+        match toks.(0).tok with
+        | Name _ | Num _ | Float _ | Str _ -> n = 2
+        | Sym '(' -> ends_at (close_from 0)
+        | Sym '#' -> (
+            n >= 4
+            && match (toks.(1).tok, toks.(2).tok) with
+               | Name _, Sym '(' -> ends_at (close_from 2)
+               | _ -> false)
+        | _ -> false
+      in
+      shape_ok && (try ignore (Parser.parse src); true with _ -> false)
+
+let show_field s = if s = "" || is_one_atom s then s else "(" ^ s ^ ")"
 
 (* ---- 入出力 (仕様「Io と入出力」) ----
    入出力の関数は、実行する処理 (action) を持つ Io の値を返すだけで、何も起こさない。

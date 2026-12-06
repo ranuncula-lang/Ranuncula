@@ -1,0 +1,6 @@
+;; out: 2
+;; 0.26 (B-3) 仕様「見えない文字」: Extended_Pictographic を持つ文字 (❤ U+2764、☺ U+263A) の直後の U+FE0F は識別子に使える
+#ns(main
+  ❤️ : 1 , ☺️ : 1 ,
+  main : io.println (show (+ ❤️ ☺️))
+)

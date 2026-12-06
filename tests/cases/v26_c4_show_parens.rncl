@@ -1,0 +1,12 @@
+;; out: #list(a (a b) (x , y)  (#list(1) 2) #list(1) (~ inf) "s" (())
+;; out: some a some (a b) some (x , y) some  some #new(x)
+;; 0.26 (C-4) 仕様「show の形式」: 括弧の規則は、show の結果を字句規則と文法の規則で読み、1つの atom として読めるなら
+;; 囲まない。それ以外 (2つ以上の atom、`,` を含むもの、構文として正しくないもの) はすべて囲む。空の文字列は囲まない。
+;; 手書きの show の実装にも適用する
+#ns(main
+  #sum(T : (t Text)) ,
+  show : \ T , %1 (\ Text , %1) ,
+  ts : #list("a" "a b" "x , y" "" "#list(1) 2" "#list(1)" "(~ inf)" "\"s\"" "(") ,
+  main : io.all #list((io.println (show (list.map t ts)))
+                      (io.println (text.join " " (list.map (\ Text , show (some (t %1))) #list("a" "a b" "x , y" "" "#new(x)")))))
+)

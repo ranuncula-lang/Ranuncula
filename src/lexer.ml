@@ -26,11 +26,10 @@ let is_delim t i =
 
 (* ---- 見えない文字 (仕様「見えない文字」) ---- *)
 let is_invisible cp = Grapheme.in_ranges Unicode_data.invisible cp
-let is_emoji cp = Grapheme.in_ranges Unicode_data.emoji cp
 let is_tag cp = cp >= 0xE0020 && cp <= 0xE007E
 
 (* 識別子などの語 (位置 a から b の前まで) の中で、使えない見えない文字の位置とコードポイント。
-   使えるのは絵文字の列の部品だけ: 絵文字の間の U+200D、Emoji の直後の U+FE0F、U+1F3F4 に続くタグ列 *)
+   使えるのは絵文字の列の部品だけ: 絵文字の間の U+200D、Extended_Pictographic の直後の U+FE0F、U+1F3F4 に続くタグ列 *)
 let invisible_in t a b =
   let cps = ref [] in
   let i = ref a in
@@ -49,7 +48,7 @@ let invisible_in t a b =
         let p = cp (k - 1) in
         let p = if p = 0xFE0F || (p >= 0x1F3FB && p <= 0x1F3FF) then cp (k - 2) else p in
         p >= 0 && Grapheme.is_ext_pict p && cp (k + 1) >= 0 && Grapheme.is_ext_pict (cp (k + 1))
-    | 0xFE0F -> cp (k - 1) >= 0 && is_emoji (cp (k - 1))
+    | 0xFE0F -> cp (k - 1) >= 0 && Grapheme.is_ext_pict (cp (k - 1)) (* 0.26 (B-3): Extended_Pictographic の直後だけ *)
     | c when is_tag c || c = 0xE007F ->
         (* U+1F3F4 の直後から続くタグ列の中 *)
         let j = ref (k - 1) in
@@ -91,11 +90,12 @@ let read_string src start =
     match t.[i] with
     | '"' -> (i + 1, Buffer.contents b)
     | '\\' ->
-        let bad () = syntax_err { src; off = i } "不正なエスケープです (使えるのは \\n \\t \\\" \\\\ \\u{XXXX})" in
+        let bad () = syntax_err { src; off = i } "不正なエスケープです (使えるのは \\n \\t \\r \\\" \\\\ \\u{XXXX})" in
         if i + 1 >= n then bad ();
         (match t.[i + 1] with
         | 'n' -> Buffer.add_char b '\n'; go (i + 2)
         | 't' -> Buffer.add_char b '\t'; go (i + 2)
+        | 'r' -> Buffer.add_char b '\r'; go (i + 2)
         | '"' -> Buffer.add_char b '"'; go (i + 2)
         | '\\' -> Buffer.add_char b '\\'; go (i + 2)
         | 'u' when i + 2 < n && t.[i + 2] = '{' -> (

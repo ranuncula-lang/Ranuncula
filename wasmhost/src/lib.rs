@@ -1,12 +1,12 @@
-//! Rana の wasm の拡張 (仕様「拡張」) を動かす部分。
-//! wasmtime を包み、OCaml の C のスタブから呼ぶ関数を公開する。
+//! The part of Rana that runs wasm extensions (spec "Extensions").
+//! Wraps wasmtime and exposes functions called from OCaml's C stubs.
 //!
-//! - import を持たないモジュールの関数は、呼ぶたびに新しく作ったインスタンスで呼ぶ
-//!   (モジュールの状態を、読み込んだ直後の状態に戻す)。
-//! - import を持つモジュールの関数は、WASI 0.1 (preview1) の import を用意した
-//!   インスタンスを1つ作り、プログラムの実行の間それを使い続ける。
-//! - 値の受け渡しは仕様「受け渡しの形」のとおり: alloc で確保した場所に引数のバイト列を書き、
-//!   関数を (i32 位置, i32 長さ) -> i32 として呼ぶ。返り値の位置にある 8 バイトが、結果の位置と長さ。
+//! - Functions of modules without imports are called on a newly created instance every time
+//!   (the module's state goes back to the state right after loading).
+//! - For functions of modules with imports, one instance with the WASI 0.1 (preview1) imports
+//!   is created and kept for the whole run of the program.
+//! - Values are passed as in spec "Passing format": the argument bytes are written to memory obtained with alloc,
+//!   and the function is called as (i32 offset, i32 length) -> i32. The 8 bytes at the returned offset are the result's offset and length.
 
 use std::sync::OnceLock;
 use wasmtime::{Engine, Instance, Linker, Memory, Module, Store};
@@ -35,7 +35,7 @@ pub struct Host {
     module: Module,
     has_imports: bool,
     io: Option<(Store<WasiP1Ctx>, Instance)>,
-    /// WASI に渡す引数 (argv[0] を含む) と環境変数。rw_set_wasi で処理系 (OCaml の側) が決める
+    /// arguments (including argv[0]) and environment variables passed to WASI. Set by the implementation (the OCaml side) with rw_set_wasi
     wasi_args: Vec<String>,
     wasi_env: Vec<(String, String)>,
 }
@@ -49,7 +49,7 @@ unsafe fn slice<'a>(p: *const u8, n: usize) -> &'a [u8] {
     if n == 0 { &[] } else { std::slice::from_raw_parts(p, n) }
 }
 
-/// モジュールを読み込む。失敗したら null を返し、err に説明を書く
+/// Load a module. On failure return null and write a description to err
 #[no_mangle]
 pub unsafe extern "C" fn rw_load(bytes: *const u8, len: usize, err: *mut RwBuf) -> *mut Host {
     match Module::new(engine(), slice(bytes, len)) {
@@ -64,7 +64,7 @@ pub unsafe extern "C" fn rw_load(bytes: *const u8, len: usize, err: *mut RwBuf) 
     }
 }
 
-/// import の一覧 ("モジュール\t名前" を改行で区切ったもの)
+/// list of imports ("module\tname" separated by line feeds)
 #[no_mangle]
 pub unsafe extern "C" fn rw_imports(h: *mut Host) -> RwBuf {
     let h = &*h;
@@ -72,7 +72,7 @@ pub unsafe extern "C" fn rw_imports(h: *mut Host) -> RwBuf {
     RwBuf::from_str(&s.join("\n"))
 }
 
-/// 公開している関数の名前 (改行で区切ったもの)
+/// names of exported functions (separated by line feeds)
 #[no_mangle]
 pub unsafe extern "C" fn rw_exports(h: *mut Host) -> RwBuf {
     let h = &*h;
@@ -85,8 +85,8 @@ pub unsafe extern "C" fn rw_exports(h: *mut Host) -> RwBuf {
     RwBuf::from_str(&s.join("\n"))
 }
 
-/// WASI に渡す引数と環境変数を決める。どちらも NUL で区切った UTF-8 の並び (環境変数は "名前=値")。
-/// インスタンスを作る前 (最初の rw_call の前) に呼ぶ
+/// Set the arguments and environment variables passed to WASI. Both are NUL-separated UTF-8 ("name=value" for environment variables).
+/// Call before creating an instance (before the first rw_call)
 #[no_mangle]
 pub unsafe extern "C" fn rw_set_wasi(h: *mut Host, args: *const u8, args_len: usize, env: *const u8, env_len: usize) {
     let h = &mut *h;
@@ -141,7 +141,7 @@ fn call_in<T>(store: &mut Store<T>, inst: &Instance, fname: &str, args: &[u8]) -
     let mut out = vec![0u8; len];
     mem.read(&*store, pos, &mut out)
         .map_err(|_| Fail::Trap("the result bytes are outside the memory".into()))?;
-    // dealloc : (i32 位置, i32 大きさ) -> () を公開していれば、引数と結果の場所を返す (0.26、D-3)
+    // if dealloc : (i32 offset, i32 size) -> () is exported, release the argument and result areas (0.26, D-3)
     if let Ok(dealloc) = inst.get_typed_func::<(i32, i32), ()>(&mut *store, "dealloc") {
         dealloc.call(&mut *store, (p, args.len() as i32)).map_err(fail)?;
         dealloc.call(&mut *store, (pos as i32, len as i32)).map_err(fail)?;
@@ -149,7 +149,7 @@ fn call_in<T>(store: &mut Store<T>, inst: &Instance, fname: &str, args: &[u8]) -
     Ok(out)
 }
 
-/// モジュールが _initialize を公開していれば呼ぶ
+/// call _initialize if the module exports it
 fn initialize<T>(store: &mut Store<T>, inst: &Instance) -> Result<(), Fail> {
     if let Ok(init) = inst.get_typed_func::<(), ()>(&mut *store, "_initialize") {
         init.call(&mut *store, ()).map_err(fail)?;
@@ -159,19 +159,19 @@ fn initialize<T>(store: &mut Store<T>, inst: &Instance) -> Result<(), Fail> {
 
 fn call(h: &mut Host, fname: &str, args: &[u8], io: bool) -> Result<Vec<u8>, Fail> {
     if !io && !h.has_imports {
-        // Io なしで宣言した関数 (import を持たないモジュールだけ): 呼ぶたびに読み込んだ直後の状態から始める。
-        // Io で宣言した関数のインスタンスとは別 (0.26、C-2)
+        // functions declared without Io (only modules without imports): start from the freshly loaded state on every call.
+        // separate from the instance of functions declared with Io (0.26, C-2)
         let mut store = Store::new(engine(), ());
         let inst = Instance::new(&mut store, &h.module, &[]).map_err(fail)?;
         initialize(&mut store, &inst)?;
         call_in(&mut store, &inst, fname, args)
     } else {
-        // Io で宣言した関数: モジュールのファイルごとに1つのインスタンスを実行の間使い続ける
+        // functions declared with Io: one instance per module file, kept for the whole run
         if h.io.is_none() {
             let mut linker: Linker<WasiP1Ctx> = Linker::new(engine());
             p1::add_to_linker_sync(&mut linker, |t| t).map_err(fail)?;
-            // wasmtime の proc_exit は 126 以上を trap にするが、仕様では終了コードとして扱う
-            // (0〜255 の外は処理系の側で 1 にする)。u32 の値をそのまま i32 として渡す
+            // wasmtime's proc_exit traps for 126 or more, but the spec treats it as an exit code
+            // (values outside 0-255 become 1 on the implementation side). Pass the u32 value as is as an i32
             linker.allow_shadowing(true);
             linker
                 .func_wrap("wasi_snapshot_preview1", "proc_exit", |code: i32| -> wasmtime::Result<()> {
@@ -180,14 +180,14 @@ fn call(h: &mut Host, fname: &str, args: &[u8], io: bool) -> Result<Vec<u8>, Fai
                 .map_err(fail)?;
             let mut b = WasiCtxBuilder::new();
             b.inherit_stdio();
-            // 引数と環境変数は、プログラムが io.args と io.env で見るものと同じもの (N41)。
-            // 処理系 (OCaml の側) が rw_set_wasi で渡す
+            // arguments and environment variables are the same as the program sees with io.args and io.env (N41).
+            // passed by the implementation (the OCaml side) with rw_set_wasi
             b.args(&h.wasi_args);
             b.envs(&h.wasi_env);
             b.preopened_dir(".", ".", FsPerms::ReadWrite).map_err(fail)?;
             let mut store = Store::new(engine(), b.build_p1());
             let inst = linker.instantiate(&mut store, &h.module).map_err(fail)?;
-            // インスタンスを作ったときに一度だけ _initialize を呼ぶ (仕様「拡張」)
+            // call _initialize once when the instance is created (spec "Extensions")
             initialize(&mut store, &inst)?;
             h.io = Some((store, inst));
         }
@@ -197,9 +197,9 @@ fn call(h: &mut Host, fname: &str, args: &[u8], io: bool) -> Result<Vec<u8>, Fai
     }
 }
 
-/// 受け渡しの形の版 (ranuncula_abi_version : () -> i32、仕様「拡張」D55) を読む。
-/// 0: 成功 (version に版)、1: 公開していないか型が違う、2: 呼べなかった (err に説明)。
-/// 版を読むためだけのインスタンスを作る (_initialize は呼ばない。import は呼ぶと trap になる関数で埋める)
+/// Read the version of the passing format (ranuncula_abi_version : () -> i32, spec "Extensions" D55).
+/// 0: success (version holds it), 1: not exported or wrong type, 2: could not be called (err holds a description).
+/// Creates an instance only to read the version (_initialize is not called; imports are filled with functions that trap when called)
 #[no_mangle]
 pub unsafe extern "C" fn rw_abi_version(h: *mut Host, version: *mut i32, err: *mut RwBuf) -> i32 {
     let h = &*h;
@@ -230,7 +230,7 @@ pub unsafe extern "C" fn rw_abi_version(h: *mut Host, version: *mut i32, err: *m
     }
 }
 
-/// 関数を呼ぶ。0: 成功 (out は結果のバイト列)、1: 失敗 (out は説明)、2: proc_exit (out は終了コードの10進数)
+/// Call a function. 0: success (out is the result bytes), 1: failure (out is a description), 2: proc_exit (out is the exit code in decimal)
 #[no_mangle]
 pub unsafe extern "C" fn rw_call(
     h: *mut Host,

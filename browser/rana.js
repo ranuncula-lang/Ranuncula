@@ -1,12 +1,12 @@
-// Rana のブラウザ版 (wasm_of_ocaml)。ES モジュールとして読み込む。
+// The browser build of Rana (wasm_of_ocaml). Load it as an ES module.
 //
 //   import rana from "./rana.js";
 //   const r = rana.run(source, { stdin: "", args: [], maxMemoryBytes: 256 * 1024 * 1024 });
 //
-// default export は run、check、test、tokenize と、version、specVersion を持つ。
-// 診断は { severity, message, from, to, code } (code は E0402 などの番号)。
-// 同じ場所に rana_web.js、code-*.wasm、regex.wasm を置く。Worker の中で使う前提
-// (拡張の wasm を同期の WebAssembly.Module で読み込むため)。Node.js 22 以降でも動く。
+// The default export has run, check, test, tokenize, version and specVersion.
+// Diagnostics are { severity, message, from, to, code } (code is a code such as E0402).
+// Put rana_web.js, code-*.wasm and regex.wasm in the same place. Meant to be used inside a Worker
+// (extension wasm is loaded with the synchronous WebAssembly.Module). Also works on Node.js 22 or later.
 
 const loaderUrl = new URL("./rana_web.js", import.meta.url);
 const regexUrl = new URL("./regex.wasm", import.meta.url);
@@ -19,7 +19,7 @@ async function read(url, asText) {
     return asText ? b.toString("utf8") : new Uint8Array(b);
   }
   const r = await fetch(url);
-  if (!r.ok) throw new Error(`Rana: ${url} を読めません (${r.status})`);
+  if (!r.ok) throw new Error(`Rana: cannot read ${url} (${r.status})`);
   return asText ? r.text() : new Uint8Array(await r.arrayBuffer());
 }
 
@@ -30,7 +30,7 @@ globalThis.__rana_loader_src = loaderUrl.href;
 
 const [code, regex] = await Promise.all([read(loaderUrl, true), read(regexUrl, false)]);
 
-// 読み込み用の JS は CommonJS の形 (Node では require と module.filename で wasm を探す)
+// the loader JS is CommonJS (on Node it finds the wasm with require and module.filename)
 let req, mod;
 if (isNode) {
   const { createRequire } = await import("node:module");
@@ -44,19 +44,19 @@ const api = await ready;
 delete globalThis.__rana_on_ready;
 api.provide("#stdext/regex", regex);
 
-// 取り決めの外: 試験 (browser/test) が、#extern のモジュールのファイルの代わりにバイト列を与えるために使う
+// outside the contract: used by the tests (browser/test) to supply bytes instead of #extern module files
 export const __testing = { provide: (path, bytes) => api.provide(path, bytes) };
 
-// args と stdin の対になっていないサロゲートは、1つを U+FFFD 1つにする (仕様「Io と入出力」、N44)。
-// ソースの対になっていないサロゲートは置き換えず、Rana がエラーにする (仕様「ソースの文字コード」、N43)。
-// tokenize (強調表示) だけは、止まらないように置き換えてから切り分ける (位置は変わらない)
+// unpaired surrogates in args and stdin are each replaced with one U+FFFD (spec "Io and input/output", N44).
+// unpaired surrogates in the source are not replaced; Rana reports an error (spec "Source encoding", N43).
+// only tokenize (highlighting) replaces them first so it does not stop (positions do not change)
 const wf = (s) => {
   s = String(s ?? "");
   return typeof s.toWellFormed === "function" ? s.toWellFormed() : s;
 };
 
-// 式の入れ子が深すぎると、構文解析・展開・型検査が wasm のスタックを使い切り、RangeError になる
-// (wasm の中では捕まえられない)。ネイティブ版と同じ診断にして返す
+// if expressions are nested too deeply, parsing, expansion and type checking exhaust the wasm stack and raise RangeError
+// (which cannot be caught inside wasm). Return the same diagnostic as the native build
 const limit = () => [api.nestingLimit()];
 const guard = (f, onLimit) => {
   try {
@@ -76,7 +76,7 @@ export default {
           args: (options.args ?? []).map(wf),
           maxMemoryBytes: options.maxMemoryBytes,
         }),
-      // 検査の段階のエラーなので、終了コードは 2 (D49)
+      // an error of the check stage, so the exit code is 2 (D49)
       () => ({ events: [], exitCode: 2, value: null, diagnostics: limit() }),
     ),
   check: (source) => guard(() => api.check(String(source ?? "")), () => ({ diagnostics: limit() })),

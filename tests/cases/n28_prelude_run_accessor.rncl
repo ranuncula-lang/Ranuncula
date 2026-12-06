@@ -1,5 +1,5 @@
 ;; expect: 3
-;; N28 (0.15 で決定): プレリュードの Run も取り出す関数を持つ。run は初期環境の名前空間
+;; N28 (decided in 0.15): the prelude's Run also has accessors. run is an initial-environment namespace
 #ns(main
   main : run.code (run 3 "" "")
 )

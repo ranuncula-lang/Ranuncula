@@ -1,5 +1,5 @@
 ;; expect: #list(1 2)
-;; 仕様「初期環境」: random、run、pair は初期環境の名前空間 (#as の対象にできる)
+;; spec "Initial environment": random, run and pair are initial-environment namespaces (they can be targets of #as)
 #ns(main
   #as(pair p) ,
   main : #list((p.fst (pair 1 2)) (p.snd (pair 1 2)))

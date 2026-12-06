@@ -1,4 +1,4 @@
 ;; error: E0447
-;; N17 / 仕様「初期環境の名前空間」: 隠された初期環境の名前空間 num の名前は、利用者のプログラムから見えない
+;; N17 / spec "Namespaces of the initial environment": names of a hidden initial-environment namespace num are not visible from user programs
 #ns(num add : \ _ _ , 0) ,
 #ns(main main : num.to-text 1)

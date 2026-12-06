@@ -1,5 +1,5 @@
 ;; expect: "#map((1 \"b\"))"
-;; D40 / 仕様「#map」: リテラルでないキーの重なりは確かめず、後のものが勝つ
+;; D40 / spec "#map": overlap of non-literal keys is not checked; the later one wins
 #ns(main
   k : 1 ,
   main : show #map((k "a") (1 "b"))

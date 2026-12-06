@@ -1,5 +1,5 @@
 ;; expect: #list((ok -12) (ok 7) (ok 1.5) (err invalid-number))
-;; 仕様「組み込み関数の一覧」: text.to-num は f のない数値リテラルのすべての形を受け付ける。前後の空白は受け付けない
+;; spec "List of built-in functions": text.to-num accepts every form of numeric literal without f. Surrounding whitespace is not accepted
 #ns(main
   main : #list((text.to-num "~12") (text.to-num "007") (text.to-num "1.5") (text.to-num " 1"))
 )

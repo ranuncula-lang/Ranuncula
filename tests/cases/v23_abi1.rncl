@@ -1,5 +1,5 @@
 ;; error: E0701
-;; 0.23: 受け渡しの形の版は 2。版 1 のモジュールは読み込みの段階でエラー
+;; 0.23: the passing format version is 2. Version 1 modules are an error at load time
 #ns(main
   #extern(answer (-> Num Num) "wasm_modules/ext_abi1.wasm" "answer") ,
   main : 1

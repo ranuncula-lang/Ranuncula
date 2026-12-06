@@ -1,5 +1,5 @@
 ;; expect: 300000
-;; 仕様「末尾の位置」の例: strict で累積の引数を評価してから末尾で呼ぶ
+;; example of spec "Tail position": evaluate the accumulator with strict, then call in tail position
 #ns(main
   loop : \ #(n Num) #(acc Num) ,
     next : + acc 1 ,

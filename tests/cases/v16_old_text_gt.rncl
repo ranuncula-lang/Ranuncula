@@ -1,5 +1,5 @@
 ;; error: E0447
-;; 仕様 0.16.0: 古い名前 text.gt は残さない (text.gt? に改名した)
+;; spec 0.16.0: the old name text.gt is not kept (renamed to text.gt?)
 #ns(main
   main : text.gt "a" "a"
 )

@@ -1,5 +1,5 @@
 ;; expect: #list(12 7 11)
-;; 仕様「#pipe と #pipef」: #pipe は最後の引数、#pipef は最初の引数に前の結果を渡す
+;; spec "#pipe and #pipef": #pipe passes the previous result as the last argument, #pipef as the first
 #ns(main
   map : -> (-> a b) (List a) (List b) ,
   map : \ _ _ , f : %1 , %2 nil (\ _ _ , cons (f %1) (map f %2)) ,

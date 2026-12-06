@@ -1,5 +1,5 @@
 ;; expect: #list("1" "a")
-;; 仕様「名前空間の束縛の推論」: 注釈のない定義は、互いに参照するまとまりごとに推論し、まとまりごとに多相にする
+;; spec "Inferring namespace bindings": definitions without annotation are inferred per group of mutual references and generalized per group
 #ns(main
   pick : \ _ _ , #case(%1 (true , %2) (false , again %1 %2)) ,
   again : \ _ _ , pick true %2 ,

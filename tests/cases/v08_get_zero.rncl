@@ -1,5 +1,5 @@
 ;; error: E0403
-;; 仕様「値の表現」の例: get-zero の引数の型は最後まで決まらず関数型になるので、(some 1) は渡せない
+;; example of spec "Value representation": the argument type of get-zero is never decided and becomes a function type, so (some 1) cannot be passed
 #ns(main
   get-zero : \ _ , %1 0 (\ _ , %1) ,
   main : get-zero (some 1)

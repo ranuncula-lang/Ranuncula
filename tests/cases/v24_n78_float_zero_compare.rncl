@@ -1,5 +1,5 @@
 ;; out: #list((some eq) (some eq))
-;; 0.24 で決定 (N78): Float の ~0.0f と 0.0f は some eq (Num の 0 と -0 は同じ数)
+;; decided in 0.24 (N78): Float ~0.0f and 0.0f give some eq (Num 0 and -0 are the same number)
 #ns(main
   main : io.println (show #list((partial-compare ~0.0f 0.0f) (partial-compare 0.0f ~0.0f)))
 )

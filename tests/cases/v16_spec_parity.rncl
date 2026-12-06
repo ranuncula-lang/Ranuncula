@@ -1,5 +1,5 @@
 ;; expect: #list(true false true)
-;; 仕様 0.16.0 の例: even? と odd? (利用者の名前の末尾の ?)
+;; spec 0.16.0 example: even? and odd? (? at the end of user names)
 #ns(parity
   even? : \ Num , #case((= %1 0) (true , true)
                                  (false , odd? (- %1 1))) ,

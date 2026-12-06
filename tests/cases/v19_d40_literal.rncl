@@ -1,5 +1,5 @@
 ;; expect: #list("#map((\"apple\" 2) (\"pear\" 1))" "#map()" "#map((1 (some 2)) (3 none))" "#map((-2 \"b\") (5 \"a\"))")
-;; D40 / 仕様「#map」の例と show の形式 (キーの小さい順、括弧の規則、空の Map)
+;; D40 / example of spec "#map" and the show format (ascending keys, bracket rule, empty Map)
 #ns(main
   e : Map Num Num ,
   e : map.empty ,

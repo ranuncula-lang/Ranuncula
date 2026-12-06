@@ -1,5 +1,5 @@
 ;; error: E0207
-;; 仕様「予約された形」: _ は定義の名前にできない
+;; spec "Reserved forms": _ cannot be a definition name
 #ns(main
   _ : 5 ,
   main : 0

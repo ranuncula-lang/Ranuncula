@@ -1,5 +1,5 @@
 ;; error: E0103
-;; Q13 / 仕様「文字列リテラル」: 10FFFF を超える値は構文エラー
+;; Q13 / spec "String literals": values above 10FFFF are a syntax error
 #ns(main
   main : "\u{110000}"
 )

@@ -1,5 +1,5 @@
 ;; expect: 200000
-;; 仕様「受け渡しの形」: 長いリストも受け渡せる (処理系は深さに関係なく書き出して読む)
+;; spec "Passing format": long lists can be passed too (the implementation writes and reads them regardless of depth)
 #ns(main
   #extern(echo (-> (List Num) (List Num)) "wasm_modules/ext_pure.wasm" "echo") ,
   build : \ #(n Num) #(acc (List Num)) , strict acc (#case((= n 0) (true , acc) (false , build (- n 1) (cons n acc)))) ,

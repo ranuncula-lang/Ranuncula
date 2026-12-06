@@ -1,8 +1,8 @@
 ;; out: #list(a (a b) (x , y)  (#list(1) 2) #list(1) (~ inf) "s" (())
 ;; out: some a some (a b) some (x , y) some  some #new(x)
-;; 0.26 (C-4) 仕様「show の形式」: 括弧の規則は、show の結果を字句規則と文法の規則で読み、1つの atom として読めるなら
-;; 囲まない。それ以外 (2つ以上の atom、`,` を含むもの、構文として正しくないもの) はすべて囲む。空の文字列は囲まない。
-;; 手書きの show の実装にも適用する
+;; 0.26 (C-4) spec "show format": the bracket rule reads the result of show with the lexical and grammar rules; if it reads as one atom,
+;; it is not bracketed. Everything else (2 or more atoms, anything containing `,`, anything syntactically invalid) is bracketed. The empty string is not bracketed.
+;; this applies to hand-written show instances too
 #ns(main
   #sum(T : (t Text)) ,
   show : \ T , %1 (\ Text , %1) ,

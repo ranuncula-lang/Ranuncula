@@ -1,5 +1,5 @@
 ;; expect: some -1.5e-8f
-;; 仕様「show の形式」: 指数表記の負の数は1つの atom
+;; spec "show format": a negative number in exponent notation is one atom
 #ns(main
   main : some ~1.5e-8f
 )

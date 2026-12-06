@@ -1,5 +1,5 @@
-; ブラウザ版: 拡張は JS の WebAssembly API (同期の Module と Instance。Worker の中で動く前提)、
-; 入出力は playground との取り決めのとおり。js_of_ocaml がない環境ではビルドしない
+; Browser build: extensions use the JS WebAssembly API (synchronous Module and Instance; assumes running inside a Worker),
+; I/O follows the contract with the playground. Not built where js_of_ocaml is missing
 (library
  (name rana_platform_browser)
  (implements rana_platform)

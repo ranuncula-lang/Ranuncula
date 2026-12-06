@@ -1,5 +1,5 @@
 ;; expect: #list("nan" "inf" "(~ inf)")
-;; D52: nan と inf は残る
+;; D52: nan and inf remain
 #ns(main
   main : #list((show nan) (show inf) (show (~ inf)))
 )

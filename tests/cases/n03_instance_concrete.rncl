@@ -1,5 +1,5 @@
 ;; expect: "5"
-;; N3 / 仕様「注釈付きの定義の分類」: 注釈の型変数が具体的な型に決まる定義は実装
+;; N3 / spec "Classifying annotated definitions": a definition where the annotation's type variable becomes a concrete type is an instance
 #ns(main
   show : -> a Text ,
   show : \ Num , num.to-text %1 ,

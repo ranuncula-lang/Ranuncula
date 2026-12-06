@@ -1,5 +1,5 @@
 ;; expect: "#set(1 2)"
-;; D42 / 仕様「#set」: リテラルでない要素の重なりは確かめない (set.from-list で1つにまとまる)
+;; D42 / spec "#set": overlap of non-literal elements is not checked (set.from-list merges them)
 #ns(main
   k : 1 ,
   main : show #set(k 1 2 (+ 1 1))

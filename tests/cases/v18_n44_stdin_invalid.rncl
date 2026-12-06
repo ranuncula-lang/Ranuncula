@@ -4,8 +4,8 @@
 ;; stdin-esc: a\xffb
 ;; stdin-esc: x\xc3(y
 ;; stdin-esc: \xed\xa0\x80z
-;; N44 / 仕様 0.18.0「Io と入出力」: 標準入力の正しくない部分は U+FFFD にする (io.read-line と io.read-all)。
-;; 単位は正しくない部分の最長の並び (\xc3 の後ろの ( は残る。サロゲートの符号 ED A0 80 は3つ)
+;; N44 / spec 0.18.0 "Io and input/output": invalid parts of standard input become U+FFFD (io.read-line and io.read-all).
+;; the unit is the maximal subpart (the ( after \xc3 stays; the surrogate encoding ED A0 80 gives three)
 #ns(main
   main : #io(io.read-line (\ _ , io.println (show %1))
              (\ _ , io.read-line) (\ _ , io.println (show %1))

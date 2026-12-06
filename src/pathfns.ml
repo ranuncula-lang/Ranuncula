@@ -1,6 +1,6 @@
-(* path.* の本体 (仕様「パス」、D51)。パスを文字列のまま扱う純粋な関数で、ファイルシステムは見ない。
-   区切りは `/`、`/` で始まるパスが絶対パス。部分は区切りで分けた空でない文字列。
-   `.` の部分はないものとして扱い、`..` は打ち消さずに残す (N61) *)
+(* Bodies of path.* (spec "Paths", D51). Pure functions that treat paths as strings; they do not look at the file system.
+   The separator is `/`; a path starting with `/` is absolute. Parts are the non-empty strings between separators.
+   `.` parts are treated as absent; `..` is kept, not cancelled (N61) *)
 
 let absolute p = String.length p > 0 && p.[0] = '/'
 let parts p = List.filter (fun x -> x <> "" && x <> ".") (String.split_on_char '/' p)
@@ -16,7 +16,7 @@ let join a b =
 let split p = (if absolute p then [ "/" ] else []) @ parts p
 let join_all l = List.fold_left join "" l
 
-(* 部分の並びからパスを作る *)
+(* build a path from a list of parts *)
 let build abs ps = (if abs then "/" else "") ^ String.concat "/" ps
 
 let parent p =
@@ -27,7 +27,7 @@ let parent p =
 
 let name p = match parts p with [] -> None | ps -> (match last ps with ".." -> None | n -> Some n)
 
-(* 名前の最後の `.` より後ろ。`.` が名前の先頭にしかないか、名前の最後にある場合はない *)
+(* the part after the last `.` of the name. None if `.` is only at the start of the name or at its end *)
 let ext_of n = match String.rindex_opt n '.' with Some k when k > 0 && k < String.length n - 1 -> Some (String.sub n (k + 1) (String.length n - k - 1)) | _ -> None
 let extension p = Option.bind (name p) ext_of
 let stem_of n = match ext_of n with Some e -> String.sub n 0 (String.length n - String.length e - 1) | None -> n
@@ -35,12 +35,12 @@ let stem p = Option.map stem_of (name p)
 
 let with_name n p = match name p with None -> p | Some _ -> (match parent p with Some q -> join q n | None -> n)
 let with_stem s p = match name p with None -> p | Some n -> with_name (match ext_of n with Some e -> s ^ "." ^ e | None -> s) p
-(* e が `.` で始まる場合は、先頭の `.` を1つ取り除いてから使う (N62) *)
+(* if e starts with `.`, remove one leading `.` before use (N62) *)
 let with_extension e p =
   let e = if String.length e > 0 && e.[0] = '.' then String.sub e 1 (String.length e - 1) else e in
   match name p with None -> p | Some n -> with_name (if e = "" then stem_of n else stem_of n ^ "." ^ e) p
 
-(* 文字列の上だけで整える: 重なった区切り、`.`、`..` (直前の部分と打ち消す)、末尾の区切り *)
+(* normalize on the string only: repeated separators, `.`, `..` (cancels the preceding part), trailing separator *)
 let normal_parts p =
   let abs = absolute p in
   let st =
@@ -65,13 +65,13 @@ let relative_to base p =
 
 let under base p = relative_to base p <> None
 
-(* ---- io.glob (仕様「Io と入出力」) ----
-   `*` は区切りを含まない任意の文字の並び、区切りに挟まれた `**` と先頭の `**` は 0 個以上のフォルダの並び、
-   末尾の `**` は 0 個以上の部分の並び (ファイルも含む。N64) に合う。
-   `*` と `**` は `.` で始まる名前に合わない。パターンの部分が `.` で始まる場合だけ合う (N63)。
-   ファイルシステムを読む関数を受け取る (list_dir: 名前の一覧、is_dir: フォルダか、is_link: シンボリックリンクか) *)
+(* ---- io.glob (spec "Io and input/output") ----
+   `*` matches any sequence of characters without a separator; `**` between separators or at the start matches zero or more folders;
+   a trailing `**` matches zero or more parts (files included; N64).
+   `*` and `**` do not match names starting with `.`. Such names match only when the pattern part starts with `.` (N63).
+   Takes functions that read the file system (list_dir: list of names, is_dir: is a folder, is_link: is a symbolic link) *)
 
-(* 1 つの部分の中の `*` の合わせ方 *)
+(* matching `*` within one part *)
 let seg_match pat s =
   (String.length s = 0 || s.[0] <> '.' || (String.length pat > 0 && pat.[0] = '.'))
   &&
@@ -85,8 +85,8 @@ let seg_match pat s =
 
 let has_star s = String.contains s '*'
 
-(* 結果はパターンと同じ形のパス (相対パスのパターンなら相対パス) を、コードポイントの辞書順 (UTF-8 のバイト順) に並べたもの。
-   名前が UTF-8 として正しくない項目は含めない。固定の部分 (`*` を含まない先頭の部分) のフォルダが読めなければ Error *)
+(* The result is paths of the same form as the pattern (relative if the pattern is relative), sorted by code point (UTF-8 byte order).
+   Entries whose names are not valid UTF-8 are left out. Error if the folder of the fixed part (leading parts without `*`) cannot be read *)
 let glob ~list_dir ~is_dir ~is_link ~exists pattern =
   let abs = absolute pattern in
   let rec fixed acc = function s :: r when not (has_star s) -> fixed (s :: acc) r | rest -> (List.rev acc, rest) in
@@ -100,12 +100,12 @@ let glob ~list_dir ~is_dir ~is_link ~exists pattern =
     | Ok _ ->
         let results = Hashtbl.create 16 in
         let names dir = match list_dir (fs dir) with Ok l -> List.filter String.is_valid_utf_8 l | Error _ -> [] in
-        (* dir の中で segs に合うものを足す (dir は結果の形のパス。読めないフォルダは飛ばす) *)
+        (* add what matches segs inside dir (dir is a path in result form; unreadable folders are skipped) *)
         let rec walk dir segs =
           match segs with
           | [] -> if dir <> "" then Hashtbl.replace results dir ()
           | [ "**" ] ->
-              (* 末尾の **: dir 自身と、その下のすべてのファイルとフォルダ (. で始まる名前を除く) *)
+              (* trailing **: dir itself and every file and folder below it (except names starting with .) *)
               if dir <> "" then Hashtbl.replace results dir ();
               List.iter
                 (fun n ->
@@ -115,7 +115,7 @@ let glob ~list_dir ~is_dir ~is_link ~exists pattern =
                 (names dir)
           | "**" :: r ->
               walk dir r;
-              (* シンボリックリンクのフォルダには入らない (循環を避けるため) *)
+              (* do not enter symbolic links to folders (to avoid cycles) *)
               List.iter (fun n -> let p = join dir n in if n.[0] <> '.' && is_dir p && not (is_link p) then walk p segs) (names dir)
           | s :: r when has_star s ->
               List.iter

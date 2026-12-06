@@ -1,5 +1,5 @@
 ;; out: #list(true false true true false)
-;; 0.24 で決定 (N73): Bytes は partial-compare の実装を持つ (辞書順) ので、< などが使える
+;; decided in 0.24 (N73): Bytes has a partial-compare instance (lexicographic), so < etc. can be used
 #ns(main
   main : io.println (show #list((< #bytes(1) #bytes(2)) (> #bytes(1) #bytes(2)) (<= #bytes(1 2) #bytes(1 2)) (< #bytes() #bytes(0)) (>= #bytes(1) #bytes(1 0))))
 )

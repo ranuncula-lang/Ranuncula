@@ -1,5 +1,5 @@
 ;; expect: true
-;; 仕様「show の形式」: 指数表記の出力も、リテラルとして読むと元の値に戻る (0.23: text.to-num で読み、num.to-float で戻す)
+;; spec "show format": exponent-notation output also reads back as a literal to the original value (0.23: read with text.to-num, back with num.to-float)
 #ns(main
   x : float.div 1.0f 3e30f ,
   main : #case((text.to-num (float.to-text x)) (ok y , float.eq? x (num.to-float y)) (_ , false))

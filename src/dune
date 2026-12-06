@@ -1,5 +1,5 @@
-; 言語の処理系の本体。環境に依存する部分 (拡張を動かす部分と入出力) は rana_platform にあり、
-; 実行ファイルが実装 (rana_platform_native か rana_platform_browser) を選ぶ
+; The core of the language implementation. Environment-dependent parts (running extensions and I/O) are in rana_platform,
+; and the executable chooses the implementation (rana_platform_native or rana_platform_browser)
 (library
  (name ranuncula)
  (libraries rana_msg rana_platform rana_tailrec zarith)

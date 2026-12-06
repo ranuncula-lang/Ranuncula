@@ -1,5 +1,5 @@
 ;; error: E0405
-;; Q5 / 仕様「定義と型注釈」 規則 3: 自分自身を含む別名はエラー
+;; Q5 / spec "Definitions and type annotations" rule 3: an alias containing itself is an error
 #ns(main
   Loop : -> Num Loop ,
   main : 0

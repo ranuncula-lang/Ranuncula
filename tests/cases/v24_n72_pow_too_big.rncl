@@ -1,5 +1,5 @@
 ;; error: R0001
-;; 0.24 で決定 (N72): 結果が大きくなりすぎる累乗は処理系の限界 (実行時の失敗)
+;; decided in 0.24 (N72): a power whose result is too large is an implementation limit (runtime failure)
 #ns(main
   main : io.println (show (num.denominator (^ 3 (^ 2 60))))
 )

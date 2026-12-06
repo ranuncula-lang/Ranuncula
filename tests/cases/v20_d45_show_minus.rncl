@@ -1,5 +1,5 @@
 ;; expect: #list("-3" "-3" "-1.5f" "true")
-;; D48: show と num.to-text は負の数を - で出す。text.to-num (num.to-text n) は ok n
+;; D48: show and num.to-text print negative numbers with -. text.to-num (num.to-text n) is ok n
 #ns(main
   main : #list((show -3) (num.to-text -3) (show -1.5f) (show (= (text.to-num (num.to-text -7)) (ok -7))))
 )

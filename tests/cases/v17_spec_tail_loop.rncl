@@ -1,5 +1,5 @@
 ;; expect: 300000
-;; 仕様 0.17.0「末尾の位置」の例: #case で選ばれたアームの評価は末尾の位置 (strict と組み合わせる)
+;; spec 0.17.0 example of "Tail position": evaluating the arm chosen by #case is in tail position (combined with strict)
 #ns(main
   loop : \ #(n Num) #(acc Num) ,
     next : + acc 1 ,

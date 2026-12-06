@@ -1,5 +1,5 @@
 ;; error: E0405
-;; 仕様「型の定義」: 別名どうしが互いを含む場合はエラー
+;; spec "Type definitions": aliases containing each other are an error
 #ns(main
   A : -> Num B ,
   B : -> Num A ,

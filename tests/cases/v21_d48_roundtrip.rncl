@@ -1,5 +1,5 @@
 ;; expect: #list(true true true true true)
-;; D48: text.to-num (num.to-text n) は ok n。float.to-text の結果を text.to-num で読むと、元の Float の正確な値
+;; D48: text.to-num (num.to-text n) is ok n. Reading the result of float.to-text with text.to-num gives the exact value of the original Float
 #ns(main
   main : #list((= (text.to-num (num.to-text -7)) (ok -7))
                (= (text.to-num (num.to-text -123456789012345678901234567890)) (ok -123456789012345678901234567890))

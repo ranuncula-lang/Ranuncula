@@ -1,5 +1,5 @@
 ;; expect: #list(97 12354 127471 127477)
-;; 仕様「文字列の数え方」: text.code-points はコードポイントの並び
+;; spec "Counting strings": text.code-points is the sequence of code points
 #ns(main
   main : text.code-points "aあ🇯🇵"
 )

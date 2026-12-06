@@ -1,5 +1,5 @@
 ﻿#ns(main​
 ;; error: E0101
-;; N45: 位置は BOM を含めて数える (1 行目の列は BOM を 1 文字として数える)
+;; N45: positions count the BOM (columns on line 1 count the BOM as one character)
   main : 1
 )

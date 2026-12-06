@@ -1,5 +1,5 @@
 ;; expect: #list("rei は 20 歳" "版は 0.1" "集合 {20}")
-;; D41 / 仕様「#fmt」の例
+;; D41 / example of spec "#fmt"
 #ns(config
   version : "0.1"
 ) ,

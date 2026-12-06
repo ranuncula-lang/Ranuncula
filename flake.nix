@@ -7,7 +7,7 @@
     let
       systems = [ "x86_64-linux" "aarch64-linux" "x86_64-darwin" "aarch64-darwin" ];
       forAllSystems = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
-      # nixpkgs 標準の OCaml (5.x)。4.14 用の ocaml-lsp は nixpkgs で broken のため使わない
+      # OCaml from nixpkgs (5.x). ocaml-lsp for 4.14 is broken in nixpkgs, so it is not used
       ocamlPackagesOf = pkgs: pkgs.ocamlPackages;
     in
     {
@@ -20,7 +20,7 @@
               ocamlPackages.dune_3
               ocamlPackages.findlib
               ocamlPackages.zarith
-              # wasm の拡張を動かす部分 (wasmhost、wasmtime) を作る
+              # builds the part that runs wasm extensions (wasmhost, wasmtime)
               pkgs.cargo
               pkgs.rustc
               ocamlPackages.ocaml-lsp
@@ -39,7 +39,7 @@
             src = ./.;
             duneVersion = "3";
             buildInputs = [ ocamlPackages.zarith ];
-            # wasmhost (Rust) は dune の規則の中で cargo が作る。依存する crate は Cargo.lock から用意する
+            # wasmhost (Rust) is built by cargo inside a dune rule. Crates it depends on come from Cargo.lock
             cargoDeps = pkgs.rustPlatform.importCargoLock { lockFile = ./wasmhost/Cargo.lock; };
             cargoRoot = "wasmhost";
             nativeBuildInputs = [ pkgs.cargo pkgs.rustc pkgs.rustPlatform.cargoSetupHook ];

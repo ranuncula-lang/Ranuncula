@@ -1,5 +1,5 @@
 ;; error: E0103
-;; Q13 / 仕様「文字列リテラル」: サロゲートの範囲は構文エラー
+;; Q13 / spec "String literals": the surrogate range is a syntax error
 #ns(main
   main : "\u{D800}"
 )

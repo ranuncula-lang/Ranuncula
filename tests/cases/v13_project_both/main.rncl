@@ -1,4 +1,4 @@
 ;; error: E0603
-;; 仕様「読み込むソース」: 両方に #project があればエラー
+;; spec "Sources to read": #project in both is an error
 #project((entry "main.main")) ,
 #ns(main main : 1)

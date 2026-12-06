@@ -1,5 +1,5 @@
 ;; error: E0109
-;; Q14 / 仕様「位置による参照」: %0 はエラー
+;; Q14 / spec "Positional references": %0 is an error
 #ns(main
   f : \ _ , %0 ,
   main : f 1

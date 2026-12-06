@@ -1,4 +1,4 @@
-//! テスト用: ranuncula_abi_version が古い版 1 を返すモジュール (0.23 から版 2。読み込みの段階でエラーになる)
+//! For tests: a module whose ranuncula_abi_version returns the old version 1 (version 2 since 0.23; an error at load time)
 #[no_mangle]
 pub extern "C" fn ranuncula_abi_version() -> i32 {
     1

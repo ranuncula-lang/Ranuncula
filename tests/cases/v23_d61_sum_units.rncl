@@ -1,5 +1,5 @@
 ;; expect: #list("0" "0.0f" "1" "1.0f" "11/6" "2.5f")
-;; 0.23 (D61) 仕様「List」: list.sum と list.product の空のリストの値は、Num は 0 と 1、Float は 0.0f と 1.0f
+;; 0.23 (D61) spec "List": list.sum and list.product of the empty list are 0 and 1 for Num, 0.0f and 1.0f for Float
 #ns(main
   ns : list.take 0 #list(1) ,
   fs : list.take 0 #list(1f) ,

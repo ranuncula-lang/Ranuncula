@@ -1,5 +1,5 @@
 ;; expect: 5
-;; 名前付きのフィールドを持つコンストラクタも、位置で書ける
+;; constructors with named fields can also be written positionally
 #ns(main
   #sum(T : (c (x Num) (y Num))) ,
   f : \ _ , #case(%1 (c _ y , y)) ,

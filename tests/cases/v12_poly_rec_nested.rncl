@@ -1,5 +1,5 @@
 ;; expect: 2
-;; 仕様「多相再帰」の例
+;; example of spec "Polymorphic recursion"
 #ns(main
   #sum(Nested : \ Type , (flat %1) (nest (Nested (List %1)))) ,
   depth : -> (Nested a) Num ,

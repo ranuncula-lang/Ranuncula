@@ -1,5 +1,5 @@
 ;; error: E0108
-;; D39 と数値リテラル: 1 の直後の U+FE0F は使えるが、数字で始まるトークンは数値リテラルの規則に従う (N46)
+;; D39 and numeric literals: U+FE0F right after 1 is allowed, but tokens starting with a digit follow the numeric literal rules (N46)
 #ns(main
   1️⃣ : 1 ,
   main : 1

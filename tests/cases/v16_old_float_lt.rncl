@@ -1,5 +1,5 @@
 ;; error: E0447
-;; 仕様 0.16.0: 古い名前 float.lt は残さない (float.lt? に改名した)
+;; spec 0.16.0: the old name float.lt is not kept (renamed to float.lt?)
 #ns(main
   main : float.lt 1.0f 1.0f
 )

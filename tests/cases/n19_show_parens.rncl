@@ -1,3 +1,3 @@
 ;; expect: #list("some #list(1 2)" "some (~ inf)" "some \"a b\"" "some (some 5)" "some -3")
-;; N19 / 仕様「show の形式」: 結果が2つ以上の atom からなる関数適用の形のときだけ括弧で囲む
+;; N19 / spec "show format": bracketed only when the result is an application of 2 or more atoms
 #ns(main main : #list((show (some #list(1 2))) (show (some (~ inf))) (show (some "a b")) (show (some (some 5))) (show (some ~3))))

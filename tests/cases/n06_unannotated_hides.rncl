@@ -1,6 +1,6 @@
 ;; expect: 1
 ;; warning: W0002
-;; N6 / 仕様「型による実装の選択」: 注釈のない再定義でも、実装を持つ名前を隠すと警告を出す
+;; N6 / spec "Type-directed instance selection": hiding a name with instances warns even for a redefinition without annotation
 #ns(main
   + : \ _ _ , %1 ,
   main : + 1 2

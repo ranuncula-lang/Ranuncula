@@ -1,5 +1,5 @@
 ;; error: E0404
-;; 仕様「値の定義の検査」: 返り値の位置でも r は剛性型変数
+;; spec "Checking value definitions": r is a rigid type variable at the return position too
 #ns(main
   bad2 : -> Num (Maybe Num) ,
   bad2 : \ _ , \ _ _ , 5 ,

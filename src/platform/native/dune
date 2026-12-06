@@ -1,4 +1,4 @@
-; ネイティブ版: 拡張は wasmtime (wasmhost、Rust)、入出力は Unix
+; Native build: extensions run on wasmtime (wasmhost, Rust), I/O uses Unix
 (library
  (name rana_platform_native)
  (implements rana_platform)
@@ -11,7 +11,7 @@
  (c_library_flags
   (-lgcc_s -lutil -lrt -lpthread -lm -ldl)))
 
-; 正規表現の標準の拡張 (stdext/regex.wasm) を埋め込む
+; embed the standard regex extension (stdext/regex.wasm)
 (rule
  (target stdext_regex.ml)
  (deps ../../../tools/embed.ml ../../../stdext/regex.wasm)
@@ -20,8 +20,8 @@
    %{target}
    (run %{ocaml} ../../../tools/embed.ml ../../../stdext/regex.wasm))))
 
-; wasm の拡張を動かす部分 (wasmhost、Rust) を cargo でビルドする。
-; cargo の出力はリポジトリの _cargo に置き、ビルドの間で使い回す
+; build the part that runs wasm extensions (wasmhost, Rust) with cargo.
+; cargo's output goes to _cargo in the repository and is reused between builds
 (rule
  (targets librana_wasm.a dllrana_wasm.so)
  (deps

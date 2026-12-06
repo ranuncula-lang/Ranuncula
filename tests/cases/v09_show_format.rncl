@@ -1,5 +1,5 @@
 ;; expect: #list("some 5" "some (some 5)" "ok -3" "#list(1 2)" "#list((some 1) none)" "(~ inf)" "\"a\\n\"" "#array(1 2)")
-;; 仕様「show の形式」の例
+;; example of spec "show format"
 #ns(main
   r : Result Num Text , r : ok ~3 ,
   main : #list((show (some 5)) (show (some (some 5))) (show r) (show #list(1 2)) (show #list((some 1) none))

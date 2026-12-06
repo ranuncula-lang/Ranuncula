@@ -1,5 +1,5 @@
 ;; error: E0466
-;; D41 / 仕様「#derive」: display は show の実装が必要
+;; D41 / spec "#derive": display requires a show instance
 #ns(main
   #sum(T : (p)) ,
   #derive(T = display) ,

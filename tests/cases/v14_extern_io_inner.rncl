@@ -1,5 +1,5 @@
 ;; error: E0432
-;; 仕様「宣言」: Io は返り値の一番外側にだけ置ける
+;; spec "Declarations": Io can only be the outermost part of the return type
 #ns(main
   #extern(echo (-> Num (Maybe (Io Num))) "wasm_modules/ext_pure.wasm" "echo") ,
   main : 1

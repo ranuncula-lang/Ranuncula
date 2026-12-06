@@ -1,5 +1,5 @@
 ;; error: E0497
-;; リテラルで分ける位置には、_ または変数のパターンを持つアームが必要
+;; positions split by literals need an arm with a _ or variable pattern
 #ns(main
   f : \ #(n Num) , #case(n (0 , "zero") (1 , "one")) ,
   main : 1

@@ -1,5 +1,5 @@
 ;; expect: "ab"
-;; 仕様「文字列リテラル」: 識別子の途中の `"` で識別子が終わる
+;; spec "String literals": a `"` in the middle of an identifier ends the identifier
 #ns(main
   main : text.concat"a""b"
 )

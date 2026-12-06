@@ -1,5 +1,5 @@
 ;; error: E0109
-;; 仕様「字句規則」: `%` で始まるトークンは %n (0 で始まらない10進数) の形だけ。それ以外は場所に関係なくエラー (#sum の中も)
+;; spec "Lexical rules": tokens starting with `%` must be %n (a decimal not starting with 0). Anything else is an error wherever it is (inside #sum too)
 #ns(main
   #sum(Box : \ Type , (box %1_0)) ,
   main : 1

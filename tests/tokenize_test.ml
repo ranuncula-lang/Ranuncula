@@ -1,7 +1,7 @@
-(* tokenize (src/highlight.ml) を tests/tokenize_cases.txt と照合する。ブラウザ版は browser/test/tokenize.mjs *)
+(* compare tokenize (src/highlight.ml) with tests/tokenize_cases.txt. The browser version is browser/test/tokenize.mjs *)
 open Ranuncula
 
-(* <BOM> を U+FEFF に置き換える *)
+(* replace <BOM> with U+FEFF *)
 let rec unbom s =
   match String.index_opt s '<' with
   | Some k when k + 5 <= String.length s && String.sub s k 5 = "<BOM>" ->
@@ -26,7 +26,7 @@ let () =
         if got = want then Printf.printf "ok   %s\n" name
         else begin
           incr fails;
-          Printf.printf "FAIL %s\n  期待 %s\n  実際 %s\n" name (String.concat " | " want) (String.concat " | " got)
+          Printf.printf "FAIL %s\n  expected %s\n  actual %s\n" name (String.concat " | " want) (String.concat " | " got)
         end;
         go rest
     | _ :: rest -> go rest

@@ -1,5 +1,5 @@
 ;; out: done
-;; 仕様「宣言」: 関数でない Io a は、その Io が実行されるまで呼ばない
+;; spec "Declarations": a non-function Io a is not called until that Io runs
 #ns(main
   #extern(quit (Io Unit) "wasm_modules/ext_wasi.wasm" "quit_mid") ,
   unused : quit ,

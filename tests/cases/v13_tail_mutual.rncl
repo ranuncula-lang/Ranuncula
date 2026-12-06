@@ -1,5 +1,5 @@
 ;; expect: #list(true false)
-;; 仕様「末尾の位置」: ほかの関数への末尾呼び出し (相互再帰) も末尾の位置
+;; spec "Tail position": tail calls to other functions (mutual recursion) are also in tail position
 #ns(main
   even? : \ Num , #case((= %1 0) (true , true)
                                  (false , odd? (- %1 1))) ,

@@ -1,5 +1,5 @@
 ;; error: E0212
-;; 仕様「構文糖」: #deprecated は名前空間の直下にだけ置ける
+;; spec "Syntactic sugar": #deprecated can only be placed directly in a namespace
 #ns(main
   main : x : 1 , #deprecated(x "a") , x
 )

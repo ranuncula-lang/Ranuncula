@@ -1,5 +1,5 @@
-# ブラウザ版 (wasm_of_ocaml) を作り、Node.js で試験する。
-# Rana のリリースのタグ (rana-v0.27.2 の形。仕様 D47) を push したときは、GitHub のリリースに成果物を添付する。
+# Build the browser version (wasm_of_ocaml) and test it with Node.js.
+# When a Rana release tag (of the form rana-v0.27.2; spec D47) is pushed, attach the outputs to the GitHub release.
 name: browser
 
 on:
@@ -25,26 +25,26 @@ jobs:
         with:
           ocaml-compiler: "4.14"
 
-      # wasm_of_ocaml は binaryen (wasm-opt など) を使う。apt のものは古いので npm のものを入れる
-      - name: binaryen と GMP
+      # wasm_of_ocaml uses binaryen (wasm-opt etc.). The apt package is too old, so install it from npm
+      - name: Install binaryen and GMP
         run: |
           npm install -g binaryen@123.0.0
           sudo apt-get update
           sudo apt-get install -y libgmp-dev
 
-      - name: OCaml のパッケージ
+      - name: Install OCaml packages
         run: >
           opam install -y --assume-depexts
           dune.3.25.0 zarith.1.14
           js_of_ocaml.6.5.0 js_of_ocaml-ppx.6.5.0 wasm_of_ocaml-compiler.6.5.0
 
-      - name: ビルド
+      - name: Build
         run: opam exec -- sh browser/build.sh dist
 
-      - name: 試験 (Node.js)
+      - name: Test (Node.js)
         run: opam exec -- sh browser/test.sh dist
 
-      - name: 大きさ
+      - name: Size
         run: ls -l dist
 
       - uses: actions/upload-artifact@v4
@@ -52,7 +52,7 @@ jobs:
           name: rana-browser
           path: dist/
 
-      - name: リリースに添付する
+      - name: Attach to release
         if: startsWith(github.ref, 'refs/tags/rana-v')
         uses: softprops/action-gh-release@v2
         with:

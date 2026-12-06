@@ -1,5 +1,5 @@
 ;; error: E0329
-;; Q3 / 仕様「名前付きの引数」: 名前だけの #(x) はエラー
+;; Q3 / spec "Named arguments": #(x) with only a name is an error
 #ns(main
   f : \ #(x) , x ,
   main : f 1

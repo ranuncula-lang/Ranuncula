@@ -1,5 +1,5 @@
 ;; expect: 4
-;; N27 (0.13.0 で決定): (c (c x) , x) と別の名前で受ければよい
+;; N27 (decided in 0.13.0): receive it with another name instead, as in (c (c x) , x)
 #ns(main
   #sum(T : (c (c Num) (y Num))) ,
   f : \ _ , #case(%1 (c (c x) , x)) ,

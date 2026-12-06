@@ -1,6 +1,6 @@
 ;; out: num box|num box|2|2
-;; 0.26 (B-2) 仕様「実装の選択」: 実装は、使用を含むトップレベルの定義の型の推論がすべて終わった時点で選ぶ。
-;; 使用 (describe %1、show %1) を検査した時点で型が決まっていなくても、後の式で決まれば選べる。結果は検査の順序によらない
+;; 0.26 (B-2) spec "Instance selection": instances are chosen once inference of the types of the top-level definition containing the use has finished.
+;; even if the type is unknown when the use (describe %1, show %1) is checked, it can be chosen if a later expression decides it. The result does not depend on checking order
 #sum(Box : \ Type , (box %1)) ,
 describe : -> a Text ,
 describe : \ (Box Num) , "num box" ,

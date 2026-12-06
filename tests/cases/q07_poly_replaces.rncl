@@ -1,5 +1,5 @@
 ;; error: E0480
-;; Q7 (0.11.0 で変更): 注釈に続く定義の一部だけが実装になる場合はエラー (仕様「宣言と実装の判別」)
+;; Q7 (changed in 0.11.0): an error if only some of the definitions following an annotation are instances (spec "Declarations and instances")
 #ns(main
   f : -> a Text ,
   f : \ Num , "int" ,

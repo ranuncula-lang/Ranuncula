@@ -3,7 +3,7 @@
 ;; out: true
 ;; out: true
 ;; out: err invalid-number
-;; 0.26 (A-8) 仕様「text.to-num」: 指数が大きく扱えない場合は err out-of-range (実行時の失敗にはしない)。指数の絶対値が 10000 以下なら必ず ok
+;; 0.26 (A-8) spec "text.to-num": err out-of-range if the exponent is too large to handle (not a runtime failure). Always ok if the absolute exponent is 10000 or less
 #ns(main
   ok? : \ (Result Num Error) , #case(%1 (ok _ , true) (err _ , false)) ,
   main : #io((io.println (show (text.to-num "1e99999999")))

@@ -1,4 +1,4 @@
-(* 字句解析 (仕様「字句規則」) *)
+(* lexical analysis (spec "Lexical rules") *)
 open Errors
 
 type tok = Sym of char | Name of string | Num of Rat.t | Float of float | Str of string | Eof
@@ -8,7 +8,7 @@ let is_space c = c = ' ' || c = '\t' || c = '\n' || c = '\r'
 let is_sym c = String.contains "\\:,()#" c
 let is_digit c = c >= '0' && c <= '9'
 
-(* 4つ以外の Unicode の空白文字 (White_Space) がこの位置から始まるか。始まるならそのコードポイント *)
+(* whether a Unicode whitespace character (White_Space) other than the four starts at this position; if so, its code point *)
 let unicode_space_at t i =
   let d = String.get_utf_8_uchar t i in
   let cp = Uchar.to_int (Uchar.utf_decode_uchar d) in
@@ -24,12 +24,12 @@ let is_delim t i =
   is_space c || is_sym c || c = '"' || c = ';'
   || unicode_space_at t i <> None
 
-(* ---- 見えない文字 (仕様「見えない文字」) ---- *)
+(* ---- invisible characters (spec "Invisible characters") ---- *)
 let is_invisible cp = Grapheme.in_ranges Unicode_data.invisible cp
 let is_tag cp = cp >= 0xE0020 && cp <= 0xE007E
 
-(* 識別子などの語 (位置 a から b の前まで) の中で、使えない見えない文字の位置とコードポイント。
-   使えるのは絵文字の列の部品だけ: 絵文字の間の U+200D、Extended_Pictographic の直後の U+FE0F、U+1F3F4 に続くタグ列 *)
+(* Position and code point of a disallowed invisible character inside a word such as an identifier (from position a up to b).
+   Only parts of emoji sequences are allowed: U+200D between emoji, U+FE0F right after Extended_Pictographic, and the tag sequence after U+1F3F4 *)
 let invisible_in t a b =
   let cps = ref [] in
   let i = ref a in
@@ -44,13 +44,13 @@ let invisible_in t a b =
   let allowed k =
     match cp k with
     | 0x200D ->
-        (* 直前が絵文字 (後ろに U+FE0F か肌の色の修飾が続いてもよい) で、直後が絵文字 *)
+        (* the previous character is an emoji (optionally followed by U+FE0F or a skin tone modifier) and the next is an emoji *)
         let p = cp (k - 1) in
         let p = if p = 0xFE0F || (p >= 0x1F3FB && p <= 0x1F3FF) then cp (k - 2) else p in
         p >= 0 && Grapheme.is_ext_pict p && cp (k + 1) >= 0 && Grapheme.is_ext_pict (cp (k + 1))
-    | 0xFE0F -> cp (k - 1) >= 0 && Grapheme.is_ext_pict (cp (k - 1)) (* 0.26 (B-3): Extended_Pictographic の直後だけ *)
+    | 0xFE0F -> cp (k - 1) >= 0 && Grapheme.is_ext_pict (cp (k - 1)) (* 0.26 (B-3): only right after Extended_Pictographic *)
     | c when is_tag c || c = 0xE007F ->
-        (* U+1F3F4 の直後から続くタグ列の中 *)
+        (* inside a tag sequence that follows U+1F3F4 *)
         let j = ref (k - 1) in
         while !j >= 0 && is_tag (cp !j) do decr j done;
         cp !j = 0x1F3F4
@@ -64,10 +64,10 @@ let check_invisible src a b =
   | Some (off, cp) -> syntax_err { src; off } (Msg.p "E0101" "the invisible character U+%04X cannot be used in an identifier" cp)
   | None -> ()
 
-(* ソースの先頭の BOM (EF BB BF) の長さ (仕様「ソースの文字コード」、N45)。位置は BOM を含めて数える *)
+(* length of a BOM (EF BB BF) at the start of the source (spec "Source encoding", N45). Positions count the BOM *)
 let bom_length t = if String.length t >= 3 && String.sub t 0 3 = "\xEF\xBB\xBF" then 3 else 0
 
-(* ソースの先頭 (BOM の後) の `#!` の行はコメント (D50)。読み始める位置と、その行の終わり *)
+(* A `#!` line at the start of the source (after the BOM) is a comment (D50). The position to start reading and the end of that line *)
 let shebang_end t =
   let b = bom_length t in
   if String.length t >= b + 2 && t.[b] = '#' && t.[b + 1] = '!' then
@@ -76,7 +76,7 @@ let shebang_end t =
 
 let start_offset t = match shebang_end t with Some (_, e) -> e | None -> bom_length t
 
-(* %n: % の後ろに 0 で始まらない10進数 *)
+(* %n: % followed by a decimal number not starting with 0 *)
 let valid_pct w =
   String.length w >= 2 && w.[1] >= '1' && w.[1] <= '9'
   && String.for_all is_digit (String.sub w 1 (String.length w - 1))
@@ -112,13 +112,13 @@ let read_string src start =
   in
   go (start + 1)
 
-(* コメント (仕様「コメント」、D60): 文字列の外の `;` から行末まで。行末の改行は含めない *)
+(* comments (spec "Comments", D60): from `;` outside a string to the end of the line. The line break is not included *)
 let skip_comment src i =
   let t = src.text in
   match String.index_from_opt t i '\n' with Some k -> k | None -> String.length t
 
-(* internal: プレリュード用。`#` の直後に名前が続き、その後ろが `(` でなければ、内部名 `#名前` を1つの識別子とする *)
-(* 最初の UTF-8 として正しくないバイトの位置 (仕様「ソースの文字コード」) *)
+(* internal: for the prelude. If `#` is immediately followed by a name and then not by `(`, the internal name `#name` is one identifier *)
+(* position of the first byte that is not valid UTF-8 (spec "Source encoding") *)
 let first_invalid_utf8 t =
   let n = String.length t in
   let rec go i =
@@ -132,7 +132,7 @@ let first_invalid_utf8 t =
 let tokenize ?(internal = false) src =
   let t = src.text in
   let n = String.length t in
-  (* UTF-8 として正しくないソースは、コメントや文字列リテラルの中も含めてエラー (N43、0.18.0) *)
+  (* a source that is not valid UTF-8 is an error, including inside comments and string literals (N43, 0.18.0) *)
   (match first_invalid_utf8 t with
   | Some i -> syntax_err { src; off = i } (Msg.p "E0104" "the source is not valid UTF-8 (byte 0x%02X)" (Char.code t.[i]))
   | None -> ());
@@ -167,7 +167,7 @@ let tokenize ?(internal = false) src =
       while !j < n && not (is_delim t !j) do incr j done;
       let w = String.sub t !i (!j - !i) in
       let pos = { src; off = !i } in
-      (* 数字 (または - や ~ に続く数字) で始まるトークンは、数値リテラルの規則を優先する (N46) *)
+      (* a token starting with a digit (or a digit after - or ~) follows the numeric literal rules first (N46) *)
       if is_digit c || ((c = '~' || c = '-') && String.length w > 1 && is_digit w.[1]) then begin
         match Numlit.parse_full w with
         | Ok (Numlit.Num q) -> push (Num q) !i

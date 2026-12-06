@@ -1,6 +1,6 @@
 ;; out: err (file-not-found "_no_such_v26/x.txt")
 ;; out: true
-;; 0.26 (D-1) 仕様「io.write-file」: 親のフォルダがなければ err (file-not-found パス)、パスがフォルダなら err (io-error ...)
+;; 0.26 (D-1) spec "io.write-file": err (file-not-found path) if the parent folder is missing, err (io-error ...) if the path is a folder
 io-error? : \ (Result Unit Error) , #case(%1 (err (io-error _) , true) (_ , false)) ,
 main : #io((io.write-file "_no_such_v26/x.txt" "a")
            (\ _ , #io((io.println (show %1))

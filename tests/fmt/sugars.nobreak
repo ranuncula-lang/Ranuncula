@@ -1,7 +1,7 @@
 ﻿#!/usr/bin/env -S rana run
 
-;;; 説明
-#ns(main   ; 名前空間
+;;; doc
+#ns(main   ; namespace
   p : #pipe(xs (list.filter even?) (list.map double) list.sum) ,
   t : #then((text.to-num s) (\ _ , ok (+ %1 1))) ,
   m : #map(("あい" 1) ("b" 2)) ,

@@ -1,5 +1,5 @@
 ;; out: 3
 ;; warning: W0002
-;; 0.27 で決定 (N79): 式の中の束縛で実装を持つ名前 (show、+ など) を隠したときの警告は残す (仕様「式の中の束縛の型」)
+;; decided in 0.27 (N79): the warning for hiding a name with instances (show, + etc.) with a binding inside an expression remains (spec "Types of bindings in expressions")
 f : \ Num , show : \ _ , + %1 1 , show %1 ,
 main : io.println (num.to-text (f 2))

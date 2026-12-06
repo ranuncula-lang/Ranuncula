@@ -1,5 +1,5 @@
 ;; out: 2
-;; 0.26 (B-3) 仕様「見えない文字」: Extended_Pictographic を持つ文字 (❤ U+2764、☺ U+263A) の直後の U+FE0F は識別子に使える
+;; 0.26 (B-3) spec "Invisible characters": U+FE0F right after a character with Extended_Pictographic (❤ U+2764, ☺ U+263A) can be used in identifiers
 #ns(main
   ❤️ : 1 , ☺️ : 1 ,
   main : io.println (show (+ ❤️ ☺️))

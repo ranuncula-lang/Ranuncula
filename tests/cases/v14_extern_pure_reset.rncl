@@ -1,5 +1,5 @@
 ;; expect: #list(1 1 1)
-;; 仕様「純粋さ」: import を持たないモジュールの関数は、呼ぶたびにモジュールの状態を戻す
+;; spec "Purity": functions of modules without imports reset the module state on every call
 #ns(main
   #extern(count (-> Unit Num) "wasm_modules/ext_pure.wasm" "count") ,
   main : #list((count unit) (count unit) (count unit))

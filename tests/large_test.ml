@@ -1,5 +1,5 @@
-(* 大きな入力の試験: 入力の大きさに比例してスタックを使わないこと (tokenize、構文解析、展開、型検査)。
-   ブラウザ版の同じ試験は browser/test/large.mjs *)
+(* Tests with large inputs: stack use must not grow with input size (tokenize, parsing, expansion, type checking).
+   The same tests for the browser build are in browser/test/large.mjs *)
 open Ranuncula
 
 let fails = ref 0
@@ -24,16 +24,16 @@ let run ?(mode = Driver.Run) name src =
 let lines n f = String.concat "" (List.init n f)
 
 let () =
-  (* 1. playground の報告の形: 1 行に束縛 1 つとコメント。10 万行 *)
+  (* 1. the shape from the playground report: one binding and a comment per line. 100,000 lines *)
   let n = 100_000 in
-  let src = "#ns(main\n" ^ lines n (fun i -> Printf.sprintf "  f%d : \\ _ , + %%1 1 , ;; 注釈 😀\n" i) ^ "  main : f0 1\n)\n" in
+  let src = "#ns(main\n" ^ lines n (fun i -> Printf.sprintf "  f%d : \\ _ , + %%1 1 , ;; note 😀\n" i) ^ "  main : f0 1\n)\n" in
   let toks, t = time (fun () -> Highlight.tokenize src) in
-  report "tokenize 10 万行" (List.length toks = (10 * n) + 8) (Printf.sprintf "%d トークン、%s" (List.length toks) t);
+  report "tokenize 100,000 lines" (List.length toks = (10 * n) + 8) (Printf.sprintf "%d tokens, %s" (List.length toks) t);
   (match run ~mode:Driver.Check "check" src with
-  | Ok out, t -> report "check 10 万行" (String.ends_with ~suffix:": Num" out) t
-  | Error m, _ -> report "check 10 万行" false m);
-  (match run "run" src with Ok out, t -> report "run 10 万行" (out = "2") t | Error m, _ -> report "run 10 万行" false m);
-  (* 2. 10 万要素の #list と #array *)
+  | Ok out, t -> report "check 100,000 lines" (String.ends_with ~suffix:": Num" out) t
+  | Error m, _ -> report "check 100,000 lines" false m);
+  (match run "run" src with Ok out, t -> report "run 100,000 lines" (out = "2") t | Error m, _ -> report "run 100,000 lines" false m);
+  (* 2. #list and #array with 100,000 elements *)
   let xs = String.concat " " (List.init n string_of_int) in
   let src =
     Printf.sprintf
@@ -41,32 +41,32 @@ let () =
       xs xs
   in
   (match run "list" src with
-  | Ok out, t -> report "#list と #array の 10 万要素" (out = "#list(4999950000 100000)") (out ^ "、" ^ t)
-  | Error m, _ -> report "#list と #array の 10 万要素" false m);
-  (* 3. 2 万個の名前空間 *)
+  | Ok out, t -> report "#list and #array with 100,000 elements" (out = "#list(4999950000 100000)") (out ^ ", " ^ t)
+  | Error m, _ -> report "#list and #array with 100,000 elements" false m);
+  (* 3. 20,000 namespaces *)
   let src = "#ns(main\n" ^ lines 20_000 (fun i -> Printf.sprintf "  #ns(n%d v : %d) ,\n" i i) ^ "  main : n19999.v\n)\n" in
-  (match run "ns" src with Ok out, t -> report "名前空間 2 万個" (out = "19999") t | Error m, _ -> report "名前空間 2 万個" false m);
-  (* 4. 10 万文字の文字列リテラル *)
+  (match run "ns" src with Ok out, t -> report "20,000 namespaces" (out = "19999") t | Error m, _ -> report "20,000 namespaces" false m);
+  (* 4. a string literal of 100,000 characters *)
   let src = "#ns(main\n  main : text.length \"" ^ String.concat "" (List.init n (fun _ -> "あ")) ^ "\"\n)\n" in
-  (match run "str" src with Ok out, t -> report "10 万文字の文字列" (out = "100000") t | Error m, _ -> report "10 万文字の文字列" false m);
-  (* 5. 入れ子の深さは処理系の限界: スタックが溢れたら診断にする (落ちない) *)
+  (match run "str" src with Ok out, t -> report "string of 100,000 characters" (out = "100000") t | Error m, _ -> report "string of 100,000 characters" false m);
+  (* 5. nesting depth is an implementation limit: a stack overflow becomes a diagnostic (no crash) *)
   let src = "#ns(main\n  inc : \\ #(x Num) , + x 1 ,\n  main : #pipe(0 " ^ String.concat " " (List.init n (fun _ -> "inc")) ^ ")\n)\n" in
   (match run ~mode:Driver.Check "pipe" src with
-  | Error m, _ -> report "長さ 10 万の #pipe は限界の診断" (m = (Driver.nesting_limit_msg ()).text) m
-  | Ok _, _ -> report "長さ 10 万の #pipe は限界の診断" true "検査できた");
+  | Error m, _ -> report "#pipe of length 100,000 gives the limit diagnostic" (m = (Driver.nesting_limit_msg ()).text) m
+  | Ok _, _ -> report "#pipe of length 100,000 gives the limit diagnostic" true "checked");
   let src = "#ns(main\n  main : " ^ String.concat "" (List.init n (fun _ -> "(+ 1 ")) ^ "0" ^ String.make n ')' ^ "\n)\n" in
   (match run ~mode:Driver.Check "paren" src with
-  | Error m, _ -> report "入れ子 10 万段の括弧は限界の診断" (m = (Driver.nesting_limit_msg ()).text) m
-  | Ok _, _ -> report "入れ子 10 万段の括弧は限界の診断" true "検査できた");
-  (* 6. 100 万要素のリスト (D46): list.* はリストの長さに比例してスタックを使わない。
-        list.iterate と list.take で作る無限のリストも動く *)
+  | Error m, _ -> report "brackets nested 100,000 deep give the limit diagnostic" (m = (Driver.nesting_limit_msg ()).text) m
+  | Ok _, _ -> report "brackets nested 100,000 deep give the limit diagnostic" true "checked");
+  (* 6. lists of 1,000,000 elements (D46): list.* does not use stack in proportion to the list length.
+        infinite lists built with list.iterate and list.take also work *)
   let m = 1_000_000 in
   List.iter
     (fun (name, e, want) ->
       let src = Printf.sprintf "#ns(main\n  xs : list.range 1 %d ,\n  main : %s\n)\n" m e in
       match run name src with
-      | Ok out, t -> report ("100 万要素の " ^ name) (out = want) (out ^ "、" ^ t)
-      | Error msg, _ -> report ("100 万要素の " ^ name) false msg)
+      | Ok out, t -> report ("1,000,000 elements: " ^ name) (out = want) (out ^ ", " ^ t)
+      | Error msg, _ -> report ("1,000,000 elements: " ^ name) false msg)
     [
       ("list.length", "list.length xs", "1000000");
       ("list.map", "list.length (list.map (\\ Num , + %1 1) xs)", "1000000");
@@ -75,6 +75,6 @@ let () =
       ("list.reverse", "list.length (list.reverse xs)", "1000000");
       ("list.sort", "list.head (list.sort (list.reverse xs))", "some 1");
       ("list.fold-right", "list.length (list.fold-right (\\ Num (List Num) , cons %1 %2) nil xs)", "1000000");
-      ("list.iterate と list.take", "list.sum (list.take 1000000 (list.iterate (\\ Num , + %1 1) 1))", "500000500000");
+      ("list.iterate and list.take", "list.sum (list.take 1000000 (list.iterate (\\ Num , + %1 1) 1))", "500000500000");
     ];
-  if !fails > 0 then (Printf.printf "大きな入力: %d 件失敗\n" !fails; exit 1) else print_endline "大きな入力: すべて成功"
+  if !fails > 0 then (Printf.printf "large inputs: %d failed\n" !fails; exit 1) else print_endline "large inputs: all passed"

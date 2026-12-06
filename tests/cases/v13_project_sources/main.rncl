@@ -1,6 +1,6 @@
 ;; expect: 1111
-;; 仕様「読み込むソース」: フォルダは直下だけ、** はサブフォルダまで、ファイルは _ で始まっても読む。
-;; proj.rncl と main.rncl は sources になくても読む。sources を書いたら、プロジェクトのフォルダの直下は読まない
+;; spec "Sources to read": a folder means only its direct contents, ** includes subfolders, and files are read even if they start with _.
+;; proj.rncl and main.rncl are read even if not in sources. When sources is written, the project folder's direct contents are not read
 #ns(main
   main : + (* 1000 p.base) (+ (* 100 a.v) (+ (* 10 y.v) gen.v))
 )

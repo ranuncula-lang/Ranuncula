@@ -1,5 +1,5 @@
 ;; expect: #list(11 11)
-;; N37 / 仕様 0.17.0「拡張」: 読み込んだ直後の状態は、インスタンスを作り _initialize を呼んだ後の状態
+;; N37 / spec 0.17.0 "Extensions": the state right after loading is the state after creating the instance and calling _initialize
 #ns(main
   #extern(count (-> Unit Num) "wasm_modules/ext_init.wasm" "count") ,
   main : #list((count unit) (count unit))

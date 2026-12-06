@@ -1,9 +1,9 @@
 ;; expect: 1
 ;; no-warning
-;; N29 (0.15 で決定): 同じ名前空間の内側の名前空間からの参照では、非推奨の警告を出さない
+;; N29 (decided in 0.15): references from an inner namespace of the same namespace give no deprecation warning
 #ns(util
   old : 1 ,
-  #deprecated(old "new を使ってください") ,
+  #deprecated(old "use new") ,
   #ns(inner
     x : util.old
   )

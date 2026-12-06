@@ -1,5 +1,5 @@
 ;; expect: #list(13 6)
-;; 仕様「名前付きの引数」: \ の後ろの #(名前 型) は名前付きの引数。%k でも参照できる
+;; spec "Named arguments": #(name type) after \ is a named argument. It can also be referred to by %k
 #ns(main
   len : -> (List a) Num ,
   len : \ _ , %1 0 (\ _ _ , + 1 (len %2)) ,

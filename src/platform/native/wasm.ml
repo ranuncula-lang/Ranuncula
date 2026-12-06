@@ -1,4 +1,4 @@
-(* wasm のモジュールを読み込んで関数を呼ぶ: ネイティブ版 (wasmhost の薄い包み) *)
+(* Load wasm modules and call functions: native build (a thin wrapper over wasmhost) *)
 
 external load_raw : string -> (nativeint, string) result = "rana_wasm_load"
 external imports_raw : nativeint -> string = "rana_wasm_imports"
@@ -31,7 +31,7 @@ let call m ~io fname args =
   | 2, s -> Exit (int_of_string s)
   | _, s -> Trap s
 
-(* WASI に渡す引数 (argv[0] を含む) と環境変数 ("名前=値")。最初の call の前に呼ぶ *)
+(* arguments (including argv[0]) and environment variables ("name=value") passed to WASI. Call before the first call *)
 let set_wasi m ~args ~env = set_wasi_raw m.handle (String.concat "\000" args) (String.concat "\000" env)
 
 type abi = Abi of int | Abi_missing | Abi_trap of string

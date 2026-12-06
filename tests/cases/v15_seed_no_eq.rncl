@@ -1,5 +1,5 @@
 ;; error: E0466
-;; 仕様「乱数」: Seed は = を持たない
+;; spec "Random numbers": Seed has no =
 #ns(main
   main : = (random.seed-of 0) (random.seed-of 0)
 )

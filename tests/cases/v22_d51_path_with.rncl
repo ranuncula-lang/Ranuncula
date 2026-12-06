@@ -1,5 +1,5 @@
 ;; expect: #list("out/b.txt" "b" "/" "out/new.csv" "out/new" "out/a.json" "out/a" "x.json" ".bashrc.txt" "/" "a/b.c.d")
-;; D51: path.with-name、path.with-stem (拡張子を残す)、path.with-extension (なければ足す、空なら消す)。名前がなければ p のまま
+;; D51: path.with-name, path.with-stem (keeps the extension), path.with-extension (adds if missing, removes if empty). p unchanged if there is no name
 #ns(main
   main : #list((path.with-name "b.txt" "out/a.csv") (path.with-name "b" "a") (path.with-name "b" "/")
                (path.with-stem "new" "out/a.csv") (path.with-stem "new" "out/a")

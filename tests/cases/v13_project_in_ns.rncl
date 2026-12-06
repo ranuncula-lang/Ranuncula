@@ -1,5 +1,5 @@
 ;; error: E0214
-;; 仕様「構文糖」: #project はソースの直下にだけ置ける
+;; spec "Syntactic sugar": #project can only be placed directly in a source
 #ns(main
   #project((entry "main.main")) ,
   main : 1

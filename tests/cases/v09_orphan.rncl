@@ -1,5 +1,5 @@
 ;; expect: #list("colors.red" "R" "5")
-;; 仕様「孤児の実装」の例: 孤児の実装は自動では選ばれず、lib-a.show でだけ使える。lib-a.show は元の実装の集まりも引き継ぐ
+;; example of spec "Orphan instances": orphan instances are not chosen automatically and are usable only through lib-a.show. lib-a.show also inherits the original instance group
 #ns(colors
   #sum(Color : (red) (green)) ,
   #derive(Color = show)

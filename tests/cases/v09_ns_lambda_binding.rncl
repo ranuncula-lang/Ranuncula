@@ -1,3 +1,3 @@
 ;; error: E0232
-;; 仕様「書き方」: \ による束縛を名前空間の直下に置くとエラー
+;; spec "Writing style": a binding with \ directly in a namespace is an error
 #ns(main \ Num , main : 1)

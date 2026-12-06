@@ -1,3 +1,3 @@
 ;; error: E0309
-;; D41 / 仕様「#fmt」: 閉じていない {
+;; D41 / spec "#fmt": unclosed {
 #ns(main main : #fmt("a{x"))

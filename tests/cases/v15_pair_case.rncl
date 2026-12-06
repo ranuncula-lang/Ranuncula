@@ -1,5 +1,5 @@
 ;; expect: 3
-;; 仕様「Pair」: 名前付きのフィールドのパターンでも分解できる
+;; spec "Pair": can also be destructured with named field patterns
 #ns(main
   main : #case((pair 1 2) (pair (fst a) (snd b) , + a b))
 )

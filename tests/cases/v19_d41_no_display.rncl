@@ -1,5 +1,5 @@
 ;; error: E0466
-;; D41 / 仕様「#fmt」: 埋め込む値の型には display の実装が必要
+;; D41 / spec "#fmt": the type of an interpolated value needs a display instance
 #ns(main
   #sum(T : (p)) ,
   #derive(T = show) ,

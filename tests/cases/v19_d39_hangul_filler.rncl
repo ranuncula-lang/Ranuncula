@@ -1,5 +1,5 @@
 ;; error: E0101
-;; D39: Default_Ignorable_Code_Point (U+3164) は識別子に使えない
+;; D39: Default_Ignorable_Code_Point (U+3164) cannot be used in identifiers
 #ns(main
   ㅤ : 1 ,
   main : 1

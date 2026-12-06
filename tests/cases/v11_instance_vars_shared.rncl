@@ -1,5 +1,5 @@
 ;; expect: "l"
-;; 実装の注釈の型変数は本体と共有する (仕様「型変数の範囲」)
+;; annotation type variables of an instance are shared with the body (spec "Scope of type variables")
 #ns(main
   d : -> a Text ,
   d : \ Num , "i" ,

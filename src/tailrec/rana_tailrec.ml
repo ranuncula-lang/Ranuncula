@@ -1,9 +1,9 @@
-(* 入力の大きさに比例してスタックを使わない List の関数。
+(* List functions that do not use stack in proportion to the input size.
 
-   OCaml 4.14 の List.map、List.append (@)、List.concat などは末尾再帰でないので、
-   長いリスト (大きなソースのトークンや束縛の並び) でスタックを使い切る。
-   ブラウザ版 (wasm) はスタックが小さく、数千行のソースで溢れていた。
-   処理系の本体 (ranuncula) はこのモジュールを -open し、List と @ をここのものに置き換える *)
+   In OCaml 4.14, List.map, List.append (@), List.concat etc. are not tail-recursive,
+   so long lists (tokens or bindings of large sources) exhaust the stack.
+   The browser build (wasm) has a small stack and overflowed on sources of a few thousand lines.
+   The core (ranuncula) opens this module with -open and so replaces List and @ with these *)
 
 module List = struct
   include Stdlib.List

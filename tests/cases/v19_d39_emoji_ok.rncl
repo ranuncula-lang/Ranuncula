@@ -1,5 +1,5 @@
 ;; expect: #list(6 3)
-;; D39: 絵文字の列の部品 (ZWJ、U+FE0F、タグ列) は識別子に使える。文字列とコメントの中は何でも使える (​‮ㅤ)
+;; D39: parts of emoji sequences (ZWJ, U+FE0F, tag sequences) can be used in identifiers. Anything can be used inside strings and comments (​‮ㅤ)
 #ns(main
   ❤️ : 1 ,
   👨‍👩‍👧 : 2 ,

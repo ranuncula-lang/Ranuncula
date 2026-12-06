@@ -1,5 +1,5 @@
 ;; error: E0463
-;; N20 (0.11.0 で決定): 辞書で受け取る使用でも、必要な型がどの実装の型とも単一化できなければ定義の時点でエラー
+;; N20 (decided in 0.11.0): even a use received through a dictionary is an error at definition time if the required type unifies with no instance type
 #ns(main
   conv : -> a b Text ,
   conv : \ Num Num , "ii" ,

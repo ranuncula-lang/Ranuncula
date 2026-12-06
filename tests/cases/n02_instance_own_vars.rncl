@@ -1,5 +1,5 @@
 ;; expect: "list"
-;; N2 / 仕様「型変数の範囲」: 実装の定義では注釈の型変数を本体と共有しない (この a は実装自身の型変数)
+;; N2 / spec "Scope of type variables": instance definitions do not share the annotation's type variables with the body (this a is the instance's own type variable)
 #ns(main
   show : -> a Text ,
   show : \ (List a) , "list" ,

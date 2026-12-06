@@ -1,5 +1,5 @@
 ;; error: E0338
-;; 仕様「#sum: 直和型の定義」: 大文字で始まるコンストラクタの名前はエラー
+;; spec "#sum: defining sum types": constructor names starting with an uppercase letter are an error
 #ns(main
   #sum(X : (A)) ,
   main : 0

@@ -1,5 +1,5 @@
 ;; error: E0469
-;; 仕様「一貫性」: 同じ名前と型の実装が2つ以上ある場合は、定義の時点でエラー
+;; spec "Coherence": two or more instances with the same name and type are an error at definition time
 #ns(main
   describe : -> a Text ,
   describe : \ Num , "a" ,

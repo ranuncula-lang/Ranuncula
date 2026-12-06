@@ -1,5 +1,5 @@
 ;; error: E0404
-;; Q15 / 仕様「型変数の範囲」: 注釈の型変数は本体の中で固定。a と b を同じ型にする定義はエラー
+;; Q15 / spec "Scope of type variables": annotation type variables are fixed in the body. A definition making a and b the same type is an error
 #ns(main
   f : -> a b a ,
   f : \ a a , %1 ,

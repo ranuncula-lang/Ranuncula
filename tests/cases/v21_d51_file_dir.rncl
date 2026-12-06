@@ -1,5 +1,5 @@
 ;; out: #list(true false false true false false)
-;; D51: io.file? はファイルか、io.dir? はフォルダか。パスに何もなければどちらも false
+;; D51: io.file? tells whether it is a file, io.dir? whether a folder. Both false if nothing is at the path
 #ns(main
   main : #io((io.all #list((io.file? "cases/v21_d51_file_dir.rncl") (io.dir? "cases/v21_d51_file_dir.rncl")
                            (io.file? "cases/wasm_modules") (io.dir? "cases/wasm_modules")

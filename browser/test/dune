@@ -1,5 +1,5 @@
-; 乱数と書記素の試験 (tests/) を、ブラウザ版の環境の実装 (rana_platform_browser) でも作る。
-; browser/test.sh が wasm_of_ocaml で wasm にし、Node.js で動かす
+; Build the random and grapheme tests (tests/) also with the browser environment implementation (rana_platform_browser).
+; browser/test.sh compiles them to wasm with wasm_of_ocaml and runs them on Node.js
 (rule
  (enabled_if
   (= %{profile} browser))

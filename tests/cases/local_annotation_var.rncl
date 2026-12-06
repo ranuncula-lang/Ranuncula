@@ -1,5 +1,5 @@
 ;; expect: 2
-;; 仕様「型変数の範囲」: 注釈に現れない小文字の名前 (a) は、定義の中で推論で決まる型変数 (ここでは Num)
+;; spec "Scope of type variables": a lowercase name not in the annotation (a) is a type variable decided by inference in the definition (here Num)
 #ns(main
   f : \ _ , g : -> a a , g : \ Num , + %1 1 , g %1 ,
   main : f 1

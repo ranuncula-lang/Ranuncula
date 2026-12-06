@@ -1,4 +1,4 @@
 ;; error: E0450
-;; N16 / 仕様「定義と型注釈」: 利用者が定義する名前に `.` は使えない
+;; N16 / spec "Definitions and type annotations": `.` cannot be used in user-defined names
 #ns(m foo.bar : 1) ,
 #ns(main main : 1)

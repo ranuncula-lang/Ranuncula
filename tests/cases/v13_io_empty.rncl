@@ -1,5 +1,5 @@
 ;; error: E0322
-;; 仕様「#io」: #io() はエラー
+;; spec "#io": #io() is an error
 #ns(main
   main : #io()
 )

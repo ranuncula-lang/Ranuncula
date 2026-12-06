@@ -1,5 +1,5 @@
 ;; expect: #list(#list(0.5 1.5) #list(1/3 4/3 7/3) #list(0 0.5 1) #list(1 0.5 0))
-;; 0.23 (D61) 仕様「演算の規則」: list.range と list.range-by は整数でない値もそのまま扱う
+;; 0.23 (D61) spec "Rules of arithmetic": list.range and list.range-by handle non-integer values as is
 #ns(main
   main : #list((list.range 1/2 2) (list.range 1/3 3) (list.range-by 1/2 0 1) (list.range-by -1/2 1 0))
 )

@@ -1,5 +1,5 @@
 ;; error: E0442
-;; %n の n が int に収まらないほど大きい場合も、対応する引数がないエラー (ネイティブ版とブラウザ版で同じ)
+;; if n of %n is too large to fit in an int, it is also the error of a missing argument (same in the native and browser builds)
 #ns(main
   main : (\ Num , %99999999999999999999) 1
 )

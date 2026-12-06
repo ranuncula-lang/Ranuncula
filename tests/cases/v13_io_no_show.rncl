@@ -1,5 +1,5 @@
 ;; error: E0466
-;; 仕様「組み込み関数の一覧」: Io a は show を持たない
+;; spec "List of built-in functions": Io a has no show
 #ns(main
   main : show (io.pure 1)
 )

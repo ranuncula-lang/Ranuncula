@@ -1,5 +1,5 @@
 ;; expect: #list(2 3)
-;; D40 / 仕様「Map」: 値を足しても、元の Map は変わらない
+;; D40 / spec "Map": adding a value does not change the original Map
 #ns(main
   m : #map((1 1) (2 2)) ,
   n : map.insert 3 3 m ,

@@ -1,5 +1,5 @@
 ;; error: E0470
-;; Q6 / 仕様「型による実装の選択」: 一方の型が他方を含む実装は、定義の時点でエラー
+;; Q6 / spec "Type-directed instance selection": instances where one type contains the other are an error at definition time
 #ns(main
   show : -> a Text ,
   show : \ (List b) , "list" ,

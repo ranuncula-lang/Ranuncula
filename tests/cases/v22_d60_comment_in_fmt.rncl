@@ -1,5 +1,5 @@
 ;; expect: "a;b 1 ;c"
-;; D60: #fmt の文字列の中の ; は普通の文字
+;; D60: ; inside a #fmt string is an ordinary character
 #ns(main
   n : 1 ,
   main : #fmt("a;b {n} ;c")

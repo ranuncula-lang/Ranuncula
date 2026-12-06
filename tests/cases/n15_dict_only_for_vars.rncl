@@ -1,5 +1,5 @@
 ;; expect: "#list(1 2)"
-;; 仕様「実装の選択」: show (List a) はその場で List の実装を選び、show a の辞書だけを受け取る
+;; spec "Instance selection": show (List a) chooses the List instance right away and receives only the dictionary of show a
 #ns(main
   f : -> (List a) Text ,
   f : \ _ , show %1 ,

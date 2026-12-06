@@ -1,5 +1,5 @@
 ;; expect: 0.6012629994179048f
-;; 仕様「乱数」: random.float は上位 53 ビットを 2^53 で割った値
+;; spec "Random numbers": random.float is the top 53 bits divided by 2^53
 #ns(main
   main : pair.fst (random.float (random.seed-of 0))
 )

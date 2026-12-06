@@ -1,5 +1,5 @@
 ;; expect: #list("1" "1.5f" "\"x\"" "true")
-;; 仕様「show」: プレリュードは Num、Float、Text、Bool の実装を持つ (形式は処理系が定める)
+;; spec "show": the prelude has instances for Num, Float, Text and Bool (the format is implementation-defined)
 #ns(main
   main : #list((show 1) (show 1.5f) (show "x") (show true))
 )

@@ -1,4 +1,4 @@
-;; expect: "(circle 2.0) は 12.56"
+;; expect: "(circle 2.0) is 12.56"
 #ns(main
   Shape : Sum (Fields Float) (Fields Float Float) ,
   circle : -> Float Shape ,
@@ -7,5 +7,5 @@
   rect : \ _ _ , w : %1 , h : %2 , \ _ _ , %2 w h ,
   area : -> Shape Float ,
   area : \ _ , %1 (\ _ , * 3.14f (* %1 %1)) (\ _ _ , * %1 %2) ,
-  main : + "(circle 2.0) は " (float.to-text (area (circle 2.0f)))
+  main : + "(circle 2.0) is " (float.to-text (area (circle 2.0f)))
 )

@@ -1,5 +1,5 @@
 ;; expect: #list((ok -5) (ok -9223372036854775808))
-;; 仕様「組み込み関数の一覧」: text.to-num (num.to-text n) は常に ok n
+;; spec "List of built-in functions": text.to-num (num.to-text n) is always ok n
 #ns(main
   main : #list((text.to-num (num.to-text ~5)) (text.to-num (num.to-text (- (- 0 9223372036854775807) 1))))
 )

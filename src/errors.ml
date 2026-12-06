@@ -1,4 +1,4 @@
-(* エラーとソース位置 *)
+(* errors and source positions *)
 
 type source = { name : string; text : string; line_starts : int array }
 
@@ -11,14 +11,14 @@ type pos = { src : source; off : int }
 
 type kind = Syntax | Type_err | Runtime | Warning
 
-(* 文面は番号付き (Msg.t。0.27、D65) *)
+(* messages carry a code (Msg.t; 0.27, D65) *)
 exception Error of kind * Msg.t * pos option
 
 let syntax_err pos (msg : Msg.t) = raise (Error (Syntax, msg, Some pos))
 let type_err pos (msg : Msg.t) = raise (Error (Type_err, msg, Some pos))
 let runtime_err (msg : Msg.t) = raise (Error (Runtime, msg, None))
 
-(* 処理系の誤り (起きないはずのこと)。説明は英語だけ *)
+(* implementation bugs (things that should not happen). The description is English only *)
 let internal detail = runtime_err (Msg.p "R0999" "internal error: %s" detail)
 let internal_at pos detail = raise (Error (Type_err, Msg.p "E0999" "internal error (checking): %s" detail, Some pos))
 
@@ -28,7 +28,7 @@ let kind_text = function
   | Runtime -> ("runtime error")
   | Warning -> ("warning")
 
-(* 行番号 (1 始まり) と、その行の先頭バイト位置 *)
+(* line number (1-based) and the byte offset of the start of that line *)
 let line_of src off =
   let a = src.line_starts in
   let lo = ref 0 and hi = ref (Array.length a - 1) in
@@ -38,7 +38,7 @@ let line_of src off =
   done;
   (!lo + 1, a.(!lo))
 
-(* 列は UTF-8 のコードポイント数で数える *)
+(* columns are counted in UTF-8 code points *)
 let codepoints s from upto =
   let n = ref 0 in
   for i = from to upto - 1 do
@@ -55,8 +55,8 @@ let line_text src ln =
   let stop = match String.index_from_opt src.text start '\n' with Some j -> j | None -> String.length src.text in
   String.sub src.text start (stop - start)
 
-(* UTF-8 として正しくない部分を U+FFFD に置き換える。置き換えの単位は、
-   String.get_utf_8_uchar の「正しくない部分の最長の並び」(Unicode の推奨する方法) *)
+(* Replace invalid UTF-8 with U+FFFD. The unit of replacement is String.get_utf_8_uchar's
+   "maximal subpart of an ill-formed sequence" (the practice recommended by Unicode) *)
 let utf8_lossy s =
   if String.is_valid_utf_8 s then s
   else begin
@@ -71,7 +71,7 @@ let utf8_lossy s =
     go 0; Buffer.contents b
   end
 
-(* 種類と番号: 「型エラー [E0402]」の形 *)
+(* kind and code: the form "type error [E0402]" *)
 let head kind (m : Msg.t) = Printf.sprintf "%s [%s]" (kind_text kind) m.code
 
 let render kind (m : Msg.t) pos =

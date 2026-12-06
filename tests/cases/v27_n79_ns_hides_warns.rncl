@@ -1,5 +1,5 @@
 ;; out: true
 ;; warning: W0004
-;; 0.27 で決定 (N79): 名前空間の直下の定義で初期環境の名前を隠すと警告を出す
+;; decided in 0.27 (N79): hiding an initial-environment name with a definition directly in a namespace gives a warning
 not : \ Bool , %1 ,
 main : io.println (show (not true))

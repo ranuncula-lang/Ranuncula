@@ -1,6 +1,6 @@
 ;; out: 3
-;; 0.26 (A-3) 仕様「文法」「読み込むソース」: 起動の対象として1つ指定したファイルは、#ns に包まず束縛の並びだけで書ける。
-;; その並びは #ns(main ...) の中身として扱う (エントリポイントは main.main)
+;; 0.26 (A-3) spec "Grammar", "Sources to read": a single file given as the target can be written as a binding sequence without #ns.
+;; that sequence is treated as the content of #ns(main ...) (the entry point is main.main)
 #sum(T : (t Num)) ,
 #derive(T = show) ,
 x : 1 ,

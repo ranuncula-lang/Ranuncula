@@ -1,5 +1,5 @@
 ;; expect: #list((main.pair 1 "a") (main.pair 1 "c") (main.pair 2 "b"))
-;; list.sort-by は安定な並べ替え
+;; list.sort-by is a stable sort
 #ns(main
   #sum(P : (pair Num Text)) ,
   #derive(P show) ,

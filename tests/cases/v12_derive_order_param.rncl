@@ -1,5 +1,5 @@
 ;; expect: #list("true" "main.t 1")
-;; 型変数のフィールドは、使う側で compare を要求する
+;; fields of type variables require compare on the using side
 #ns(main
   #sum(T : \ Type , (t %1)) ,
   #derive(T = show <) ,

@@ -1,5 +1,5 @@
 ;; error: E0466
-;; g は多相のままなので、Text で呼ぶと実装がない
+;; g stays polymorphic, so calling it with Text has no instance
 #ns(main
   f : -> a a ,
   f : \ Num , %1 ,

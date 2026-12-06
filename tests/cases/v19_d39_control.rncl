@@ -1,5 +1,5 @@
 ;; error: E0101
-;; D39: 制御文字 (Cc) はトークンの間にも置けない
+;; D39: control characters (Cc) cannot be placed even between tokens
 #ns(main
   main : 1 
 )

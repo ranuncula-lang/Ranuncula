@@ -1,5 +1,5 @@
 ;; error: E0432
-;; 仕様「宣言」: Array を含む型はエラー
+;; spec "Declarations": types containing Array are an error
 #ns(main
   #extern(echo (-> (Array Num) Num) "wasm_modules/ext_pure.wasm" "echo") ,
   main : 1

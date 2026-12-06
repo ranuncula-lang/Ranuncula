@@ -1,9 +1,9 @@
 ;; expect: 1
 ;; warning: W0001
-;; 仕様「#deprecated」: #as の別名を通した参照でも警告する
+;; spec "#deprecated": references through an #as alias also warn
 #ns(util
   one : 1 ,
-  #deprecated(one "使わないでください")
+  #deprecated(one "do not use")
 ) ,
 #ns(main
   #as(util u) ,

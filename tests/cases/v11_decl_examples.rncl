@@ -1,5 +1,5 @@
 ;; expect: "5truelist2.5f1iit"
-;; 仕様「宣言と実装の判別」の例
+;; example of spec "Declarations and instances"
 #ns(main
   describe : -> a Text ,
   describe : \ Num , num.to-text %1 ,

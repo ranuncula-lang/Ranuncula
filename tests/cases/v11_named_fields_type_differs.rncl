@@ -1,5 +1,5 @@
 ;; error: E0446
-;; 同じ名前でも型 (書かれた型) が違うフィールドは共通ではない
+;; fields with the same name but different (written) types are not shared
 #ns(main
   #sum(T : (a (v Num)) (b (v Text))) ,
   main : a.v (a 1)

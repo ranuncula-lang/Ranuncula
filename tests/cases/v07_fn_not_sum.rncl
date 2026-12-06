@@ -1,5 +1,5 @@
 ;; error: E0403
-;; 仕様「値の定義の検査」: 注釈と照らし合わせていない関数型の値は、直和型の値として扱わない
+;; spec "Checking value definitions": a function-typed value not checked against an annotation is not treated as a sum-type value
 #ns(main
   f : -> (Maybe Num) Num ,
   f : \ _ , %1 0 (\ _ , %1) ,

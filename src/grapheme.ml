@@ -1,10 +1,10 @@
-(* 書記素クラスタ (Unicode Standard Annex #29 の拡張書記素クラスタ) への分割。
-   仕様「文字列の数え方」: Unicode 18.0 に従う。データは Unicode_data (生成ファイル)。 *)
+(* Splitting into grapheme clusters (extended grapheme clusters of Unicode Standard Annex #29).
+   Spec "Counting strings": follows Unicode 18.0. Data comes from Unicode_data (a generated file). *)
 
 type gcb =
   | Other | CR | LF | Control | Extend | ZWJ | RI | Prepend | SpacingMark | L | V | T | LV | LVT
 
-(* 閉区間 [先頭; 末尾] を昇順に並べた配列での二分探索 *)
+(* binary search in an array of closed ranges [first; last] sorted ascending *)
 let in_ranges (tbl : int array) cp =
   let n = Array.length tbl / 2 in
   let lo = ref 0 and hi = ref (n - 1) and found = ref false in
@@ -44,7 +44,7 @@ let incb_of cp =
 
 let is_ext_pict cp = in_ranges Unicode_data.extended_pictographic cp
 
-(* UTF-8 の文字列を (コードポイント, 先頭のバイト位置) の配列にする。入力は正しい UTF-8 とする *)
+(* Turn a UTF-8 string into an array of (code point, start byte offset). The input must be valid UTF-8 *)
 let decode s =
   let n = String.length s in
   let out = ref [] in
@@ -56,7 +56,7 @@ let decode s =
   done;
   Array.of_list (List.rev !out)
 
-(* 各書記素クラスタの (先頭のバイト位置, 末尾の次のバイト位置) *)
+(* (start byte offset, byte offset after the end) of each grapheme cluster *)
 let clusters s : (int * int) list =
   let cps = decode s in
   let n = Array.length cps in
@@ -64,16 +64,16 @@ let clusters s : (int * int) list =
   else begin
     let props = Array.map (fun (cp, _) -> gcb_of cp) cps in
     let bounds = ref [ 0 ] in
-    (* GB11: ExtPict Extend* の並びの中か *)
+    (* GB11: inside an ExtPict Extend* sequence *)
     let in_ep = ref false in
-    (* GB9c (Unicode 18.0): Linker の後に InCB=Extend だけが続いている状態か *)
+    (* GB9c (Unicode 18.0): after a Linker, followed only by InCB=Extend *)
     let after_linker = ref false in
-    (* GB12/13: 直前まで続く RI の数 *)
+    (* GB12/13: number of RI immediately preceding *)
     let ri_run = ref 0 in
     let update i =
       let cp = fst cps.(i) in
       let p = props.(i) in
-      (* ZWJ の直前の状態を GB11 のために残す *)
+      (* keep the state before ZWJ for GB11 *)
       let ep_before = !in_ep in
       in_ep := is_ext_pict cp || (p = Extend && !in_ep);
       (match incb_of cp with ILinker -> after_linker := true | IExtend -> () | _ -> after_linker := false);
@@ -116,7 +116,7 @@ let length s = List.length (clusters s)
 let nth s i =
   match List.nth_opt (clusters s) i with Some (a, b) -> Some (String.sub s a (b - a)) | None -> None
 
-(* [start, end) の書記素クラスタをつなげた文字列。0 <= start <= end <= 長さ のときだけ Some *)
+(* the string joining grapheme clusters [start, end). Some only when 0 <= start <= end <= length *)
 let slice s start stop =
   let cs = Array.of_list (clusters s) in
   let n = Array.length cs in

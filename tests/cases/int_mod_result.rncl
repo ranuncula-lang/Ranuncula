@@ -1,5 +1,5 @@
 ;; expect: #list((ok 1) (err division-by-zero))
-;; 仕様「演算の規則」: num.checked-mod は Result を返す
+;; spec "Rules of arithmetic": num.checked-mod returns Result
 #ns(main
   main : #list((num.checked-mod ~7 2) (num.checked-mod 1 0))
 )

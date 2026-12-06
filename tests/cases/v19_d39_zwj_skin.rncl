@@ -1,5 +1,5 @@
 ;; expect: 1
-;; D39: ZWJ の直前の絵文字の後ろに、肌の色の修飾か U+FE0F が続いてもよい
+;; D39: the emoji before a ZWJ may be followed by a skin tone modifier or U+FE0F
 #ns(main
   👩🏽‍💻 : 1 ,
   main : 👩🏽‍💻

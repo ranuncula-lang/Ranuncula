@@ -1,5 +1,5 @@
 ;; expect: #list((some 2) none (some 1) (some 0) none (some 1))
-;; N51: text.index-of は、両端が境目にある最初の一致の位置 (書記素の単位)。途中で始まるか終わる一致は飛ばす
+;; N51: text.index-of is the position (in graphemes) of the first match with both ends on boundaries. Matches starting or ending inside are skipped
 #ns(main
   main : #list((text.index-of "e" "e\u{301}xe") (text.index-of "e" "e\u{301}")
                (text.index-of "x" "e\u{301}x") (text.index-of "" "e\u{301}")

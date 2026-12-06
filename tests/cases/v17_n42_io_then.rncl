@@ -1,8 +1,8 @@
 ;; out: a
 ;; out: b
 ;; out: 3
-;; N42 / 仕様 0.17.1「展開の段階」: #io が挿入する io.then は、利用者が io.then を定義していてもプレリュードのものを指す
-;; (main の中の名前空間 io は初期環境の io を隠すので、入出力は名前空間 out の関数で書く)
+;; N42 / spec 0.17.1 "Expansion stages": io.then inserted by #io points to the prelude's even if the user defines io.then
+;; (the namespace io inside main hides the initial environment's io, so I/O is written with functions of namespace out)
 #ns(out
   say : \ Text , io.println %1 ,
   ret : \ _ , io.pure %1

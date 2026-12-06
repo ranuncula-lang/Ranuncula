@@ -1,5 +1,5 @@
 ;; expect: #list(true true true true true true)
-;; D54: math.exp、math.log、三角関数の最後の桁は環境によって変わりうるので、誤差を許して比べる
+;; D54: the last digit of math.exp, math.log and trigonometric functions may vary by environment, so compare with a tolerance
 #ns(main
   near : -> Float Float Bool ,
   near : \ _ _ , < (math.abs (- %1 %2)) 1e-12f ,

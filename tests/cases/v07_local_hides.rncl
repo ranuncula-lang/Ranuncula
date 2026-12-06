@@ -1,6 +1,6 @@
 ;; expect: "x"
 ;; warning: W0002
-;; 仕様「型による実装の選択」: 式の中での同じ名前の定義も、実装を持つ名前を隠すと警告を出す
+;; spec "Type-directed instance selection": defining the same name inside an expression also warns if it hides a name with instances
 #ns(main
   f : \ _ , show : \ _ , "x" , show %1 ,
   main : f 1

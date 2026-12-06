@@ -1,5 +1,5 @@
 ;; error: E0101
-;; D39: ZWJ は絵文字の間だけ
+;; D39: ZWJ only between emoji
 #ns(main
   a‍b : 1 ,
   main : 1

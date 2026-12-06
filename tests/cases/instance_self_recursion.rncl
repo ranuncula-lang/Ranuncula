@@ -1,5 +1,5 @@
 ;; expect: 3
-;; 実装が同じ型で自分自身を直接呼ぶ
+;; an instance directly calling itself at the same type
 #ns(main
   sz : -> a Num ,
   sz : \ (List a) , %1 0 (\ _ _ , + (sz %1) (sz %2)) ,

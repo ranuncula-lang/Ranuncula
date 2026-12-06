@@ -1,5 +1,5 @@
 ;; expect: "invalid-regex \"x\""
-;; 仕様「Error」: invalid-regex を足した
+;; spec "Error": invalid-regex was added
 #ns(main
   main : show (invalid-regex "x")
 )

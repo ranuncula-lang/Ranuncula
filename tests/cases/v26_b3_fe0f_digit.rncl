@@ -1,6 +1,6 @@
 ;; error: E0101
-;; 0.26 (B-3) 仕様「見えない文字」: 識別子の U+FE0F は Extended_Pictographic を持つ文字の直後だけ。
-;; 数字 1 (Emoji を持つが Extended_Pictographic を持たない) の直後は使えない
+;; 0.26 (B-3) spec "Invisible characters": U+FE0F in identifiers only right after a character with Extended_Pictographic.
+;; not allowed right after the digit 1 (which has Emoji but not Extended_Pictographic)
 #ns(main
   x1️ : 1 ,
   main : io.println (show x1️)

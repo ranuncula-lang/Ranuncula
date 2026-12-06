@@ -1,5 +1,5 @@
 ;; error: E0470
-;; N5 / 仕様「型による実装の選択」: 一部だけ重なる実装 (Pair Num Num で両方に合う) も定義の時点でエラー
+;; N5 / spec "Type-directed instance selection": partially overlapping instances (both match Pair Num Num) are also an error at definition time
 #ns(main
   Pair : \ Type Type , Sum (Fields %1 %2) ,
   f : -> a Num ,

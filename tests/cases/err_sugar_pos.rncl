@@ -1,5 +1,5 @@
 ;; error: E0403
-;; 展開後のエラーは元のソースの位置で報告する
+;; errors after expansion are reported at positions in the original source
 #ns(main
   main : #list(1 2 "x")
 )

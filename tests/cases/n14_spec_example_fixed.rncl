@@ -1,5 +1,5 @@
 ;; expect: "red"
-;; N14 / 仕様「実装を持つ名前と、実装の集まり」の例 (0.10.0 で #derive(Color =) を足したもの)
+;; N14 / example of spec "Names with instances and instance groups" (with #derive(Color =) added in 0.10.0)
 #ns(colors
   #sum(Color : (red) (green)) ,
   #derive(Color =) ,

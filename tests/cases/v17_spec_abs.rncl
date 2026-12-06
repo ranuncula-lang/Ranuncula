@@ -1,5 +1,5 @@
 ;; expect: #list(3 0 4)
-;; 仕様 0.17.0「Bool」の例: abs を #case で書く
+;; spec 0.17.0 "Bool" example: abs written with #case
 #ns(main
   abs : \ Num , #case((< %1 0) (true , ~ %1)
                                (false , %1)) ,

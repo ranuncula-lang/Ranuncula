@@ -1,5 +1,5 @@
 ;; expect: #list(9 16 6)
-;; 仕様「名前空間の中」: 後ろに書いた定義も見える。注釈のある多相関数の辞書引数も前方参照で渡る
+;; spec "Inside namespaces": definitions written later are visible. Dictionary arguments of annotated polymorphic functions pass through forward references too
 #ns(main
   main : #list((sq 3) (sq 4) (twice 3)) ,
   sq : -> a a ,

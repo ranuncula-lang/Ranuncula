@@ -1,5 +1,5 @@
 ;; error: E0447
-;; 仕様 0.16.0: 古い名前 io.exists は残さない
+;; spec 0.16.0: the old name io.exists is not kept
 #ns(main
   main : io.exists "a"
 )

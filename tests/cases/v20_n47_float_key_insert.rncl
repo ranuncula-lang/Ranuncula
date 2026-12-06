@@ -1,3 +1,3 @@
 ;; error: E0466
-;; N47 (0.20 で決定): キーを比べる関数 (map.insert) は compare を要求する。Float のキーは入れられない
+;; N47 (decided in 0.20): functions that compare keys (map.insert) require compare. Float keys cannot be inserted
 #ns(main main : map.insert 1.0f 1 map.empty)

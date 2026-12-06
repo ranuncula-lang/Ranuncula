@@ -1,5 +1,5 @@
 ;; expect: #list("src/main.rncl" "out/data.json" "src/main.rncl" "some \"lib/a.rncl\"")
-;; D51 / 仕様「パス」の例
+;; D51 / example of spec "Paths"
 #ns(main
   main : #list((path.join "src" "main.rncl")
                (path.with-extension "json" "out/data.csv")

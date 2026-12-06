@@ -1,7 +1,7 @@
 ;; out: ok unit
 ;; out: ok "abc"
 ;; out: err (file-not-found "_no_such_dir/x.txt")
-;; 仕様「Io と入出力」: io.write-file と io.read-file
+;; spec "Io and input/output": io.write-file and io.read-file
 #ns(main
   path : "_v13_io_files.tmp" ,
   main : #io((io.write-file path "abc")

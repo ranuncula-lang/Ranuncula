@@ -1,5 +1,5 @@
 ;; expect: #list("inf" "0.0f")
-;; 仕様「数値リテラル」: 指数表記の丸め。Float の範囲を超える値は無限大、小さすぎる値は 0 (N39、0.17.0 で明記)
+;; spec "Numeric literals": rounding of exponent notation. Values beyond the Float range give infinity, values too small give 0 (N39, stated in 0.17.0)
 #ns(main
   main : #list((show 1e400f) (show 1e-400f))
 )

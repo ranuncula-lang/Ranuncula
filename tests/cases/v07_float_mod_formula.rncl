@@ -1,5 +1,5 @@
 ;; expect: #list(1.5f nan nan nan)
-;; 仕様「演算の規則」: Float の mod は a - |b| * floor(a / |b|) を順に計算した値
+;; spec "Rules of arithmetic": Float mod is a - |b| * floor(a / |b|) computed step by step
 #ns(main
   main : #list((mod 5.5f 2.0f) (mod ~1.0f inf) (mod inf 2.0f) (mod 1.0f 0.0f))
 )

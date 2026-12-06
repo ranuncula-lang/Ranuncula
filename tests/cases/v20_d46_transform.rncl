@@ -1,5 +1,5 @@
 ;; expect: #list("#list(10 21 32)" "#list(2)" "#list(4 16)" "#list(1 1 2 2)" "#list(3 2 1)" "#list(1 2 3 4)" "#list(1 2 3)" "#list(1 2)" "#list(3)" "#list()" "#list(1 2 3)" "#list(1 2)" "#list(3 1)")
-;; D46 / 仕様「List」: 変える関数 (map-index、filter、filter-map、concat-map、reverse、append、concat、take、drop、take-while、drop-while)
+;; D46 / spec "List": transforming functions (map-index, filter, filter-map, concat-map, reverse, append, concat, take, drop, take-while, drop-while)
 #ns(main
   xs : #list(1 2 3) ,
   main : #list((show (list.map-index (\ Num Num , + %1 (* %2 10)) xs))

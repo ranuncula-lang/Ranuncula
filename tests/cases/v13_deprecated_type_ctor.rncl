@@ -1,11 +1,11 @@
 ;; expect: 1
 ;; warning: W0001
 ;; warning: W0001
-;; 仕様「#deprecated」: 型とコンストラクタも対象。パターンでの参照でも警告する
+;; spec "#deprecated": types and constructors are covered too. References in patterns also warn
 #ns(shape
   #sum(Old : (old-c Num)) ,
-  #deprecated(Old "New を使ってください") ,
-  #deprecated(old-c "new-c を使ってください")
+  #deprecated(Old "use New") ,
+  #deprecated(old-c "use new-c")
 ) ,
 #ns(main
   f : \ shape.Old , #case(%1 (shape.old-c n , n)) ,

@@ -1,5 +1,5 @@
 ;; expect: 1
-;; 遅延評価: 使われない変数の部分は評価しない (右辺も、使われた変数の分だけ)
+;; lazy evaluation: unused variable parts are not evaluated (nor the right side beyond the variables used)
 #ns(main
   #sum(P : (pair Num Num)) ,
   loop : -> Num Num ,

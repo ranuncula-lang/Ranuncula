@@ -1,5 +1,5 @@
 ;; error: R0007
-;; 仕様「失敗」: 返されたバイト列が宣言の型に合わない場合も実行時の失敗
+;; spec "Failures": returned bytes that do not match the declared type are also a runtime failure
 #ns(main
   #extern(junk (-> Unit Text) "wasm_modules/ext_pure.wasm" "junk") ,
   main : junk unit

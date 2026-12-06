@@ -1,5 +1,5 @@
 ;; expect: 200000
-;; 仕様「末尾の位置」: #case で選ばれたアームの本体の評価は末尾の位置
+;; spec "Tail position": evaluating the body of the arm chosen by #case is in tail position
 #ns(main
   count : \ #(l (List Num)) #(k Num) ,
     #case(l (nil , k)

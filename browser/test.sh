@@ -1,10 +1,10 @@
 #!/bin/sh
-# ブラウザ版の試験を Node.js (22 以降) で動かす。先に browser/build.sh を実行しておく。
-#   1. tests/cases (rana.js の run、check、test を通す。browser/test/run_tests.mjs)
-#   2. 乱数の参照値 (tests/random_test.ml) と書記素の分割 (tests/grapheme_test.ml) を wasm にして動かす
-#   3. 大きな入力 (browser/test/large.mjs。入力の大きさに比例してスタックを使わないこと)
-#   (ほかに tokenize、終了コード、診断の取り決め (番号と言語。0.27、D65))
-#   4. 付録のサンプル (examples/sample) が 245 を出すこと
+# Run the browser build's tests on Node.js (22 or later). Run browser/build.sh first.
+#   1. tests/cases (through run, check and test of rana.js; browser/test/run_tests.mjs)
+#   2. random reference values (tests/random_test.ml) and grapheme splitting (tests/grapheme_test.ml) compiled to wasm
+#   3. large inputs (browser/test/large.mjs; stack use must not grow with input size)
+#   (also tokenize, exit codes, and the diagnostics contract (codes and language; 0.27, D65))
+#   4. the appendix sample (examples/sample) prints 245
 set -eu
 cd "$(dirname "$0")/.."
 DIST=${1:-_build/browser-dist}

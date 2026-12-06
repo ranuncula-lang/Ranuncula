@@ -1,6 +1,6 @@
 ;; out: pair num|pair num
-;; 0.26 (B-2) の確認: 実装の選択は定義の推論が終わった時点で行う。実装が Pair Num b だけのとき、
-;; desc (pair x y) の後の式で x が Num に決まるプログラムは受理される
+;; check of 0.26 (B-2): instances are chosen when inference of the definition ends. When the only instance is Pair Num b,
+;; a program where an expression after desc (pair x y) decides x is Num is accepted
 desc : -> a Text ,
 desc : \ (Pair Num b) , "pair num" ,
 f : \ _ _ , s : desc (pair %1 %2) , n : + %1 1 , s ,

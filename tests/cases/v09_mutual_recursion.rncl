@@ -1,5 +1,5 @@
 ;; expect: #list(true false)
-;; 仕様「名前空間の中」の例: 名前空間の直下の束縛は順序に関係なく互いに見え、相互再帰が書ける
+;; example of spec "Inside namespaces": bindings directly in a namespace see each other regardless of order, so mutual recursion can be written
 #ns(parity
   even? : \ Num , #case((= %1 0) (true , true)
                                  (false , odd? (- %1 1))) ,

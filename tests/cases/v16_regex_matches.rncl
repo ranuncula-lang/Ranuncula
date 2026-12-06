@@ -1,5 +1,5 @@
 ;; expect: #list(true false)
-;; 仕様 0.16.0「正規表現」: regex.matches? (標準の拡張のモジュールの関数名 matches は変えない)
+;; spec 0.16.0 "Regular expressions": regex.matches? (the function name matches in the standard extension module is unchanged)
 #ns(main
   main : #list((regex.matches? #re("[a-z]+") "abc") (regex.matches? #re("[a-z]+") "ab1"))
 )

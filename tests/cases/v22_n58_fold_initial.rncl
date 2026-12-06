@@ -1,5 +1,5 @@
 ;; expect: #list(3 3 2 2 7)
-;; N58: fold の最初の値は、f が使うまで評価しない (list.fold、array.fold、map.fold、set.fold)
+;; N58: the initial value of fold is not evaluated until f uses it (list.fold, array.fold, map.fold, set.fold)
 #ns(main
   bad : num.add bad 1 ,
   main : #list((list.fold (\ Num Num , %1) bad #list(1 2 3))

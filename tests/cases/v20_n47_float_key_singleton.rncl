@@ -1,5 +1,5 @@
 ;; expect: #list("1" "#list(1.5f)" "#list(2)" "#set(1.5f)")
-;; N47 (0.20 で決定): map.singleton、map.keys、map.values、map.map、map.filter、map.fold、set.singleton、set.to-list、set.fold は compare を要求しない
+;; N47 (decided in 0.20): map.singleton, map.keys, map.values, map.map, map.filter, map.fold, set.singleton, set.to-list, set.fold do not require compare
 #ns(main
   m : map.singleton 1.5f 1 ,
   main : #list((show (map.size (map.filter (\ Float Num , true) m))) (show (map.keys m)) (show (map.values (map.map (\ Num , num.add %1 1) m))) (show (set.singleton 1.5f)))

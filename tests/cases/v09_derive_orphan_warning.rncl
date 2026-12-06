@@ -1,5 +1,5 @@
 ;; expect: 1
 ;; warning: W0009
-;; 仕様「#derive: 実装の自動生成」: 型を定義した名前空間以外に書くと孤児の実装になり、警告を出す
+;; spec "#derive: deriving instances": written outside the namespace defining the type, it is an orphan instance and gives a warning
 #ns(lib #derive(Bool = show)) ,
 #ns(main main : 1)

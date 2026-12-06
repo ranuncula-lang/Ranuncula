@@ -1,5 +1,5 @@
 ;; out: 0
-;; 仕様「宣言」: 関数でない Io a の型で宣言した関数は、引数のバイト列を空にして呼ぶ
+;; spec "Declarations": a function declared with a non-function type Io a is called with empty argument bytes
 #ns(main
   #extern(arglen (Io Num) "wasm_modules/ext_wasi.wasm" "arglen") ,
   main : #io(arglen (\ _ , io.println (show %1)))

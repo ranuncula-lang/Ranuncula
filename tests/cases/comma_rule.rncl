@@ -1,5 +1,5 @@
 ;; expect: 42
-;; 仕様「`,` の対応規則」 の例: f : (\ _ , (y : 1 , + %1 y)) , main
+;; example of spec "Matching `,`": f : (\ _ , (y : 1 , + %1 y)) , main
 #ns(main
   f : \ _ , y : 1 , + %1 y ,
   main : f 41

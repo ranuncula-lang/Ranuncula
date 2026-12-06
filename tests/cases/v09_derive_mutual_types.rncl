@@ -1,5 +1,5 @@
 ;; expect: #list((ast.block (ast.ret (ast.num -1))) (ast.num 2))
-;; 仕様「型の定義」: 同じ名前空間の Sum による型は互いに参照してよい。#derive の実装も互いを使える
+;; spec "Type definitions": Sum types in the same namespace may refer to each other. #derive instances can use each other too
 #ns(ast
   #sum(Expr : (num Num) (block Stmt)) ,
   #sum(Stmt : (ret Expr)) ,

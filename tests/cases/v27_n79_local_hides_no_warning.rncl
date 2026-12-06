@@ -1,6 +1,6 @@
 ;; out: #list("false" "1" "c")
 ;; no-warning
-;; 0.27 で決定 (N79): 式の中の束縛 (名前付きの引数、パターンの変数、式の中の束縛) で初期環境の名前を隠しても警告を出さない
+;; decided in 0.27 (N79): hiding an initial-environment name with bindings inside expressions (named arguments, pattern variables, local bindings) gives no warning
 f : \ #(not Bool) , not ,
 g : \ (Maybe Num) , #case(%1 (some id , id) (none , 0)) ,
 h : \ _ , max : %1 , max ,

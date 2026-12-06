@@ -1,5 +1,5 @@
 ;; error: R0004
-;; N53: list.fold は1段ごとに途中の値を弱頭部正規形まで評価する (次の段が途中の値を使わなくても、評価する)
+;; N53: list.fold evaluates the intermediate value to weak head normal form at each step (even if the next step does not use it)
 #ns(main
   bad : num.add bad 1 ,
   main : list.fold (\ Num Num , #case((= %1 1) (true , bad) (false , 7))) 0 #list(1 2 3)

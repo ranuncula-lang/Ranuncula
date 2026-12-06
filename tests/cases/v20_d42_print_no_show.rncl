@@ -1,3 +1,3 @@
 ;; expect: #set(1 2)
-;; D42: main の結果の Set は #set の形で表示する
+;; D42: a Set as the result of main is printed in the #set form
 #ns(main main : #set(2 1))

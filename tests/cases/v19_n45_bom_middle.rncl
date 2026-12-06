@@ -1,5 +1,5 @@
 ;; error: E0101
-;; N45: 先頭以外の U+FEFF は見えない文字の規則に従う
+;; N45: U+FEFF not at the start follows the invisible character rules
 #ns(main
   main : ab﻿c
 )

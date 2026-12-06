@@ -1,5 +1,5 @@
 ;; error: E0312
-;; D41 / 仕様「#fmt」: エラーは文字列の中の位置 (エスケープの後ろ、2行目)
+;; D41 / spec "#fmt": errors are at positions inside the string (after the escape, on line 2)
 #ns(main
   main : #fmt("\u{41}
  ab{ x}")

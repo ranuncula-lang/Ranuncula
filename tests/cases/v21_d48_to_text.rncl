@@ -1,5 +1,5 @@
 ;; expect: #list("-5" "-1.5" "-1.5e-8" "-inf" "inf" "nan" "-0.0")
-;; D48: num.to-text と float.to-text は負の数を - で出す。float.to-text の負の無限大は "-inf"
+;; D48: num.to-text and float.to-text print negative numbers with -. Negative infinity in float.to-text is "-inf"
 #ns(main
   main : #list((num.to-text ~5) (float.to-text -1.5f) (float.to-text -1.5e-8f) (float.to-text (~ inf)) (float.to-text inf) (float.to-text nan) (float.to-text ~0.0f))
 )

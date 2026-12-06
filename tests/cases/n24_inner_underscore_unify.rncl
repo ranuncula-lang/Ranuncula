@@ -1,5 +1,5 @@
 ;; expect: "ll"
-;; N24 (0.12.0 で決定): 同じ型変数に割り当たる型の内側の _ どうしは単一化してよい
+;; N24 (decided in 0.12.0): _ inside types assigned to the same type variable may unify with each other
 #ns(main
   same : -> a a Text ,
   same : \ (List _) (List _) , "ll" ,

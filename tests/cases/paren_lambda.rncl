@@ -1,5 +1,5 @@
 ;; expect: 3
-;; 仕様「定義と型注釈」 規則 4: 括弧の中の先頭のトークン `\` で定義と判定する
+;; spec "Definitions and type annotations" rule 4: a leading `\` token inside brackets marks a definition
 #ns(main
   x : (\ Num , %1) ,
   main : x 3

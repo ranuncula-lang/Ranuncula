@@ -1,6 +1,6 @@
 ;; expect: 2
-;; Q2・N1 / 仕様「#pipe と #pipef」: 段が構文糖なら展開結果を関数として適用する。
-;; #pipe(1 #list(2)) は (cons 2 nil) 1 となり、要素がある場合のアームを待つ関数になる
+;; Q2, N1 / spec "#pipe and #pipef": if a stage is a sugar, its expansion is applied as a function.
+;; #pipe(1 #list(2)) becomes (cons 2 nil) 1, a function waiting for the arm for the non-empty case
 #ns(main
   main : #pipe(1 #list(2)) (\ _ _ , %1)
 )

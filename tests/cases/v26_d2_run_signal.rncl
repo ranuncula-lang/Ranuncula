@@ -1,6 +1,6 @@
 ;; out: 137
 ;; out: 143
-;; 0.26 (D-2) 仕様「io.run」: シグナルで終わったプログラムの code は、128 にシグナルの番号を足した値 (SIGKILL 9、SIGTERM 15)
+;; 0.26 (D-2) spec "io.run": the code of a program ended by a signal is 128 plus the signal number (SIGKILL 9, SIGTERM 15)
 code-of : \ (Result Run Error) , #case(%1 (ok r , #case(r (run c _ _ , show c))) (err _ , "err")) ,
 main : io.all #list((#io((io.run "sh" #list("-c" "kill -9 $$") "") (\ _ , io.println (code-of %1))))
                     (#io((io.run "sh" #list("-c" "kill -15 $$") "") (\ _ , io.println (code-of %1)))))

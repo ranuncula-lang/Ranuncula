@@ -1,6 +1,6 @@
 ;; expect: 1
 ;; warning: W0002
-;; N12: 同じ型の注釈 (-> a a a) に多相の定義が続く + は、名前空間 main の新しい名前
+;; N12: + with an annotation of the same type (-> a a a) followed by a polymorphic definition is a new name in namespace main
 #ns(main
   + : -> a a a ,
   + : \ _ _ , %1 ,

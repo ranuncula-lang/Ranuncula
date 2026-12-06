@@ -1,5 +1,5 @@
 ;; expect: #list("#array(1 2 3)" "#array(0 1 2 3)" "#array(1 2 3 3)" "#array(3 1 2)" "#array(#array(3 1 2) #array(3))" "9" "true" "#array(1 2 3)" "some 3" "#array(1 1 2 2)" "true" "#array(4 2 6 6)" "#array(3 2 1 3)" "some 1" "none" "#array(1 4 7)" "#array(0 0)")
-;; D46 / 仕様「List」の最後: 配列にも、list.iterate を除く同じ関数を array.* として用意する
+;; D46 / end of spec "List": arrays get the same functions as array.* except list.iterate
 #ns(main
   a : #array(3 1 2 3) ,
   main : #list((show (array.range 1 3)) (show (array.indices a)) (show (array.sort a)) (show (array.unique a)) (show (array.chunk 3 a)) (show (array.sum a))

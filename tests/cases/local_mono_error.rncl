@@ -1,5 +1,5 @@
 ;; error: E0403
-;; 仕様「式の中の束縛の型」: 式の中の束縛は自分自身では多相にならない
+;; spec "Types of bindings in expressions": a binding inside an expression is not polymorphic in itself
 #ns(main
   f : \ _ ,
     twice : \ _ , + %1 %1 ,

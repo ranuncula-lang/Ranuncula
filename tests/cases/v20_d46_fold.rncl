@@ -1,5 +1,5 @@
 ;; expect: #list("#list(3 2 1)" "#list(1 2 3)" "6" "0" "0.0f" "\"\"" "\"ab\"" "24" "1" "1.0f" "some 9" "none" "some \"a\"" "#list(1 2 3)")
-;; D46 / 仕様「List」: fold (前から f 要素 途中の値)、fold-right、sum と product (空なら単位元)、maximum、minimum、sort
+;; D46 / spec "List": fold (from the front, f element acc), fold-right, sum and product (identity if empty), maximum, minimum, sort
 #ns(main
   ei : List Num , ei : #list() ,
   ef : List Float , ef : #list() ,

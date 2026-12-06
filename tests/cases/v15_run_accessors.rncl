@@ -1,5 +1,5 @@
 ;; expect: #list("3" "\"o\"" "\"e\"")
-;; 仕様「Io と入出力」: プレリュードの Run も取り出す関数 run.code、run.out、run.err を持つ
+;; spec "Io and input/output": the prelude's Run also has accessors run.code, run.out and run.err
 #ns(main
   r : run 3 "o" "e" ,
   main : #list((show (run.code r)) (show (run.out r)) (show (run.err r)))

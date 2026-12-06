@@ -1,5 +1,5 @@
 ;; expect: #list("true" "3")
-;; N53: list.fold-right は途中の値を遅延のままにする (無限のリストでも、途中で打ち切れる)
+;; N53: list.fold-right keeps intermediate values lazy (it can stop early even on infinite lists)
 #ns(main
   bad : num.add bad 1 ,
   main : #list((show (list.fold-right (\ Num Bool , or (= %1 3) %2) false (list.iterate (\ Num , + %1 1) 1)))

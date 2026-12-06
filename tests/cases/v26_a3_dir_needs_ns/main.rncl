@@ -1,4 +1,4 @@
 ;; error: E0259
-;; 0.26 (A-3) 仕様「読み込むソース」: 複数のソースを読む場合 (フォルダを指定した場合) は、各ソースに #ns が要る
+;; 0.26 (A-3) spec "Sources to read": when reading several sources (a folder is given), each source needs #ns
 x : 1 ,
 main : io.println (show x)

@@ -1,18 +1,18 @@
-(* 道具のコマンド (仕様の外): rana fmt、rana repl、rana doc *)
+(* tool commands (outside the spec): rana fmt, rana repl, rana doc *)
 open Ranuncula
 
 let read_file f = In_channel.with_open_bin f In_channel.input_all
 
-(* コマンドラインの誤り: 「error [E0801]: ...」を出して終了コード 2 *)
+(* command-line errors: print "error [E0801]: ..." and exit with code 2 *)
 let cli_error ?usage (m : Msg.t) =
   prerr_endline (Printf.sprintf "%s [%s]: %s" ("error") m.code m.text);
   Option.iter prerr_endline usage;
   exit 2
 
 (* rana fmt [--check] [--no-break] [FILE...]
-   FILE を指定すれば、そのファイルを書き換える。指定しなければ標準入力を整形して標準出力に出す。
-   --check は書き換えず、整形が要るファイルの名前を出して終了コード 1 にする。
-   --no-break は、並列の要素の改行を足さない。構文エラーのあるソースは整形せず、終了コード 2 *)
+   With FILE, rewrite that file. Without it, format standard input to standard output.
+   --check does not rewrite; it prints the names of files that need formatting and exits with code 1.
+   --no-break adds no line breaks for parallel elements. Sources with syntax errors are not formatted (exit code 2) *)
 let fmt args =
   let check = List.mem "--check" args and break = not (List.mem "--no-break" args) in
   let files = List.filter (fun a -> a <> "--check" && a <> "--no-break") args in
@@ -42,14 +42,14 @@ let fmt args =
   exit (if !need then 1 else 0)
 
 (* ---- rana repl ----
-   入力を #ns(main ...) に包んで評価し、結果を表示する。
-   - 定義 (`名前 : 式`、#sum など束縛の位置の構文糖。`,` で区切って複数書ける) は覚えて、後の入力で使える。
-     同じ名前を定義し直すと、前の定義 (を含む入力) を捨てる
-   - それ以外は式として main.main にして評価する。型が Io なら実行する
-   - 括弧と文字列が閉じるまで (と、行が `,` で終わるとき)、複数の行を 1 つの入力として読む
-   - :type 式 で型を表示、:defs で覚えている定義、:reset で定義を捨てる、:quit (または入力の終わり) で終わる *)
+   Wrap the input in #ns(main ...), evaluate it and print the result.
+   - Definitions (`name : expr` and binding-position sugars such as #sum; several can be separated by `,`) are remembered for later inputs.
+     Redefining a name drops the previous definition (and the input containing it)
+   - Anything else is evaluated as an expression made into main.main. If its type is Io, it is run
+   - Several lines are read as one input until brackets and strings are closed (and while a line ends with `,`)
+   - :type expr prints the type, :defs the remembered definitions, :reset drops definitions, :quit (or end of input) quits *)
 
-(* 括弧が閉じていない深さ (文字列とコメントの中は数えない)。文字列が閉じていなければ max_int *)
+(* depth of unclosed brackets (not counting inside strings and comments). max_int if a string is not closed *)
 let open_depth text =
   let n = String.length text in
   let d = ref 0 and i = ref 0 and in_str = ref false in
@@ -64,12 +64,12 @@ let open_depth text =
   done;
   if !in_str then max_int else !d
 
-(* 入力が定義する名前 (定義として読めなければ None) *)
+(* names defined by the input (None if it does not read as a definition) *)
 let defined_names input =
   match Parser.parse_source (Errors.make_source ("<input>") ("#ns(main\n" ^ input ^ "\n)")) with
   | exception Errors.Error _ -> None
   | [ ns ] ->
-      (* 名前空間の直下の束縛の名前と、#sum の型とコンストラクタの名前 *)
+      (* names of bindings directly in the namespace, and type and constructor names of #sum *)
       let names =
         List.concat_map
           (function
@@ -132,7 +132,7 @@ let repl _args =
     | None -> if buf <> "" then (try eval buf with Exit -> ())
     | Some line ->
         let text = if buf = "" then line else buf ^ "\n" ^ line in
-        (* 括弧か文字列が閉じていないか、`,` で終わっていれば (束縛の本体がまだ) 続きを読む *)
+        (* read more if a bracket or string is not closed, or the line ends with `,` (the binding's body is still to come) *)
         let t = String.trim text in
         if open_depth text > 0 || (t <> "" && t.[String.length t - 1] = ',') then loop text
         else (match eval text with () -> loop "" | exception Exit -> ())
@@ -141,13 +141,13 @@ let repl _args =
   exit 0
 
 (* ---- rana doc ----
-   定義の直前の行に続けて書いた `;;;` のコメントを、名前と型と一緒に Markdown で出す。
-     rana doc [FILE...]   ファイル (指定しなければ起動したフォルダのソース) の名前空間の定義
-     rana doc --prelude   プレリュードの名前 (`#` で始まる内部名を除く)
-   `_` で始まる外に見せない名前と、`;;;` のない定義も出す (--with-private で外に見せない名前も出す)。
-   型は rana check と同じ表示 (宣言と実装は行を分ける) *)
+   Print the `;;;` comments written on the lines right before a definition, with its name and type, as Markdown.
+     rana doc [FILE...]   definitions in the namespaces of the files (without files, the sources of the current folder)
+     rana doc --prelude   prelude names (except internal names starting with `#`)
+   Private names starting with `_` are left out (--with-private includes them); definitions without `;;;` are included.
+   Types are shown as by rana check (declarations and instances on separate lines) *)
 
-(* 位置 off の行の直前に続く `;;;` の行 (off が行の最初のトークンのときだけ) *)
+(* the `;;;` lines right before the line of offset off (only when off is the first token of its line) *)
 let doc_above text off =
   let line_start = match String.rindex_from_opt text (max 0 (off - 1)) '\n' with Some k when off > 0 -> k + 1 | _ -> 0 in
   let before = String.sub text line_start (off - line_start) in
@@ -166,7 +166,7 @@ let doc_above text off =
     in
     go line_start []
 
-(* (名前空間の並び, 名前, 位置, 型ならコンストラクタの名前) の並び *)
+(* list of (namespaces, name, position, constructor names if a type) *)
 let ctors (sd : Parser.sum_def) = List.map (fun (c, _, _) -> c) sd.sctors
 
 let source_defs text =
@@ -207,14 +207,14 @@ let doc args =
     else if files = [] then (try Driver.current_dir_sources () with Errors.Error (k, m, p) -> fail k m p)
     else List.map (fun f -> (f, try read_file f with Sys_error m -> cli_error (Msg.p "E0803" "cannot read the file: %s" m))) files
   in
-  (* 型: 検査して、rana check と同じ表示を集める *)
+  (* types: check and collect the same output as rana check *)
   let program = if prelude then [ ("<doc>", "#ns(main main : 0)") ] else sources in
   let check program = ignore (Driver.run_sources ~mode:Driver.Check ~project_files:[] ~single:(files <> []) program); List.rev !Checker.report in
   let report =
     match check program with
     | r -> r
     | exception Errors.Error (k, m, p) -> (
-        (* ライブラリのように main.main のないソースは、空の main.main を足して検査する *)
+        (* sources without main.main, like libraries, are checked with an empty main.main added *)
         match check (program @ [ ("<doc>", "#ns(main main : 0)") ]) with
         | r -> List.filter (fun (n, _) -> n <> "main.main") r
         | exception Errors.Error _ -> fail k m p)
@@ -242,7 +242,7 @@ let doc args =
               let r = ref docs in
               Hashtbl.replace seen full r;
               if (not prelude) && !cur_ns <> Some path then (cur_ns := Some path; pr ("\n## Namespace `%s`\n") (String.concat "." path));
-              (* 説明は後で入れる (宣言と実装のどちらの前に書いてもよい) *)
+              (* the description is filled in later (it may be written before either the declaration or the instance) *)
               pr "\n### `%s`\n\n```\n" n;
               let show full = match types full with [] -> pr "%s\n" full | ts -> List.iter (fun t -> pr "%s : %s\n" full t) ts in
               (match ctor_names with
@@ -250,7 +250,7 @@ let doc args =
               | None -> show full);
               pr "```\n\x00%s\x00" full)
         defs;
-      (* 説明を埋める *)
+      (* fill in the descriptions *)
       let s = Buffer.contents b in
       Buffer.clear b;
       let parts = String.split_on_char '\x00' s in

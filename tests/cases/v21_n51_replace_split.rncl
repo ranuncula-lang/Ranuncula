@@ -1,5 +1,5 @@
 ;; expect: #list("éXé" "AéA" "#list(\"é\" \"é\")" "#list(\"aé\")" "#list(\"\" \"\")")
-;; N51: text.replace と text.split も、両端が境目にある一致だけを使う
+;; N51: text.replace and text.split also use only matches with both ends on boundaries
 #ns(main
   main : #list((text.replace "x" "X" "e\u{301}xe\u{301}") (text.replace "e" "A" "eée")
                (show (text.split "x" "e\u{301}xe\u{301}")) (show (text.split "e" "ae\u{301}"))

@@ -1,2 +1,2 @@
-;; 読まれれば main の重複定義でエラーになる
+;; if read, the duplicate definition of main is an error
 #ns(main main : 2)

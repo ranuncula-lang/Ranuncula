@@ -1,5 +1,5 @@
 ;; out: #list("some \"a\"" "#list(\"a\" \"b\")" "some \"a\"" "none" "#list()" "none" "#list(\"a\" \"..\" \"b\")" "\"a/./b\"" "some \"b\"" "some \"txt\"")
-;; N61: path の関数は . の部分をないものとして扱う (path.name の最後の .. は none のまま。path.join は文字列をつなぐだけ)。.. は打ち消さない (打ち消すのは path.normalize)。パス全体が . なら部分のないパス
+;; N61: path functions treat . parts as absent (a trailing .. in path.name stays none; path.join just joins strings). .. is not cancelled (path.normalize does that). A path that is only . has no parts
 #ns(main
   main : io.println (show #list((show (path.name "a/.")) (show (path.split "a/./b")) (show (path.parent "a/./b"))
                                 (show (path.name ".")) (show (path.split ".")) (show (path.name "a/.."))

@@ -1,36 +1,36 @@
-(* 構文糖の展開 (仕様「構文糖」)
+(* Sugar expansion (spec "Syntactic sugar")
 
-   構文の段階: 構文解析の直後に、構文木を通常の構文へ書き換える。
-   #list #array #pipe #pipef #then #( ) #ns #sum #derive と、#as の別名の置き換えをここで行う。
-   名前の解決の段階の構文糖 (#case #new #copy と束縛での分解) は残し、型検査器が名前を解決しながら展開する。
-   内側から順に展開し、展開で作った部分には構文糖の位置を付ける。 *)
+   Syntax stage: right after parsing, rewrite the syntax tree into plain syntax.
+   #list #array #pipe #pipef #then #( ) #ns #sum #derive and replacing #as aliases are done here.
+   Sugars of the name resolution stage (#case #new #copy and destructuring bindings) are kept; the type checker expands them while resolving names.
+   Expansion goes from the inside out, and parts made by expansion get the position of the sugar. *)
 open Errors
 open Parser
 
-(* ASCII の小文字の英字で始まる名前 (名前付きの引数、#sum のコンストラクタとフィールド、#as の別名) *)
+(* names starting with an ASCII lowercase letter (named arguments, #sum constructors and fields, #as aliases) *)
 let starts_lower n = n <> "" && n.[0] >= 'a' && n.[0] <= 'z'
 let starts_upper n = n <> "" && n.[0] >= 'A' && n.[0] <= 'Z'
 
-(* 展開で挿入する名前は、利用者の束縛に影響されず初期環境を指す (仕様「展開の段階」)。
-   `#` は識別子に含まれないので、利用者がこの名前を定義することはできない *)
+(* Names inserted by expansion point to the initial environment, unaffected by user bindings (spec "Expansion stages").
+   `#` is not part of identifiers, so users cannot define these names *)
 let prelude name pos = Var ("#prelude." ^ name, pos)
 
-(* root からの完全な名前 (相対の探索をしない) *)
+(* full name from root (no relative lookup) *)
 let rooted name pos = Var ("#root." ^ name, pos)
 
-(* #sum で定義した型の右辺と、そのコンストラクタの表示名 (値の表示に使う) *)
+(* right side of types defined with #sum and display names of their constructors (used for printing values) *)
 let sum_ctors : (expr * string list) list ref = ref []
 
-(* #sum が自動で定義したコンストラクタと取り出す関数の定義の右辺 (テストの収集から除く) *)
+(* right sides of constructors and accessors defined automatically by #sum (excluded from test collection) *)
 let generated : expr list ref = ref []
 
-(* 構文の段階の警告 *)
+(* warnings of the syntax stage *)
 let warnings : (pos * Msg.t) list ref = ref []
 
-(* 作られなかった取り出す関数の完全な名前 (共通でないフィールド。エラーで案内する) *)
+(* full names of accessors not created (fields not shared; used for hints in errors) *)
 let uncommon_fields : string list ref = ref []
 
-(* 利用者の名前空間の完全な名前 (#as の対象の検査に使う) *)
+(* full names of user namespaces (used to check the target of #as) *)
 let user_namespaces : string list ref = ref []
 
 let initial_namespaces = [ "num"; "float"; "text"; "bytes"; "array"; "list"; "map"; "set"; "maybe"; "result"; "math"; "io"; "path"; "random"; "regex"; "debug"; "test"; "run"; "pair" ]
@@ -38,13 +38,13 @@ let initial_namespaces = [ "num"; "float"; "text"; "bytes"; "array"; "list"; "ma
 let list_chunk = 64
 
 let list_of pos items =
-  (* 各 cons には要素の位置を付ける (型エラーをその要素の位置で報告するため) *)
+  (* each cons gets the element's position (to report type errors at that element) *)
   let conses pos items = List.fold_right (fun x acc -> App (prelude "cons" (pos_of x), [ x; acc ], pos_of x)) items (prelude "nil" pos) in
   if List.compare_length_with items list_chunk <= 0 then conses pos items
   else begin
-    (* 長いリスト: cons を入れ子にすると、入れ子の深さが要素の数に比例し、検査と変換でスタックを使い切る。
-       list_chunk 個ずつの cons の並びを作り、list_chunk 個ずつを内部の #list.concat でつなぐことを繰り返す
-       (入れ子の深さは list_chunk × log n / log list_chunk。値は cons でつないだものと同じ) *)
+    (* Long lists: nesting cons makes the depth proportional to the number of elements, which exhausts the stack in checking and translation.
+       Build runs of list_chunk conses and repeatedly join list_chunk of them with the internal #list.concat
+       (the nesting depth is list_chunk × log n / log list_chunk; the value equals the cons chain) *)
     let rec groups acc cur k = function
       | [] -> List.rev (if cur = [] then acc else List.rev cur :: acc)
       | x :: r -> if k = list_chunk then groups (List.rev cur :: acc) [ x ] 1 r else groups acc (x :: cur) (k + 1) r
@@ -57,8 +57,8 @@ let list_of pos items =
     up (List.map (fun g -> conses (first g) g) (groups [] [] 0 items))
   end
 
-(* ---- #as の別名 ---- *)
-(* 別名の表: 別名 -> 置き換える先 (#root.名前空間 または #prelude.名前空間) *)
+(* ---- #as aliases ---- *)
+(* alias table: alias -> replacement (#root.namespace or #prelude.namespace) *)
 let alias_target target pos =
   if String.contains target '.' && String.length target > 0 && target.[0] = '#' then
     syntax_err pos (Msg.p "E0301" "invalid namespace name in `#as`");
@@ -73,7 +73,7 @@ let check_alias_name alias pos =
   if List.mem alias roots || List.mem alias initial_namespaces then
     warnings := (pos, Msg.p "W0006" "the alias `%s` hides the namespace with the same name (`%s.x` refers to names through the alias)" alias alias) :: !warnings
 
-(* 別名から始まる名前を、元の名前空間の名前に置き換える *)
+(* replace a name starting with an alias with the name in the original namespace *)
 let apply_alias al name =
   match String.index_opt name '.' with
   | Some k when k > 0 -> (
@@ -81,10 +81,10 @@ let apply_alias al name =
       match List.assoc_opt first al with Some repl -> repl ^ String.sub name k (String.length name - k) | None -> name)
   | _ -> name
 
-(* ---- #map (仕様「#map: 連想配列のリテラル」): map.from-list #list((pair k v)...) ---- *)
+(* ---- #map (spec "#map: map literals"): map.from-list #list((pair k v)...) ---- *)
 let num_text = function NNum q -> Rat.to_string q | NFloat f -> Printf.sprintf "%h" f
 
-(* 同じ値のリテラルの判定に使う鍵と、表示 (1 と 0x1、"a" と "\u{61}" も同じ) *)
+(* key for detecting literals of the same value, and its display (1 and 0x1, "a" and "\u{61}" are the same) *)
 let literal_key = function
   | Num (NNum q, _) -> Some ("i" ^ Rat.to_string q, Num.to_text q)
   | Num (NFloat f, _) when not (Float.is_nan f) -> Some ("f" ^ num_text (NFloat f), Prims.float_show f)
@@ -98,7 +98,7 @@ let expand_map ex items p =
       (fun (item, multi) ->
         match item with
         | App (k, [ v ], ip) when multi ->
-            (* 同じ値のリテラルのキーはエラー (1 と 0x1、"a" と "\u{61}" も同じ) *)
+            (* keys that are literals of the same value are an error (1 and 0x1, "a" and "\u{61}" are the same) *)
             (match literal_key k with
             | Some (key, shown) ->
                 if Hashtbl.mem seen key then
@@ -113,7 +113,7 @@ let expand_map ex items p =
   in
   App (prelude "map.from-list" p, [ list_of p pairs ], p)
 
-(* ---- #set (仕様「#set: 集合のリテラル」): set.from-list #list(e...) ---- *)
+(* ---- #set (spec "#set: set literals"): set.from-list #list(e...) ---- *)
 let expand_set ex items p =
   let seen = Hashtbl.create 8 in
   List.iter
@@ -127,9 +127,9 @@ let expand_set ex items p =
     items;
   App (prelude "set.from-list" p, [ list_of p (List.map (fun (x, _) -> ex x) items) ], p)
 
-(* ---- #fmt (仕様「#fmt: 文字列への埋め込み」) ----
-   `{` と `}` はソースに書いた文字で判断する (エスケープ \u{7B} はふつうの文字)。そのため、
-   文字列リテラルをソースから読み直す。エラーは文字列の中の位置で報告する *)
+(* ---- #fmt (spec "#fmt: string interpolation") ----
+   `{` and `}` are judged by the characters written in the source (the escape \u{7B} is an ordinary character), so
+   the string literal is re-read from the source. Errors are reported at positions inside the string *)
 type fmt_part = FText of string * pos | FName of string * pos
 
 let fmt_parts (sp : pos) =
@@ -148,7 +148,7 @@ let fmt_parts (sp : pos) =
       match t.[i] with
       | '"' -> flush (); i
       | '\\' ->
-          (* エスケープは、ふつうの文字列リテラルと同じく解釈する (字句解析で正しいことを確かめてある) *)
+          (* escapes are interpreted as in ordinary string literals (already validated by the lexer) *)
           if Buffer.length buf = 0 then buf_start := i;
           (match t.[i + 1] with
           | 'n' -> Buffer.add_char buf '\n'; go (i + 2)
@@ -202,7 +202,7 @@ let expand_fmt items p =
         | FText (x, xp) -> Str (x, xp)
         | FName (n, np) -> App (prelude "display" np, [ Var (n, np) ], np)
       in
-      (* 文字列の部分と display 名前 を、text.concat で左からつなぐ *)
+      (* join the string parts and display name from the left with text.concat *)
       match parts with
       | [] -> Str ("", sp)
       | [ FText (x, _) ] -> Str (x, sp)
@@ -228,31 +228,31 @@ let rec expand ?(al = []) e =
   | Destr (pat, rhs, body, p) -> Destr (List.map ex pat, ex rhs, ex body, p)
   | Sugar (None, _, p) -> syntax_err p (Msg.p "E0319" "an unnamed `#( ... )` cannot be used here (it is only for named arguments after `\\`)")
   | Sugar (Some ("pipe" | "pipef" as name), items, p) -> (
-      (* 段の種類は、展開する前の形で判定する (仕様「#pipe と #pipef」) *)
+      (* the kind of a stage is decided by its form before expansion (spec "#pipe and #pipef") *)
       let first = name = "pipef" in
       let stage prev (st, inserting) =
         match st with
         | App (f, args, sp) when inserting ->
-            (* 括弧の中身が2つ以上の atom からなる関数適用: 前の結果を挿入する *)
+            (* an application of 2 or more atoms in brackets: insert the previous result *)
             let f = ex f and args = List.map ex args in
             if first then App (f, prev :: args, sp) else App (f, args @ [ prev ], sp)
-        | _ -> App (ex st, [ prev ], pos_of st) (* それ以外: 段を関数として適用する *)
+        | _ -> App (ex st, [ prev ], pos_of st) (* otherwise: apply the stage as a function *)
       in
       match items with
       | [] -> syntax_err p (Msg.p "E0320" "`#%s` needs an initial value" name)
       | (init, _) :: stages -> List.fold_left stage (ex init) stages)
   | Sugar (Some "then", items, p) -> (
-      (* 仕様「#then」: 段を左から順に result.then でつなぐ *)
+      (* spec "#then": join the stages from the left with result.then *)
       match List.map (fun (x, _) -> ex x) items with
       | [] -> syntax_err p (Msg.p "E0321" "`#then` needs a first value")
       | r :: stages -> List.fold_left (fun acc st -> App (prelude "result.then" (pos_of st), [ acc; st ], pos_of st)) r stages)
   | Sugar (Some "io", items, p) -> (
-      (* 仕様「#io」: 段を左から順に io.then でつなぐ *)
+      (* spec "#io": join the stages from the left with io.then *)
       match List.map (fun (x, _) -> ex x) items with
       | [] -> syntax_err p (Msg.p "E0322" "`#io` needs a first value")
       | r :: stages -> List.fold_left (fun acc st -> App (prelude "io.then" (pos_of st), [ acc; st ], pos_of st)) r stages)
   | Sugar (Some "re", items, p) -> (
-      (* 仕様「#re」: 構文の段階で標準の拡張の compile で確かめる *)
+      (* spec "#re": checked at the syntax stage with the standard extension's compile *)
       match items with
       | [ (Str (pat, sp), _) ] -> (
           match Extern.regex_error pat with
@@ -262,7 +262,7 @@ let rec expand ?(al = []) e =
   | Sugar (Some "map", items, p) -> expand_map ex items p
   | Sugar (Some "set", items, p) -> expand_set ex items p
   | Sugar (Some "bytes", items, p) ->
-      (* 仕様「#bytes」(D64): 要素は 0 以上 255 以下の整数のリテラル。bytes.of-list #list(n...) に展開する *)
+      (* spec "#bytes" (D64): elements are integer literals from 0 to 255. Expands to bytes.of-list #list(n...) *)
       List.iter
         (fun (e, _) ->
           match e with
@@ -273,7 +273,7 @@ let rec expand ?(al = []) e =
       App (prelude "bytes.of-list" p, [ list_of p (List.map fst items) ], p)
   | Sugar (Some "fmt", items, p) -> expand_fmt items p
   | Sugar (Some ("new" | "copy" as name), items, p) ->
-      (* 名前の解決の段階で展開する *)
+      (* expanded at the name resolution stage *)
       Sugar (Some name, List.map (fun (x, b) -> (ex x, b)) items, p)
   | Sugar (Some name, items, p) -> (
       let items = List.map (fun (x, _) -> ex x) items in
@@ -284,7 +284,7 @@ let rec expand ?(al = []) e =
           syntax_err p
             (Msg.p "E0327" "there is no sugar `#%s` (available: #list #array #map #set #bytes #pipe #pipef #then #io #re #fmt #case #new #copy)" name))
 
-(* \ の後ろの #(名前 型...) は、名前付きの引数1つ *)
+(* #(name types...) after \ is one named argument *)
 and expand_lambda ~al types body p =
   let named = ref [] in
   let types =
@@ -317,23 +317,23 @@ and expand_lambda ~al types body p =
 
 (* ---- #sum ---- *)
 
-(* #sum で定義した型の情報。キーは root からの完全な名前 (プレリュードの型は名前だけ) *)
+(* information on types defined with #sum. The key is the full name from root (prelude types use just the name) *)
 type sum_info = {
-  si_full : string; (* 型の完全な名前 *)
-  si_path : string list option; (* 定義した名前空間 (None はプレリュード) *)
+  si_full : string; (* full name of the type *)
+  si_path : string list option; (* namespace of the definition (None for the prelude) *)
   si_nparams : int;
-  si_ctors : (string * expr list * string list option) list; (* 表示名、フィールドの型、フィールドの名前 *)
+  si_ctors : (string * expr list * string list option) list; (* display name, field types, field names *)
 }
 
 let sum_table : (string, sum_info) Hashtbl.t = Hashtbl.create 16
 
-(* #derive で作った実装の右辺と、その型の情報 (孤児の判定と警告に使う) *)
+(* right sides of instances made by #derive and their type information (used for orphan checks and warnings) *)
 let derived : (expr * sum_info) list ref = ref []
 
-(* #derive(T <) が作った compare の実装の右辺 (フィールドの型が compare を持たなければ作らない) *)
+(* right side of the compare instance made by #derive(T <) (not made if a field type has no compare) *)
 let derived_compare : expr list ref = ref []
 
-(* #extern の宣言: 番号 -> (型の式、モジュールのファイル、関数名、名前、位置)。値は名前 #extern:番号 で引く *)
+(* #extern declarations: index -> (type expression, module file, function name, name, position). The value is looked up by the name #extern:index *)
 let externs : (int * (expr * string * string * string * pos)) list ref = ref []
 
 let reset () =
@@ -352,10 +352,10 @@ let tvar k = if k <= 26 then String.make 1 (Char.chr (96 + k)) else "t" ^ string
 let holes k pos = List.init k (fun _ -> Var ("_", pos))
 let pct k pos = Var ("%" ^ string_of_int k, pos)
 
-(* 型やコンストラクタを、展開したコードから参照する名前 (利用者の束縛に影響されない) *)
+(* names by which expanded code refers to types and constructors (unaffected by user bindings) *)
 let ref_name path n pos = match path with None -> prelude n pos | Some ps -> rooted (String.concat "." (ps @ [ n ])) pos
 
-(* コンストラクタのフィールド: 名前付き (名前 型...) か、型だけか *)
+(* constructor fields: named (name types...) or types only *)
 let split_fields (c, cp, fs) =
   let named =
     List.map
@@ -391,7 +391,7 @@ let check_sum (d : sum_def) p =
   let seen = Hashtbl.create 8 in
   List.iter
     (fun (c, cp, _) ->
-      (* `#` で始まる内部名はプレリュードだけが書ける (Map のコンストラクタ。利用者は #case で分けられない) *)
+      (* internal names starting with `#` can only be written in the prelude (Map's constructor; users cannot split it with #case) *)
       if not (starts_lower c || (String.length c > 1 && c.[0] = '#')) then
         syntax_err cp (Msg.p "E0338" "the constructor name `%s` must start with a lowercase ASCII letter" c);
       if String.contains c '.' then syntax_err cp (Msg.p "E0339" "the constructor name `%s` must not contain `.`" c);
@@ -406,24 +406,24 @@ let register_sum ~path (d : sum_def) =
       si_nparams = (match d.sparams with Some ps -> List.length ps | None -> 0);
       si_ctors = List.map (fun c -> let n, _, fs, names = split_fields c in (full_name path n, fs, names)) d.sctors }
 
-(* 書かれた型として同じか (位置は無視する) *)
+(* whether they are the same written type (positions are ignored) *)
 let rec same_ast a b =
   match (a, b) with
   | Var (x, _), Var (y, _) -> x = y
   | App (f, xs, _), App (g, ys, _) -> same_ast f g && List.length xs = List.length ys && List.for_all2 same_ast xs ys
   | _ -> false
 
-(* #sum の展開 (仕様「#sum: 直和型の定義」)。
-   束縛 (名前, 右辺, 位置) の並びと、取り出す関数を入れる名前空間 (コンストラクタの名前, 束縛の並び) を返す *)
+(* Expansion of #sum (spec "#sum: defining sum types").
+   Returns the list of bindings (name, right side, position) and the namespaces for accessors (constructor name, bindings) *)
 let expand_sum ~path (d : sum_def) p =
   check_sum d p;
   let ctors = List.map split_fields d.sctors in
-  (* 1. 型の定義 *)
+  (* 1. the type definition *)
   let fields_of (_, cp, fs, _) = if fs = [] then Var ("Fields", cp) else App (Var ("Fields", cp), fs, cp) in
   let sum = App (Var ("Sum", p), List.map fields_of ctors, p) in
   let rhs = match d.sparams with Some ps -> Lam (ps, sum, p) | None -> sum in
   sum_ctors := (rhs, List.map (fun (c, _, _, _) -> full_name path c) ctors) :: !sum_ctors;
-  (* 2. コンストラクタの型注釈と定義。型の引数を指す %k は互いに異なる型変数に置き換える *)
+  (* 2. type annotations and definitions of constructors. Each %k referring to a type argument is replaced with a distinct type variable *)
   let nparams = match d.sparams with Some ps -> List.length ps | None -> 0 in
   let rec subst e =
     match e with
@@ -445,7 +445,7 @@ let expand_sum ~path (d : sum_def) p =
          (fun i (c, cp, fs, _) ->
            let n = List.length fs in
            let ann = if n = 0 then self_ty cp else App (Var ("->", cp), List.map subst fs @ [ self_ty cp ], cp) in
-           (* 値を受け取る部分の名前は、利用者が書けない #f1 ... とする *)
+           (* the parts receiving values are named #f1 ..., which users cannot write *)
            let fname j = "#f" ^ string_of_int j in
            let arm = pct (i + 1) cp in
            let arms = Lam (holes m cp, (if n = 0 then arm else App (arm, List.init n (fun j -> Var (fname (j + 1), cp)), cp)), cp) in
@@ -460,7 +460,7 @@ let expand_sum ~path (d : sum_def) p =
            [ (c, ann, cp); (c, def, cp) ])
          ctors)
   in
-  (* 3. 取り出す関数: すべてのコンストラクタが同じ名前のフィールドを同じ型で持つ場合だけ作る *)
+  (* 3. accessors: made only if every constructor has a field of that name with the same type *)
   let all_named = List.filter_map (fun (_, _, fs, names) -> Option.map (fun ns -> List.combine ns fs) names) ctors in
   let field_names =
     List.sort_uniq compare (List.concat_map (fun (_, _, _, names) -> Option.value names ~default:[]) ctors)
@@ -501,7 +501,7 @@ let expand_sum ~path (d : sum_def) p =
   in
   ((d.sname, rhs, d.sname_pos) :: ctor_binds, accessor_ns)
 
-(* #derive の型の名前を引く: 内側の名前空間から外側へ、最後にプレリュード。. を含む名前は root からの完全な名前 *)
+(* look up the type name of #derive: from inner namespaces outward, then the prelude. Dotted names are full names from root *)
 let lookup_sum ~path (name, pos) =
   let name = if String.length name > 6 && String.sub name 0 6 = "#root." then String.sub name 6 (String.length name - 6) else name in
   let try_key k = Hashtbl.find_opt sum_table k in
@@ -518,7 +518,7 @@ let lookup_sum ~path (name, pos) =
   | Some i -> i
   | None -> syntax_err pos (Msg.p "E0341" "the type `%s` in `#derive` is not defined with `#sum`" name)
 
-(* #derive の展開 (仕様「#derive: 実装の自動生成」)。プレリュードの = と show への実装の追加を返す *)
+(* Expansion of #derive (spec "#derive: deriving instances"). Returns instances added to the prelude's = and show *)
 let expand_derive ~al ~path (d : derive_def) p =
   let info = lookup_sum ~path (apply_alias al d.dtype, d.dtype_pos) in
   let v n = prelude n p in
@@ -529,7 +529,7 @@ let expand_derive ~al ~path (d : derive_def) p =
     let t = match info.si_path with None -> prelude info.si_full p | Some _ -> rooted info.si_full p in
     if info.si_nparams = 0 then t else App (t, List.init info.si_nparams (fun k -> Var (tvar (k + 1), p)), p)
   in
-  (* フィールドに関数型を含む型は作れない (別名を通したものは型検査で見つかる) *)
+  (* types containing function types in fields cannot be derived (those through aliases are found by type checking) *)
   let rec has_fn = function
     | Var ("->", _) -> true
     | App (f, args, _) -> has_fn f || List.exists has_fn args
@@ -549,7 +549,7 @@ let expand_derive ~al ~path (d : derive_def) p =
           else
             match names with
             | Some names ->
-                (* 名前付きのフィールドを持つコンストラクタは #new の形 *)
+                (* constructors with named fields use the #new form *)
                 let parts = List.mapi (fun j f -> plus (str (" (" ^ f ^ " ")) (plus (field j) (str ")"))) names in
                 let body = List.fold_left plus (str ("#new(" ^ c)) parts in
                 Lam (holes n p, plus body (str ")"), p)
@@ -563,7 +563,7 @@ let expand_derive ~al ~path (d : derive_def) p =
         [ ("#prelude.show", ann, np); ("#prelude.show", def, np) ]
     | "=" ->
         let ann = App (Var ("->", p), [ Var ("a", p); Var ("a", p); Var ("Bool", p) ], p) in
-        (* x の場合分けの i 番目のアーム: y を場合分けし、同じコンストラクタならフィールドを前から順に比べる *)
+        (* the i-th arm of the case analysis on x: analyze y, and if the constructor is the same, compare fields from first to last *)
         let arm i (_, fs, _) =
           let n = List.length fs in
           let xf j = Var ("#x" ^ string_of_int j, p) in
@@ -593,7 +593,7 @@ let expand_derive ~al ~path (d : derive_def) p =
         derived := (def, info) :: !derived;
         [ ("#prelude.=", ann, np); ("#prelude.=", def, np) ]
     | "<" ->
-        (* 順序: コンストラクタを定義の順で比べ、同じならフィールドを前から順に比べる (辞書順) *)
+        (* order: compare constructors in definition order; if the same, compare fields from first to last (lexicographic) *)
         let gen fname ret lt gt eq chain =
           let ann = App (Var ("->", p), [ Var ("a", p); Var ("a", p); ret ], p) in
           let arm i (_, fs, _) =
@@ -628,11 +628,11 @@ let expand_derive ~al ~path (d : derive_def) p =
         let maybe_order = App (prelude "Maybe" p, [ prelude "Order" p ], p) in
         let _, pc = gen "partial-compare" maybe_order (some (v "lt")) (some (v "gt")) (some (v "eq")) "#pc-then" in
         let cdef, c = gen "compare" (prelude "Order" p) (v "lt") (v "gt") (v "eq") "#c-then" in
-        (* compare は、具体的なフィールドの型がすべて compare の実装を持つ場合だけ作る (型検査で判定する) *)
+        (* compare is made only if every concrete field type has a compare instance (decided by type checking) *)
         derived_compare := cdef :: !derived_compare;
         pc @ c
     | "display" ->
-        (* show と同じ文字列を返す (仕様「display」。show の実装が必要) *)
+        (* return the same string as show (spec "display"; requires a show instance) *)
         let ann = App (Var ("->", p), [ Var ("a", p); Var ("Text", p) ], p) in
         let def = Lam ([ self_ty () ], app (v "show") [ pct 1 p ], p) in
         derived := (def, info) :: !derived;
@@ -644,33 +644,33 @@ let expand_derive ~al ~path (d : derive_def) p =
 let rec binds_to_expr binds body =
   match binds with [] -> body | (n, rhs, p) :: rest -> Bind (n, rhs, binds_to_expr rest body, p)
 
-(* フィールドの型も先に展開する (構文糖は内側から) *)
+(* expand field types first too (sugars from the inside out) *)
 let expand_sum_fields ?(al = []) (d : sum_def) =
   { d with
     sparams = Option.map (List.map (expand ~al)) d.sparams;
     sctors = List.map (fun (c, cp, fs) -> (c, cp, List.map (expand ~al) fs)) d.sctors }
 
-(* プレリュード: 束縛の並び (式) のまま、#sum と #derive を順に展開する *)
+(* prelude: expand #sum and #derive in order, keeping the binding sequence (an expression) *)
 let rec expand_program e =
   match e with
   | Bind (n, rhs, body, p) -> Bind (n, expand rhs, expand_program body, p)
   | SumDef (d, body, p) ->
       let d = expand_sum_fields d in
       register_sum ~path:None d;
-      (* 取り出す関数は、コンストラクタの名前の名前空間 (run、pair など) の名前 `c.f` として置く *)
+      (* accessors are placed as names `c.f` in the namespace of the constructor name (run, pair, etc.) *)
       let binds, accs = expand_sum ~path:None d p in
       let accs = List.concat_map (fun (c, abinds) -> List.map (fun (f, r, bp) -> (c ^ "." ^ f, r, bp)) abinds) accs in
       binds_to_expr (binds @ accs) (expand_program body)
   | DeriveDef (d, body, p) -> binds_to_expr (expand_derive ~al:[] ~path:None d p) (expand_program body)
   | e -> expand e
 
-(* 名前空間 (展開後): 束縛の並びと入れ子の名前空間 *)
+(* namespaces (after expansion): binding sequences and nested namespaces *)
 type xitem = XBind of string * expr * pos | XNs of xns | XDeprecated of string * pos * string
 and xns = { xname : string; xpath : string list; xpos : pos; xitems : xitem list }
 
-(* ソースの名前空間を展開する。#derive は型を後から探すので、先にすべての #sum を登録する *)
+(* expand the namespaces of the source. #derive looks types up later, so register every #sum first *)
 let expand_sources (nss : ns_def list) : xns list =
-  (* 名前空間の名前と、名前空間ごとの別名 *)
+  (* namespace names and aliases per namespace *)
   let rec collect path (ns : ns_def) =
     let path = path @ [ ns.nsname ] in
     user_namespaces := String.concat "." path :: !user_namespaces;

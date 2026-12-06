@@ -1,17 +1,17 @@
-"""Unicode 18.0 のデータ (src/unicode_data.ml) を生成する。
-書記素クラスタの区切り (仕様「書記素クラスタ」) と、字句規則の見えない文字 (仕様「見えない文字」) に使う。
+"""Generate the Unicode 18.0 data (src/unicode_data.ml).
+Used for grapheme cluster boundaries (spec "Grapheme clusters") and the invisible characters of the lexical rules (spec "Invisible characters").
 
-入力: npm パッケージ @unicode/unicode-18.0.0 を展開したディレクトリ (package/)。
+Input: the extracted directory (package/) of the npm package @unicode/unicode-18.0.0.
 
     npm pack @unicode/unicode-18.0.0
     tar xzf unicode-unicode-18.0.0-*.tgz
     curl -O https://www.unicode.org/Public/18.0.0/ucd/EastAsianWidth.txt
-    python3 -I tools/gen_unicode.py <展開先>/package EastAsianWidth.txt > src/unicode_data.ml
+    python3 -I tools/gen_unicode.py <extracted>/package EastAsianWidth.txt > src/unicode_data.ml
 
-East_Asian_Width は npm パッケージに含まれないので、Unicode の EastAsianWidth.txt から読む (rana fmt の列の幅に使う)。
+East_Asian_Width is not in the npm package, so it is read from Unicode's EastAsianWidth.txt (used for column widths in rana fmt).
 
-パッケージのコードは実行せず、ranges.mjs の符号化された文字列だけを読んで復号する。
-`--check` を付けると、復号した範囲を regex.mjs の範囲 (BMP 部分) と照合して結果だけを表示する。
+The package's code is not run; only the encoded strings of ranges.mjs are read and decoded.
+With `--check`, the decoded ranges are compared with the ranges of regex.mjs (BMP part) and only the result is printed.
 """
 import re
 import sys
@@ -25,7 +25,7 @@ INCB = ["Consonant", "Extend", "Linker"]
 PROPS = (["Grapheme_Cluster_Break/" + p for p in GCB]
          + ["Indic_Conjunct_Break/" + p for p in INCB]
          + ["Binary_Property/Extended_Pictographic", "Binary_Property/Emoji"])
-# 見えない文字: 一般カテゴリ Cc Cf Zs Zl Zp と Default_Ignorable_Code_Point の和 (仕様「見えない文字」)
+# invisible characters: union of general categories Cc Cf Zs Zl Zp and Default_Ignorable_Code_Point (spec "Invisible characters")
 INVISIBLE = ["General_Category/Control", "General_Category/Format", "General_Category/Space_Separator",
              "General_Category/Line_Separator", "General_Category/Paragraph_Separator",
              "Binary_Property/Default_Ignorable_Code_Point"]
@@ -51,7 +51,7 @@ def decode_deltas(s):
 
 
 def ranges(pkg, prop):
-    """閉区間 (先頭, 末尾) の並び。"""
+    """list of closed ranges (first, last)."""
     with open(f"{pkg}/{prop}/ranges.mjs", encoding="utf-8") as f:
         text = f.read()
     enc = re.search(r"decodeRanges\('([^']*)'\)", text).group(1)
@@ -76,7 +76,7 @@ def regex_bmp(pkg, prop):
 
 
 def mapping(pkg, prop):
-    """単純な大文字・小文字の対応 (コードポイント → コードポイント)。データは brotli で圧縮した base64"""
+    """simple case mapping (code point -> code point). The data is brotli-compressed base64"""
     import base64
     import brotli  # pip install brotli
     with open(f"{pkg}/{prop}/code-points.mjs", encoding="utf-8") as f:
@@ -124,7 +124,7 @@ def check(pkg):
     for prop in PROPS + INVISIBLE:
         mine = {c for a, b in ranges(pkg, prop) for c in range(a, b + 1)}
         bmp = {c for c in mine if c < 0x10000}
-        print(f"{prop}: {len(mine)} 個, BMP が regex.mjs と一致: {bmp == regex_bmp(pkg, prop)}")
+        print(f"{prop}: {len(mine)} ranges, BMP matches regex.mjs: {bmp == regex_bmp(pkg, prop)}")
 
 
 def emit(name, rs):
@@ -135,7 +135,7 @@ def emit(name, rs):
 
 
 def east_asian_wide(path):
-    """EastAsianWidth.txt の W と F の範囲 (rana fmt は、この範囲の文字を幅 2 と数える)"""
+    """W and F ranges of EastAsianWidth.txt (rana fmt counts characters in these ranges as width 2)"""
     rs = []
     with open(path, encoding="utf-8") as f:
         for line in f:
@@ -155,19 +155,19 @@ def main():
         check(sys.argv[2])
         return
     pkg = sys.argv[1]
-    print("(* 生成ファイル: tools/gen_unicode.py で Unicode 18.0 のデータから作る。手で編集しない。")
-    print("   各配列は閉区間 [先頭; 末尾] を昇順に並べたもの *)\n")
+    print("(* Generated file: built by tools/gen_unicode.py from the Unicode 18.0 data. Do not edit by hand.")
+    print("   Each array holds closed ranges [first; last] sorted ascending *)\n")
     print('let unicode_version = "18.0.0"\n')
     for prop in PROPS:
         group, name = prop.split("/")
         prefix = {"Grapheme_Cluster_Break": "gcb_", "Indic_Conjunct_Break": "incb_", "Binary_Property": ""}[group]
         emit(prefix + name.lower(), ranges(pkg, prop))
-    print("(* 見えない文字: 一般カテゴリ Cc Cf Zs Zl Zp と Default_Ignorable_Code_Point の和 *)")
+    print("(* invisible characters: union of general categories Cc Cf Zs Zl Zp and Default_Ignorable_Code_Point *)")
     emit("invisible", merge([r for prop in INVISIBLE for r in ranges(pkg, prop)]))
-    print("(* 単純な大文字・小文字の対応 (Simple_Case_Mapping): [元; 先] の組をコードポイントの昇順に並べたもの *)")
+    print("(* simple case mapping (Simple_Case_Mapping): [from; to] pairs sorted by code point *)")
     emit_mapping("upper_map", mapping(pkg, "Simple_Case_Mapping/Uppercase"))
     emit_mapping("lower_map", mapping(pkg, "Simple_Case_Mapping/Lowercase"))
-    print("(* East_Asian_Width が W (Wide) か F (Fullwidth) の文字。rana fmt が列の幅を 2 と数える *)")
+    print("(* characters whose East_Asian_Width is W (Wide) or F (Fullwidth). rana fmt counts their column width as 2 *)")
     emit("east_asian_wide", east_asian_wide(sys.argv[2]))
 
 

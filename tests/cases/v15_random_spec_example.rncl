@@ -1,5 +1,5 @@
 ;; out: ok
-;; 仕様「乱数」の例: io.seed で種を得て、1 から 6 の値を出す (値は実行ごとに違うので範囲だけ確かめる)
+;; example of spec "Random numbers": get a seed with io.seed and produce a value from 1 to 6 (values differ per run, so only the range is checked)
 #ns(main
   main : #io(io.seed
              (\ _ , r : random.int 1 6 %1 ,

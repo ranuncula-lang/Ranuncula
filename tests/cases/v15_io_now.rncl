@@ -1,5 +1,5 @@
 ;; out: true
-;; 仕様「Io と入出力」: io.now は 1970-01-01T00:00:00Z からのミリ秒
+;; spec "Io and input/output": io.now is milliseconds since 1970-01-01T00:00:00Z
 #ns(main
   main : #io(io.now (\ _ , io.println (show (> %1 1700000000000))))
 )

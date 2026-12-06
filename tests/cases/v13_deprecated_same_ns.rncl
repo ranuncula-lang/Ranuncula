@@ -1,8 +1,8 @@
 ;; expect: 6
 ;; no-warning
-;; 仕様「#deprecated」: 同じ名前空間の中からの参照では警告しない
+;; spec "#deprecated": references from inside the same namespace do not warn
 #ns(main
   old : \ Num , * %1 2 ,
-  #deprecated(old "new を使ってください") ,
+  #deprecated(old "use new") ,
   main : old 3
 )

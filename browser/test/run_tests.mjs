@@ -1,8 +1,8 @@
-// ブラウザ版 (build.sh の出力) を Node.js で動かし、tests/cases の試験を流す。
-//   node browser/test/run_tests.mjs <build.sh の出力先> <tests/cases>
-// 指示の行の読み方は tests/run_tests.ml と同じ。;; error: と ;; warning: の番号 (E0402 など) は診断の code と比べる。
-// ブラウザ版で意味を持たない試験は、
-// browser/test/browser_cases.mjs の表で、除くか期待する結果を変える。
+// Run the browser version (the output of build.sh) on Node.js against the tests in tests/cases.
+//   node browser/test/run_tests.mjs <build.sh output directory> <tests/cases>
+// Directive lines are read as in tests/run_tests.ml. Codes in ;; error: and ;; warning: (E0402 etc.) are compared with the diagnostic's code.
+// Tests that have no meaning in the browser version are excluded, or get a different expected result,
+// in the table in browser/test/browser_cases.mjs.
 import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -11,26 +11,26 @@ import { overrides } from "./browser_cases.mjs";
 const [dist, casesDir] = process.argv.slice(2).map((p) => resolve(p));
 const { default: rana, __testing } = await import(pathToFileURL(join(dist, "rana.js")).href);
 
-// #extern のモジュール (wasm_modules) を、ファイルの代わりに与える
+// Provide the #extern modules (wasm_modules) instead of files
 const mods = join(casesDir, "wasm_modules");
 for (const f of readdirSync(mods)) __testing.provide(`./wasm_modules/${f}`, new Uint8Array(readFileSync(join(mods, f))));
 
-// main.rncl だけを持つフォルダ (#project の spec の試験など) は、1つのソースの試験として流す
+// Folders that hold only main.rncl (such as the #project spec tests) are run as single-source tests
 const dirs = readdirSync(casesDir).filter((f) => existsSync(join(casesDir, f, "main.rncl"))).sort();
 const single = dirs.filter((d) => readdirSync(join(casesDir, d)).length === 1);
 const files = readdirSync(casesDir).filter((f) => f.endsWith(".rncl")).concat(single.map((d) => `${d}/main.rncl`)).sort();
 
 let passed = 0, failed = 0, skipped = [];
-for (const d of dirs) if (!single.includes(d)) skipped.push([d, "プロジェクト (複数のソース) の試験。ブラウザ版は1つのソースだけを受け取る"]);
+for (const d of dirs) if (!single.includes(d)) skipped.push([d, "project (multi-source) test; the browser version receives only one source"]);
 
 const strip = (l) => (l.startsWith(";;; ") ? l.slice(1) : l);
 for (const f of files) {
   const ov = overrides[f] ?? {};
   if (ov.skip) { skipped.push([f, ov.skip]); continue; }
-  // source: ソースを書き換える関数 (UTF-8 として正しくないバイトの試験を、対になっていないサロゲートの試験にする)
+  // source: a function that rewrites the source (turns tests of invalid UTF-8 bytes into tests of unpaired surrogates)
   const raw = readFileSync(join(casesDir, f), "utf8");
   const text = ov.source ? ov.source(raw) : raw;
-  // 先頭の BOM (いくつあっても) は指示を読むときだけ除く (N45 の試験のため)
+  // Leading BOMs (any number) are removed only when reading the directives (for the N45 tests)
   const rawLines = text.replace(/^\uFEFF+/, "").split("\n");
   const lines = rawLines.map(strip);
   const first = lines.find((l) => l.startsWith(";; expect: ") || l.startsWith(";; error: ")) ?? lines[0];
@@ -40,7 +40,7 @@ for (const f of files) {
   let outs = ov.out ?? pick(";; out: ");
   let expect = ov.expect ?? (first.startsWith(";; expect: ") ? first.slice(11) : null);
   let error = ov.error ?? (first.startsWith(";; error: ") ? first.slice(10) : null);
-  // ネイティブ版の期待が「ファイル:行:列: 説明」なら、位置を errorAt として確かめ、説明だけを比べる
+  // If the native expectation is "file:line:col: description", check the position as errorAt and compare only the description
   let autoAt = null;
   if (!ov.error && error !== null) {
     const m = error.match(/^([^:\s]+\.rncl):(\d+):(\d+): (.*)$/s);
@@ -73,29 +73,29 @@ for (const f of files) {
     else if (r.value !== null) result = { ok: r.value };
     else result = { ok: r.exitCode !== 0 ? (io === "" ? "" : io + "\n") + `[exit ${r.exitCode}]` : io };
   }
-  const show = (r) => (r.err !== undefined ? "エラー " + r.err : "出力 " + r.ok);
+  const show = (r) => (r.err !== undefined ? "error " + r.err : "output " + r.ok);
   let ok, msg;
-  // 番号なら code と、そうでなければ message に含まれるかを比べる
+  // Compare with code if it is a code, otherwise check whether message contains it
   const missing = wantWarn.filter((w) => !warns.some((x) => (isCode(w) ? x.code === w : x.message.includes(w))));
   const warnText = warns.map((x) => x.message).join(" / ");
-  if (noWarn && warns.length) [ok, msg] = [false, "警告が出ないはずが出ました: " + warnText];
-  else if (missing.length) [ok, msg] = [false, `警告 ${missing.join(", ")} が出ていません (出た警告: ${warnText})`];
-  else if (outs.length) [ok, msg] = [result.ok === outs.join("\n"), `期待\n${outs.join("\n")}\n実際\n${show(result)}`];
-  else if (expect !== null) [ok, msg] = [result.ok === expect, `期待 ${expect} / 実際 ${show(result)}`];
+  if (noWarn && warns.length) [ok, msg] = [false, "expected no warnings, got: " + warnText];
+  else if (missing.length) [ok, msg] = [false, `missing warnings ${missing.join(", ")} (got: ${warnText})`];
+  else if (outs.length) [ok, msg] = [result.ok === outs.join("\n"), `expected\n${outs.join("\n")}\nactual\n${show(result)}`];
+  else if (expect !== null) [ok, msg] = [result.ok === expect, `expected ${expect} / actual ${show(result)}`];
   else if (error !== null)
-    [ok, msg] = [result.err !== undefined && (isCode(error) ? result.code === error : result.err.includes(error)), `期待するエラー ${error} / 実際 ${show(result)}`];
-  else [ok, msg] = [false, "先頭行に ;; expect: か ;; error: (または ;; out: の行) がありません"];
-  // errorAt: [行, 列] (列はコードポイントで数える。ネイティブ版の表示と同じ)。診断の from (UTF-16) と比べる
+    [ok, msg] = [result.err !== undefined && (isCode(error) ? result.code === error : result.err.includes(error)), `expected error ${error} / actual ${show(result)}`];
+  else [ok, msg] = [false, "the first line has no ;; expect: or ;; error: (or ;; out: lines)"];
+  // errorAt: [line, column] (columns count code points, as the native version shows them). Compare with the diagnostic's from (UTF-16)
   const errorAt = ov.errorAt ?? autoAt;
   if (ok && errorAt) {
     const [ln, col] = errorAt;
     const lineStart = text.split("\n").slice(0, ln - 1).reduce((a, l) => a + l.length + 1, 0);
     const want = lineStart + [...text.slice(lineStart)].slice(0, col - 1).join("").length;
-    if (result.from !== want) [ok, msg] = [false, `エラーの位置 from ${result.from} / 期待 ${want} (${ln}:${col})`];
+    if (result.from !== want) [ok, msg] = [false, `error position from ${result.from} / expected ${want} (${ln}:${col})`];
   }
-  if (ok) { passed++; console.log(`ok   ${f}${ov.out || ov.expect || ov.error ? " (ブラウザ版の期待)" : ""}`); }
+  if (ok) { passed++; console.log(`ok   ${f}${ov.out || ov.expect || ov.error ? " (browser expectation)" : ""}`); }
   else { failed++; console.log(`FAIL ${f}\n     ${msg}`); }
 }
 for (const [f, why] of skipped) console.log(`skip ${f}: ${why}`);
-console.log(`${passed}/${passed + failed} passed (除いた試験 ${skipped.length} 件)`);
+console.log(`${passed}/${passed + failed} passed (${skipped.length} skipped)`);
 process.exit(failed ? 1 : 0);

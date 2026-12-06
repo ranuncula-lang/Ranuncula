@@ -1,4 +1,4 @@
 ;; error: E0253
-;; 仕様「#project」: 値はリテラルだけ
+;; spec "#project": values are literals only
 #project((entry (+ "main." "main"))) ,
 #ns(main main : 1)

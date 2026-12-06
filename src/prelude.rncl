@@ -1,9 +1,9 @@
-;; Ranuncula v0.27.2 標準プレリュード (標準実装 Rana)
-;; 仕様「組み込みの型と演算」「標準の型」「show の形式」「テスト」の内容。
-;; プレリュードは名前空間に入らず、root の外側にある。束縛の並びとして順に検査する。
-;; #名前 の形の名前は、プレリュードの中だけで使う内部名 (利用者は書けない)。
+;; Ranuncula v0.27.2 standard prelude (Rana, the reference implementation)
+;; Contents of spec "Built-in types and operations", "Standard types", "show format" and "Tests".
+;; The prelude is not in a namespace; it sits outside root. It is checked in order as a binding sequence.
+;; Names of the form #name are internal names used only inside the prelude (users cannot write them).
 
-;; ---- 標準の型 ----
+;; ---- standard types ----
 #sum(Bool : (true) (false)) ,
 
 not : -> Bool Bool ,
@@ -52,7 +52,7 @@ maybe.flatten : \ #(m _) ,
 
 #sum(List : \ Type , (nil) (cons %1 (List %1))) ,
 
-;; ---- 演算 (型による実装の選択) ----
+;; ---- operations (type-directed instance selection) ----
 + : -> a a a ,
 + : \ Num Num , num.add %1 %2 ,
 + : \ Float Float , float.add %1 %2 ,
@@ -64,13 +64,13 @@ maybe.flatten : \ #(m _) ,
 * : \ Num Num , num.mul %1 %2 ,
 * : \ Float Float , float.mul %1 %2 ,
 / : -> a a a ,
-/ : \ Num Num , #num.divide %1 %2 ,  ;; 正確な割り算。0 で割ると 0
+/ : \ Num Num , #num.divide %1 %2 ,  ;; exact division. Division by 0 gives 0
 / : \ Float Float , float.div %1 %2 ,
 ^ : -> a a a ,
-^ : \ Num Num , num.pow %1 %2 ,  ;; 指数は切り捨てて整数にする
+^ : \ Num Num , num.pow %1 %2 ,  ;; the exponent is truncated to an integer
 ^ : \ Float Float , float.pow %1 %2 ,
 mod : -> a a a ,
-mod : \ Num Num , num.mod %1 %2 ,  ;; 0 で割ると 0
+mod : \ Num Num , num.mod %1 %2 ,  ;; division by 0 gives 0
 mod : \ Float Float , float.mod %1 %2 ,
 ~ : -> a a ,
 ~ : \ Num , num.neg %1 ,
@@ -84,20 +84,20 @@ mod : \ Float Float , float.mod %1 %2 ,
 nan : #float.nan ,
 inf : #float.inf ,
 
-;; ---- show (仕様「show の形式」) ----
+;; ---- show (spec "show format") ----
 show : -> a Text ,
 show : \ Num , num.to-text %1 ,
-show : \ Float , #float.show %1 ,  ;; 有限の値は末尾に f。nan、inf、(~ inf)
+show : \ Float , #float.show %1 ,  ;; finite values end with f. nan, inf, (~ inf)
 show : \ Text , #text.quote %1 ,
-show : \ Bytes , #bytes.show %1 ,  ;; #bytes(0 255) の形
+show : \ Bytes , #bytes.show %1 ,  ;; the form #bytes(0 255)
 
-;; ---- = と show の自動生成 ----
+;; ---- derived = and show ----
 #derive(Bool = show) ,
 #derive(Maybe = show) ,
 #derive(Result = show) ,
 #derive(List =) ,
 
-;; List の show は #list(...) の形
+;; show of List has the form #list(...)
 #show-rest : -> (List a) Text ,
 #show-rest : \ _ , %1 "" (\ _ _ , + " " (+ (#show-field (show %1)) (#show-rest %2))) ,
 #show-elems : -> (List a) Text ,
@@ -105,19 +105,19 @@ show : \ Bytes , #bytes.show %1 ,  ;; #bytes(0 255) の形
 show : -> a Text ,
 show : \ (List a) , + "#list(" (+ (#show-elems %1) ")") ,
 
-;; Array の = と show
+;; = and show of Array
 = : -> a a Bool ,
 = : \ (Array a) (Array a) , = (array.to-list %1) (array.to-list %2) ,
 show : -> a Text ,
 show : \ (Array a) , + "#array(" (+ (#show-elems (array.to-list %1)) ")") ,
 
-;; ---- 順序 (仕様「Order と比較」) ----
+;; ---- ordering (spec "Order and comparison") ----
 #sum(Order : (lt) (eq) (gt)) ,
 
 partial-compare : -> a a (Maybe Order) ,
 compare : -> a a Order ,
 
-;; #derive(T <) が使う、辞書順のつなぎ
+;; lexicographic chaining used by #derive(T <)
 #pc-then : -> (Maybe Order) (Maybe Order) (Maybe Order) ,
 #pc-then : \ _ _ , #case(%1 (some eq , %2) (_ , %1)) ,
 #c-then : -> Order Order Order ,
@@ -133,10 +133,10 @@ partial-compare : \ Float Float ,
 partial-compare : \ Text Text , #case((text.lt? %1 %2) (true , some lt) (false , #case((text.eq? %1 %2) (true , some eq) (false , some gt)))) ,
 compare : \ Num Num , #num.compare %1 %2 ,
 compare : \ Text Text , #text.compare %1 %2 ,
-compare : \ Bytes Bytes , #bytes.compare %1 %2 ,  ;; 辞書順
+compare : \ Bytes Bytes , #bytes.compare %1 %2 ,  ;; lexicographic
 partial-compare : \ Bytes Bytes , some (#bytes.compare %1 %2) ,  ;; 0.24 (N73)
 
-;; Bool は false < true (定義の順と逆なので手で書く)
+;; Bool has false < true (the reverse of definition order, so written by hand)
 #bool-compare : -> Bool Bool Order ,
 #bool-compare : \ _ _ , #case(%1 (true , #case(%2 (true , eq) (false , gt)))
                                 (false , #case(%2 (true , lt) (false , eq)))) ,
@@ -165,7 +165,7 @@ max : \ _ _ ,
   #case((compare %1 %2) (lt , %2)
                         (_ , %1)) ,
 
-;; ---- Unit、Error、Run (仕様「Unit」「Error」「Io と入出力」) ----
+;; ---- Unit, Error, Run (spec "Unit", "Error", "Io and input/output") ----
 #sum(Unit : (unit)) ,
 #derive(Unit = show <) ,
 
@@ -182,12 +182,12 @@ max : \ _ _ ,
 #sum(Run : (run (code Num) (out Text) (err Text))) ,
 #derive(Run = show) ,
 
-;; ---- Pair (仕様「Pair」) ----
+;; ---- Pair (spec "Pair") ----
 #sum(Pair : \ Type Type , (pair (fst %1) (snd %2))) ,
 #derive(Pair = show <) ,
 
-;; ---- Map (仕様「Map」): 中身は組み込みの重み平衡木 (src/coll.ml) ----
-;; キーを比べる関数は、compare の実装を組み込み関数に渡す (N47: 比べる関数だけが compare を要求する)
+;; ---- Map (spec "Map"): the content is a built-in weight-balanced tree (src/coll.ml) ----
+;; functions comparing keys pass the compare instance to the built-in (N47: only functions that compare require compare)
 map.from-list : -> (List (Pair k v)) (Map k v) ,
 map.from-list : \ #(xs _) , #map.from-list compare xs ,
 map.from-list-with : -> (-> v v v) (List (Pair k v)) (Map k v) ,
@@ -207,7 +207,7 @@ map.has? : \ #(k _) #(m _) , #map.has? compare k m ,
 map.union-with : -> (-> v v v) (Map k v) (Map k v) (Map k v) ,
 map.union-with : \ #(f _) #(a _) #(b _) , #map.union-with compare f a b ,
 
-;; = と show (仕様「show の形式」: #map((キー 値) ...))
+;; = and show (spec "show format": #map((key value) ...))
 = : -> a a Bool ,
 = : \ (Map k v) (Map k v) , = (map.to-list %1) (map.to-list %2) ,
 #show-map-elems : -> (List (Pair k v)) Text ,
@@ -218,7 +218,7 @@ map.union-with : \ #(f _) #(a _) #(b _) , #map.union-with compare f a b ,
 show : -> a Text ,
 show : \ (Map k v) , + "#map(" (+ (#show-map-elems (map.to-list %1)) ")") ,
 
-;; ---- Set (仕様「Set」): Map と同じ組み込みの木。要素を比べる関数は compare を渡す ----
+;; ---- Set (spec "Set"): the same built-in tree as Map. Functions comparing elements pass compare ----
 set.from-list : -> (List a) (Set a) ,
 set.from-list : \ #(xs _) , #set.from-list compare xs ,
 set.insert : -> a (Set a) (Set a) ,
@@ -238,26 +238,26 @@ set.subset? : \ #(a _) #(b _) , #set.subset? compare a b ,
 set.filter : -> (-> a Bool) (Set a) (Set a) ,
 set.filter : \ #(p _) #(s _) , #set.filter compare p s ,
 
-;; = と show (仕様「show の形式」: #set(1 2 3))
+;; = and show (spec "show format": #set(1 2 3))
 = : -> a a Bool ,
 = : \ (Set a) (Set a) , = (set.to-list %1) (set.to-list %2) ,
 show : -> a Text ,
 show : \ (Set a) , + "#set(" (+ (#show-elems (set.to-list %1)) ")") ,
 
-;; ---- Regex (仕様「正規表現」): = はパターンの文字列で比べ、show は #re("...") の形 ----
+;; ---- Regex (spec "Regular expressions"): = compares the pattern strings, show gives the form #re("...") ----
 = : -> a a Bool ,
 = : \ Regex Regex , text.eq? (#regex.pattern %1) (#regex.pattern %2) ,
 show : -> a Text ,
 show : \ Regex , + "#re(" (+ (#text.quote (#regex.pattern %1)) ")") ,
 
-;; ---- list.sort (安定。list.sort-by は組み込み) ----
+;; ---- list.sort (stable; list.sort-by is built in) ----
 list.sort : -> (List a) (List a) ,
 list.sort : \ _ , list.sort-by compare %1 ,
 
-;; ---- list.* (仕様「List」D46) ----
-;; 新しいリストを返す関数は遅延して作る (list.iterate の無限のリストと組み合わせられる)。
-;; すべての要素を見る関数 (length、reverse、fold、sum など) は、途中の値を strict で評価しながら
-;; 末尾の位置で回るので、長いリストでも一定の記憶で動く
+;; ---- list.* (spec "List" D46) ----
+;; functions returning new lists build them lazily (so they combine with the infinite lists of list.iterate).
+;; functions that look at every element (length, reverse, fold, sum, ...) evaluate intermediate values with strict
+;; and loop in tail position, so they run in constant memory even on long lists
 list.range-by : -> Num Num Num (List Num) ,
 list.range-by : \ #(step Num) #(a Num) #(b Num) ,
   #case((num.gt? step 0)
@@ -269,7 +269,7 @@ list.range-by : \ #(step Num) #(a Num) #(b Num) ,
 #list-indices : \ #(i Num) #(xs _) , #case(xs (nil , nil) (cons _ r , cons i (#list-indices (num.add i 1) r))) ,
 list.indices : -> (List a) (List Num) ,
 list.indices : \ #(xs _) , #list-indices 0 xs ,
-;; 回数と個数は切り捨てて整数にする (仕様「演算の規則」)
+;; counts and sizes are truncated to integers (spec "Rules of arithmetic")
 #list-repeat : -> Num a (List a) ,
 #list-repeat : \ #(n Num) #(x _) , #case((num.gt? n 0) (true , cons x (#list-repeat (num.sub n 1) x)) (false , nil)) ,
 list.repeat : -> Num a (List a) ,
@@ -283,7 +283,7 @@ list.head : -> (List a) (Maybe a) ,
 list.head : \ #(xs _) , #case(xs (nil , none) (cons x _ , some x)) ,
 list.last : -> (List a) (Maybe a) ,
 list.last : \ #(xs _) , #case(xs (nil , none) (cons x nil , some x) (cons _ r , list.last r)) ,
-;; 整数でない位置は none (1 ずつ減らしても 0 にならず、負になる)
+;; non-integer positions give none (subtracting 1 repeatedly never reaches 0 and goes negative)
 list.get : -> Num (List a) (Maybe a) ,
 list.get : \ #(i Num) #(xs _) ,
   #case((num.lt? i 0) (true , none)
@@ -352,8 +352,8 @@ list.chunk : \ #(n Num) #(xs _) , #list-chunk (#num.trunc n) xs ,
 list.fold-right : -> (-> a b b) b (List a) b ,
 list.fold-right : \ #(f _) #(b _) #(xs _) , #case(xs (nil , b) (cons x r , f x (list.fold-right f b r))) ,
 
-;; list.sum と list.product は実装を持つ名前 (0.26、C-8)。実装は Num、Float (list.sum は Text も) だけ。
-;; 利用者の型は実装を持たないので、使うと検査のエラーになる
+;; list.sum and list.product are names with instances (0.26, C-8). Instances exist only for Num and Float (list.sum also Text).
+;; user types have no instances, so using them is a check error
 #list-sum : -> (List a) a a ,
 #list-sum : \ #(xs _) #(acc _) , #case(xs (nil , acc) (cons x r , strict acc (#list-sum r (+ acc x)))) ,
 list.sum : -> (List a) a ,
@@ -374,7 +374,7 @@ list.minimum : \ #(xs _) , #list.best compare -1 xs ,
 result.to-maybe : -> (Result a e) (Maybe a) ,
 result.to-maybe : \ #(r _) , #case(r (ok x , some x) (err _ , none)) ,
 
-;; ---- array.* (D46): list.* と同じ名前と意味 (list.iterate を除く)。リストに変えて list.* で計算する ----
+;; ---- array.* (D46): same names and meanings as list.* (except list.iterate). Converts to a list and computes with list.* ----
 array.range : -> Num Num (Array Num) ,
 array.range : \ #(a Num) #(b Num) , array.of-list (list.range a b) ,
 array.range-by : -> Num Num Num (Array Num) ,
@@ -470,7 +470,7 @@ math.round : \ Float , #math.round %1 ,
 math.round-away : -> a a ,
 math.round-away : \ Num , #num.round-away %1 ,
 math.round-away : \ Float , #math.round-away %1 ,
-;; 結果が無理数になりうる関数は Float を返す。Num は num.to-float で変換してから計算する
+;; functions whose result may be irrational return Float. Num is converted with num.to-float first
 math.sqrt : -> a Float ,
 math.sqrt : \ Num , #math.sqrt (num.to-float %1) ,
 math.sqrt : \ Float , #math.sqrt %1 ,
@@ -490,11 +490,11 @@ math.tan : -> a Float ,
 math.tan : \ Num , #math.tan (num.to-float %1) ,
 math.tan : \ Float , #math.tan %1 ,
 
-;; ---- display (仕様「display」): Text はそのまま、ほかは show と同じ ----
+;; ---- display (spec "display"): Text as is, everything else the same as show ----
 display : -> a Text ,
 display : \ Text , %1 ,
 display : \ Num , show %1 ,
-display : \ Float , float.to-text %1 ,  ;; f を付けない
+display : \ Float , float.to-text %1 ,  ;; no f appended
 display : \ Bytes , show %1 ,
 display : \ Bool , show %1 ,
 display : \ Unit , show %1 ,
@@ -510,7 +510,7 @@ display : \ (Array a) , show %1 ,
 display : \ (Map k v) , show %1 ,
 display : \ (Set a) , show %1 ,
 
-;; ---- テスト ----
+;; ---- tests ----
 #sum(Test : (pass) (fail Text)) ,
 #derive(Test = show) ,
 display : \ Test , show %1 ,

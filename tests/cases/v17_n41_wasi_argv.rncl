@@ -2,7 +2,7 @@
 ;; out: one
 ;; out: t�o
 ;; args: one t\xffo
-;; N41 / 仕様 0.17.1「拡張」: WASI の argv[0] は #extern に書いたパス。その後ろに io.args と同じ引数が続く (argv は改行でつないで返す)
+;; N41 / spec 0.17.1 "Extensions": WASI argv[0] is the path written in #extern, followed by the same arguments as io.args (argv is returned joined with line feeds)
 #ns(main
   #extern(argv (Io Text) "wasm_modules/ext_wasi.wasm" "argv") ,
   main : #io(argv (\ _ , io.println %1))

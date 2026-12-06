@@ -1,5 +1,5 @@
 ;; expect: true
-;; 仕様「乱数」: 1 から 6 の値を 200 回取り出し、すべて範囲に入る
+;; spec "Random numbers": draw values from 1 to 6 200 times; all are in range
 #ns(main
   go : \ Num Seed Bool ,
     #case((= %1 0) (true , %3)

@@ -1,5 +1,5 @@
 ;; expect: 8
-;; D60: 範囲のコメントはない。;; の後ろに ;; があっても、行末までがコメント
+;; D60: there are no range comments. Even with ;; after ;;, the comment runs to the end of the line
 #ns(main
   main : num.add 3 ;; 4 ;; 100
          5

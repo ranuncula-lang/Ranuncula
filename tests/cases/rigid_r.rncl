@@ -1,5 +1,5 @@
 ;; error: E0404
-;; 仕様「値の定義の検査」: 直和型の値の定義では返り値の型 r は剛性型変数
+;; spec "Checking value definitions": in a definition of a sum-type value, the return type r is a rigid type variable
 #ns(main
   bad : Maybe Num ,
   bad : \ _ _ , 5 ,

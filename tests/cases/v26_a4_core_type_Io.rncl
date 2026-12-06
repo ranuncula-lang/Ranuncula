@@ -1,5 +1,5 @@
 ;; error: E0415
-;; 0.26 (A-4) 仕様「型」: 言語の核の型の名前は、どの名前空間の中でも、同じ名前の型を定義することをエラーとする
+;; 0.26 (A-4) spec "Types": defining a type with the name of a core language type is an error in any namespace
 #ns(main
   #ns(inner
     #sum(Io : (c))) ,

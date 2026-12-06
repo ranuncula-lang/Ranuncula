@@ -1,5 +1,5 @@
 ;; expect: 7
-;; 仕様「#pipe と #pipef」の例: (y : 2 , + y) 5 で 7
+;; example of spec "#pipe and #pipef": (y : 2 , + y) 5 gives 7
 #ns(main
   main : #pipe(5 (y : 2 , + y))
 )

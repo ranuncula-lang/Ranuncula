@@ -1,7 +1,7 @@
 ;; expect: "x"
 ;; warning: W0002
-;; N12 / 仕様「定義と型注釈」: 外側の実装を持つ名前に同じ型の注釈を付けても、型を具体化しない定義が続けば
-;; 新しい名前の定義になり、外側の名前を隠したという警告を出す
+;; N12 / spec "Definitions and type annotations": giving a name with outer instances an annotation of the same type, followed by a definition that does not specialize the type,
+;; defines a new name, with a warning that the outer name is hidden
 #ns(main
   show : -> a Text ,
   show : \ _ , "x" ,

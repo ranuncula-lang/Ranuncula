@@ -1,5 +1,5 @@
 ;; expect: #list("some \"é\"" "#list(\"日\" \"本\")")
-;; 仕様「正規表現」: . や文字クラスはコードポイントの単位で合わせ、結果は文字列で返す
+;; spec "Regular expressions": . and character classes match per code point, and results are returned as strings
 #ns(main
   main : #list((show (regex.find #re("é") "café")) (show (regex.find-all #re(".") "日本")))
 )

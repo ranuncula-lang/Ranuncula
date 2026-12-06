@@ -1,5 +1,5 @@
 ;; error: E0465
-;; 仕様「実装の選択」: 必要な型が、ある実装の型を具体化した形になっていなければエラー (実装が Pair Num b だけで、必要な型が Pair a b)
+;; spec "Instance selection": an error unless the required type is a specialization of some instance type (the only instance is Pair Num b and the required type is Pair a b)
 #ns(main
   #sum(Pair : \ Type Type , (pair %1 %2)) ,
   describe : -> x Text ,

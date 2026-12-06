@@ -1,10 +1,10 @@
-//! テスト用の、WASI でない import を持つモジュール
+//! A test module with a non-WASI import
 #[link(wasm_import_module = "env")]
 extern "C" {
     fn host_thing() -> i32;
 }
 
-/// 受け渡しの形の版 (仕様「拡張」D55)。Rana はこれが 2 でないモジュールを読み込まない (0.23 で版 2)
+/// version of the passing format (spec "Extensions" D55). Rana does not load modules where this is not 2 (version 2 since 0.23)
 #[no_mangle]
 pub extern "C" fn ranuncula_abi_version() -> i32 {
     2

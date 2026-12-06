@@ -1,5 +1,5 @@
 ;; expect: #list(1 2 3)
-;; 仕様 0.16.0「名前の ?」: ! と ? は、字句の規則の上では、先頭を含めて識別子のどこにでも置ける
+;; spec 0.16.0 "? in names": lexically, ! and ? may appear anywhere in an identifier, including the start
 #ns(main
   ?a : 1 ,
   b!c : 2 ,

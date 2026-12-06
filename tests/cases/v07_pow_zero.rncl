@@ -1,5 +1,5 @@
 ;; expect: 1
-;; 仕様「演算の規則」: ^ 0 0 は 1
+;; spec "Rules of arithmetic": ^ 0 0 is 1
 #ns(main
   main : ^ 0 0
 )

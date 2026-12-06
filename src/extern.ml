@@ -1,14 +1,14 @@
-(* wasm の拡張 (仕様「拡張」) の値の受け渡しと、標準の拡張 (正規表現) の関数
+(* Passing values to wasm extensions (spec "Extensions") and the functions of the standard extension (regular expressions)
 
-   値は仕様「受け渡しの形」のバイト列にしてモジュールとやりとりする。
-   長いリストでも OCaml のスタックを使わないように、書き出しと読み込みは自前のスタックで行う。 *)
+   Values are exchanged with modules as byte sequences in the form of spec "Passing format".
+   Writing and reading use their own stack so that long lists do not use the OCaml stack. *)
 open Runtime
 
-(* 受け渡す値の型。#sum の型は再帰するので、コンストラクタのフィールドの型は後から入れる *)
+(* types of passed values. #sum types are recursive, so constructor field types are filled in later *)
 type xty = XNum | XFloat | XText | XBytes | XSum of xsum
 and xsum = { sname : string; mutable sctors : xty list array }
 
-(* ---- 書き出し ---- *)
+(* ---- writing ---- *)
 let w_u32 b v =
   for i = 0 to 3 do Buffer.add_char b (Char.chr ((v lsr (8 * i)) land 0xFF)) done
 
@@ -33,14 +33,14 @@ let encode (vals : (thunk * xty) list) =
         stack := rest;
         match ty with
         | XNum ->
-            (* 符号、分子の絶対値、分母 (約分した形。分母は 1 以上) *)
+            (* sign, absolute value of the numerator, denominator (reduced; denominator 1 or more) *)
             let num, den = match force th with
               | VInt z -> (z, Z.one)
               | VRat q -> (q.num, q.den)
               | _ -> Errors.internal "not a Num" in
             let mag z =
               let m = Z.to_bits (Z.abs z) in
-              (* 上位の 0 のバイトは除く *)
+              (* drop leading 0 bytes *)
               let n = ref (String.length m) in
               while !n > 0 && m.[!n - 1] = '\000' do decr n done;
               w_u32 b !n;
@@ -72,7 +72,7 @@ let encode (vals : (thunk * xty) list) =
   done;
   Buffer.contents b
 
-(* ---- 読み込み ---- *)
+(* ---- reading ---- *)
 exception Mismatch
 
 let decode (ty : xty) (bytes : string) : value =
@@ -81,15 +81,15 @@ let decode (ty : xty) (bytes : string) : value =
   let need k = if k < 0 || !pos + k > n then raise Mismatch in
   let u32 () =
     need 4;
-    (* 2^30 以上の値は、int が 31 ビットのブラウザ版では負になる。長さや番号としては
-       どの環境でも大きすぎる (ネイティブ版でも合わない) ので、その場で合わないものとする *)
+    (* Values of 2^30 or more become negative in the browser build, where int is 31 bits. As lengths or indexes
+       they are too large in every environment (they would not fit natively either), so they are treated as mismatches right away *)
     if Sys.int_size <= 32 && Char.code bytes.[!pos + 3] >= 0x40 then raise Mismatch;
     let v = ref 0 in
     for i = 3 downto 0 do v := (!v lsl 8) lor Char.code bytes.[!pos + i] done;
     pos := !pos + 4;
     !v
   in
-  (* 作りかけのコンストラクタ: 番号、コンストラクタの数、まだ読んでいないフィールドの型、読んだフィールド (逆順) *)
+  (* a constructor being built: index, number of constructors, field types not yet read, fields read (reversed) *)
   let frames = ref [] in
   let result = ref None in
   let rec deliver v =
@@ -117,7 +117,7 @@ let decode (ty : xty) (bytes : string) : value =
         in
         let num = mag () in
         let den = mag () in
-        (* 分母が 0 なら合わないものとする。約分していなければ約分する *)
+        (* a zero denominator is a mismatch. Reduce if not reduced *)
         if Z.sign den = 0 then raise Mismatch;
         let num = if c = '\001' then Z.neg num else num in
         deliver (if Z.equal den Z.one then VInt num else num_v (Rat.make num den))
@@ -155,7 +155,7 @@ let decode (ty : xty) (bytes : string) : value =
   if !pos <> n then raise Mismatch;
   match !result with Some v -> v | None -> raise Mismatch
 
-(* ---- モジュールの呼び出し ---- *)
+(* ---- calling modules ---- *)
 let call_module (m : Wasm.t) ~io what fname (args : (thunk * xty) list) ret =
   flush stdout;
   match Wasm.call m ~io fname (encode args) with
@@ -166,18 +166,18 @@ let call_module (m : Wasm.t) ~io what fname (args : (thunk * xty) list) ret =
   | Wasm.Trap msg -> Errors.runtime_err (Msg.p "R0008" "the wasm function %s trapped: %s" what msg)
   | Wasm.Exit c -> raise (Prims.Exit_code (Prims.exit_code (Z.of_int c)))
 
-(* #extern で宣言した関数の値。すべての引数がそろったときに呼ぶ (Io を返すなら、その Io の実行時に呼ぶ) *)
+(* value of a function declared with #extern. Called when all arguments are present (if it returns Io, called when that Io runs) *)
 let extern_value (m : Wasm.t) what fname (arg_tys : xty list) (ret : xty) ~io =
   let run args = call_module m ~io what fname (List.combine args arg_tys) ret in
   let pfn args = if io then VIo (IoAct ({ aname = what; arun = run }, args)) else run args in
-  if arg_tys = [] then pfn [] (* 関数でない Io a *)
+  if arg_tys = [] then pfn [] (* Io a that is not a function *)
   else VPrim ({ pname = what; parity = List.length arg_tys; pstrict = []; pfn }, [])
 
-(* モジュールは、ファイルごとに1回だけ読み込む (import を持つモジュールのインスタンスも1つ) *)
+(* each module file is loaded only once (and a module with imports has one instance) *)
 let base_dir = ref "."
 let modules : (string, Wasm.t) Hashtbl.t = Hashtbl.create 4
 
-(* 受け渡しの形の版 (仕様「拡張」D55)。Rana が知っている版は 1 だけ *)
+(* version of the passing format (spec "Extensions" D55). Rana knows only version 1 *)
 let abi_supported = 2
 
 let check_abi shown m =
@@ -202,13 +202,13 @@ let load_module ?(shown = "") path =
               match check_abi shown m with
               | Error e -> Error e
               | Ok () ->
-              (* WASI の拡張には、io.args と io.env で見えるものと同じ引数と環境変数を渡す。
-                 argv[0] は #extern に書いたモジュールのファイルのパス (N41) *)
+              (* WASI extensions get the same arguments and environment variables as seen by io.args and io.env.
+                 argv[0] is the path of the module file written in #extern (N41) *)
               Wasm.set_wasi m ~args:(shown :: Prims.visible_args ()) ~env:(Prims.visible_env ());
               Hashtbl.replace modules path m; Ok m)
           | Error e -> Error (Msg.p "E0705" "cannot load the module file `%s` as wasm: %s" shown e)))
 
-(* ---- 標準の拡張: 正規表現 (仕様「正規表現」) ---- *)
+(* ---- standard extension: regular expressions (spec "Regular expressions") ---- *)
 let regex_module =
   lazy
     (match Wasm.load (Sysio.stdext_regex ()) with
@@ -225,7 +225,7 @@ let x_result a e = XSum (sum "Result" [| [ a ]; [ e ] |])
 let std fname args ret = call_module ~io:false (Lazy.force regex_module) ("regex." ^ fname) fname args ret
 let txt th = (th, XText)
 
-(* パターンが正しくなければ説明を返す (#re の構文の段階の確かめにも使う) *)
+(* return a description if the pattern is invalid (also used for the syntax-stage check of #re) *)
 let regex_error pat =
   match std "compile" [ (ready (VText pat), XText) ] (x_result x_unit XText) with
   | v -> (
@@ -249,7 +249,7 @@ let regex_prims : (string * (string * int * (thunk list -> value))) list =
     ("regex.find-all", ("-> Regex Text (List Text)", 2, fun l -> std "find_all" [ txt (a l 0); txt (a l 1) ] (x_list XText)));
     ( "regex.groups",
       ("-> Regex Text (Maybe (List (Maybe Text)))", 2, fun l -> std "groups" [ txt (a l 0); txt (a l 1) ] (x_maybe (x_list (x_maybe XText)))) );
-    (* 標準の拡張は、名前の順に並んだ組のリストを返す。処理系が Map Text Text に変える (D43) *)
+    (* the standard extension returns a list of pairs sorted by name. The implementation turns it into Map Text Text (D43) *)
     ( "regex.named-groups",
       ( "-> Regex Text (Maybe (Map Text Text))", 2,
         fun l ->
@@ -260,7 +260,7 @@ let regex_prims : (string * (string * int * (thunk list -> value))) list =
           | Some lst -> Prims.some_v (ready (VTree (Coll.of_sorted (Array.of_list (List.map Coll.to_pair (Prims.list_items lst))))))) );
     ("regex.replace", ("-> Regex Text Text Text", 3, fun l -> std "replace" [ txt (a l 0); txt (a l 1); txt (a l 2) ] XText));
     ("regex.split", ("-> Regex Text (List Text)", 2, fun l -> std "split" [ txt (a l 0); txt (a l 1) ] (x_list XText)));
-    (* 内部名: Regex の中身はパターンの文字列 *)
+    (* internal name: the content of Regex is the pattern string *)
     ("#regex.pattern", ("-> Regex Text", 1, fun l -> force (a l 0)));
     ("#regex.checked", ("-> Text Regex", 1, fun l -> force (a l 0)));
   ]

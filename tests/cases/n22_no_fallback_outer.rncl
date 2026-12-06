@@ -1,5 +1,5 @@
 ;; error: E0447
-;; 0.13.0 (N22 の補足): 内側の名前空間 a に x がなくても、外側の a には戻らない
+;; 0.13.0 (addition to N22): even if the inner namespace a has no x, it does not go back to the outer a
 #ns(main
   #ns(a x : 1) ,
   #ns(b

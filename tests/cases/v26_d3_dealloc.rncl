@@ -1,6 +1,6 @@
 ;; out: #list(0 2 4)
-;; 0.26 (D-3) 仕様「受け渡しの形」: モジュールが dealloc を公開していれば、処理系は引数と結果のバイト列を読み終えた後に、
-;; それぞれの場所に対して呼ぶ (1回の呼び出しで2回)。freed は dealloc が呼ばれた回数を返す (Io で宣言して同じインスタンスを使う)
+;; 0.26 (D-3) spec "Passing format": if the module exports dealloc, the implementation calls it for each area after reading the argument and result bytes
+;; (twice per call). freed returns the number of dealloc calls (declared with Io to use the same instance)
 #extern(freed (-> Unit (Io Num)) "wasm_modules/ext_init.wasm" "freed") ,
 main : #io((freed unit) (\ #(a Num) ,
        #io((freed unit) (\ #(b Num) ,

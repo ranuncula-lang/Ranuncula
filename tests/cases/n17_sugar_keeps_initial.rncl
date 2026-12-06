@@ -1,4 +1,4 @@
 ;; expect: #array(1 2)
-;; 仕様「初期環境の名前空間」: 隠しても、構文糖が挿入する array.of-list は初期環境を指し続ける
+;; spec "Namespaces of the initial environment": even when hidden, array.of-list inserted by sugars still points to the initial environment
 #ns(array of-list : \ _ , 0) ,
 #ns(main main : #array(1 2))

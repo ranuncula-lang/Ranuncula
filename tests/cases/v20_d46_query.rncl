@@ -1,5 +1,5 @@
 ;; expect: #list("3" "true" "false" "some 1" "none" "some 3" "some 2" "none" "none" "some 4" "true" "false" "true" "true" "false" "2")
-;; D46 / 仕様「List」: 調べる関数 (該当する要素がなければ none)
+;; D46 / spec "List": lookup functions (none if no element matches)
 #ns(main
   xs : #list(1 2 3) ,
   e : List Num ,

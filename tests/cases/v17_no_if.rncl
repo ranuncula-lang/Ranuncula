@@ -1,5 +1,5 @@
 ;; error: E0447
-;; 仕様 0.17.0: プレリュードから if を削除した。分岐は #case で書く
+;; spec 0.17.0: if was removed from the prelude. Branches are written with #case
 #ns(main
   main : if true 1 2
 )

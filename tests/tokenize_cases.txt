@@ -1,6 +1,6 @@
-;; tokenize (ブラウザ版の API と src/highlight.ml) の試験。
-;; `== 名前` の次の行がソース (<BOM> は U+FEFF に置き換える)。その後ろの行が、期待するトークンの「種類 TAB 文字列」
-== #fmt の {名前} は名前として返す (D41)
+;; tests of tokenize (the browser API and src/highlight.ml).
+;; the line after `== name` is the source (<BOM> is replaced with U+FEFF). The following lines are the expected tokens as "kind TAB text"
+== {name} in #fmt is returned as a name (D41)
 #fmt("a{x}b{{c}} \u{7B}{config.v}{%1}")
 sugar	#fmt
 symbol	(
@@ -22,7 +22,7 @@ positional	%1
 sugar	}
 string	"
 symbol	)
-== #map は構文糖 (D40)
+== #map is a sugar (D40)
 #map((1 "a") (k v))
 sugar	#map
 symbol	(
@@ -35,7 +35,7 @@ identifier	k
 identifier	v
 symbol	)
 symbol	)
-== 先頭の BOM は読み飛ばす (N45)
+== a leading BOM is skipped (N45)
 <BOM>#ns(main x : 1)
 sugar	#ns
 symbol	(
@@ -44,7 +44,7 @@ identifier	x
 symbol	:
 number	1
 symbol	)
-== #fmt でない文字列の { } はそのまま
+== { } in strings outside #fmt stay as is
 f "{x}" #list("{y}")
 identifier	f
 string	"{x}"
@@ -52,7 +52,7 @@ sugar	#list
 symbol	(
 string	"{y}"
 symbol	)
-== #fmt の閉じていない {
+== unclosed { in #fmt
 #fmt("a{x")
 sugar	#fmt
 symbol	(
@@ -61,7 +61,7 @@ sugar	{
 identifier	x
 string	"
 symbol	)
-== 負の数のリテラル -3 は number、-x と - は identifier、-> は type (D45)、#set は構文糖 (D42)
+== the negative literal -3 is number, -x and - are identifier, -> is type (D45), #set is a sugar (D42)
 (- 0 -3) -1.5e2 ~2 -x -> #set(1)
 symbol	(
 identifier	-
@@ -76,21 +76,21 @@ sugar	#set
 symbol	(
 number	1
 symbol	)
-== 先頭の #! の行は comment (D50)
+== a #! line at the start is comment (D50)
 #!/usr/bin/env -S rana run ;; (1)
 comment	#!/usr/bin/env -S rana run ;; (1)
-== BOM の後の #! の行も comment (D50)
+== a #! line after a BOM is also comment (D50)
 <BOM>#!x "a"
 comment	#!x "a"
-== ; から行末までが comment。;;; で始まるものは doc-comment (D60)
+== from ; to the end of line is comment; one starting with ;;; is doc-comment (D60)
 a;b ;; c
 identifier	a
 comment	;b ;; c
-== ;;; で始まるコメントは doc-comment
+== a comment starting with ;;; is doc-comment
 x ;;; doc
 identifier	x
 doc-comment	;;; doc
-== 分数 1/3、接尾辞 f の Float、#bytes は構文糖 (D61、D64)
+== fraction 1/3, Float with suffix f, #bytes is a sugar (D61, D64)
 1/3 -22/7 0.1f 1f -2.5e3f #bytes(0 255) Num Bytes
 number	1/3
 number	-22/7

@@ -1,5 +1,5 @@
 ;; error: E0447
-;; パターンの変数は右辺から見えない
+;; pattern variables are not visible from the right side
 #ns(main
   #sum(P : (pair Num Num)) ,
   g : \ _ , (pair a b) : pair 1 a , b ,

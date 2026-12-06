@@ -1,5 +1,5 @@
 ;; expect: #list(-1 0 1)
-;; 仕様 0.17.0「書き方の慣習」「条件による分岐」の例
+;; spec 0.17.0 example of "Conventions", "Conditional branches"
 #ns(main
   sign : \ Num , #case((< %1 0) (true , ~1)
                                 (false , #case((= %1 0) (true , 0)

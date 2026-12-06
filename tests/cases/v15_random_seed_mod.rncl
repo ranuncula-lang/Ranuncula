@@ -1,5 +1,5 @@
 ;; expect: true
-;; 仕様「乱数」: seed-of n は n を 2 の 64 乗で割った余りを使う (~1 と 2^64 - 1 は同じ種)
+;; spec "Random numbers": seed-of n uses n modulo 2^64 (~1 and 2^64 - 1 are the same seed)
 #ns(main
   f : \ Num , pair.fst (random.int 0 1000000 (random.seed-of %1)) ,
   main : = (f ~1) (f 18446744073709551615)

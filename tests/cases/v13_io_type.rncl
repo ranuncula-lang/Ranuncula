@@ -1,5 +1,5 @@
 ;; error: E0403
-;; 仕様「#io」: 各段は値を受け取って Io を返す関数
+;; spec "#io": each stage is a function taking a value and returning Io
 #ns(main
   main : #io((io.println "a") (\ _ , 1))
 )

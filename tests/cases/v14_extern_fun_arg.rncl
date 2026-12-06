@@ -1,5 +1,5 @@
 ;; error: E0432
-;; 仕様「宣言」: 関数を含む型はエラー
+;; spec "Declarations": types containing functions are an error
 #ns(main
   #extern(echo (-> (-> Num Num) Num) "wasm_modules/ext_pure.wasm" "echo") ,
   main : 1

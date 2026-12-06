@@ -1,3 +1,3 @@
 ;; error: E0259
-;; N18 / 仕様「書き方」: ソースの直下の #ns の並びでも、最後の `,` は構文エラー
+;; N18 / spec "Writing style": a trailing `,` is a syntax error in the sequence of #ns directly in the source too
 #ns(main main : 1) ,

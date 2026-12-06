@@ -1,4 +1,4 @@
 ;; error: E0605
-;; 仕様「#project」: 存在しないパスはエラー
+;; spec "#project": nonexistent paths are an error
 #project((sources #list("nothing"))) ,
 #ns(main main : 1)

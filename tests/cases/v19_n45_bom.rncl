@@ -1,5 +1,5 @@
 ﻿;; expect: 3
-;; N45 / 仕様「ソースの文字コード」: ソースの先頭の BOM は1つだけ読み飛ばす
+;; N45 / spec "Source encoding": only one BOM at the start of the source is skipped
 #ns(main
   main : + 1 2
 )

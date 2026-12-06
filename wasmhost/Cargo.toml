@@ -2,7 +2,7 @@
 name = "rana-wasm"
 version = "0.27.2"
 edition = "2021"
-description = "Rana の wasm の拡張を動かす部分 (wasmtime を包み、C の関数として公開する)"
+description = "Part of Rana that runs wasm extensions (wraps wasmtime and exposes it as C functions)"
 publish = false
 
 [lib]

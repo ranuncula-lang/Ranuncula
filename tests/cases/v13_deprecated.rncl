@@ -1,10 +1,10 @@
 ;; expect: 6
 ;; warning: W0001
-;; 仕様「#deprecated」の例
+;; example of spec "#deprecated"
 #ns(util
   fold-left : \ #(f (-> a b a)) #(z a) #(l (List b)) , #case(l (nil , z) (cons x r , fold-left f (f z x) r)) ,
   fold : fold-left ,
-  #deprecated(fold "util.fold-left を使ってください")
+  #deprecated(fold "use util.fold-left")
 ) ,
 #ns(main
   main : util.fold + 0 #list(1 2 3)

@@ -1,5 +1,5 @@
 ;; expect: #list(1 2 3)
-;; 仕様「名前」: 入れ子の名前空間の定義は m.n.x。内側からは外側の名前が見える
+;; spec "Names": a definition in a nested namespace is m.n.x. Outer names are visible from inside
 #ns(m
   x : 1 ,
   #ns(n

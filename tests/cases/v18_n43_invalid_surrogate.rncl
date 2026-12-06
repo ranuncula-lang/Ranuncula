@@ -1,5 +1,5 @@
 ;; error: E0104
-;; N43 / 仕様 0.18.0「ソースの文字コード」: サロゲートの符号 (ED A0 80) は UTF-8 として正しくない。文書のためのコメントの中でもエラー
+;; N43 / spec 0.18.0 "Source encoding": a surrogate encoding (ED A0 80) is not valid UTF-8. An error even inside a documentation comment
 ;;; doc ���
 #ns(main
   main : 1

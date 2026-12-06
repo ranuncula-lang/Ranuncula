@@ -66,7 +66,7 @@ function wasm_z_deserialize(caml_deserialize_uint_1, s, neg, count) {
 
 //Provides: wasm_z_cdiv
 //Requires: wasm_z_normalize
-// Rana: 取り込み元は JS にない ml_z_div と ml_z_add を要求していて、使うとリンクできないので BigInt だけで書き直した
+// Rana: the upstream requires ml_z_div and ml_z_add, which do not exist in JS and break linking when used, so this is rewritten with BigInt only
 function wasm_z_cdiv(z1, z2) {
   var a = BigInt(z1), b = BigInt(z2);
   var q = a / b;
@@ -76,7 +76,7 @@ function wasm_z_cdiv(z1, z2) {
 
 //Provides: wasm_z_fdiv
 //Requires: wasm_z_normalize
-// Rana: wasm_z_cdiv と同じ理由で書き直した
+// Rana: rewritten for the same reason as wasm_z_cdiv
 function wasm_z_fdiv(z1, z2) {
   var a = BigInt(z1), b = BigInt(z2);
   var q = a / b;

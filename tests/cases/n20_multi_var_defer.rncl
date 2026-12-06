@@ -1,5 +1,5 @@
 ;; expect: "ii"
-;; N20 (0.11.0 で決定): 宣言の型変数のどれか1つでも先頭が型変数なら選ばず、組全体の辞書で受け取る
+;; N20 (decided in 0.11.0): if the head of any type variable of the declaration is a type variable, do not choose; receive the dictionary of the whole tuple
 #ns(main
   conv : -> a b Text ,
   conv : \ Num Num , "ii" ,

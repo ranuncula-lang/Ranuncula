@@ -6,8 +6,8 @@
 ;; out: ok unit
 ;; out: err (file-not-found "_v20_file.tmp")
 ;; out: err (io-error "_v20_dir.tmp: is a folder (io.remove-file only removes files)")
-;; D43 / 仕様「io.make-dir」「io.remove-file」: 同じ名前のフォルダがあれば ok、途中のフォルダは作らない、同じ名前のファイルがあれば io-error。
-;; remove-file はファイルだけを消し、なければ file-not-found
+;; D43 / spec "io.make-dir", "io.remove-file": ok if a folder of that name exists, intermediate folders are not created, io-error if a file of that name exists.
+;; remove-file removes only files; file-not-found if missing
 #ns(main
   d : "_v20_dir.tmp" , f : "_v20_file.tmp" ,
   main : #io((io.make-dir d) (\ _ , io.println (show %1))

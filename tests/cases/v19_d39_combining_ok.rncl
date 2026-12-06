@@ -1,5 +1,5 @@
 ;; expect: 1
-;; D39: 結合文字 (U+3099) は見える文字として扱う
+;; D39: combining characters (U+3099) are treated as visible characters
 #ns(main
   が : 1 ,
   main : が

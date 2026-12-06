@@ -1,5 +1,5 @@
 ;; error: E0456
-;; 仕様「#deprecated」: 同じ名前に2回置いたらエラー
+;; spec "#deprecated": two on the same name are an error
 #ns(main
   x : 1 ,
   #deprecated(x "a") ,

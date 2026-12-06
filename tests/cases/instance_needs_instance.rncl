@@ -1,5 +1,5 @@
 ;; expect: "[1, 2, 3] / [true]"
-;; 実装の中で別の実装を使う (仕様「型による実装の選択」)
+;; using another instance inside an instance (spec "Type-directed instance selection")
 #ns(main
   show : -> a Text ,
   show : \ Num , num.to-text %1 ,

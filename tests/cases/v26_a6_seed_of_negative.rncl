@@ -1,6 +1,6 @@
 ;; out: true
 ;; out: true
-;; 0.26 (A-6) 仕様「乱数」: random.seed-of は 0 の方向に切り捨てた整数を 2 の 64 乗で割った数学的な剰余 (負の n でも 0 以上) を使う
+;; 0.26 (A-6) spec "Random numbers": random.seed-of uses the mathematical remainder of the integer truncated toward 0 modulo 2^64 (0 or more even for negative n)
 #ns(main
   first : \ Seed , pair.fst (random.int 0 1000000 %1) ,
   main : #io((io.println (show (= (first (random.seed-of -1)) (first (random.seed-of (- (^ 2 64) 1))))))

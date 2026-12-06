@@ -1,5 +1,5 @@
 ;; expect: 9223372036854775808
-;; 0.13.0: Num は多倍長なので、64bit の範囲を超えても溢れない
+;; 0.13.0: Num is arbitrary precision, so it does not overflow beyond the 64-bit range
 #ns(main
   main : + 9223372036854775807 1
 )

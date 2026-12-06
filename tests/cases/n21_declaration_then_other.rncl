@@ -1,5 +1,5 @@
 ;; expect: "i"
-;; N21: 宣言になる注釈に限り、直後に別の名前の束縛があってよい
+;; N21: only for annotations that become declarations, a binding of another name may follow
 #ns(main
   d : -> a Text ,
   x : 1 ,

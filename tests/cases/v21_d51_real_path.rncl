@@ -1,5 +1,5 @@
 ;; out: #list("true" "true" "err (file-not-found \"_no_such_v21/x\")")
-;; D51: io.real-path は . と .. を除いた絶対パス。パスに何もなければ err (file-not-found パス)
+;; D51: io.real-path is the absolute path without . and ... err (file-not-found path) if nothing is at the path
 #ns(main
   absolute? : -> (Result Text Error) Bool ,
   absolute? : \ _ , #case(%1 (ok p , text.starts-with? "/" p) (err _ , false)) ,

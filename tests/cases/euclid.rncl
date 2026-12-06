@@ -1,5 +1,5 @@
 ;; expect: #list(-4 1 4 1 0 0 0.5 1024 -3.5)
-;; 0.26 (B-8): ユークリッド除算の商は num.quot。仕様「演算の規則」: num.quot はユークリッド除算の商、mod は剰余。0 で割ると 0。/ は正確な割り算
+;; 0.26 (B-8): the Euclidean quotient is num.quot. Spec "Rules of arithmetic": num.quot is the Euclidean quotient, mod the remainder. Division by 0 gives 0. / is exact division
 #ns(main
   main : cons (num.quot ~7 2) (cons (mod ~7 2) (cons (num.quot ~7 ~2) (cons (mod ~7 ~2) (cons (num.quot 5 0) (cons (mod 5 0) (cons (^ 2 ~1) (cons (^ 2 10) (cons (/ ~7 2) nil))))))))
 )

@@ -1,12 +1,12 @@
-(* 乱数の生成器 (仕様「乱数」): xoshiro256** と、種から状態を作る SplitMix64。
-   どの処理系でも同じ種から同じ並びが出るよう、仕様の手順どおりに計算する。
-   状態は 4 つの 64 ビットの値。Seed の値としては、これを 32 バイトの文字列にして持つ *)
+(* Random number generator (spec "Random numbers"): xoshiro256** and SplitMix64, which builds the state from a seed.
+   Computed exactly as the spec describes so that every implementation produces the same sequence from the same seed.
+   The state is four 64-bit values. As a Seed value it is held as a 32-byte string *)
 
-type state = int64 array (* 長さ 4 *)
+type state = int64 array (* length 4 *)
 
 let rotl x k = Int64.logor (Int64.shift_left x k) (Int64.shift_right_logical x (64 - k))
 
-(* SplitMix64: 状態を進めて 64 ビットの値を1つ返す *)
+(* SplitMix64: advance the state and return one 64-bit value *)
 let splitmix64 (x : int64 ref) =
   x := Int64.add !x 0x9e3779b97f4a7c15L;
   let z = !x in
@@ -14,20 +14,20 @@ let splitmix64 (x : int64 ref) =
   let z = Int64.mul (Int64.logxor z (Int64.shift_right_logical z 27)) 0x94d049bb133111ebL in
   Int64.logxor z (Int64.shift_right_logical z 31)
 
-(* 64 ビットの符号なしの値と Z の変換。Z.to_int64_unsigned と Z.of_int64_unsigned は
-   ブラウザ版の多倍長整数 (zarith_stubs_js) にないので、符号付きの変換で書く *)
+(* Conversion between unsigned 64-bit values and Z. Z.to_int64_unsigned and Z.of_int64_unsigned
+   are missing from the browser's big integers (zarith_stubs_js), so this uses signed conversions *)
 let two64 = Z.shift_left Z.one 64
 let two63 = Z.shift_left Z.one 63
 let u64_of_z r = Z.to_int64 (if Z.geq r two63 then Z.sub r two64 else r) (* 0 <= r < 2^64 *)
 let z_of_u64 x = if Int64.compare x 0L >= 0 then Z.of_int64 x else Z.add (Z.of_int64 x) two64
 
-(* random.seed-of n: n を 2^64 で割った余りを SplitMix64 に与えて、状態の4つの値を順に作る *)
+(* random.seed-of n: feed n mod 2^64 to SplitMix64 and build the four state values in order *)
 let seed_of (n : Z.t) : state =
   let r = Z.erem n two64 in
   let x = ref (u64_of_z r) in
   Array.init 4 (fun _ -> splitmix64 x)
 
-(* xoshiro256**: 次の値と次の状態 (状態は書き換えずに新しく作る) *)
+(* xoshiro256**: the next value and the next state (a new state is built; the old one is not modified) *)
 let next (s : state) : int64 * state =
   let s = Array.copy s in
   let result = Int64.mul (rotl (Int64.mul s.(1) 5L) 7) 9L in
@@ -41,7 +41,7 @@ let next (s : state) : int64 * state =
   (result, s)
 
 
-(* random.int lo hi: 仕様「乱数」の手順 (64 ビットの値を k 個並べ、棄却する) *)
+(* random.int lo hi: the procedure in spec "Random numbers" (concatenate k 64-bit values, with rejection) *)
 let int lo hi s =
   let lo, hi = if Z.gt lo hi then (hi, lo) else (lo, hi) in
   let n = Z.succ (Z.sub hi lo) in
@@ -55,7 +55,7 @@ let int lo hi s =
   in
   draw s
 
-(* random.float: 上位 53 ビットを 2^53 で割る *)
+(* random.float: the top 53 bits divided by 2^53 *)
 let float s =
   let v, s = next s in
   (Int64.to_float (Int64.shift_right_logical v 11) /. 9007199254740992.0, s)
@@ -67,7 +67,7 @@ let to_bytes (s : state) =
 
 let of_bytes str : state = Array.init 4 (fun i -> String.get_int64_le str (8 * i))
 
-(* io.seed: OS の乱数から状態を作る。すべて 0 の状態は使えないので避ける *)
+(* io.seed: build the state from the OS random source. The all-zero state is unusable, so avoid it *)
 let from_os () : state =
   let s =
     match Sysio.random_bytes 32 with

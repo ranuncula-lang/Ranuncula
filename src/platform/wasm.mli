@@ -1,28 +1,28 @@
-(** wasm の拡張のモジュールを読み込んで関数を呼ぶ (仕様「拡張」)。
-    ネイティブ版は wasmtime、ブラウザ版は JS の WebAssembly API で動かす。 *)
+(** Load wasm extension modules and call functions (spec "Extensions").
+    Natively runs on wasmtime; in the browser build on the JS WebAssembly API. *)
 
 type t
 
-(** モジュールのバイト列を読み込む。ブラウザ版では、import を持つモジュールはここでエラーにする *)
+(** load module bytes. In the browser build, modules with imports are rejected here *)
 val load : string -> (t, string) result
 
-(** import の一覧 (モジュール名、名前) *)
+(** list of imports (module name, name) *)
 val imports : t -> (string * string) list
 
-(** 公開している関数の名前 *)
+(** names of exported functions *)
 val exports : t -> string list
 
 type outcome = Done of string | Trap of string | Exit of int
 
-(** 関数を呼ぶ。引数と結果は仕様「受け渡しの形」のバイト列。io は Io で宣言した関数の呼び出し (0.26、C-2):
-    Io で宣言した関数はモジュールごとに1つのインスタンスを使い続け、Io なしの関数は呼ぶたびに新しいインスタンスを使う *)
+(** Call a function. Arguments and result are bytes in the form of spec "Passing format". io marks a call of a function declared with Io (0.26, C-2):
+    functions declared with Io keep using one instance per module; functions without Io use a new instance on every call *)
 val call : t -> io:bool -> string -> string -> outcome
 
 type abi = Abi of int | Abi_missing | Abi_trap of string
 
-(** 受け渡しの形の版 (ranuncula_abi_version : () -> i32 の結果、D55)。
-    Abi_missing は、この関数を公開していないか、型が () -> i32 でない場合。版を読むためだけのインスタンスで呼ぶ *)
+(** version of the passing format (the result of ranuncula_abi_version : () -> i32; D55).
+    Abi_missing if the function is not exported or its type is not () -> i32. Called on an instance used only to read the version *)
 val abi_version : t -> abi
 
-(** WASI に渡す引数 (argv[0] を含む) と環境変数 ("名前=値")。最初の call の前に呼ぶ *)
+(** arguments (including argv[0]) and environment variables ("name=value") passed to WASI. Call before the first call *)
 val set_wasi : t -> args:string list -> env:string list -> unit

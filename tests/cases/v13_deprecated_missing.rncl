@@ -1,5 +1,5 @@
 ;; error: E0455
-;; 仕様「#deprecated」: 名前は同じ名前空間の直下の定義、型、コンストラクタ
+;; spec "#deprecated": the name is a definition, type or constructor directly in the same namespace
 #ns(main
   #deprecated(nothing "x") ,
   main : 1

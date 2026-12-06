@@ -1,11 +1,11 @@
-(* 乱数の生成器を、公開されている参照の値と比べる (仕様「乱数」)
+(* Compare the random number generator with published reference values (spec "Random numbers")
 
-   - xoshiro256**: 状態 {1, 2, 3, 4} から、参照の実装
-     (https://prng.di.unimi.it/xoshiro256starstar.c) が出す最初の 10 個
-   - SplitMix64: 種 0 の最初の値 0xe220a8397b1dcdaf (https://prng.di.unimi.it/splitmix64.c)
-   - 種から状態を作る手順: random.seed-of 0 で作った状態に xoshiro256++ の出力関数を当てた値が、
-     Rust の rand 0.10 の Xoshiro256PlusPlus::seed_from_u64(0) (同じ SplitMix64 の手順) の
-     テストの値と一致すること *)
+   - xoshiro256**: from state {1, 2, 3, 4}, the first 10 values output by the reference implementation
+     (https://prng.di.unimi.it/xoshiro256starstar.c)
+   - SplitMix64: the first value for seed 0 is 0xe220a8397b1dcdaf (https://prng.di.unimi.it/splitmix64.c)
+   - building the state from a seed: applying the xoshiro256++ output function to the state made by random.seed-of 0
+     matches the test values of Xoshiro256PlusPlus::seed_from_u64(0) in Rust's rand 0.10
+     (which uses the same SplitMix64 procedure) *)
 open Ranuncula
 
 let fails = ref 0
@@ -13,10 +13,10 @@ let fails = ref 0
 let check name got expected =
   if got <> expected then begin
     incr fails;
-    Printf.printf "NG %s: %s (期待 %s)\n" name (Printf.sprintf "%Lu" got) (Printf.sprintf "%Lu" expected)
+    Printf.printf "NG %s: %s (expected %s)\n" name (Printf.sprintf "%Lu" got) (Printf.sprintf "%Lu" expected)
   end
 
-let u = Int64.of_string (* "0u..." で 64 ビット符号なしとして読む *)
+let u = Int64.of_string (* "0u..." reads it as unsigned 64-bit *)
 
 let () =
   let star = List.map (fun s -> u ("0u" ^ s))
@@ -40,6 +40,6 @@ let () =
       Array.blit s' 0 st 0 4;
       check (Printf.sprintf "seed-of 0 / xoshiro256++ %d" i) r e)
     plus;
-  (* 2^64 で割った余り: ~1 と 2^64 - 1 は同じ種 *)
+  (* modulo 2^64: ~1 and 2^64 - 1 are the same seed *)
   if Xoshiro.seed_of Z.minus_one <> Xoshiro.seed_of (Z.pred (Z.shift_left Z.one 64)) then (incr fails; print_endline "NG seed-of mod 2^64");
-  if !fails = 0 then print_endline "random: 22/22 一致" else exit 1
+  if !fails = 0 then print_endline "random: 22/22 match" else exit 1

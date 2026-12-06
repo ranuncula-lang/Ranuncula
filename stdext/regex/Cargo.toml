@@ -2,7 +2,7 @@
 name = "ranuncula-regex"
 version = "0.14.0"
 edition = "2021"
-description = "Ranuncula の標準の拡張: 正規表現 (Rust の regex を薄く包んだ wasm のモジュール)"
+description = "Standard extension of Ranuncula: regular expressions (a wasm module thinly wrapping Rust's regex)"
 publish = false
 
 [lib]

@@ -1,6 +1,6 @@
 ;; out: ok #new(run (code 3) (out "in") (err "e\n"))
 ;; out: 3
-;; 仕様「Io と入出力」: io.run は終了コード、標準出力、標準エラー出力を Run で返す
+;; spec "Io and input/output": io.run returns the exit code, standard output and standard error as Run
 #ns(main
   main : #io((io.run "sh" #list("-c" "cat; echo e >&2; exit 3") "in")
              (\ #(r _) , io.then (io.println (show r))

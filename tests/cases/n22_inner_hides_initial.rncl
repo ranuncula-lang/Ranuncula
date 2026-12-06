@@ -1,5 +1,5 @@
 ;; expect: 7
-;; N22: 入れ子の名前空間 num も、初期環境の名前空間 num より先に見つかる
+;; N22: the nested namespace num is also found before the initial-environment namespace num
 #ns(main
   #ns(num add : \ _ _ , 7) ,
   main : num.add 1 2

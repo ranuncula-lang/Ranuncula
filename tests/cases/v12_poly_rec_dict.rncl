@@ -1,5 +1,5 @@
 ;; expect: "1"
-;; 多相再帰で、別の型の実装 (show (List a)) を辞書で受け取る
+;; in polymorphic recursion, an instance at another type (show (List a)) is received through a dictionary
 #ns(main
   h : -> a Text ,
   h : \ _ , #case((= (show %1) "#list(1)") (true , "") (false , + (show %1) (h #list(%1)))) ,

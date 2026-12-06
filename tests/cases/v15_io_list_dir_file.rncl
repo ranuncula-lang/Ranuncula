@@ -1,5 +1,5 @@
 ;; out: err (io-error "cases/v15_io_list_dir_file.rncl: not a folder")
-;; 仕様「Io と入出力」: io.list-dir にファイルを渡すと失敗 (io-error は処理系が定める説明)
+;; spec "Io and input/output": io.list-dir on a file fails (io-error has an implementation-defined description)
 #ns(main
   main : #io((io.list-dir "cases/v15_io_list_dir_file.rncl") (\ _ , io.println (show %1)))
 )

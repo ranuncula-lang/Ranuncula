@@ -1,5 +1,5 @@
 ;; out: #list(13 10)
-;; 0.26 仕様「文字列リテラル」: エスケープ \r は復帰 (U+000D)
+;; 0.26 spec "String literals": the escape \r is carriage return (U+000D)
 #ns(main
   main : io.println (show (text.code-points "\r\n"))
 )

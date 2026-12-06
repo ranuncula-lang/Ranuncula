@@ -1,5 +1,5 @@
 ;; expect: #list((some #array(1 99)) none)
-;; 仕様「組み込み関数の一覧」: array.set は Maybe (Array a) を返す。範囲外の位置は none
+;; spec "List of built-in functions": array.set returns Maybe (Array a). Out-of-range positions give none
 #ns(main
   a : array.push 20 (array.push 1 array.empty) ,
   main : #list((array.set 1 99 a) (array.set 2 99 a))

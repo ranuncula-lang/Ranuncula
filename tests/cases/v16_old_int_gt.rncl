@@ -1,5 +1,5 @@
 ;; error: E0447
-;; 仕様 0.16.0: 古い名前 num.gt は残さない (num.gt? に改名した)
+;; spec 0.16.0: the old name num.gt is not kept (renamed to num.gt?)
 #ns(main
   main : num.gt 1 1
 )

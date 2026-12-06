@@ -3,7 +3,7 @@
 ;; warning: W0007
 ;; warning: W0007
 ;; warning: W0007
-;; 0.24 で決定 (N70): 整数でない数の切り捨ては 0 の方向 (^ の指数、回数、個数)
+;; decided in 0.24 (N70): truncation of non-integers is toward 0 (exponent of ^, counts, sizes)
 #ns(main
   main : #io((io.println (show #list((^ 2 -1.5) (^ 2 -2.9) (^ 2 0.9))))
              (\ _ , io.println (show #list((list.take -1.5 #list(1 2 3)) (list.take 1.5 #list(1 2 3)) (list.repeat -0.5 1) (list.drop 1.9 #list(1 2 3))))))

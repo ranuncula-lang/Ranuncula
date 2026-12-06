@@ -1,4 +1,4 @@
-// tokenize を tests/tokenize_cases.txt と照合する (ブラウザ版、Node.js)。ネイティブ版は tests/tokenize_test.ml
+// Check tokenize against tests/tokenize_cases.txt (browser version, Node.js). The native version is tests/tokenize_test.ml
 //   node browser/test/tokenize.mjs DIST
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -18,7 +18,7 @@ for (let i = 0; i < lines.length; i++) {
   const got = rana.tokenize(src).map((t) => `${t.kind}\t${src.slice(t.from, t.to)}`);
   total++;
   if (JSON.stringify(got) === JSON.stringify(want)) console.log(`ok   ${name}`);
-  else { fails++; console.log(`FAIL ${name}\n  期待 ${want.join(" | ")}\n  実際 ${got.join(" | ")}`); }
+  else { fails++; console.log(`FAIL ${name}\n  expected ${want.join(" | ")}\n  actual   ${got.join(" | ")}`); }
 }
 console.log(`tokenize: ${total - fails}/${total} passed`);
 process.exit(fails ? 1 : 0);

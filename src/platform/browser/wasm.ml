@@ -1,20 +1,20 @@
-(* wasm の拡張のモジュールを読み込んで関数を呼ぶ: ブラウザ版 (JS の WebAssembly API)
+(* Load wasm extension modules and call functions: browser build (JS WebAssembly API)
 
-   同期の WebAssembly.Module と WebAssembly.Instance を使う (Worker の中では大きさの制限がない)。
-   import を持つモジュール (WASI など) は読み込みの段階でエラーにする。
-   import を持たないモジュールは、ネイティブ版と同じく呼ぶたびにインスタンスを作り直し、
-   _initialize があれば呼ぶ (仕様「拡張」)。
-   位置と長さの計算は、31 ビットの int を避けて JS の側で行う。 *)
+   Uses the synchronous WebAssembly.Module and WebAssembly.Instance (no size limit inside a Worker).
+   Modules with imports (WASI etc.) are rejected at load time.
+   Modules without imports get a new instance on every call, as natively,
+   and _initialize is called if present (spec "Extensions").
+   Positions and lengths are computed on the JS side to avoid 31-bit ints. *)
 open Js_of_ocaml
 
-(* shared: Io で宣言した関数が使い続けるインスタンスを入れておく JS のオブジェクト ({ inst: null }) *)
+(* shared: JS object holding the instance kept by functions declared with Io ({ inst: null }) *)
 type t = { modl : Js.Unsafe.any; shared : Js.Unsafe.any; imports : (string * string) list; exports : string list }
 type outcome = Done of string | Trap of string | Exit of int
 
 let u8_of_string s = Typed_array.Bytes.to_uint8Array (Bytes.unsafe_of_string s)
 let string_of_u8 a = Typed_array.String.of_uint8Array a
 
-(* [0, Module, imports, exports] か [1, 説明] を返す *)
+(* returns [0, Module, imports, exports] or [1, description] *)
 let js_load : Js.Unsafe.any =
   Js.Unsafe.js_expr
     {|(function (bytes) {
@@ -28,12 +28,12 @@ let js_load : Js.Unsafe.any =
   }
 })|}
 
-(* [0, 結果のバイト列] か [1, 説明] を返す *)
+(* returns [0, result bytes] or [1, description] *)
 let js_call : Js.Unsafe.any =
   Js.Unsafe.js_expr
     {|(function (m, fname, args, io, shared) {
   try {
-    // Io で宣言した関数はインスタンスを使い続け、Io なしの関数は呼ぶたびに新しく作る (0.26、C-2)
+    // functions declared with Io keep their instance; functions without Io get a new one per call (0.26, C-2)
     let ex;
     if (io && shared.inst) ex = shared.inst;
     else {
@@ -50,7 +50,7 @@ let js_call : Js.Unsafe.any =
     const pos = dv.getUint32(r, true), len = dv.getUint32(r + 4, true);
     if (pos + len > buf.byteLength) return [1, "the result bytes are outside the memory"];
     const out = new Uint8Array(buf, pos, len).slice();
-    // dealloc を公開していれば、引数と結果の場所を返す (0.26、D-3)
+    // if dealloc is exported, release the argument and result areas (0.26, D-3)
     if (typeof ex.dealloc === "function") { ex.dealloc(p, args.length); ex.dealloc(pos, len); }
     return [0, out];
   } catch (e) {
@@ -80,7 +80,7 @@ let set_wasi _ ~args:_ ~env:_ = ()
 
 type abi = Abi of int | Abi_missing | Abi_trap of string
 
-(* [0, 版]、[1] (公開していない)、[2, 説明] を返す。版を読むためだけのインスタンスを作る (_initialize は呼ばない) *)
+(* returns [0, version], [1] (not exported) or [2, description]. Creates an instance only to read the version (_initialize is not called) *)
 let js_abi : Js.Unsafe.any =
   Js.Unsafe.js_expr
     {|(function (m) {

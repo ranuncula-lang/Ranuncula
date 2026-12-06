@@ -1,5 +1,5 @@
 ;; error: E0326
-;; 0.23 (D64) 仕様「#bytes」: 括弧の中は数値リテラルの並び
+;; 0.23 (D64) spec "#bytes": the brackets hold a sequence of numeric literals
 #ns(main
   x : 1 ,
   main : #bytes(x)

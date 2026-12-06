@@ -1,17 +1,17 @@
-(* ブラウザ版の入口 (playground との取り決め)
+(* Entry point of the browser build (the contract with the playground)
 
-   wasm_of_ocaml で wasm にし、rana.js (ES モジュール) から読み込む。初期化が終わると
-   globalThis.__rana_on_ready に、次の関数を持つオブジェクトを渡す:
-   run、check、test、tokenize、provide (rana.js が使う。標準の拡張 regex を与える)、version、specVersion、
-   nestingLimit (rana.js が使う。入れ子が深すぎるときの診断)。
-   位置はソースの先頭からの UTF-16 のコード単位。
-   診断は severity、message、from、to と、番号の code (0.27、D65。文面は英語だけ) *)
+   Compiled to wasm with wasm_of_ocaml and loaded from rana.js (an ES module). When initialization finishes,
+   an object with the following functions is passed to globalThis.__rana_on_ready:
+   run, check, test, tokenize, provide (used by rana.js to supply the standard regex extension), version, specVersion,
+   nestingLimit (used by rana.js for the diagnostic when nesting is too deep).
+   Positions are UTF-16 code units from the start of the source.
+   Diagnostics have severity, message, from, to and the code (0.27, D65; texts are English only) *)
 open Js_of_ocaml
 open Ranuncula
 
 let source_name = "main.rncl"
 
-(* バイト位置を UTF-16 のコード単位の位置にする *)
+(* turn a byte offset into a UTF-16 code unit offset *)
 let utf16_index text =
   let n = String.length text in
   let tbl = Array.make (n + 1) 0 in
@@ -47,13 +47,13 @@ let diag text ~severity ~code msg (pos : Errors.pos option) =
       ("code", js_str code);
     |]
 
-(* message は「種類 [番号]: 文面」の形 (ネイティブ版と同じ) *)
+(* message has the form "kind [code]: text" (same as natively) *)
 let warnings text =
   List.map (fun (p, (m : Msg.t)) -> diag text ~severity:"warning" ~code:m.code (Errors.head Errors.Warning m ^ ": " ^ m.text) (Some p)) !Driver.warning_list
 
 let error_diag text k (m : Msg.t) pos = diag text ~severity:"error" ~code:m.code (Errors.head k m ^ ": " ^ m.text) pos
 
-(* 実行の途中の、OCaml の外から来た失敗 (JS の RangeError など) *)
+(* failures from outside OCaml during a run (JS RangeError etc.) *)
 let other_error text e =
   match e with
   | Stack_overflow | Out_of_memory -> error_diag text Errors.Runtime (Msg.p "R0001" "out of memory") None
@@ -65,7 +65,7 @@ let other_error text e =
 
 let nullish : Js.Unsafe.any = Js.Unsafe.js_expr "(function (v) { return v === undefined || v === null; })"
 let is_nullish v = Js.to_bool (Js.Unsafe.fun_call nullish [| Js.Unsafe.inject v |])
-(* 最初の対になっていないサロゲートの位置 (UTF-16)。なければ -1 *)
+(* position (UTF-16) of the first unpaired surrogate, or -1 if none *)
 let js_lone_surrogate : Js.Unsafe.any =
   Js.Unsafe.js_expr
     {|(function (s) {
@@ -81,7 +81,7 @@ let js_lone_surrogate : Js.Unsafe.any =
   return -1;
 })|}
 
-(* ソースを受け取る。対になっていないサロゲートはエラー (仕様「ソースの文字コード」、N43) *)
+(* receive the source. Unpaired surrogates are an error (spec "Source encoding", N43) *)
 let source_text source =
   let i = int_of_float (Js.float_of_number (Js.Unsafe.fun_call js_lone_surrogate [| Js.Unsafe.inject source |])) in
   if i < 0 then Ok (Js.to_string source)
@@ -100,7 +100,7 @@ let source_text source =
 
 let get_opt o k = let v = Js.Unsafe.get o k in if is_nullish v then None else Some v
 
-(* 1回の実行の準備: 入出力を events に積み、stdin と args とメモリの上限を設定する *)
+(* prepare one run: push I/O to events, and set stdin, args and the memory limit *)
 let prepare opts =
   let events = ref [] in
   let push stream text = events := Js.Unsafe.obj [| ("stream", js_str stream); ("text", js_str text) |] :: !events in
@@ -110,10 +110,10 @@ let prepare opts =
   let field k = Option.bind opts (fun o -> get_opt o k) in
   Prims.set_input (match field "stdin" with Some s -> Js.to_string s | None -> "");
   Prims.program_args := (match field "args" with Some a -> List.map Js.to_string (Array.to_list (Js.to_array a)) | None -> []);
-  (* maxMemoryBytes (既定は 256MB)。上限は KB で持つ (31 ビットの int で 1GB を超える値を表すため) *)
+  (* maxMemoryBytes (default 256MB). The limit is kept in KB (to represent values over 1GB with 31-bit ints) *)
   let max_bytes = match field "maxMemoryBytes" with Some v -> Js.float_of_number v | None -> 268435456.0 in
-  (* 測るのは JS のヒープの使用量 (Sysio.heap_kb)。そこには、型検査や前の実行が残したまだ回収されていない
-     ゴミも入るので、評価を始めるとき (型検査の後) の使用量を足したものを上限とする (評価で増えた分を比べる) *)
+  (* What is measured is JS heap usage (Sysio.heap_kb). It includes garbage not yet collected from type checking or earlier runs,
+     so the limit is added to the usage when evaluation starts (after type checking), comparing only the growth during evaluation *)
   let set_limit () =
     let base = match Sysio.heap_kb () with Some kb -> float_of_int kb *. 1024.0 | None -> 0.0 in
     let limit = if max_bytes <= 0.0 then 0.0 else max_bytes +. base in
@@ -173,7 +173,7 @@ let test source =
         Js.Unsafe.obj [| ("name", js_str name); ("pass", Js.Unsafe.inject (Js.bool pass)); ("message", js_str message) |])
       !Driver.test_results
   in
-  (* 終了コード (D57): すべて成功 0、失敗したテストがあれば 1、検査の段階のエラー 2、テストの評価の途中の実行時の失敗 3 *)
+  (* exit code (D57): 0 if all succeed, 1 if a test failed, 2 for errors of the check stage, 3 for a runtime failure while evaluating tests *)
   let code, diags =
     match Driver.run_sources ~mode:Driver.Test ~single:true [ (source_name, text) ] with
     | _ -> ((if !Driver.test_runtime_failed then 3 else if !Driver.test_failed then 1 else 0), warnings text)
@@ -192,7 +192,7 @@ let tokenize source =
        (fun (a, b, k) -> Js.Unsafe.obj [| ("from", Js.Unsafe.inject (u a)); ("to", Js.Unsafe.inject (u b)); ("kind", js_str k) |])
        (Highlight.tokenize text))
 
-(* 入れ子が深すぎるときの診断 (rana.js が RangeError を受けたときに使う) *)
+(* diagnostic for too-deep nesting (used by rana.js when it catches RangeError) *)
 let nesting_limit _ =
   let m = Driver.nesting_limit_msg () in
   Js.Unsafe.obj

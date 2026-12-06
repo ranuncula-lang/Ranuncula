@@ -1,6 +1,6 @@
 ;; expect: "tr.node 1 (tr.more (tr.node 2 tr.empty) tr.empty)"
-;; N15 / 仕様「実装の選択」: 必要な型の先頭が型の名前なら、型変数が残っていてもその場で実装を選ぶ (文脈の簡約)。
-;; 互いに参照する多相の型 Tree と Forest にも #derive が使える
+;; N15 / spec "Instance selection": if the head of the required type is a type name, the instance is chosen right away even with type variables left (context reduction).
+;; #derive works for mutually referring polymorphic types Tree and Forest too
 #ns(tr
   #sum(Tree : \ Type , (node %1 (Forest %1))) ,
   #sum(Forest : \ Type , (empty) (more (Tree %1) (Forest %1))) ,

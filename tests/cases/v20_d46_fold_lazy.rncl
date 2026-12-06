@@ -1,5 +1,5 @@
 ;; expect: #list(3 1)
-;; D46、N53: list.fold は f の結果を1段ごとに評価するが、最初の値は f が使わなければ評価しない (仮の解釈)。list.fold-right は遅延
+;; D46, N53: list.fold evaluates the result of f at each step, but the initial value is not evaluated unless f uses it (provisional interpretation). list.fold-right is lazy
 #ns(main
   bad : num.add bad 1 ,
   main : #list((list.fold (\ Num Num , %1) bad #list(1 2 3)) (list.fold-right (\ Num Num , %1) bad #list(1 2 3)))

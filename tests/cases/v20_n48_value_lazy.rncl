@@ -1,5 +1,5 @@
 ;; expect: #list(1 1)
-;; N48 (0.20 で決定): 値は遅延のまま (評価が終わらない値を入れても、size は求まる)
+;; N48 (decided in 0.20): values stay lazy (size can be computed even with values whose evaluation never ends)
 #ns(main
   k : num.add k 1 ,
   main : #list((map.size (map.singleton 1 k)) (map.size (map.insert 2 k map.empty)))

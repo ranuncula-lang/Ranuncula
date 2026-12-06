@@ -1,5 +1,5 @@
 ;; expect: 3
-;; 内側の別名は外側の同じ別名を隠す
+;; an inner alias hides the same outer alias
 #ns(a x : 1) ,
 #ns(b x : 2) ,
 #ns(main

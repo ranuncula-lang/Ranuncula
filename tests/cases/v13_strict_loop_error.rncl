@@ -1,5 +1,5 @@
 ;; error: R0004
-;; 仕様「strict」: 1つ目の引数は評価する
+;; spec "strict": the first argument is evaluated
 #ns(main
   x : x ,
   main : strict x 5

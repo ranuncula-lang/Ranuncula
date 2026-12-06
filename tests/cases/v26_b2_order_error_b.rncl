@@ -1,5 +1,5 @@
 ;; error: E0465
-;; 0.26 (B-2) 仕様「実装の選択」: v26_b2_order_error_a と式の順序だけが違う。結果は検査の順序によらない
+;; 0.26 (B-2) spec "Instance selection": differs from v26_b2_order_error_a only in expression order. The result does not depend on checking order
 #sum(Box : \ Type , (box %1)) ,
 describe : -> a Text ,
 describe : \ (Box Num) , "num box" ,

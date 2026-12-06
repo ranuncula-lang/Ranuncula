@@ -1,5 +1,5 @@
 ;; expect: 1
-;; 遅延評価: 使われない引数は評価されない
+;; lazy evaluation: unused arguments are not evaluated
 #ns(main
   loop : \ _ , loop %1 ,
   main : #case(true (true , 1) (false , loop 0))

@@ -1,5 +1,5 @@
 ;; expect: 42
-;; 仕様「#project」: entry でエントリポイントを変える
+;; spec "#project": entry changes the entry point
 #project((spec "0.13")
          (entry "app.start")) ,
 #ns(main

@@ -1,5 +1,5 @@
 ;; error: E0105
-;; 仕様「空白」: 4つ以外の Unicode の空白文字はエラー
+;; spec "Whitespace": Unicode whitespace other than the four is an error
 #ns(main
   main : x　1
 )

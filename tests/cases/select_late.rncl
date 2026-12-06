@@ -1,5 +1,5 @@
 ;; expect: 5
-;; 仕様「型による実装の選択」 規則 4: 型変数が残る間は選ばず、具体的な型が決まってから選ぶ
+;; spec "Type-directed instance selection" rule 4: do not choose while type variables remain; choose once the concrete type is known
 #ns(main
   f : -> a a ,
   f : \ Num , %1 ,

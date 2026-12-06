@@ -1,4 +1,4 @@
-/* OCaml から wasmhost (Rust、wasmtime を包んだもの) を呼ぶスタブ */
+/* stubs that call wasmhost (Rust; a wrapper over wasmtime) from OCaml */
 #include <string.h>
 #include <stdlib.h>
 #include <caml/mlvalues.h>
@@ -70,7 +70,7 @@ value rana_wasm_call(value h, value fname, value args, value io) {
   CAMLreturn(r);
 }
 
-/* nativeint -> string -> string -> unit (引数と環境変数。NUL で区切った並び) */
+/* nativeint -> string -> string -> unit (arguments and environment variables, NUL-separated) */
 value rana_wasm_set_wasi(value h, value args, value env) {
   CAMLparam3(h, args, env);
   size_t an = caml_string_length(args), en = caml_string_length(env);
@@ -83,7 +83,7 @@ value rana_wasm_set_wasi(value h, value args, value env) {
   CAMLreturn(Val_unit);
 }
 
-/* nativeint -> int * int * string (状態、版、説明) */
+/* nativeint -> int * int * string (status, version, description) */
 value rana_wasm_abi_version(value h) {
   CAMLparam1(h);
   CAMLlocal2(r, s);

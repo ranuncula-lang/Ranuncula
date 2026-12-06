@@ -1,5 +1,5 @@
 ;; error: E0434
-;; 仕様「宣言」: Io を含まない関数でない型 (定数) はエラー
+;; spec "Declarations": a non-function type without Io (a constant) is an error
 #ns(main
   #extern(x Text "wasm_modules/ext_pure.wasm" "echo") ,
   main : x

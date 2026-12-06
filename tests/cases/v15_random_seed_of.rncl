@@ -1,6 +1,6 @@
 ;; expect: #list(11091344671253066420 13793997310169335082 1900383378846508768)
-;; 仕様「乱数」: seed-of 0 の xoshiro256** の最初の値 (SplitMix64 で状態を作る)。
-;; 0 から 2^64 - 2 の範囲 (k = 1、棄却はほぼない) なので、取り出した 64 ビットの値がそのまま出る
+;; spec "Random numbers": the first xoshiro256** value for seed-of 0 (state built with SplitMix64).
+;; the range is 0 to 2^64 - 2 (k = 1, almost no rejection), so the drawn 64-bit value comes out as is
 #ns(main
   raw : \ Seed , random.int 0 18446744073709551614 %1 ,
   a : raw (random.seed-of 0) ,

@@ -1,5 +1,5 @@
 ;; expect: #list("some 12" "none")
-;; D46 / 仕様「result.to-maybe」: ok x は some x、err は none (理由は捨てる)
+;; D46 / spec "result.to-maybe": ok x is some x, err is none (the reason is dropped)
 #ns(main
   main : #list((show (result.to-maybe (text.to-num "12"))) (show (result.to-maybe (text.to-num "x"))))
 )

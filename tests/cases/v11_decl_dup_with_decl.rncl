@@ -1,5 +1,5 @@
 ;; error: E0479
-;; 宣言のある名前空間で、実装にならない定義は同じ名前の重複
+;; in a namespace with a declaration, a definition that is not an instance duplicates the name
 #ns(main
   d : -> a Text ,
   d : \ _ , "x" ,

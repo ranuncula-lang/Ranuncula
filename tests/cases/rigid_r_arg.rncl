@@ -1,5 +1,5 @@
 ;; expect: 3
-;; 引数の位置の直和型は使う側なので r は普通の型変数
+;; a sum type at an argument position is on the using side, so r is an ordinary type variable
 #ns(main
   f : -> (-> Num (Maybe Num)) Num ,
   f : \ _ , (%1 3) 0 (\ _ , %1) ,

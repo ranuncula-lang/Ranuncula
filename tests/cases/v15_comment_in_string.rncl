@@ -1,5 +1,5 @@
 ;;; expect: "a ;; b ;; c"
-;;; 仕様「コメント」: 文字列の中の ;; はコメントではない
+;;; spec "Comments": ;; inside a string is not a comment
 #ns(main
   main : "a ;; b ;; c"
 )

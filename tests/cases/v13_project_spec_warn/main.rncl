@@ -1,5 +1,5 @@
 ;; expect: 1
 ;; warning: W0010
-;; 仕様「#project」: 処理系が対象とする仕様の版 (Major.Patch) と違えば警告
+;; spec "#project": a warning if it differs from the spec version targeted by the implementation (Major.Patch)
 #project((spec "0.12")) ,
 #ns(main main : 1)

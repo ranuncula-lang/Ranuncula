@@ -1,5 +1,5 @@
 ;; expect: #list("yes" "no")
-;; 仕様 0.17.0「Bool」: Bool の値を関数適用の先頭に置く核の書き方は残る (c a b は c が true なら a)
+;; spec 0.17.0 "Bool": the core style of putting a Bool value at the head of an application remains (c a b is a if c is true)
 #ns(main
   main : #list(((= 1 1) "yes" "no") ((= 1 2) "yes" "no"))
 )

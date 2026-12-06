@@ -1,5 +1,5 @@
 ;; expect: #list("#list(1 2 3)" "#list()" "#list(1 4 7 10)" "#list(5 3 1)" "#list()" "#list(10 7 4)" "#list(0 1)" "#list(\"x\" \"x\")" "#list()" "#list(1 2 4 8 16)")
-;; D46 / 仕様「List」: range (終わりを含む)、range-by (刻みが正・負・0、終わりに届けば含める)、indices、repeat、iterate
+;; D46 / spec "List": range (end included), range-by (positive, negative or 0 step; the end is included if reached), indices, repeat, iterate
 #ns(main
   main : #list((show (list.range 1 3)) (show (list.range 3 1)) (show (list.range-by 3 1 10)) (show (list.range-by -2 5 0)) (show (list.range-by 0 1 2))
                (show (list.range-by -3 10 4)) (show (list.indices #list("a" "b"))) (show (list.repeat 2 "x")) (show (list.repeat -1 "x"))

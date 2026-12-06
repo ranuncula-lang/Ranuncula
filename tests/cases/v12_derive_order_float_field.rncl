@@ -1,5 +1,5 @@
 ;; error: E0466
-;; Float のフィールドがあれば partial-compare だけを作る
+;; if there is a Float field, only partial-compare is made
 #ns(main
   #sum(F : (f Float)) ,
   #derive(F = <) ,

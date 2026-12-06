@@ -1,7 +1,7 @@
 ;; mode: test
 ;; out: ok   main.t
 ;;; out: ;; tests: 1, passed: 1
-;; 仕様「テスト」: テストは純粋な値。Io の値を作っても実行はしない
+;; spec "Tests": tests are pure values. Building an Io value does not run it
 #ns(main
   p : io.println "x" ,
   t : test.check "io" true

@@ -1,3 +1,3 @@
 ;; error: E0449
-;; N16 / 仕様「定義と型注釈」: 式の中の束縛の名前にも `.` は使えない
+;; N16 / spec "Definitions and type annotations": `.` cannot be used in names of bindings inside expressions either
 #ns(main main : a.b : 1 , a.b)

@@ -1,5 +1,5 @@
-(* 生成ファイル: tools/gen_unicode.py で Unicode 18.0 のデータから作る。手で編集しない。
-   各配列は閉区間 [先頭; 末尾] を昇順に並べたもの *)
+(* Generated file: built by tools/gen_unicode.py from the Unicode 18.0 data. Do not edit by hand.
+   Each array holds closed ranges [first; last] sorted ascending *)
 
 let unicode_version = "18.0.0"
 
@@ -2238,7 +2238,7 @@ let emoji = [|
   0x1FAEF; 0x1FAFA;
 |]
 
-(* 見えない文字: 一般カテゴリ Cc Cf Zs Zl Zp と Default_Ignorable_Code_Point の和 *)
+(* invisible characters: union of general categories Cc Cf Zs Zl Zp and Default_Ignorable_Code_Point *)
 let invisible = [|
   0x0; 0x20;
   0x7F; 0xA0;
@@ -2271,7 +2271,7 @@ let invisible = [|
   0xE0000; 0xE0FFF;
 |]
 
-(* 単純な大文字・小文字の対応 (Simple_Case_Mapping): [元; 先] の組をコードポイントの昇順に並べたもの *)
+(* simple case mapping (Simple_Case_Mapping): [from; to] pairs sorted by code point *)
 let upper_map = [|
   0x61; 0x41;
   0x62; 0x42;
@@ -5311,7 +5311,7 @@ let lower_map = [|
   0x1E921; 0x1E943;
 |]
 
-(* East_Asian_Width が W (Wide) か F (Fullwidth) の文字。rana fmt が列の幅を 2 と数える *)
+(* characters whose East_Asian_Width is W (Wide) or F (Fullwidth). rana fmt counts their column width as 2 *)
 let east_asian_wide = [|
   0x1100; 0x115F;
   0x231A; 0x231B;

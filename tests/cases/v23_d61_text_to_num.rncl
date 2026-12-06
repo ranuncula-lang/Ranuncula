@@ -1,5 +1,5 @@
 ;; expect: #list((ok 1/3) (ok -0.5) (ok 255) (ok 1000) (err invalid-number) (err invalid-number) (err invalid-number) (err invalid-number) (ok 0.25))
-;; 0.23 (D61) 仕様「text.to-num」: f のない数値リテラルのすべての形を受け付ける。f の付いた形、分母が 0 の分数は err
+;; 0.23 (D61) spec "text.to-num": accepts every form of numeric literal without f. Forms with f and fractions with denominator 0 give err
 #ns(main
   main : #list((text.to-num "1/3") (text.to-num "-0.5") (text.to-num "0xff") (text.to-num "1e3") (text.to-num "0.1f") (text.to-num "1/0") (text.to-num "1 / 3") (text.to-num "1/3f") (text.to-num "2/8"))
 )

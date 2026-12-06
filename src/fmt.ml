@@ -1,21 +1,21 @@
-(* rana fmt: ソースの整形 (道具。仕様の意味には関わらない)
+(* rana fmt: source formatter (a tool; it does not affect the meaning defined by the spec)
 
-   規則:
-   - トークンの間の空白は 1 つにする。`(` の直後と `)` の直前には空白を置かない。
-   - 改行は元のソースのものを保つ (空行は 1 つまで)。改行した後の字下げは、括弧を開いた行の字下げ + 2。
-     括弧を閉じる `)` が行の先頭にあれば、括弧を開いた行の字下げに揃える。
-   - 並列の要素を持つ構文糖 (#case のアーム、#pipe #pipef #then #io の段、#list #array #set の要素、
-     #map の組、#new #copy のフィールド、#sum のコンストラクタ) は、要素が 2 つ以上なら 1 要素ずつ改行し、
-     2 つ目以降を最初の要素の列に揃える。break = false なら改行を足さない (元の改行の位置で揃える)。
-   - 列の幅は書記素クラスタごとに数え、East_Asian_Width が W か F の文字を含むものを 2 とする。
-   - コメントはすべて保つ。行末のコメントの前の空白の数も保つ。先頭の BOM と `#!` の行はそのまま。
-   トークンの並びと構文糖の `#名前(` の形は変えないので、構文木は変わらない。 *)
+   Rules:
+   - One space between tokens. No space right after `(` or right before `)`.
+   - Line breaks of the original source are kept (at most one blank line). After a line break, the indent is the indent of the line that opened the bracket + 2.
+     A closing `)` at the start of a line is aligned with the indent of the line that opened the bracket.
+   - Sugars with parallel elements (#case arms, #pipe #pipef #then #io stages, #list #array #set elements,
+     #map pairs, #new #copy fields, #sum constructors) put one element per line when there are 2 or more,
+     and align the 2nd and later elements with the column of the first. With break = false no line breaks are added (only aligned at the original breaks).
+   - Column widths are counted per grapheme cluster; a cluster containing an East_Asian_Width W or F character counts as 2.
+   - All comments are kept, including the number of spaces before a trailing comment. A leading BOM and `#!` line are kept as is.
+   The token sequence and the `#name(` form of sugars are unchanged, so the syntax tree does not change. *)
 
 type node = Atom of string | Comment of string | Group of string * item list * int
-(* nl: この項目の前の改行の数、sp: 同じ行のときの前の空白の数 (行末のコメントに使う) *)
+(* nl: number of line breaks before this item, sp: number of spaces before it on the same line (used for trailing comments) *)
 and item = { nl : int; sp : int; node : node }
 
-(* 書記素クラスタごとの表示の幅 *)
+(* display width per grapheme cluster *)
 let width s =
   if String.for_all (fun c -> Char.code c < 0x80) s then String.length s
   else
@@ -27,7 +27,7 @@ let width s =
         acc + if !wide then 2 else 1)
       0 (Grapheme.clusters s)
 
-(* ---- 読み取り ---- *)
+(* ---- reading ---- *)
 type tk = TAtom of string | TOpen of string | TClose | TComment of string
 
 let scan text start =
@@ -74,7 +74,7 @@ let scan text start =
   done;
   (Array.of_list (List.rev !toks), !nl)
 
-(* トークンの並びを木にする。最後の値は、閉じる `)` の前の改行の数 (トップレベルでは末尾の改行) *)
+(* Turn the token sequence into a tree. The last value is the number of line breaks before the closing `)` (at top level, the trailing line breaks) *)
 let build toks =
   let pos = ref 0 in
   let rec items () =
@@ -95,16 +95,16 @@ let build toks =
   in
   fst (items ())
 
-(* ---- 並列の要素 ---- *)
+(* ---- parallel elements ---- *)
 let is_comment it = match it.node with Comment _ -> true | _ -> false
 
-(* 並列の要素の前に置く、コメントでない項目の数 (並列の要素を持たない構文糖なら None) *)
+(* Number of non-comment items placed before the parallel elements (None for a sugar without parallel elements) *)
 let head_count prefix items =
   match prefix with
   | "#case" | "#new" | "#copy" -> Some 1
   | "#pipe" | "#pipef" | "#then" | "#io" | "#list" | "#array" | "#set" | "#bytes" | "#map" -> Some 0
   | "#sum" ->
-      (* 末尾に続く括弧 (コンストラクタ) の前まで *)
+      (* up to the trailing brackets (constructors) *)
       let code = List.filter (fun it -> not (is_comment it)) items in
       let rec trailing = function
         | { node = Group ("", _, _); _ } :: r -> 1 + trailing r
@@ -113,7 +113,7 @@ let head_count prefix items =
       Some (List.length code - trailing (List.rev code))
   | _ -> None
 
-(* ---- 書き出し ---- *)
+(* ---- writing ---- *)
 let format ?(break = true) text =
   let start = Lexer.start_offset text in
   let toks, _ = scan text start in
@@ -135,7 +135,7 @@ let format ?(break = true) text =
   let preamble = String.sub text 0 start in
   Buffer.add_string b preamble;
   let after_comment = ref false in
-  (* first: 括弧の直後 (またはファイルの先頭) の項目 *)
+  (* first: the item right after the bracket (or at the start of the file) *)
   let sep it ~first ~ind =
     if it.nl > 0 || !after_comment then newline it.nl ind
     else if not first then put (if is_comment it then String.make (max 1 it.sp) ' ' else " ")
@@ -158,7 +158,7 @@ let format ?(break = true) text =
                 let in_el = !seen >= h in
                 if not in_el then sep it ~first:!first ~ind:ci
                 else if !ec < 0 then begin
-                  (* 最初の要素 (または要素の前のコメント)。break なら改行を足さず、元の改行も詰める *)
+                  (* the first element (or a comment before the elements). With break, no line break is added and original breaks are removed *)
                   if !after_comment then newline 1 ci
                   else if it.nl > 0 && not brk then newline it.nl ci
                   else if not !first then put (if is_comment it then String.make (max 1 it.sp) ' ' else " ");
@@ -179,7 +179,7 @@ let format ?(break = true) text =
         put ")";
         after_comment := false
   in
-  (* トップレベル。最初の項目の前は、#! の行があればその後ろの改行を保ち (空行は 1 つまで)、なければ何も置かない *)
+  (* Top level. Before the first item: if there is a #! line, keep the line breaks after it (at most one blank line); otherwise nothing *)
   let shebang = Lexer.shebang_end text <> None in
   List.iteri
     (fun k it ->

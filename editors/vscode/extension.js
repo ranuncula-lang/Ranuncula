@@ -1,4 +1,4 @@
-// rana lsp を標準入出力で起動する、最小の VS Code の拡張
+// A minimal VS Code extension that starts rana lsp over standard input and output
 const vscode = require("vscode");
 const { LanguageClient } = require("vscode-languageclient/node");
 

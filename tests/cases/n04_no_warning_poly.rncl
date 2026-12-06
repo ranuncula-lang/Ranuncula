@@ -1,6 +1,6 @@
 ;; expect: "mine"
 ;; warning: W0004
-;; 仕様「隠すこと」: 実装を持たない名前 (not) を隠せる。0.26 (A-4) からは、プレリュードの名前を隠すと警告を出す
+;; spec "Hiding": a name without instances (not) can be hidden. Since 0.26 (A-4), hiding a prelude name gives a warning
 #ns(main
   not : \ _ , "mine" ,
   main : not 1

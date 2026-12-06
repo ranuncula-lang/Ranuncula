@@ -1,5 +1,5 @@
 ;; error: E0324
-;; 仕様「#re」: 括弧の中は文字列リテラル1つ
+;; spec "#re": one string literal inside the brackets
 #ns(main
   p : "a" ,
   main : #re(p)

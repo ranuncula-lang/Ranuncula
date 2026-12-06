@@ -1,5 +1,5 @@
 ;; error: E0482
-;; N23 (0.12.0 で決定): 隠されたコンストラクタの名前は、入れ子の位置でも変数として書けない
+;; N23 (decided in 0.12.0): a hidden constructor name cannot be written as a variable in nested positions either
 #ns(main
   f : \ _ , none : 1 , #case(%1 (some none , none) (_ , 0)) ,
   main : f (some 5)

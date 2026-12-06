@@ -1,3 +1,3 @@
-;; N56: このファイルを指定して起動すると、#project は無視され (警告)、other.rncl は読まれない
+;; N56: when started with this file, #project is ignored (warning) and other.rncl is not read
 #project((spec "0.22") (sources #list("main.rncl" "other.rncl"))) ,
 #ns(main main : 1)

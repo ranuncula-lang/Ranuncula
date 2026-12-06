@@ -1,5 +1,5 @@
 ;; error: E0447
-;; 仕様 0.16.0: 古い名前 regex.matches は残さない
+;; spec 0.16.0: the old name regex.matches is not kept
 #ns(main
   main : regex.matches #re("a") "a"
 )

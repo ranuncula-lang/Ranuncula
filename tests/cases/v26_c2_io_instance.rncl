@@ -1,7 +1,7 @@
 ;; out: #list(11 12 11 13 11)
-;; 0.26 (C-2) 仕様「拡張」: Io で宣言した関数は、import を持たないモジュールでも、ファイルごとに1つのインスタンスを
-;; 使い続ける (_initialize は作ったときに一度だけ。状態は呼び出しの間で続く)。Io なしで宣言した関数は、毎回リセットする
-;; 別のインスタンスを使い、Io で宣言した関数の状態を見たり変えたりしない
+;; 0.26 (C-2) spec "Extensions": functions declared with Io keep one instance per file, even for modules without imports
+;; (_initialize only once at creation; state persists between calls). Functions declared without Io use another instance that is reset
+;; every time, and do not see or change the state of functions declared with Io
 #extern(count-io (-> Unit (Io Num)) "wasm_modules/ext_init.wasm" "count") ,
 #extern(count (-> Unit Num) "wasm_modules/ext_init.wasm" "count") ,
 main : #io((count-io unit) (\ #(a Num) ,

@@ -1,5 +1,5 @@
 ;; expect: #list("rei" "20" "some \"rei\"" "#list(\"a\")")
-;; D41 / 仕様「display」の例
+;; D41 / example of spec "display"
 #ns(main
   main : #list((display "rei") (display 20) (display (some "rei")) (display #list("a")))
 )

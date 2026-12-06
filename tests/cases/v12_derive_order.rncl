@@ -1,5 +1,5 @@
 ;; expect: #list("true" "true" "true" "false" "#list(main.small main.medium main.large)")
-;; 仕様「#derive」の例: コンストラクタは定義の順、同じならフィールドを前から順に比べる
+;; example of spec "#derive": constructors are compared in definition order; if equal, fields from first to last
 #ns(main
   #sum(Size : (small) (medium) (large)) ,
   #derive(Size = show <) ,

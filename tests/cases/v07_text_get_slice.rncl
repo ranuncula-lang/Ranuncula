@@ -1,5 +1,5 @@
 ;; expect: #list((some "🇯🇵") none (some "🇯🇵b") (some "") none)
-;; 仕様「組み込み関数の一覧」: text.get と text.slice は書記素の位置。範囲外は none
+;; spec "List of built-in functions": text.get and text.slice use grapheme positions. Out of range gives none
 #ns(main
   main : #list((text.get 1 "a🇯🇵b") (text.get 3 "a🇯🇵b") (text.slice 1 3 "a🇯🇵b") (text.slice 2 2 "ab") (text.slice 2 1 "ab"))
 )

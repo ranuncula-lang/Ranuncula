@@ -1,22 +1,22 @@
-;; rana doc の試験のソース
+;; source for the rana doc tests
 #ns(geo
-  ;;; 平面の図形。
-  ;;; 長方形と円がある。
+  ;;; Shapes on a plane.
+  ;;; There are rectangles and circles.
   #sum(Shape : (rect Float Float)
                (circle Float)) ,
 
-  ;;; 図形の面積
+  ;;; Area of a shape
   area : -> Shape Float ,
   area : \ _ , #case(%1 (rect w h , * w h)
                         (circle r , * 3.0f (* r r))) ,
 
-  ;; ふつうのコメントは説明にしない
+  ;; ordinary comments are not docs
   perimeter : \ Shape , 0.0f ,
 
-  ;;; 外に見せない名前は既定では出さない
+  ;;; private names are not shown by default
   _helper : 1 ,
 
-  ;;; 空行を挟んだ説明は付かない
+  ;;; docs separated by a blank line are not attached
 
   scale : \ Float Shape , %2
 )

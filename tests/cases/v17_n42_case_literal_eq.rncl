@@ -1,5 +1,5 @@
 ;; expect: #list("zero" "other" "help" "other")
-;; N42 / 仕様 0.17.1「展開の段階」「#case」: リテラルのパターンの = は、利用者が = を定義していてもプレリュードの = を指す
+;; N42 / spec 0.17.1 "Expansion stages", "#case": = for literal patterns points to the prelude's = even if the user defines =
 #ns(main
   = : -> a a Bool ,
   = : \ _ _ , true ,

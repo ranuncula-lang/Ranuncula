@@ -1,3 +1,3 @@
 ;; error: E0307
-;; D42 / 仕様「#set」: 同じ値のリテラルの要素 (1 と 0x1) はエラー
+;; D42 / spec "#set": elements that are literals of the same value (1 and 0x1) are an error
 #ns(main main : #set(1 0x1))

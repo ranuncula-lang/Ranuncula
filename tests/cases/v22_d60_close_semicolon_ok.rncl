@@ -1,5 +1,5 @@
 ;; expect: 1
-;; D60: 閉じる ;; の直後の ; をエラーにする規則はなくなった
+;; D60: the rule making ; right after a closing ;; an error is gone
 #ns(main
   main : 1 ;; x ;;; y
 )

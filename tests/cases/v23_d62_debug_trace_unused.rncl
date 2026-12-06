@@ -1,5 +1,5 @@
 ;; out: 1
-;; 0.23 (D62) 仕様「デバッグ」: 値が使われなければ出力されない (遅延)
+;; 0.23 (D62) spec "Debugging": nothing is printed if the value is not used (lazy)
 #ns(main
   x : debug.trace "never" 2 ,
   main : io.println (show 1)

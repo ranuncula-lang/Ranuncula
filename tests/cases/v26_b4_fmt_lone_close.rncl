@@ -1,5 +1,5 @@
 ;; error: E0308
-;; 0.26 (B-4) 仕様「#fmt」: 埋め込み {x} の後ろの } 1つ (直後が } でない) は、対になる { のない } としてエラー
+;; 0.26 (B-4) spec "#fmt": a single } after an interpolation {x} (not followed by }) is an error as a } without a matching {
 #ns(main
   x : 1 ,
   main : io.println #fmt("{x}}y}")

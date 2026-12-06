@@ -1,5 +1,5 @@
 ;; expect: #list(false true true false true false)
-;; D52: and と or は普通の関数。2つ目の引数は必要なときだけ評価する (and false (loop 0) は false)
+;; D52: and and or are ordinary functions. The second argument is evaluated only when needed (and false (loop 0) is false)
 #ns(main
   loop : -> Num Bool ,
   loop : \ _ , loop %1 ,

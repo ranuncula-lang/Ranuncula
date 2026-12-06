@@ -1,4 +1,4 @@
-(* rana lsp のための小さな JSON (読み書き)。依存を増やさないため自前で持つ *)
+(* a small JSON reader/writer for rana lsp. Kept in-house to avoid adding dependencies *)
 
 type t = Null | Bool of bool | Int of int | Float of float | String of string | List of t list | Assoc of (string * t) list
 
@@ -124,7 +124,7 @@ let rec write b = function
 
 let to_string v = let b = Buffer.create 256 in write b v; Buffer.contents b
 
-(* 取り出し *)
+(* accessors *)
 let member k = function Assoc l -> (match List.assoc_opt k l with Some v -> v | None -> Null) | _ -> Null
 let to_string_opt = function String s -> Some s | _ -> None
 let to_int_opt = function Int v -> Some v | Float f -> Some (int_of_float f) | _ -> None

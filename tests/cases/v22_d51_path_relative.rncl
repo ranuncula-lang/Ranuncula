@@ -1,5 +1,5 @@
 ;; expect: #list("some \".\"" "none" "none" "none" "some \"b/c\"" "true" "false" "some \"x\"")
-;; D51: path.relative-to (両方を normalize してから、部分の単位で比べる。同じなら ".")、path.under?
+;; D51: path.relative-to (normalizes both, then compares part by part; "." if equal), path.under?
 #ns(main
   main : #list((show (path.relative-to "src" "src/")) (show (path.relative-to "src" "src2/a")) (show (path.relative-to "/a" "a/b"))
                (show (path.relative-to "a/b" "a")) (show (path.relative-to "/a/./" "/a//b/c"))

@@ -1,5 +1,5 @@
 ;; expect: #list("main.p 1 \"a\"" "main.q" "<main.p 1 \"a\">")
-;; D41 / 仕様「#derive」: display は show と同じ文字列。#fmt で使える
+;; D41 / spec "#derive": display is the same string as show. Usable in #fmt
 #ns(main
   #sum(T : (p Num Text) (q)) ,
   #derive(T show display) ,

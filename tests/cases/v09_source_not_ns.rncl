@@ -1,3 +1,3 @@
 ;; error: E0230
-;; 仕様「文法」: ソースの直下に置けるのは #ns(...) だけ (0.26、A-3: 起動の対象のファイルは束縛の並びだけで書けるが、束縛の並びと #ns を混ぜることはエラー)
+;; spec "Grammar": only #ns(...) can be placed directly in a source (0.26, A-3: the file being run can consist only of a binding sequence, but mixing a binding sequence and #ns is an error)
 x : 1 , #ns(main main : x)

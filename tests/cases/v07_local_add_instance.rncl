@@ -1,6 +1,6 @@
 ;; expect: "i"
 ;; warning: W0002
-;; 0.11.0「式の中の束縛の型」: 式の中で実装を持つ名前に注釈を付け直した定義は、名前を隠す束縛 (警告)
+;; 0.11.0 "Types of bindings in expressions": re-annotating a name with instances inside an expression is a binding that hides the name (warning)
 #ns(main
   f : \ _ , show : -> a Text , show : \ Num , "i" , show %1 ,
   main : f 1

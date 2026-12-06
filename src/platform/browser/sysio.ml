@@ -1,7 +1,7 @@
-(* 入出力のうち環境に依存するもの: ブラウザ版 (playground との取り決め)
+(* Environment-dependent parts of I/O: browser build (the contract with the playground)
 
-   - io.now は Date.now、io.monotonic は performance.now、io.seed は crypto.getRandomValues
-   - ファイル、フォルダ、別のプログラムの起動は使えない (err (io-error ...))。io.exists?・io.file?・io.dir? は false、io.env は none *)
+   - io.now is Date.now, io.monotonic is performance.now, io.seed is crypto.getRandomValues
+   - files, folders and starting other programs are unavailable (err (io-error ...)). io.exists?, io.file? and io.dir? are false, io.env is none *)
 open Js_of_ocaml
 
 type error = Not_found | Denied | Other of string
@@ -45,8 +45,8 @@ let read_module path = match Hashtbl.find_opt provided path with Some b -> Ok b 
 let stdext_regex () =
   match Hashtbl.find_opt provided "#stdext/regex" with Some b -> b | None -> failwith "the standard extension regex (regex.wasm) is not loaded"
 
-(* JS のヒープの使用量: Node は process.memoryUsage().heapUsed、Chrome は performance.memory.usedJSHeapSize。
-   どちらもない環境では測れない *)
+(* JS heap usage: Node uses process.memoryUsage().heapUsed, Chrome performance.memory.usedJSHeapSize.
+   Cannot be measured where neither exists *)
 let heap_kb () =
   let kb =
     Js.float_of_number @@ Js.Unsafe.fun_call
@@ -62,7 +62,7 @@ let heap_kb () =
   in
   if kb < 0.0 then None else Some (if kb > float_of_int max_int then max_int else int_of_float kb)
 
-(* 1 回の確かめは評価の 65536 歩ごと。8 回続けて超えたら失敗にする *)
+(* one check every 65536 evaluation steps. Fails after exceeding 8 times in a row *)
 let over_limit_checks = 8
 
 let glob_supported = false

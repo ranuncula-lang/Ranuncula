@@ -1,5 +1,5 @@
 ;; expect: 20000100000
-;; 仕様「再帰の深さ」: 末尾でない再帰の深さは、OS のスタックの大きさで制限されない
+;; spec "Recursion depth": the depth of non-tail recursion is not limited by the OS stack size
 #ns(main
   sum : \ Num , #case((= %1 0) (true , 0) (false , + %1 (sum (- %1 1)))) ,
   main : sum 200000

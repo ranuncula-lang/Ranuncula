@@ -1,6 +1,6 @@
 ;; expect: #list(1 2)
 ;; no-warning
-;; 仕様 0.17.0: if はプレリュードにないので、利用者が同じ名前を定義しても何も隠さない
+;; spec 0.17.0: if is not in the prelude, so a user definition of that name hides nothing
 #ns(main
   if : -> Bool a a a ,
   if : \ _ _ _ , #case(%1 (true , %2) (false , %3)) ,

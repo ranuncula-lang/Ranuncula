@@ -1,5 +1,5 @@
 ;; error: E0104
-;; N43 / 仕様 0.18.0「ソースの文字コード」: 文字列リテラルの中の正しくないバイトもエラー (置き換え文字にしない)
+;; N43 / spec 0.18.0 "Source encoding": invalid bytes inside a string literal are an error too (not turned into replacement characters)
 #ns(main
   main : "a�b"
 )

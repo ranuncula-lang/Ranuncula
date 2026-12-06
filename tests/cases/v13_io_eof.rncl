@@ -1,5 +1,5 @@
 ;; out: [exit 1]
-;; 仕様「Io と入出力」: 入力の終わりなら io.read-line は none
+;; spec "Io and input/output": io.read-line gives none at end of input
 #ns(main
   main : #io(io.read-line
              (\ _ , #case(%1 (some name , io.println name)

@@ -1,5 +1,5 @@
 ;; expect: #list("{x}" "a\tb 1" "" "plain")
-;; D41 / 仕様「#fmt」: \u{7B} で書いた { はふつうの文字、エスケープは埋め込み以外でふつうに解釈
+;; D41 / spec "#fmt": { written as \u{7B} is an ordinary character; escapes are interpreted normally outside interpolation
 #ns(main
   x : 1 ,
   main : #list(#fmt("\u{7B}x\u{7D}") #fmt("a\tb {x}") #fmt("") #fmt("plain"))

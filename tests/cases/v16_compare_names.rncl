@@ -1,5 +1,5 @@
 ;; expect: #list(true true false true true true true false true true true true false true true)
-;; 仕様 0.16.0「組み込み関数の一覧」: 比較は名前の末尾に ? を付ける (num.*、float.*、text.*)
+;; spec 0.16.0 "List of built-in functions": comparisons end their names with ? (num.*, float.*, text.*)
 #ns(main
   main : #list((num.eq? 1 1) (num.lt? 1 2) (num.gt? 1 2) (num.le? 2 2) (num.ge? 3 2)
                (float.eq? 1.0f 1.0f) (float.lt? 1.0f 2.0f) (float.gt? 1.0f 2.0f) (float.le? 2.0f 2.0f) (float.ge? 3.0f 2.0f)

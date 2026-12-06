@@ -1,5 +1,5 @@
 ;; expect: #list(false true)
-;; 仕様「文字列の数え方」: 比較はコードポイントの並びで行い、正規化しない (é と e+結合アクセント は等しくない)
+;; spec "Counting strings": comparison is by code point sequence without normalization (é and e+combining accent are not equal)
 #ns(main
   main : #list((= "\u{E9}" "e\u{301}") (< "Z" "a"))
 )

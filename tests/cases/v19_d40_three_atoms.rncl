@@ -1,3 +1,3 @@
 ;; error: E0305
-;; D40 / 仕様「#map」: 括弧の中の atom が2つでなければエラー
+;; D40 / spec "#map": an error unless there are two atoms inside the brackets
 #ns(main main : #map((1 2 3)))

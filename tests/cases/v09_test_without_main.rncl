@@ -1,5 +1,5 @@
 ;; mode: test
 ;; out: ok   lib.t
 ;;; out: ;; tests: 1, passed: 1
-;; 仕様「テストの実行」: テスト用のコマンドでは main.main がなくてもエラーにしない
+;; spec "Running tests": the test command does not report an error without main.main
 #ns(lib t : test.check "t" true)

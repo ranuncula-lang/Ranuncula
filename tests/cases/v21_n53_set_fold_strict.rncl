@@ -1,5 +1,5 @@
 ;; error: R0004
-;; N53: set.fold も1段ごとに途中の値を弱頭部正規形まで評価する
+;; N53: set.fold also evaluates the intermediate value to weak head normal form at each step
 #ns(main
   bad : num.add bad 1 ,
   main : #pipe(#set(1 2) (set.fold (\ Num Num , #case((= %1 1) (true , bad) (false , 7))) 0))

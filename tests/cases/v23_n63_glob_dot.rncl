@@ -3,7 +3,7 @@
 ;; out: ok #list("cases/glob_fixture/.hidden.txt")
 ;; out: ok #list("cases/glob_fixture/.hdir/x.txt")
 ;; out: ok #list()
-;; N63: * と ** は . で始まる名前に合わない。パターンの部分が . で始まる場合だけ合う
+;; N63: * and ** do not match names starting with .. They match only when the pattern part starts with .
 #ns(main
   main : #io((io.all #list((io.glob "cases/glob_fixture/*.txt") (io.glob "cases/glob_fixture/.*.txt")
                            (io.glob "cases/glob_fixture/.hidden.txt") (io.glob "cases/glob_fixture/.hdir/**/*.txt")

@@ -1,5 +1,5 @@
 ;; error: E0325
-;; 0.23 (D64) 仕様「#bytes」: 要素は 0 以上 255 以下の整数のリテラル
+;; 0.23 (D64) spec "#bytes": elements are integer literals from 0 to 255
 #ns(main
   main : #bytes(1 256)
 )

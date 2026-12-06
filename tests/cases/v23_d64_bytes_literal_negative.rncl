@@ -1,5 +1,5 @@
 ;; error: E0325
-;; 0.23 (D64) 仕様「#bytes」: 負のリテラルはエラー
+;; 0.23 (D64) spec "#bytes": negative literals are an error
 #ns(main
   main : #bytes(-1)
 )

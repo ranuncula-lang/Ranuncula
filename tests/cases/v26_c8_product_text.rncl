@@ -1,3 +1,3 @@
 ;; error: E0466
-;; 0.26 (C-8) 仕様「list.sum」: list.product の実装は Num と Float だけ
+;; 0.26 (C-8) spec "list.sum": list.product has instances only for Num and Float
 main : list.product #list("a")

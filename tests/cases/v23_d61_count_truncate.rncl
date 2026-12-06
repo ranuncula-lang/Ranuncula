@@ -1,5 +1,5 @@
 ;; expect: #list("#list(1 2)" "#list(3)" "#list(7 7)" "#list()" "#list(#list(1 2) #list(3))" "abab" "  ab" "0.33" "#array(1 2)" "#list(1 2) / #list(3)")
-;; 0.23 (D61) 仕様「演算の規則」: 回数、個数、長さ、幅、桁数は切り捨てて整数にする
+;; 0.23 (D61) spec "Rules of arithmetic": counts, sizes, lengths, widths and digit counts are truncated to integers
 #ns(main
   xs : #list(1 2 3) ,
   sp : list.split-at 2.9 xs ,

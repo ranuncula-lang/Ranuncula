@@ -1,4 +1,4 @@
 ;; error: E0257
-;; 仕様「#project」: 同じ項目の重複はエラー
+;; spec "#project": duplicate keys are an error
 #project((spec "0.13") (spec "0.13")) ,
 #ns(main main : 1)

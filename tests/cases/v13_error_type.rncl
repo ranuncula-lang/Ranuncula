@@ -1,5 +1,5 @@
 ;; expect: #list(0 -1 5)
-;; 仕様「Error」の例: 失敗の種類をコンストラクタで分ける
+;; example of spec "Error": kinds of failure are told apart by constructor
 #ns(main
   f : \ #(s Text) ,
     #case((text.to-num s) (ok n , n)

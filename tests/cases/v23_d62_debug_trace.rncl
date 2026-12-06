@@ -3,7 +3,7 @@
 ;; out: [stderr] fact 1
 ;; out: [stderr] fact 0
 ;; out: 6
-;; 0.23 (D62) 仕様「デバッグ」: debug.trace msg x は評価されたときに msg を標準エラー出力に書き、x を返す
+;; 0.23 (D62) spec "Debugging": debug.trace msg x writes msg to standard error when evaluated and returns x
 #ns(main
   fact : \ Num , debug.trace #fmt("fact {%1}")
                               #case((= %1 0) (true , 1)

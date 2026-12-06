@@ -1,6 +1,6 @@
 ;; stdin-esc: a\r\nb\nc
 ;; out: #list("a" "b" "c")
-;; 0.26 (C-9) 仕様「io.read-line」: 行の終わりの \n と \r\n をどちらも取り除く。改行のない最後の行も some で返し、次は none
+;; 0.26 (C-9) spec "io.read-line": removes both \n and \r\n at the end of a line. A last line without a line break is also returned as some, then none
 lines : #io(io.read-line
             (\ (Maybe Text) , #case(%1 (none , io.pure nil)
                                        (some s , #io(lines (\ (List Text) , io.pure (cons s %1))))))) ,

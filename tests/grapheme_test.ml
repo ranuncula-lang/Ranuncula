@@ -1,5 +1,5 @@
-(* D21: Unicode 18.0 の公式の試験データ GraphemeBreakTest.txt の全件で、書記素の分割を確かめる。
-   各行は「÷ 0020 × 0308 ÷」の形で、÷ は分割する位置、× は分割しない位置を表す。 *)
+(* D21: check grapheme splitting against every case of the official Unicode 18.0 test data GraphemeBreakTest.txt.
+   Each line has the form "÷ 0020 × 0308 ÷", where ÷ marks a break and × marks no break. *)
 open Ranuncula
 
 let utf8 cps =
@@ -16,7 +16,7 @@ let () =
       let toks = String.split_on_char ' ' (String.trim body) |> List.filter (( <> ) "") in
       if toks <> [] then begin
         incr total;
-        (* 期待するクラスタ: ÷ で区切ったコードポイントの並び *)
+        (* expected clusters: code point sequences separated by ÷ *)
         let rec go toks cur acc =
           match toks with
           | [] -> List.rev (if cur = [] then acc else List.rev cur :: acc)
@@ -29,7 +29,7 @@ let () =
         let got = List.map (fun (a, b) -> String.sub s a (b - a)) (Grapheme.clusters s) in
         if got <> want then begin
           incr failed;
-          if !failed <= 20 then Printf.printf "FAIL %d行目: %s\n" (ln + 1) (String.trim line)
+          if !failed <= 20 then Printf.printf "FAIL line %d: %s\n" (ln + 1) (String.trim line)
         end
       end)
     lines;

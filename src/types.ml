@@ -1,16 +1,16 @@
-(* 型の表現と単一化
+(* Type representation and unification
 
-   直和型は名前付きの型 (TCon) として持ち、関数型と単一化するときだけ
-   Scott 符号化の形 (-> arm1 arm2 ... r) に1段展開する。r は展開ごとに新しい型変数。 *)
+   Sum types are held as named types (TCon); only when unified with a function type are they
+   unfolded one level into the Scott-encoded form (-> arm1 arm2 ... r). r is a fresh type variable per unfolding. *)
 
-let generic = max_int (* 一般化済みの型変数のレベル *)
+let generic = max_int (* level of generalized type variables *)
 
 type ty =
   | TVar of tvar
-  | TRigid of rigid (* 注釈の型変数を検査中に固定したもの (skolem) *)
+  | TRigid of rigid (* a type variable of an annotation fixed during checking (skolem) *)
   | TCon of decl * ty list
   | TFun of ty * ty
-  | TParam of int (* 型の定義の中の %n (0 始まり) *)
+  | TParam of int (* %n inside a type definition (0-based) *)
 
 and tvar = { vid : int; mutable link : ty option; mutable level : int; hint : string option }
 and rigid = { rid : int; rname : string }
@@ -19,8 +19,8 @@ and decl = {
   arity : int;
   is_sum : bool;
   mutable ctors : ty list list;
-  mutable cnames : string list; (* #sum で付けたコンストラクタの名前 (なければ空) *)
-  mutable dns : string list option; (* 定義した名前空間 (None は組み込みとプレリュード) *)
+  mutable cnames : string list; (* constructor names given by #sum (empty if none) *)
+  mutable dns : string list option; (* namespace of the definition (None for built-ins and the prelude) *)
 }
 
 type tdef = D of decl | Alias of int * ty
@@ -47,10 +47,10 @@ let unfold d args level =
   let arms = List.map (fun fields -> fun_chain (List.map (fun f -> subst_params f args) fields) r) d.ctors in
   fun_chain arms r
 
-(* ---- 巻き戻しできる単一化 ---- *)
+(* ---- unification that can be rolled back ---- *)
 let trail : (unit -> unit) list ref = ref []
 let trail_len = ref 0
-let unfold_level = ref 0 (* 展開で作る型変数のレベル *)
+let unfold_level = ref 0 (* level of type variables created by unfolding *)
 
 let push_undo f = trail := f :: !trail; incr trail_len
 let mark () = !trail_len
@@ -93,10 +93,10 @@ let rec unify a b =
   | TRigid r1, TRigid r2 when r1 == r2 -> ()
   | _ -> raise Unify_fail
 
-(* 値 (actual) を、その型が expected の位置に置く (関数への引数など)。
-   仕様「値の定義の検査」: 関数型の値は、直和型の型注釈と照らし合わせた場合にだけ直和型の値として扱う。
-   したがって、直和型の位置に関数型の値を置くことはできない。逆 (関数型の位置に直和型の値) は
-   直和型を1段展開して照らし合わせる (r は新しい型変数)。関数の引数の位置では向きが逆になる。 *)
+(* Place a value (actual) at a position whose type is expected (such as an argument to a function).
+   Spec "Checking value definitions": a function-typed value is treated as a sum-type value only when checked against a sum-type annotation.
+   Therefore a function-typed value cannot be placed at a sum-type position. The reverse (a sum-type value at a function-type position)
+   is checked by unfolding the sum type one level (r is a fresh type variable). The direction is reversed at function argument positions. *)
 let rec unify_flow expected actual =
   match (prune expected, prune actual) with
   | TCon (d, _), TFun _ when d.is_sum -> raise Unify_fail
@@ -104,9 +104,9 @@ let rec unify_flow expected actual =
   | TCon (d1, x), TCon (d2, y) when d1 == d2 -> List.iter2 unify_flow x y
   | e, a -> unify e a
 
-(* 注釈 (expected) と定義の型 (actual) の照合 (仕様「値の定義の検査」)。
-   注釈の中で直和型と照らし合わせる位置 (最上位、返り値、型の引数の中) では、
-   直和型を展開した返り値の型 r を剛性型変数にする。引数の位置は使う側なので unify_flow で照らし合わせる。 *)
+(* Match an annotation (expected) against the type of a definition (actual) (spec "Checking value definitions").
+   At positions of the annotation that are checked against a sum type (top level, return value, inside type arguments),
+   the return type r of the unfolded sum type becomes a rigid type variable. Argument positions are the using side, so unify_flow is used. *)
 let rec unify_check expected actual =
   match (prune expected, prune actual) with
   | TFun (a1, b1), TFun (a2, b2) -> unify_flow a2 a1; unify_check b1 b2
@@ -117,7 +117,7 @@ let rec unify_check expected actual =
   | TCon (d1, x), TCon (d2, y) when d1 == d2 -> List.iter2 unify_check x y
   | e, a -> unify e a
 
-(* ---- 走査 ---- *)
+(* ---- traversal ---- *)
 let free_vars t =
   let acc = ref [] in
   let rec go t =
@@ -142,7 +142,7 @@ let rigids t =
   go t;
   !acc
 
-(* f t が Some なら置き換える。構造を再帰的にコピーする *)
+(* replace where f t is Some. Copies the structure recursively *)
 let rec copy_type f t =
   let t = prune t in
   match f t with
@@ -156,7 +156,7 @@ let rec copy_type f t =
 let generalize t level = List.iter (fun v -> if v.level > level then v.level <- generic) (free_vars t)
 let lower_levels t level = List.iter (fun v -> if v.level > level then v.level <- level) (free_vars t)
 
-(* 型変数の名前の付け替えを除いて等しいか *)
+(* equal up to renaming of type variables *)
 let alpha_eq a b =
   let m = ref [] in
   let rec go a b =
@@ -180,7 +180,7 @@ let rec same_type a b =
   | TRigid r1, TRigid r2 -> r1 == r2
   | _ -> false
 
-(* ---- 表示 (Ranuncula の構文で) ---- *)
+(* ---- printing (in Ranuncula syntax) ---- *)
 let letter k = String.make 1 (Char.chr (97 + (k mod 26))) ^ if k >= 26 then string_of_int (k / 26) else ""
 
 let show_type ?(names = Hashtbl.create 8) t =

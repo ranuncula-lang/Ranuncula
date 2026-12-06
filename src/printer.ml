@@ -1,8 +1,8 @@
-(* 最後の式の値を、型にもとづいて表示する
+(* Print the value of the last expression based on its type
 
-   直和型の値は関数 (Scott 符号化) なので、アームとして「どの場合が選ばれたか」を
-   記録する関数を渡して中身を取り出す。コンストラクタの名前は仕様上 Sum に現れないため、
-   トップレベルのラムダ定義を試しに呼び、各場合をそのまま作る定義を探して名前とする。 *)
+   Sum-type values are functions (Scott encoding), so the content is extracted by passing, as arms,
+   functions that record "which case was chosen". Constructor names do not appear in Sum per the spec, so
+   top-level lambda definitions are tried, and a definition that builds each case as is gives its name. *)
 open Types
 open Runtime
 
@@ -99,7 +99,7 @@ let rec show ?(nested = false) th t =
         | _ -> "<?>")
       else if d == Checker.d_type then ("<type>")
       else if d == Checker.d_map || d == Checker.d_set then begin
-        (* Map と Set: 中身の形は見せず、#map((キー 値) ...) と #set(...) の形にする (小さい順) *)
+        (* Map and Set: the internal form is not shown; printed as #map((key value) ...) and #set(...) (ascending) *)
         match force th with
         | VTree t ->
             let items = Coll.to_list t in

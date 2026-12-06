@@ -1,5 +1,5 @@
 ;; error: E0109
-;; 仕様「予約された形」: %foo はエラー
+;; spec "Reserved forms": %foo is an error
 #ns(main
   main : %foo
 )

@@ -1,6 +1,6 @@
 ;; expect: 5
 ;; warning: W0006
-;; N25 (0.12.0 で決定): 初期環境の名前空間と同じ名前の別名も、別名を優先して警告
+;; N25 (decided in 0.12.0): an alias with the same name as an initial-environment namespace also takes precedence, with a warning
 #ns(util x : 5) ,
 #ns(main
   #as(util num) ,

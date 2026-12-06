@@ -1,5 +1,5 @@
 ;; error: E0101
-;; D39 / 仕様「見えない文字」の例: x の後ろに U+200B
+;; D39 / example of spec "Invisible characters": U+200B after x
 #ns(main
   x : 1 ,
   y : x​ ,

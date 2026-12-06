@@ -1,5 +1,5 @@
 ;; error: E0403
-;; 仕様「値の表現」: 関数型と Maybe Num は別の型 (要素の順序によらない)
+;; spec "Value representation": a function type and Maybe Num are different types (regardless of element order)
 #ns(main
   main : #list((\ _ _ , 5) (some 1))
 )

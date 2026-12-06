@@ -1,4 +1,4 @@
-; 診断と実行時の失敗の文面 (0.27、D65)。処理系の本体と環境に依存する部分の両方が使う
+; Texts of diagnostics and runtime failures (0.27, D65). Used by both the core and the environment-dependent parts
 (library
  (name rana_msg)
  (wrapped false))

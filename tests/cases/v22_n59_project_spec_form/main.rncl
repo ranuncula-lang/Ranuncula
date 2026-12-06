@@ -1,5 +1,5 @@
 ;; expect: 1
 ;; warning: W0010
-;; N59: Major.Patch の形でない値 (Rana の版の形 0.27.0) も、違う版として警告する。警告には書き方の案内を添える
+;; N59: values not of the form Major.Patch (such as Rana's version form 0.27.0) also warn as a different version. The warning includes a hint on how to write it
 #project((spec "0.27.0")) ,
 #ns(main main : 1)

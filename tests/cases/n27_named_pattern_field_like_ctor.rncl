@@ -1,5 +1,5 @@
 ;; error: E0485
-;; N27 (0.13.0 で決定): フィールドの名前がコンストラクタの名前として見えていれば、省略形 (w) はエラー
+;; N27 (decided in 0.13.0): if a field name is visible as a constructor name, the shorthand (w) is an error
 #ns(main
   #sum(T : (c (c Num) (y Num))) ,
   f : \ _ , #case(%1 (c (c) , c)) ,

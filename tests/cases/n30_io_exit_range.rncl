@@ -1,5 +1,5 @@
 ;; out: [exit 1]
-;; N30 (0.15 で決定): io.exit の値が 0 から 255 の外なら、終了コードは 1
+;; N30 (decided in 0.15): if the value of io.exit is outside 0 to 255, the exit code is 1
 #ns(main
   main : io.exit 256
 )

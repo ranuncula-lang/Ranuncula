@@ -1,7 +1,7 @@
 ;; out: ok #list("cases/glob_fixture/a.txt" "cases/glob_fixture/sub/c.txt" "cases/glob_fixture/sub/deep/d.txt")
 ;; out: ok #list("cases/glob_fixture/loop/a.txt")
-;; N65: ** はシンボリックリンクのフォルダの中には入らない (loop は glob_fixture 自身を指すリンク。試験の準備で作る)。
-;; 名前で指したリンクの中は読む
+;; N65: ** does not enter symbolic links to folders (loop is a link to glob_fixture itself, created during test setup).
+;; a link named explicitly is read
 #ns(main
   main : #io((io.all #list((io.glob "cases/glob_fixture/**/*.txt") (io.glob "cases/glob_fixture/loop/a.*")))
              (\ _ , io.all (list.map (\ (Result (List Text) Error) , io.println (show %1)) %1)))

@@ -1,22 +1,22 @@
-(* ソースを受け取り、型検査・実行して結果の文字列を返す *)
+(* take sources, type check and run them, and return the result string *)
 
 type mode = Run | Check | Test
 
-(* Test モードで失敗したテストがあったか *)
+(* whether a test failed in Test mode *)
 let test_failed = ref false
 
-(* Test モードで、テストの評価の途中で実行時の失敗が起きたか (D57: 終了コード 3) *)
+(* whether a runtime failure happened while evaluating tests in Test mode (D57: exit code 3) *)
 let test_runtime_failed = ref false
 
-(* 直前の run_source で出た警告 (表示用に整形済み、出た順) と、位置と文 *)
+(* warnings from the last run_source (formatted for display, in order), with position and text *)
 let warnings : string list ref = ref []
 let warning_list : (Errors.pos * Msg.t) list ref = ref []
 
-(* 直前の Test の結果: 名前、成功したか、失敗の説明 (ブラウザ版で使う) *)
+(* results of the last Test: name, success, failure description (used by the browser build) *)
 let test_results : (string * bool * string) list ref = ref []
 
-(* 仕様「テストの実行」: 利用者が書いたトップレベルの定義のうち、型がプレリュードの Test のものを
-   書かれた順にすべて評価する。#sum が自動で定義したコンストラクタは除く。最後の式は評価しない *)
+(* Spec "Running tests": evaluate, in written order, every user-written top-level definition whose type is the prelude's Test.
+   Constructors defined automatically by #sum are excluded. The last expression is not evaluated *)
 let run_tests codes =
   Runtime.load_globals codes;
   let test_decl =
@@ -55,20 +55,20 @@ let run_tests codes =
   let passed = List.length (List.filter (fun l -> String.length l >= 2 && String.sub l 0 2 = "ok") lines) in
   String.concat "\n" (lines @ [ Printf.sprintf ";; tests: %d, passed: %d" (List.length lines) passed ])
 
-(* 処理系が対象とする仕様の版 *)
+(* the spec version this implementation targets *)
 let spec_version = "0.27"
 
-(* Rana の版と、対象とする仕様の版の表示 (ブラウザ版でも公開する) *)
+(* Rana's version and the targeted spec version, for display (also exposed by the browser build) *)
 let version = "0.27.2"
 let spec_label = "Draft 0.27"
 
 let nesting_limit_msg () =
   (Msg.p "E0601" "implementation limit: the expression is nested too deeply to check (split deeply nested parentheses, long #pipe / #pipef / #then / #io chains, or #case with many arms)")
 
-(* 実行したのが Io の main.main だったか (そのときは値を表示しない) *)
+(* whether what ran was an Io main.main (then the value is not printed) *)
 let io_ran = ref false
 
-(* #project の項目を読む (仕様「#project」) *)
+(* read the #project entries (spec "#project") *)
 let project_entry (p : Parser.project) =
   List.find_map (fun (n, v, _) -> match (n, v) with "entry", Parser.PText e -> Some e | _ -> None) p.pitems
 
@@ -77,7 +77,7 @@ let project_warnings (p : Parser.project) =
     (fun (n, v, pos) ->
       match (n, v) with
       | "spec", Parser.PText v ->
-          (* 仕様の版は Major.Patch (D47)。1.0 より前は Major と Patch の両方を、1.0 以降は Major だけを比べる *)
+          (* spec versions are Major.Patch (D47). Before 1.0 both Major and Patch are compared; from 1.0 only Major *)
           let parse s = match String.split_on_char '.' s with [ a; b ] -> (match (int_of_string_opt a, int_of_string_opt b) with Some a, Some b when a >= 0 && b >= 0 -> Some (a, b) | _ -> None) | _ -> None in
           let differs =
             match (parse v, parse spec_version) with
@@ -85,24 +85,24 @@ let project_warnings (p : Parser.project) =
             | _ -> true
           in
           if differs then
-            (* Major.Patch の形でない値には、書き方の案内を添える (N59) *)
+            (* a value not of the form Major.Patch gets a hint about how to write it (N59) *)
             let hint = if parse v = None then Printf.sprintf " (write the spec version as \"%s\")" spec_version else "" in
             Some (pos, Msg.p "W0010" "the `#project` spec \"%s\" differs from the spec version %s that Rana implements%s" v spec_version hint)
           else None
       | _ -> None)
     p.pitems
 
-(* sources: (ファイル名, 内容) の並び。各ソースは #ns と #project だけからなる (仕様「ソースと root」)。
-   project_files: #project を読むファイルの名前。それ以外のソースの #project は無視して警告する *)
+(* sources: list of (file name, content). Each source consists only of #ns and #project (spec "Sources and root").
+   project_files: names of files whose #project is read. #project in other sources is ignored with a warning *)
 let ignored_project_msg () = (Msg.p "W0011" "the `#project` in this source is ignored (write `#project` in proj.rncl or main.rncl)")
 
-(* 起動の対象としてファイルを指定した場合 (N56): そのファイルだけを読み、その中の #project は無視する *)
+(* when a file is given as the target to run (N56): read only that file and ignore the #project in it *)
 let file_project_msg () = (Msg.p "W0012" "the `#project` in the source is ignored (in single-source mode only that source is read)")
 
 let run_sources ?(mode = Run) ?(project_files = [ "proj.rncl"; "main.rncl" ]) ?(ignored_msg = ignored_project_msg) ?(single = false) (sources : (string * string) list) =
   Printer.name_cache := [];
   io_ran := false;
-  (* 構文解析 -> 構文糖の展開 -> 型検査 *)
+  (* parsing -> desugaring -> type checking *)
   Desugar.reset ();
   let prelude =
     Desugar.expand_program (Parser.parse ~internal:true (Errors.make_source "prelude.rncl" Prelude_src.text))
@@ -115,8 +115,8 @@ let run_sources ?(mode = Run) ?(project_files = [ "proj.rncl"; "main.rncl" ]) ?(
         warning_list := List.rev (!Checker.warnings @ !extra);
         warnings := List.map (fun (p, m) -> Errors.render Errors.Warning m (Some p)) !warning_list)
       (fun () ->
-        (* 構文解析・展開・型検査は式の入れ子に比例してスタックを使う。溢れたら処理系の限界として報告する
-           (束縛やリストの要素の数には比例しない。入れ子の深さだけが効く) *)
+        (* Parsing, desugaring and type checking use stack in proportion to expression nesting. On overflow, report it as an implementation limit
+           (not proportional to the number of bindings or list elements; only nesting depth matters) *)
         try
         Checker.check_prelude prelude;
         let single = single && List.length sources = 1 in
@@ -153,12 +153,12 @@ let run_sources ?(mode = Run) ?(project_files = [ "proj.rncl"; "main.rncl" ]) ?(
       try
         match (result.show_code, result.main_code, result.main_ty) with
         | _, Some code, Some _ when is_io ->
-            (* main.main の型が Io なら、その入出力を実行する (仕様「エントリポイント」) *)
+            (* if main.main has type Io, perform its I/O (spec "Entry point") *)
             io_ran := true;
             ignore (Io_exec.run { Runtime.st = Runtime.Delayed (code, Runtime.Nil) });
             ""
         | Some code, _, _ -> (
-            (* show の実装を持つ型は show と同じ形式で表示する (仕様「値の表示」) *)
+            (* types with a show instance are printed in the same format as show (spec "Printing values") *)
             match Runtime.force { Runtime.st = Runtime.Delayed (code, Runtime.Nil) } with
             | Runtime.VText s -> s
             | _ -> "<?>")
@@ -170,7 +170,7 @@ let run_sources ?(mode = Run) ?(project_files = [ "proj.rncl"; "main.rncl" ]) ?(
 
 let run_source ?mode name text = run_sources ?mode ~single:true [ (name, text) ]
 
-(* ---- 読み込むソース (仕様「読み込むソース」) ---- *)
+(* ---- sources to read (spec "Sources to read") ---- *)
 let read_file f = In_channel.with_open_bin f In_channel.input_all
 let is_rncl f = Filename.check_suffix f ".rncl"
 let hidden f = f <> "" && f.[0] = '_'
@@ -192,7 +192,7 @@ let rec recursive_rncl dir =
 
 let project_error msg = raise (Errors.Error (Errors.Syntax, msg, None))
 
-(* dir の #project を探し、読むファイルのパスを返す。パスは dir からの相対パス *)
+(* find the #project in dir and return the paths of the files to read, relative to dir *)
 let project_files dir =
   let at f = if dir = "." then f else Filename.concat dir f in
   let exists f = Sys.file_exists (at f) && not (Sys.is_directory (at f)) in
@@ -226,12 +226,12 @@ let project_files dir =
           items
   in
   let always = List.filter exists [ "proj.rncl"; "main.rncl" ] |> List.map at in
-  (* 同じファイルは1回だけ読む *)
+  (* read the same file only once *)
   let norm p = let p = if Filename.is_relative p then Filename.concat (Sys.getcwd ()) p else p in String.concat "/" (List.filter (fun s -> s <> "." && s <> "") (String.split_on_char '/' p)) in
   let seen = Hashtbl.create 16 in
   List.filter (fun p -> let k = norm p in if Hashtbl.mem seen k then false else (Hashtbl.add seen k (); true)) (always @ listed)
 
-(* プロジェクトのフォルダ dir のソース。名前は dir からの相対パス (proj.rncl と main.rncl はそのままの名前) *)
+(* sources of the project folder dir. Names are relative to dir (proj.rncl and main.rncl keep their names) *)
 let project_sources dir =
   let strip p =
     let pre = if dir = "." then "" else dir ^ Filename.dir_sep in
@@ -243,7 +243,7 @@ let project_sources dir =
 
 let current_dir_sources () = project_sources "."
 
-(* 使うメモリの上限 (仕様「再帰の深さ」)。既定は物理メモリの半分。RANA_MAX_MEMORY か --max-memory で変える *)
+(* memory limit (spec "Recursion depth"). Default is half of physical memory. Change with RANA_MAX_MEMORY or --max-memory *)
 let parse_size s =
   let s = String.trim s in
   let n = String.length s in
@@ -274,7 +274,7 @@ let default_max_memory () =
   in
   match Sys.getenv_opt "RANA_MAX_MEMORY" with
   | Some s -> (match parse_size s with Some v -> v | None -> 0)
-  (* 4 GiB は 31 ビットの int (ブラウザ版) に収まらないので、そこでは max_int にする *)
+  (* 4 GiB does not fit in a 31-bit int (browser build), so use max_int there *)
   | None -> Option.value ~default:(if Sys.int_size > 33 then 4 * 1024 * 1024 * 1024 else max_int) from_meminfo
 
 let setup_memory () =

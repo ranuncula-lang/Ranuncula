@@ -1,5 +1,5 @@
 ;; expect: #list(#array(1 2 3) #array())
-;; 仕様「#array」: #array は array.of-list #list(...)
+;; spec "#array": #array is array.of-list #list(...)
 #ns(main
   xs : #array(1 2 3) ,
   e : -> (Array Num) (Array Num) , e : \ _ , %1 ,

@@ -1,5 +1,5 @@
 ;; expect: some 1
-;; 仕様「型の定義」: Sum の形でない右辺は別名
+;; spec "Type definitions": a right side not of the Sum form is an alias
 #ns(main
   X : Maybe Num , x : X , x : (some 1) ,
   main : x

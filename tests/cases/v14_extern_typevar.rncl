@@ -1,5 +1,5 @@
 ;; error: E0433
-;; 仕様「宣言」: 型変数を含む型はエラー
+;; spec "Declarations": types containing type variables are an error
 #ns(main
   #extern(echo (-> a a) "wasm_modules/ext_pure.wasm" "echo") ,
   main : 1

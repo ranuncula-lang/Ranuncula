@@ -1,5 +1,5 @@
 ;; error: E0104
-;; N43 / 仕様 0.18.0「ソースの文字コード」: エラーは最初の正しくないバイトの位置で報告する (長すぎる符号 C0 80 の後ろにも正しくないバイトがある)
+;; N43 / spec 0.18.0 "Source encoding": the error is reported at the first invalid byte (there are more invalid bytes after the overlong encoding C0 80)
 #ns(main
   �� : 1 ,
   main : "�"

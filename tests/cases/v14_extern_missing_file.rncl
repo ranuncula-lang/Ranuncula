@@ -1,5 +1,5 @@
 ;; error: E0704
-;; 仕様「宣言」: モジュールのファイルはプロジェクトのフォルダからの相対パス
+;; spec "Declarations": module files are relative to the project folder
 #ns(main
   #extern(f (-> Num Num) "wasm_modules/none.wasm" "f") ,
   main : f 1

@@ -1,3 +1,3 @@
 ;; error: E0304
-;; D40 / 仕様「#map」: 同じ値のリテラルのキー (1 と 0x1) はエラー
+;; D40 / spec "#map": keys that are literals of the same value (1 and 0x1) are an error
 #ns(main main : #map((1 "a") (0x1 "b")))

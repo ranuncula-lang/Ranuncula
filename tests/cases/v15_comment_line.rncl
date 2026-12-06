@@ -1,5 +1,5 @@
 ;; expect: 1
-;; 仕様「コメント」(D60): ; から行末までがコメント (中の ) や , も)
+;; spec "Comments" (D60): from ; to the end of the line is a comment (including ) and , inside)
 #ns(main
-  main : 1 ;; 行末までのコメント ) ) ,
+  main : 1 ;; comment to the end of the line ) ) ,
 )

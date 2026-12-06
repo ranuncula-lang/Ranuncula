@@ -1,3 +1,3 @@
 ;; error: E0339
-;; N16 / 仕様「#sum」: コンストラクタの名前に `.` は使えない
+;; N16 / spec "#sum": `.` cannot be used in constructor names
 #ns(main #sum(X : (a.b)) , main : 1)

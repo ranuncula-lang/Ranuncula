@@ -1,5 +1,5 @@
 ;; error: E0447
-;; 仕様 0.16.0: 古い名前 text.eq は残さない (text.eq? に改名した)
+;; spec 0.16.0: the old name text.eq is not kept (renamed to text.eq?)
 #ns(main
   main : text.eq "a" "a"
 )

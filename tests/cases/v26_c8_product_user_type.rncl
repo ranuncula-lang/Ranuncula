@@ -1,5 +1,5 @@
 ;; error: E0466
-;; 0.26 (C-8) 仕様「list.sum」: list.product は実装を持つ名前で、実装は Num と Float だけ (Text も持たない)
+;; 0.26 (C-8) spec "list.sum": list.product is a name with instances only for Num and Float (not Text)
 #sum(V : (v Num)) ,
 * : \ V V , #case(%1 (v a , #case(%2 (v b , v (* a b))))) ,
 main : list.product #list((v 2))

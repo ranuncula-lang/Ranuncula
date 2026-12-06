@@ -1,5 +1,5 @@
-//! テスト用の、import を持たないモジュール (仕様「受け渡しの形」)
-/// 受け渡しの形の版 (仕様「拡張」D55)。Rana はこれが 2 でないモジュールを読み込まない (0.23 で版 2)
+//! A test module without imports (spec "Passing format")
+/// version of the passing format (spec "Extensions" D55). Rana does not load modules where this is not 2 (version 2 since 0.23)
 #[no_mangle]
 pub extern "C" fn ranuncula_abi_version() -> i32 {
     2
@@ -30,13 +30,13 @@ fn bytes<'a>(p: i32, n: i32) -> &'a [u8] {
     unsafe { std::slice::from_raw_parts(p as usize as *const u8, n as usize) }
 }
 
-/// 受け取ったバイト列をそのまま返す (-> T T)
+/// return the received bytes as is (-> T T)
 #[no_mangle]
 pub extern "C" fn echo(p: i32, n: i32) -> i32 {
     ret(bytes(p, n).to_vec())
 }
 
-/// 2つの Text のうち1つ目を返す (-> Text Text Text)
+/// return the first of two Texts (-> Text Text Text)
 #[no_mangle]
 pub extern "C" fn first(p: i32, n: i32) -> i32 {
     let b = bytes(p, n);
@@ -44,7 +44,7 @@ pub extern "C" fn first(p: i32, n: i32) -> i32 {
     ret(b[0..4 + len].to_vec())
 }
 
-/// 呼ばれた回数を Num で返す。状態は呼ぶたびに戻るので常に 1 (-> Unit Num)
+/// return the number of calls as a Num. The state is reset on every call, so it is always 1 (-> Unit Num)
 #[no_mangle]
 pub extern "C" fn count(_p: i32, _n: i32) -> i32 {
     unsafe {
@@ -52,19 +52,19 @@ pub extern "C" fn count(_p: i32, _n: i32) -> i32 {
         let mut o = vec![0u8];
         o.extend_from_slice(&4u32.to_le_bytes());
         o.extend_from_slice(&COUNT.to_le_bytes());
-        o.extend_from_slice(&1u32.to_le_bytes()); // 分母 1
+        o.extend_from_slice(&1u32.to_le_bytes()); // denominator 1
         o.push(1);
         ret(o)
     }
 }
 
-/// 実行が止まる (trap)
+/// stops execution (trap)
 #[no_mangle]
 pub extern "C" fn boom(_p: i32, _n: i32) -> i32 {
     core::arch::wasm32::unreachable()
 }
 
-/// 宣言の型に合わないバイト列を返す
+/// return bytes that do not match the declared type
 #[no_mangle]
 pub extern "C" fn junk(_p: i32, _n: i32) -> i32 {
     ret(vec![9, 9])

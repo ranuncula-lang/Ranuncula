@@ -1,5 +1,5 @@
 ;; error: E0466
-;; 比較できない型に < を使うと、partial-compare の実装がないことを示す
+;; using < on a type that cannot be compared reports a missing partial-compare instance
 #ns(main
   #sum(C : (c)) ,
   main : < c c

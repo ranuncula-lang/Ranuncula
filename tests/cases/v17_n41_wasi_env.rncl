@@ -1,7 +1,7 @@
 ;; out: true
 ;; out: "<none>"
 ;; out: "<none>"
-;; N41 / 仕様 0.17.1「拡張」: WASI の拡張には io.env と同じ環境変数を渡す。io.env が none を返すもの (UTF-8 として正しくない値) は渡さない
+;; N41 / spec 0.17.1 "Extensions": WASI extensions get the same environment variables as io.env. Those for which io.env returns none (values not valid UTF-8) are not passed
 #ns(main
   #extern(getenv (-> Text (Io Text)) "wasm_modules/ext_wasi.wasm" "env_of") ,
   main : #io((io.env "PATH")

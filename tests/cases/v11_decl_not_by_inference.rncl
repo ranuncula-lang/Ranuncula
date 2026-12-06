@@ -1,6 +1,6 @@
 ;; expect: "3"
 ;; warning: W0002
-;; 本体の推論で引数が Num に決まるだけの定義は実装にならず、名前の定義になる (外側を隠す警告)
+;; a definition whose argument becomes Num only through inference of its body is not an instance but a name definition (warning for hiding the outer name)
 #ns(main
   describe : -> a Text ,
   describe : \ Bool , "b" ,

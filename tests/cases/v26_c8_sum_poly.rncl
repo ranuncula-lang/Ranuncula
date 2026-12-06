@@ -1,4 +1,4 @@
 ;; out: 6 6.0f "abc"
-;; 0.26 (C-8) 仕様「list.sum」: list.sum は実装を持つ名前なので、多相の関数の中では辞書で受け取れる
+;; 0.26 (C-8) spec "list.sum": list.sum is a name with instances, so it can be received through a dictionary inside polymorphic functions
 total : \ (List a) , list.sum %1 ,
 main : io.println (text.join " " #list((show (total #list(1 2 3))) (show (total #list(1.0f 2.0f 3.0f))) (show (total #list("a" "b" "c")))))

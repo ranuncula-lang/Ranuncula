@@ -1,5 +1,5 @@
 ;; expect: 0
 ;; warning: W0005
-;; N17 / 仕様「初期環境の名前空間」: 利用者の名前空間 num を優先し、警告を出す
+;; N17 / spec "Namespaces of the initial environment": the user namespace num takes precedence, with a warning
 #ns(num add : \ _ _ , 0) ,
 #ns(main main : num.add 1 2)

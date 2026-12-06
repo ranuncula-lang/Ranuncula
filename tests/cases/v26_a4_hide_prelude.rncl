@@ -2,7 +2,7 @@
 ;; warning: W0003
 ;; warning: W0004
 ;; warning: W0004
-;; 0.26 (A-4) 仕様「型」: プレリュードと標準ライブラリの名前は利用者が定義してよい。利用者の定義が優先され、隠したという警告を出す
+;; 0.26 (A-4) spec "Types": users may define names of the prelude and standard library. The user's definition takes precedence, with a warning about hiding
 #ns(main
   #sum(Order : (mine)) ,
   #derive(Order = show) ,

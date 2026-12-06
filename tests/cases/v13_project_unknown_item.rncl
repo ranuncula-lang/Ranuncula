@@ -1,4 +1,4 @@
 ;; error: E0256
-;; 仕様「#project」: 知らない項目はエラー
+;; spec "#project": unknown keys are an error
 #project((version "1")) ,
 #ns(main main : 1)

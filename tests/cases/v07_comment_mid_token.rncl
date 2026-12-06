@@ -1,5 +1,5 @@
 ;; expect: 1
-;; 仕様「コメント」(D60): ; はトークンの途中からでもコメントで、行末まで
+;; spec "Comments" (D60): ; starts a comment even in the middle of a token, up to the end of the line
 #ns(main
   x : 1 ,
   main : x;;ignored

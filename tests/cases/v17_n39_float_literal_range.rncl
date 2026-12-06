@@ -1,5 +1,5 @@
 ;; expect: #list("inf" "0.0f" "(~ inf)" "true" "false")
-;; N39 / 仕様 0.17.0「数値リテラル」: 範囲を超える Float のリテラルは IEEE 754 の規則で丸める
+;; N39 / spec 0.17.0 "Numeric literals": Float literals out of range are rounded by the IEEE 754 rules
 #ns(main
   main : #list((show 1e400f) (show 1e-400f) (show ~1e400f) (show (> 1e-310f 0.0f)) (show (= 1e-310f 0.0f)))
 )

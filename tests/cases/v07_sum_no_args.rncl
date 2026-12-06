@@ -1,5 +1,5 @@
 ;; error: E0417
-;; 仕様「宣言」: Sum には1つ以上の引数が必要
+;; spec "Declarations": Sum needs one or more arguments
 #ns(main
   X : Sum ,
   main : 0

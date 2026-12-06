@@ -1,5 +1,5 @@
 ;; expect: #list(#list(1 2 3) #list() #list(6 2 5))
-;; 仕様「#list」: #list。括弧の中の各 atom が要素
+;; spec "#list": #list. Each atom inside the brackets is an element
 #ns(main
   f : \ _ , + %1 1 ,
   x : 5 ,

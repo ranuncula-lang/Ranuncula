@@ -1,5 +1,5 @@
 ;; error: E0415
-;; 仕様「型は値である」: 言語の核の型の名前の定義はエラー (0.26、A-4)
+;; spec "Types are values": defining a type name of the language core is an error (0.26, A-4)
 #ns(main
   Num : Text ,
   main : 0

@@ -1,5 +1,5 @@
 ;; expect: #list("true" "#list(0 1 2 3)" "#set(1 2 3)")
-;; D42 / 仕様「Set」の例
+;; D42 / example of spec "Set"
 #ns(main
   s : #set(3 1 2) ,
   main : #list((show (set.has? 2 s)) (show (set.to-list (set.insert 0 s))) (show s))

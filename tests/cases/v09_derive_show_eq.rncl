@@ -1,5 +1,5 @@
 ;; expect: #list("main.rgb 1 2 -3" "main.pair (main.rgb 1 2 3) main.red" "true" "false")
-;; 仕様「#derive」と「show の形式」: コンストラクタは完全な名前、フィールドを持つ値は括弧で囲み、負の数は囲まない
+;; spec "#derive" and "show format": constructors use full names, values with fields are bracketed, negative numbers are not
 #ns(main
   #sum(Color : (red) (rgb Num Num Num)) ,
   #sum(Two : (pair Color Color)) ,

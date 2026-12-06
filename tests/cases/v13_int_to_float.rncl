@@ -1,5 +1,5 @@
 ;; expect: #list(inf (~ inf) 9007199254740992.0f 9007199254740996.0f)
-;; 0.13.0: num.to-float は最も近い値 (中間は偶数へ)。範囲を超えたら inf
+;; 0.13.0: num.to-float gives the nearest value (ties to even). inf when out of range
 #ns(main
   main : #list((num.to-float (^ 10 400)) (num.to-float (~ (^ 10 400))) (num.to-float (+ (^ 2 53) 1)) (num.to-float (+ (^ 2 53) 3)))
 )

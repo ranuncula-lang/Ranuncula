@@ -1,5 +1,5 @@
 ;; out: [exit 1]
-;; 0.26 (A-5、N76) 仕様「io.exit」: 整数でない値を渡した場合、終了コードは 1 (切り捨てない)
+;; 0.26 (A-5, N76) spec "io.exit": a non-integer value gives exit code 1 (not truncated)
 #ns(main
   main : io.exit -0.5
 )

@@ -1,5 +1,5 @@
 ;; error: E0330
-;; 仕様「名前付きの引数」: 名前は ASCII の小文字の英字で始める
+;; spec "Named arguments": names start with an ASCII lowercase letter
 #ns(main
   f : \ #(Xs Num) , 1 ,
   main : 0

@@ -1,6 +1,6 @@
 ;; out: ok #list("ext_abi1.wasm" "ext_envimport.wasm" "ext_init.wasm" "ext_noabi.wasm" "ext_pure.wasm" "ext_wasi.wasm")
 ;; out: err (file-not-found "no_such_dir_15")
-;; 仕様「Io と入出力」: io.list-dir は名前をコードポイントの辞書順で返す。. と .. は含めない
+;; spec "Io and input/output": io.list-dir returns names in code point order. . and .. are not included
 #ns(main
   main : #io((io.list-dir "cases/wasm_modules") (\ _ , io.println (show %1))
              (\ _ , io.list-dir "no_such_dir_15") (\ _ , io.println (show %1)))

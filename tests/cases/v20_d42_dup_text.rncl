@@ -1,3 +1,3 @@
 ;; error: E0307
-;; D42 / 仕様「#set」: "a" と "\u{61}" は同じ値のリテラル
+;; D42 / spec "#set": "a" and "\u{61}" are literals of the same value
 #ns(main main : #set("a" "\u{61}"))

@@ -1,5 +1,5 @@
 ;; expect: some "a"
-;; N33 (0.15 で決定): 正規表現の標準の拡張と処理系の取り決め (関数の名前、Regex は Text で渡す)
+;; N33 (decided in 0.15): the contract between the standard regex extension and the implementation (function names; Regex is passed as Text)
 #ns(main
   main : regex.find #re("a") "cat"
 )

@@ -1,6 +1,6 @@
 ﻿#!/usr/bin/env -S rana run ;; ( "
 ;; out: ok
-;;; D50: BOM の後の #! の行もコメント。その行の中のセミコロン2つ、括弧、引用符は関係ない
+;;; D50: a #! line after a BOM is a comment too. Two semicolons, brackets and quotes in that line do not matter
 #ns(main
   main : io.println "ok"
 )

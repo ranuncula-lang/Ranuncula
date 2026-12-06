@@ -1,9 +1,9 @@
-(* 診断と実行時の失敗の文面 (0.27、D65。0.27.1 で英語だけにした)。
-   文面には番号 (E: 検査のエラー、W: 警告、R: 実行時の失敗) を付ける。番号と文面の一覧は src/msg/messages.tsv で、
-   tools/gen_messages.py がソースの Msg.p "番号" "文面" と表が一致するかを確かめ、docs/errors.md を作る *)
+(* Texts of diagnostics and runtime failures (0.27, D65; English only since 0.27.1).
+   Each text has a code (E: check error, W: warning, R: runtime failure). The list of codes and texts is src/msg/messages.tsv;
+   tools/gen_messages.py checks that the Msg.p "code" "text" calls in the source match the table and generates docs/errors.md *)
 
-(* 番号付きの文面 *)
+(* a text with its code *)
 type t = { code : string; text : string }
 
-(* 番号 code の文面。fmt は Printf の書式 *)
+(* the text of code. fmt is a Printf format *)
 let p code fmt = Printf.ksprintf (fun text -> { code; text }) fmt

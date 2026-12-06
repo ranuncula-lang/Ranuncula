@@ -1,5 +1,5 @@
 ;; expect: #list("#list(\"a\" \"b\")" "#list(\"a\" \"b\" \"c\")" "#list(\"a\" \"\" \"b\")" "#list(\"a\\rb\")" "#list(\"a\" \"b\")" "#list(\"é\" \"x\")")
-;; D46 / 仕様「text.lines」「text.words」「text.chars」: \n と \r\n で分け、最後の改行の後ろの空の行は含めない。words は空白の並びで分け空を含めない。chars は書記素ごと
+;; D46 / spec "text.lines", "text.words", "text.chars": split at \n and \r\n, no empty line after the last line break. words splits at runs of whitespace without empties. chars per grapheme
 #ns(main
   main : #list((show (text.lines "a\nb\n")) (show (text.lines "a\u{D}\nb\nc")) (show (text.lines "a\n\nb")) (show (text.lines "a\u{D}b"))
                (show (text.words "  a \t b\n")) (show (text.chars "e\u{301}x")))

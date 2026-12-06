@@ -1,5 +1,5 @@
 ;; expect: 1
-;; 仕様「宣言」: 結果が要求された時点で呼ぶ。要求されなければ呼ばない
+;; spec "Declarations": called when the result is demanded. Not called if not demanded
 #ns(main
   #extern(boom (-> Unit Num) "wasm_modules/ext_pure.wasm" "boom") ,
   main : #case((some (boom unit)) (some _ , 1) (none , 0))

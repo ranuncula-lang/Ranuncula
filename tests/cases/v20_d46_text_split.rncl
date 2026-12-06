@@ -1,5 +1,5 @@
 ;; expect: #list("#list(\"a\" \"b\" \"\" \"c\")" "#list(\"a\" \"🇯🇵\" \"b\")" "#list(\"\")" "#list(\"\" \"\")" "\"x-y-z\"" "true" "\"\"")
-;; D46 / 仕様「text.split」「text.join」: sep が空なら text.chars と同じ、s が空なら #list("")、join sep (split sep s) は s に戻る
+;; D46 / spec "text.split", "text.join": an empty sep is the same as text.chars, an empty s gives #list(""), join sep (split sep s) gives back s
 #ns(main
   s : "a::b::::c" ,
   main : #list((show (text.split "::" s)) (show (text.split "" "a🇯🇵b")) (show (text.split "," "")) (show (text.split "," ","))

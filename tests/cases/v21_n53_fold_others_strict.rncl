@@ -1,5 +1,5 @@
 ;; out: #list("array.fold: 7" "map.fold: 7" "set.fold: 7")
-;; N53: array.fold、map.fold、set.fold も1段ごとに途中の値を評価する (評価できる場合は list.fold と同じ結果)
+;; N53: array.fold, map.fold and set.fold also evaluate the intermediate value at each step (same results as list.fold when evaluation succeeds)
 #ns(main
   main : io.println (show #list((text.concat "array.fold: " (show (array.fold (\ Num Num , #case((= %1 1) (true , 0) (false , 7))) 0 #array(1 2 3))))
                                 (text.concat "map.fold: " (show (map.fold (\ Num Num Num , #case((= %1 1) (true , 0) (false , 7))) 0 #map((1 1) (2 2)))))

@@ -10,8 +10,8 @@ geo.rect : -> Float Float geo.Shape
 geo.circle : -> Float geo.Shape
 ```
 
-平面の図形。
-長方形と円がある。
+Shapes on a plane.
+There are rectangles and circles.
 
 ### `area`
 
@@ -19,7 +19,7 @@ geo.circle : -> Float geo.Shape
 geo.area : -> geo.Shape Float
 ```
 
-図形の面積
+Area of a shape
 
 ### `perimeter`
 

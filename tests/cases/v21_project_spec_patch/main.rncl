@@ -1,5 +1,5 @@
 ;; expect: 1
 ;; warning: W0010
-;; 仕様「#project」: 1.0 より前は、Patch だけが違っても警告する
+;; spec "#project": before 1.0, a difference only in Patch also warns
 #project((spec "0.20")) ,
 #ns(main main : 1)

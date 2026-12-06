@@ -1,7 +1,7 @@
 ;; out: [stderr] a
 ;; out: [stderr] b
 ;; out: 3
-;; 0.24 で決定 (N74): debug.trace はメッセージの後ろに改行を書く
+;; decided in 0.24 (N74): debug.trace writes a line break after the message
 #ns(main
   main : io.println (show (+ (debug.trace "a" 1) (debug.trace "b" 2)))
 )

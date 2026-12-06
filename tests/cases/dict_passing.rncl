@@ -1,5 +1,5 @@
 ;; expect: #list("abab" "6")
-;; 注釈のない多相関数の中の + は辞書渡しに変換される
+;; + inside a polymorphic function without annotation is turned into dictionary passing
 #ns(main
   double : \ _ , + %1 %1 ,
   main : cons (double "ab") (cons (num.to-text (double 3)) nil)

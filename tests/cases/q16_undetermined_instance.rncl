@@ -1,5 +1,5 @@
 ;; error: E0468
-;; Q16 / 仕様「型による実装の選択」: 定義の型に現れない型変数のせいで決まらない実装の使用は、定義の時点でエラー
+;; Q16 / spec "Type-directed instance selection": a use of an instance left undecided because of a type variable not in the definition's type is an error at definition time
 #ns(main
   q : \ _ , (\ _ , 0) (= none none) ,
   main : 0

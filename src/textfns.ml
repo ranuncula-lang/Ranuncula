@@ -1,19 +1,19 @@
-(* text.* の組み込み関数の本体 (仕様「組み込み関数の一覧」の文字列、D46)
+(* Bodies of the text.* built-ins (strings in spec "List of built-in functions", D46)
 
-   位置と長さは書記素の単位で数える。文字列を探す関数 (starts-with?、ends-with?、contains?、index-of、
-   replace、split) は、一致の両端が書記素の境目にあるものだけを一致とする (N51)。
-   一致はバイト列として探し、両端の位置が境目かを、対象の書記素の境目の表で確かめる。 *)
+   Positions and lengths are counted in graphemes. Functions that search strings (starts-with?, ends-with?, contains?, index-of,
+   replace, split) count a match only if both ends are on grapheme boundaries (N51).
+   Matches are searched as bytes, and whether both ends are boundaries is checked against the target's boundary table. *)
 
 let is_space c = c = ' ' || c = '\t' || c = '\n' || c = '\r'
 
-(* s の位置 from 以降で、needle が始まる最初のバイト位置 *)
+(* the first byte position at or after from in s where needle starts *)
 let find_from s needle from =
   let n = String.length s and m = String.length needle in
   let rec at i j = j >= m || (String.unsafe_get s (i + j) = String.unsafe_get needle j && at i (j + 1)) in
   let rec go i = if i + m > n then None else if at i 0 then Some i else go (i + 1) in
   if m = 0 then Some from else go from
 
-(* 重ならない一致で分ける (needle は空でない) *)
+(* split at non-overlapping matches (needle is not empty) *)
 let split_on needle s =
   let m = String.length needle in
   let rec go from acc =
@@ -25,8 +25,8 @@ let split_on needle s =
 
 let graphemes s = List.map (fun (a, b) -> String.sub s a (b - a)) (Grapheme.clusters s)
 
-(* 書記素の境目の表: bounds.(i) は、バイト位置 i が書記素の境目か (先頭と末尾も境目)。
-   index.(i) は、境目 i より前の書記素の数 *)
+(* Grapheme boundary table: bounds.(i) says whether byte position i is a grapheme boundary (start and end are boundaries).
+   index.(i) is the number of graphemes before boundary i *)
 let boundaries s =
   let n = String.length s in
   let bounds = Array.make (n + 1) false and index = Array.make (n + 1) 0 in
@@ -34,7 +34,7 @@ let boundaries s =
   List.iteri (fun k (a, b) -> bounds.(a) <- true; index.(a) <- k; bounds.(b) <- true; index.(b) <- k + 1) (Grapheme.clusters s);
   (bounds, index)
 
-(* 位置 from 以降で、両端が境目にある最初の一致のバイト位置 (needle は空でない) *)
+(* byte position of the first match at or after from whose ends are both boundaries (needle is not empty) *)
 let find_bounded bounds s needle from =
   let m = String.length needle in
   let rec go from =
@@ -45,7 +45,7 @@ let find_bounded bounds s needle from =
   in
   go from
 
-(* 両端が境目にある、重ならない一致で分ける (needle は空でない) *)
+(* split at non-overlapping matches whose ends are both boundaries (needle is not empty) *)
 let split_bounded needle s =
   let bounds, _ = boundaries s in
   let m = String.length needle in
@@ -58,7 +58,7 @@ let split_bounded needle s =
 
 let split sep s = if s = "" then [ "" ] else if sep = "" then graphemes s else split_bounded sep s
 
-(* \n と \r\n で分ける。最後の改行の後ろが空なら、その空の行は含めない *)
+(* split at \n and \r\n. If the part after the last line break is empty, that empty line is not included *)
 let lines s =
   let parts = split_on "\n" s in
   let n = List.length parts in
@@ -91,7 +91,7 @@ let trim_end s =
 
 let trim s = trim_end (trim_start s)
 
-(* [元; 先] の組を昇順に並べた表で、二分探索する *)
+(* binary search in a table of [from; to] pairs sorted ascending *)
 let lookup (tbl : int array) cp =
   let rec go lo hi =
     if lo >= hi then cp
@@ -120,7 +120,7 @@ let ends_with p s =
 
 let contains p s = p = "" || (find_from s p 0 <> None && find_bounded (fst (boundaries s)) s p 0 <> None)
 
-(* 両端が境目にある最初の一致の位置 (書記素の単位) *)
+(* position (in graphemes) of the first match whose ends are both boundaries *)
 let index_of p s =
   if p = "" then Some 0
   else
@@ -142,7 +142,7 @@ let repeat n s =
 
 let reverse s = String.concat "" (List.rev (graphemes s))
 
-(* 長さ w になるまで、fill を繰り返した w - 長さ 個の書記素 (最後の繰り返しは途中で切る) *)
+(* w - length graphemes repeating fill until the length is w (the last repetition is cut) *)
 let padding w fill s =
   let len = Grapheme.length s in
   if len >= w || fill = "" then None

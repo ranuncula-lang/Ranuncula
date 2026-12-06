@@ -1,5 +1,5 @@
 ;; error: E0343
-;; 仕様「#derive」: =、show、< 以外の名前はエラー (0.12.0 で < を追加)
+;; spec "#derive": names other than =, show and < are an error (< added in 0.12.0)
 #ns(main
   #sum(C : (c)) ,
   #derive(C >) ,

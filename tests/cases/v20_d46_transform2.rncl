@@ -1,5 +1,5 @@
 ;; expect: #list("true" "true" "true" "true" "#list(1 0 2 0 3)" "#list()" "#list(3 1 2)" "#list(#list(1 2) #list(3 4) #list(5))" "#list()" "#list(\"b\" \"a\" \"c\")" "#list(3 2 1)")
-;; D46 / 仕様「List」: split-at、partition (順序を保つ)、zip と zip-with (短い方で終わる)、intersperse、unique (最初のものを残す)、chunk、sort-by
+;; D46 / spec "List": split-at, partition (order kept), zip and zip-with (end at the shorter), intersperse, unique (keeps the first), chunk, sort-by
 #ns(main
   xs : #list(1 2 3) ,
   main : #list((show (= (list.split-at 1 xs) (pair #list(1) #list(2 3)))) (show (= (list.partition (\ Num , > %1 1) #list(3 1 2)) (pair #list(3 2) #list(1))))

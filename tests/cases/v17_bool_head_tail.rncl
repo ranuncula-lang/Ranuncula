@@ -1,5 +1,5 @@
 ;; expect: 300000
-;; 仕様 0.17.0「末尾の位置」: 直和型の値を先頭に置いた場合分けで選ばれたアームの評価も末尾の位置
+;; spec 0.17.0 "Tail position": evaluating the arm chosen by case analysis with a sum-type value at the head is also in tail position
 #ns(main
   loop : \ #(n Num) #(acc Num) ,
     next : + acc 1 ,

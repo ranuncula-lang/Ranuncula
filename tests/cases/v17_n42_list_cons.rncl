@@ -1,5 +1,5 @@
 ;; expect: #list("#list(1 2 3)" "#array(1 2)")
-;; N42 / 仕様 0.17.1「展開の段階」: #list と #array が挿入する cons、nil、array.of-list は、利用者の定義に影響されない
+;; N42 / spec 0.17.1 "Expansion stages": cons, nil and array.of-list inserted by #list and #array are unaffected by user definitions
 #ns(main
   cons : \ _ _ , 0 ,
   nil : 0 ,

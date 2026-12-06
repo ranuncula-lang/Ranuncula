@@ -1,5 +1,5 @@
 ;; expect: #list(1 2)
-;; N38 / 仕様「コメント」: コメントは空白と同じく前後のトークンを区切る (下の main の ab と cd は2つの名前)
+;; N38 / spec "Comments": like whitespace, a comment separates the tokens around it (ab and cd in main below are two names)
 #ns(main
   ab : 1 ,
   cd : 2 ,

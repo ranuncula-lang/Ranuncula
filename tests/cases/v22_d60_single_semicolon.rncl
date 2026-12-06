@@ -1,7 +1,7 @@
 ;; expect: #list(1 2 3)
-; D60: ; が1つでもコメント。; の数による区別はない
-#ns(main ; 名前空間
-  main : #list(1 ; 一つ
-               2 ;; 二つ
-               3) ;;; 三つ
+; D60: a single ; is a comment too. The number of ; makes no difference
+#ns(main ; namespace
+  main : #list(1 ; one
+               2 ;; two
+               3) ;;; three
 )

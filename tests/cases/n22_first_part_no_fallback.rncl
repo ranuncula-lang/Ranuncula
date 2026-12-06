@@ -1,5 +1,5 @@
 ;; error: E0447
-;; N22: 最初の部分 a が内側の名前空間 main.a に見つかれば、残りはその中だけを辿る (外側の a には戻らない)
+;; N22: if the first part a is found as the inner namespace main.a, the rest is looked up only inside it (it does not go back to the outer a)
 #ns(a x : 1) ,
 #ns(main
   #ns(a y : 2) ,

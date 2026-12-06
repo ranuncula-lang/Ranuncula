@@ -1,5 +1,5 @@
 ;; expect: #list(1 20)
-;; 仕様「組み込み関数の一覧」: array.to-list
+;; spec "List of built-in functions": array.to-list
 #ns(main
   main : array.to-list #array(1 20)
 )

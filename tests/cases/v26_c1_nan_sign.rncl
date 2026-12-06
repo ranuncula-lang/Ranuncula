@@ -1,7 +1,7 @@
 ;; out: #list(gt gt gt gt gt gt)
 ;; out: #list(lt gt)
-;; 0.26 (C-1) 仕様「演算の規則」: 演算の結果の NaN は符号が正。~ と math.abs は符号だけを変える (~ nan は符号が負)。
-;; そのため float.total-compare の結果が決まる (符号が正の NaN は inf より大きく、符号が負の NaN は (~ inf) より小さい)
+;; 0.26 (C-1) spec "Rules of arithmetic": NaN results of operations have a positive sign. ~ and math.abs change only the sign (~ nan has a negative sign).
+;; so the result of float.total-compare is determined (positive NaN is greater than inf, negative NaN is less than (~ inf))
 #ns(main
   t : \ Float , float.total-compare %1 inf ,
   main : #io((io.println (show #list((t (- inf inf)) (t (/ 0.0f 0.0f)) (t (* 0.0f inf)) (t (math.sqrt -1.0f)) (t (mod inf 1.0f)) (t nan))))

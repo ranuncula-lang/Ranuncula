@@ -1,4 +1,4 @@
 ;; error: E0230
-;; 0.26 (A-3) 仕様「文法」: 束縛の並びと #project を同じソースに混ぜることはエラー
+;; 0.26 (A-3) spec "Grammar": mixing a binding sequence and #project in one source is an error
 main : io.println "a" ,
 #project((spec "0.26"))

@@ -1,5 +1,5 @@
 ;; expect: #list(false true false true false true false false true)
-;; N51: 一致の両端が書記素の境目にあるものだけを一致とする ("e\u{301}" は1つの書記素 é)
+;; N51: only matches with both ends on grapheme boundaries count ("e\u{301}" is one grapheme é)
 #ns(main
   main : #list((text.contains? "e" "e\u{301}") (text.contains? "e\u{301}" "xe\u{301}y")
                (text.starts-with? "e" "e\u{301}x") (text.starts-with? "e\u{301}" "e\u{301}x")

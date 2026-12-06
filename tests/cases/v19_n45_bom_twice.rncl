@@ -1,5 +1,5 @@
 ﻿﻿;; error: v19_n45_bom_twice.rncl:1:2: syntax error [E0101]: the invisible character U+FEFF cannot be used in an identifier
-;; N45: 読み飛ばす BOM は1つだけ。2つ目は見えない文字
+;; N45: only one BOM is skipped. The second is an invisible character
 #ns(main
   main : 1
 )

@@ -1,6 +1,6 @@
 ;; error: E0466
-;; D46 / 仕様「list.sum」: 単位元を持つのは + のプレリュードの実装の型だけ (利用者が + の実装を足した型には使えない)。
-;; 0.26 (C-8): list.sum は実装を持つ名前で、利用者の型は実装を持たないので検査のエラー
+;; D46 / spec "list.sum": only the types of the prelude's + instances have an identity (not types for which users add + instances).
+;; 0.26 (C-8): list.sum is a name with instances; user types have no instance, so it is a check error
 #ns(main
   #sum(V : (v Num)) ,
   + : \ V V , #case(%1 (v a , #case(%2 (v b , v (+ a b))))) ,

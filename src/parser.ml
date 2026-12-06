@@ -1,12 +1,12 @@
-(* 構文解析 (仕様「文法」)
+(* parsing (spec "Grammar")
 
      expr    = binding , expr | apply
      binding = \ type... | name : expr
      apply   = atom atom...
      atom    = name | number | string | ( expr )
 
-   `,` は「まだ `,` を受け取っていない束縛のうち一番内側のもの」が受け取る。
-   束縛の右辺を先に再帰下降で解析すると、この規則がそのまま実現できる。 *)
+   `,` is taken by "the innermost binding that has not yet taken a `,`".
+   Parsing the right side of a binding first by recursive descent implements this rule directly. *)
 open Errors
 open Lexer
 
@@ -19,20 +19,20 @@ type expr =
   | App of expr * expr list * pos
   | Lam of expr list * expr * pos
   | Bind of string * expr * expr * pos
-  (* atom の位置の構文糖 #名前( ... ) と #( ... )。型検査の前に展開する。
-     各要素の bool は「括弧の中身が2つ以上の atom からなる関数適用」かどうか (#pipe の段の判定に使う) *)
+  (* atom-position sugars #name( ... ) and #( ... ). Expanded before type checking.
+     The bool of each element says whether "the bracket content is an application of 2 or more atoms" (used to classify #pipe stages) *)
   | Sugar of string option * (expr * bool) list * pos
-  (* 束縛の位置の構文糖 #sum(型の名前 : [\ Type... ,] (名前 atom の並び) ...) , 本体 *)
+  (* binding-position sugar #sum(TypeName : [\ Type... ,] (name atoms...) ...) , body *)
   | SumDef of sum_def * expr * pos
-  (* 束縛の位置の構文糖 #derive(型の名前 実装を持つ名前...) , 本体 *)
+  (* binding-position sugar #derive(TypeName instance-names...) , body *)
   | DeriveDef of derive_def * expr * pos
-  (* #case(値 (パターン , 本体)...)。名前の解決の段階で展開する *)
+  (* #case(value (pattern , body)...). Expanded at the name resolution stage *)
   | Case of expr * case_arm list * pos
-  (* 束縛での分解 (パターン) : 右辺 , 本体 *)
+  (* destructuring binding (pattern) : right side , body *)
   | Destr of expr list * expr * expr * pos
-  (* #as(名前空間 別名) , 本体 *)
+  (* #as(namespace alias) , body *)
   | AsBind of string * pos * string * expr * pos
-  (* 展開で挿入した \ (利用者の %n の数え方に含めない)。引数は #s1 #s2 ... で参照する *)
+  (* a \ inserted by expansion (not counted for the user's %n). Arguments are referred to as #s1 #s2 ... *)
   | SLam of int * expr * pos
 
 and case_arm = { pat : expr list; body : expr; arm_pos : pos }
@@ -42,7 +42,7 @@ and derive_def = { dtype : string; dtype_pos : pos; dnames : (string * pos) list
 and sum_def = {
   sname : string;
   sname_pos : pos;
-  sparams : expr list option; (* \ の後ろの atom の並び *)
+  sparams : expr list option; (* atoms after \ *)
   sctors : (string * pos * expr list) list;
 }
 
@@ -51,23 +51,23 @@ let pos_of = function
   | SumDef (_, _, p) | DeriveDef (_, _, p) | Case (_, _, p) | Destr (_, _, _, p) | AsBind (_, _, _, _, p) | SLam (_, _, p) ->
       p
 
-(* 名前空間 #ns(名前 項目 , 項目 , ...) *)
+(* namespace #ns(name item , item , ...) *)
 type ns_item =
-  | IBind of string * expr * pos (* 名前 : 右辺 *)
+  | IBind of string * expr * pos (* name : right side *)
   | ISum of sum_def * pos
   | IDerive of derive_def * pos
-  | IAs of string * pos * string * pos (* #as(名前空間 別名) *)
-  | IDeprecated of string * pos * string (* #deprecated(名前 "説明") *)
-  | IExtern of string * expr * string * string * pos (* #extern(名前 (型) "モジュールのファイル" "関数名") *)
+  | IAs of string * pos * string * pos (* #as(namespace alias) *)
+  | IDeprecated of string * pos * string (* #deprecated(name "description") *)
+  | IExtern of string * expr * string * string * pos (* #extern(name (type) "module file" "function name") *)
   | INs of ns_def
 
 and ns_def = { nsname : string; nspos : pos; items : ns_item list }
 
-(* #project((項目 値) ...) の値: 文字列か、文字列の #list *)
+(* value of #project((key value) ...): a string or a #list of strings *)
 type pvalue = PText of string | PList of string list
 type project = { pitems : (string * pvalue * pos) list; ppos : pos }
 
-(* 式の先頭トークンが名前ならその名前 (括弧は読み飛ばす) *)
+(* if the first token of the expression is a name, that name (brackets are skipped) *)
 let rec first_name = function
   | Var (n, _) -> Some n
   | App (f, _, _) -> first_name f
@@ -91,7 +91,7 @@ let parse_tokens toks =
   let atom_start t =
     match t.tok with Name _ | Num _ | Float _ | Str _ | Sym '(' | Sym '#' -> true | _ -> false
   in
-  (* 直前に終わった parse_apply が2つ以上の atom を読んだか *)
+  (* whether the parse_apply that just finished read 2 or more atoms *)
   let last_multi = ref false in
   let expect_close (opening : token) what =
     let c = next () in
@@ -99,7 +99,7 @@ let parse_tokens toks =
     if c.tok = Eof then syntax_err opening.pos (Msg.p "E0202" "the `(` of the %s has no matching `)`" what);
     if not (is_sym c ')') then syntax_err c.pos (Msg.p "E0203" "`)` expected")
   in
-  (* # の後ろ: 名前と ( が空白なしで続くこと *)
+  (* after #: a name and ( must follow without spaces *)
   let sugar_head (t : token) =
     let adjacent (a : token) (b : token) len = b.pos.off = a.pos.off + len in
     match ((peek 0).tok, (peek 1).tok) with
@@ -110,7 +110,7 @@ let parse_tokens toks =
     | Sym '(', _ when adjacent t (peek 0) 1 -> ignore (next ()); None
     | _ -> syntax_err t.pos (Msg.p "E0204" "write the sugar name and `(` right after `#` without spaces (e.g. `#list(1 2)`)")
   in
-  (* 束縛の位置の構文糖 #名前( の名前 *)
+  (* the name of a binding-position sugar #name( *)
   let bsugar_at k =
     match ((peek k).tok, (peek (k + 1)).tok, (peek (k + 2)).tok) with
     | Sym '#', Name n, Sym '(' when List.mem n [ "sum"; "derive"; "ns"; "as"; "deprecated"; "extern"; "project" ]
@@ -186,7 +186,7 @@ let parse_tokens toks =
         let body = parse_expr () in
         SumDef (def, body, t.pos)
     | _ -> parse_apply ()
-  (* #sum の括弧の中: 型の名前 : [\ atom... ,] (名前 atom の並び) ... *)
+  (* inside the brackets of #sum: TypeName : [\ atom... ,] (name atoms...) ... *)
   and parse_sum (t : token) =
     let nt = next () in
     let sname = match nt.tok with Name n -> n | _ -> syntax_err nt.pos (Msg.p "E0218" "the inside of `#sum` must start with `TypeName : ...`") in
@@ -222,7 +222,7 @@ let parse_tokens toks =
     done;
     ignore (next ());
     { sname; sname_pos = nt.pos; sparams; sctors = List.rev !ctors }
-  (* #derive の括弧の中: 型の名前 実装を持つ名前... (atom の並び) *)
+  (* inside the brackets of #derive: TypeName instance-names... (atoms) *)
   and parse_derive (t : token) =
     let items = ref [] in
     while not (is_sym (peek 0) ')') do
@@ -236,14 +236,14 @@ let parse_tokens toks =
     match List.rev !items with
     | (ty, tp) :: names -> { dtype = ty; dtype_pos = tp; dnames = names }
     | [] -> syntax_err t.pos (Msg.p "E0226" "`#derive` needs a type name")
-  (* #ns の括弧の中 (#ns( の後ろから) *)
+  (* inside the brackets of #ns (after #ns() *)
   and parse_ns (t : token) =
     let nt = next () in
     let nsname =
       match nt.tok with Name n -> n | _ -> syntax_err nt.pos (Msg.p "E0227" "the inside of `#ns` must start with the namespace name")
     in
     { nsname; nspos = nt.pos; items = parse_items ~top:false t }
-  (* 名前空間の中身。top なら単独ファイルのモードのソース全体 (ソースの終わりまで。0.26、A-3) *)
+  (* content of a namespace. With top, the whole source in single-source mode (up to the end of the source; 0.26, A-3) *)
   and parse_items ~top (t : token) =
     let items = ref [] in
     let rec item () =
@@ -303,7 +303,7 @@ let parse_tokens toks =
     in
     if (not top) && is_sym (peek 0) ')' then ignore (next ()) else item ();
     List.rev !items
-  (* #as(名前空間 別名) *)
+  (* #as(namespace alias) *)
   and parse_as (t : token) =
     let a = next () in
     let b = next () in
@@ -311,7 +311,7 @@ let parse_tokens toks =
     match (a.tok, b.tok) with
     | Name target, Name alias when is_sym c ')' -> (target, a.pos, alias)
     | _ -> syntax_err t.pos (Msg.p "E0239" "write `#as` as `#as(namespace alias)`")
-  (* 今の位置の ( に対応する ) の直後が : なら、束縛での分解 *)
+  (* if the ) matching the ( at the current position is followed by :, it is a destructuring binding *)
   and destr_ahead () =
     let rec go k depth =
       let tk = peek k in
@@ -322,7 +322,7 @@ let parse_tokens toks =
       | _ -> go (k + 1) depth
     in
     go 0 0
-  (* ( パターンの atom の並び ) *)
+  (* ( pattern atoms ) *)
   and parse_pattern_paren () =
     let o = next () in
     let atoms = ref [] in
@@ -332,8 +332,8 @@ let parse_tokens toks =
     done;
     ignore (next ());
     List.rev !atoms
-  (* パターンの atom。括弧で囲んだ並びは関数適用の形にし、名前1つだけの括弧 (例: `(w)`) は
-     引数のない関数適用として括弧を残す (名前付きのフィールドのパターンの省略形と区別するため) *)
+  (* A pattern atom. A bracketed sequence becomes an application; a bracket holding a single name (e.g. `(w)`)
+     is kept as an application with no arguments (to distinguish it from the shorthand for named field patterns) *)
   and parse_pat_atom () =
     if is_sym (peek 0) '(' then begin
       let o = peek 0 in
@@ -344,7 +344,7 @@ let parse_tokens toks =
       | [] -> syntax_err o.pos (Msg.p "E0241" "empty parentheses cannot be used as a pattern")
     end
     else parse_atom ()
-  (* #case の括弧の中 (#case( の後ろから) *)
+  (* inside the brackets of #case (after #case() *)
   and parse_case (t : token) =
     let v = parse_atom () in
     let arms = ref [] in
@@ -379,7 +379,7 @@ let parse_tokens toks =
     last_multi := !args <> [];
     if !args = [] then head else App (head, List.rev !args, pos_of head)
   and parse_atom () = fst (parse_atom_flag ())
-  (* atom と、それが「括弧の中身が2つ以上の atom からなる関数適用」かどうか *)
+  (* an atom, and whether it is "an application of 2 or more atoms in brackets" *)
   and parse_atom_flag () =
     let t = next () in
     match t.tok with
@@ -417,7 +417,7 @@ let parse_tokens toks =
     if t.tok <> Eof then syntax_err t.pos (Msg.p "E0252" "unexpected token `%s`" (tok_text t.tok));
     `Expr e
   in
-  (* #project((項目 値) ...) の括弧の中 (#project( の後ろから)。値はリテラルだけ *)
+  (* inside the brackets of #project((key value) ...) (after #project(). Values are literals only *)
   let parse_project (t : token) =
     let items = ref [] in
     let str () = match (next ()) with { tok = Str s; _ } -> s | k -> syntax_err k.pos (Msg.p "E0253" "a `#project` value must be a string or a `#list` of strings") in
@@ -448,7 +448,7 @@ let parse_tokens toks =
     ignore (next ());
     { pitems = List.rev !items; ppos = t.pos }
   in
-  (* ソース: #ns(...) と #project(...) を , で区切って並べたもの (仕様「文法」) *)
+  (* source: #ns(...) and #project(...) separated by , (spec "Grammar") *)
   let source ~single () =
     let binding_start =
       match ((peek 0).tok, bsugar_at 0) with
@@ -457,7 +457,7 @@ let parse_tokens toks =
       | _ -> false
     in
     if single && binding_start then begin
-      (* 単独ファイルのモード (0.26、A-3): 束縛の並びを #ns(main ...) で包んだものとして扱う *)
+      (* single-source mode (0.26, A-3): treat the binding sequence as wrapped in #ns(main ...) *)
       let t = peek 0 in
       let items = parse_items ~top:true t in
       `Source ([ { nsname = "main"; nspos = t.pos; items } ], [])

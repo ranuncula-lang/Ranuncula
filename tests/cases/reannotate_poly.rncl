@@ -1,5 +1,5 @@
 ;; error: E0453
-;; 仕様「束縛とスコープ」: 1つの名前空間の中で同じ名前を2回定義するとエラー
+;; spec "Bindings and scope": defining the same name twice in one namespace is an error
 #ns(main
   f : -> a Text ,
   f : \ _ , "old" ,

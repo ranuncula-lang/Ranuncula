@@ -1,5 +1,5 @@
 ;; error: E0447
-;; 仕様 0.16.0: 古い名前 num.lt は残さない (num.lt? に改名した)
+;; spec 0.16.0: the old name num.lt is not kept (renamed to num.lt?)
 #ns(main
   main : num.lt 1 1
 )

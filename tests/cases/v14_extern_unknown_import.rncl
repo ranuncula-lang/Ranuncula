@@ -1,5 +1,5 @@
 ;; error: E0435
-;; 仕様「import」: 用意できない import を持つモジュールは、読み込みの段階でエラー
+;; spec "import": a module with imports that cannot be provided is an error at load time
 #ns(main
   #extern(f (-> Unit (Io Unit)) "wasm_modules/ext_envimport.wasm" "f") ,
   main : f unit

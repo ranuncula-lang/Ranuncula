@@ -1,5 +1,5 @@
 ;; error: E0447
-;; 仕様 0.16.0: 古い名前 text.ge は残さない (text.ge? に改名した)
+;; spec 0.16.0: the old name text.ge is not kept (renamed to text.ge?)
 #ns(main
   main : text.ge "a" "a"
 )

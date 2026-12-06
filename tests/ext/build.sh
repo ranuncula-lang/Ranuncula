@@ -1,5 +1,5 @@
 #!/bin/sh
-# テスト用の wasm のモジュール (tests/cases/wasm_modules) を作り直す。
+# Rebuild the test wasm modules (tests/cases/wasm_modules).
 #   rustup target add wasm32-unknown-unknown wasm32-wasip1
 set -e
 cd "$(dirname "$0")"

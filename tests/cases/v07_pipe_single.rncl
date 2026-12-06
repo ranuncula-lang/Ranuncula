@@ -1,5 +1,5 @@
 ;; expect: 3
-;; 仕様「#pipe と #pipef」: #pipe(x) は x
+;; spec "#pipe and #pipef": #pipe(x) is x
 #ns(main
   main : #pipe(3)
 )

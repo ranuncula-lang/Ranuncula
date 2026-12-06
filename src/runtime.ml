@@ -1,56 +1,56 @@
-(* 中間表現と遅延評価 (call-by-need) の評価器
+(* Intermediate representation and the lazy (call-by-need) evaluator
 
-   変数は名前ではなく「何枠外側のフレームの何番目か」(Ref) で参照する。
-   フレームはラムダの引数、`:` の束縛、トップレベル定義の辞書引数のいずれか。
-   引数はすべてサンクとして渡し、一度計算した値はサンクに保存して共有する。
+   Variables are referred to not by name but by "which frame outward, which slot" (Ref).
+   A frame is the arguments of a lambda, a `:` binding, or the dictionary arguments of a top-level definition.
+   All arguments are passed as thunks; a value computed once is stored in the thunk and shared.
 
-   評価器は「この後に何をするか」(継続のフレーム) を OCaml のスタックではなく自前の配列に積む。
-   配列が足りなくなったら、フィボナッチ数列の次の大きさの配列に写して伸ばす。
-   そのため、末尾でない再帰の深さは使えるメモリだけで決まる (仕様「再帰の深さ」)。
+   The evaluator pushes "what to do next" (continuation frames) onto its own array instead of the OCaml stack.
+   When the array is full, it is copied into an array of the next Fibonacci size.
+   So the depth of non-tail recursion is limited only by available memory (spec "Recursion depth").
 
-   末尾の位置 (仕様「末尾の位置」):
-   - 関数適用はフレームを積まずに本体の評価へ移る。
-   - サンクの評価は、計算後に値を保存する更新フレームを積む。積む直前のフレームが
-     更新フレームなら、新しいサンクを直前のサンクへの転送 (Ind) にして積まない。
-     末尾で評価されるサンクの値は外側のサンクの値と同じなので、意味は変わらない。
-     これで、`#case` や、直和型の値を先頭に置いた場合分けが選んだアームの評価の連鎖が一定の記憶で動く。 *)
+   Tail positions (spec "Tail position"):
+   - Function application moves to evaluating the body without pushing a frame.
+   - Evaluating a thunk pushes an update frame that stores the value afterwards. If the frame just below
+     is an update frame, the new thunk becomes a forward (Ind) to that thunk instead of pushing.
+     A thunk evaluated in tail position has the same value as the outer thunk, so the meaning does not change.
+     This makes chains of evaluating the arm chosen by `#case` or by case analysis on a sum-type value run in constant memory. *)
 
 type code =
   | Lit of lit
   | Ref of int * int
   | Global of int
   | Lam of int * code
-  | Enter of code (* 辞書引数のないトップレベル定義: 空のフレームを積む *)
+  | Enter of code (* a top-level definition without dictionary arguments: push an empty frame *)
   | Bind of code * code
   | App of code * code list
-  | Hole of hole (* 型による実装の選択の結果が後から入る穴 *)
-  | Guard of int * code (* 辞書引数を持つ関数でない束縛の本体 (0.26、B-1): 束縛と辞書の組に評価中の印を付ける *)
+  | Hole of hole (* a hole filled later with the result of type-directed instance selection *)
+  | Guard of int * code (* body of a non-function binding with dictionary arguments (0.26, B-1): marks the binding/dictionary pair as being evaluated *)
 
 and lit = { v : value; mutable th : thunk option }
 and hole = { mutable target : code option }
 
 and value =
-  (* Num (正確な有理数。D61): 分母が 1 なら VInt、それ以外は VRat (約分済み、分母は 2 以上) *)
+  (* Num (exact rational; D61): VInt if the denominator is 1, otherwise VRat (reduced, denominator 2 or more) *)
   | VInt of Z.t
   | VRat of Rat.t
   | VFloat of float
   | VText of string
-  | VBytes of string (* Bytes (D64): 0〜255 のバイトの不変の並び *)
+  | VBytes of string (* Bytes (D64): an immutable sequence of bytes 0-255 *)
   | VArray of thunk array
   | VClo of int * code * env * thunk list
   | VPrim of prim * thunk list
   | VIo of io
-  | VHit of int * thunk list (* 表示用: 選ばれたアーム *)
-  | VDummy of int (* 表示用: 試し呼びの引数 *)
-  | VTail of thunk (* 組み込み関数の結果: このサンクを末尾の位置で評価して続ける *)
-  | VTree of tree (* Map と Set の中身 (Coll の重み平衡木)。Set の値は使わない *)
+  | VHit of int * thunk list (* for display: the chosen arm *)
+  | VDummy of int (* for display: argument of a trial call *)
+  | VTail of thunk (* result of a built-in: continue by evaluating this thunk in tail position *)
+  | VTree of tree (* content of Map and Set (Coll's weight-balanced tree). Set does not use the values *)
 
-(* 重み平衡木の節: 大きさ、キー (弱頭部正規形まで評価済み)、値、左、右 *)
+(* node of a weight-balanced tree: size, key (evaluated to weak head normal form), value, left, right *)
 and tree = Tip | Bin of int * thunk * thunk * tree * tree
 
-(* 入出力の説明 (仕様「Io と入出力」)。実行は Io_exec が行う。
-   IoAct は「何をするか」を action として持つので、組み込みの入出力と同じ形で
-   新しい種類の処理 (外部の関数の呼び出しなど) を足せる *)
+(* Description of I/O (spec "Io and input/output"). Io_exec performs it.
+   IoAct holds "what to do" as an action, so new kinds of operations (such as calling external functions)
+   can be added in the same form as the built-in I/O *)
 and io =
   | IoPure of thunk
   | IoThen of thunk * thunk
@@ -59,7 +59,7 @@ and io =
 
 and action = { aname : string; arun : thunk list -> value }
 
-(* pstrict: 呼ぶ前に弱頭部正規形まで評価しておく引数の位置 *)
+(* pstrict: positions of arguments evaluated to weak head normal form before the call *)
 and prim = { pname : string; parity : int; pstrict : int list; pfn : thunk list -> value }
 and thunk = { mutable st : tstate }
 and tstate = Delayed of code * env | Evaluating | Ind of thunk | Done of value
@@ -81,26 +81,26 @@ let rec split n l = if n = 0 then ([], l) else match l with x :: r -> let a, b =
 let not_fn () = Errors.runtime_err (Msg.p "R0005" "tried to apply arguments to a value that is not a function")
 let loop_err () = Errors.runtime_err (Msg.p "R0004" "the value requires its own result to be computed (infinite loop)")
 
-(* ---- メモリの上限 (仕様「再帰の深さ」: 利用者が変えられる上限。0 は上限なし) ---- *)
+(* ---- memory limit (spec "Recursion depth": a limit the user can change; 0 means no limit) ---- *)
 let max_memory = ref 0
 
-(* 上限を KB で持つ (31 ビットの int のブラウザ版でも 1GB を超える上限を表せるように)。0 は max_memory (バイト) を使う *)
+(* the limit in KB (so the 31-bit-int browser build can represent limits over 1GB). 0 uses max_memory (bytes) *)
 let max_memory_kb = ref 0
 let out_of_memory () = Errors.runtime_err (Msg.p "R0001" "out of memory")
 
 let over_count = ref 0
 
-(* 評価を始める直前に呼ぶ (型検査の後)。ブラウザ版は、ここでメモリの使用量の基準を取る *)
+(* called right before evaluation starts (after type checking). The browser build takes its memory baseline here *)
 let eval_start : (unit -> unit) ref = ref (fun () -> ())
 
-(* 使っている量を測れない環境 (ブラウザの Worker など。Sysio.heap_kb が None) での見積もり (KB)。
-   評価のスタックの深さから見積もる (継続のスタックの定義の後で設定する) *)
+(* Estimate (KB) for environments where usage cannot be measured (such as a browser Worker; Sysio.heap_kb is None).
+   Estimated from the depth of the evaluation stack (set after the continuation stack is defined) *)
 let estimate_kb : (unit -> int) ref = ref (fun () -> 0)
 
 let check_memory () =
   let limit_kb = if !max_memory_kb > 0 then !max_memory_kb else !max_memory / 1024 in
   if limit_kb > 0 then begin
-    (* Sysio.over_limit_checks 回続けて超えたら失敗にする (ネイティブ版は 1 回) *)
+    (* fail after exceeding Sysio.over_limit_checks times in a row (once natively) *)
     let kb = match Sysio.heap_kb () with Some kb -> kb | None -> !estimate_kb () in
     match kb with
     | kb when kb > limit_kb ->
@@ -109,23 +109,23 @@ let check_memory () =
     | _ -> over_count := 0
   end
 
-(* ---- 継続のスタック ---- *)
+(* ---- continuation stack ---- *)
 type frame =
   | KNone
-  | KUpdate of thunk * code * env (* サンクの値を保存する。失敗したら元に戻すために code と env を持つ *)
-  | KApply of thunk list (* 値に残りの引数を適用する *)
-  | KPrim of prim * thunk list * int (* 組み込み関数の i 番目の引数を評価中 *)
-  | KGuard of int * thunk array (* 評価中の束縛と辞書の組。値が決まったら印を外す *)
+  | KUpdate of thunk * code * env (* store the thunk's value. Holds code and env to restore it on failure *)
+  | KApply of thunk list (* apply the remaining arguments to the value *)
+  | KPrim of prim * thunk list * int (* evaluating the i-th argument of a built-in *)
+  | KGuard of int * thunk array (* binding/dictionary pair being evaluated; unmarked when the value is known *)
 
 let stk = ref (Array.make 1597 KNone)
 let fib_prev = ref 987
 let sp = ref 0
 let base = ref 0
 
-(* 1 段あたり 512 バイト (Node.js で、深い再帰の JS のヒープの増え方を測った値に近いもの) *)
+(* 512 bytes per frame (close to the JS heap growth measured for deep recursion in Node.js) *)
 let () = estimate_kb := fun () -> !sp / 2
 
-(* フィボナッチ数列の次の大きさの配列に写す *)
+(* copy into an array of the next Fibonacci size *)
 let grow () =
   let n = Array.length !stk in
   let m = n + !fib_prev in
@@ -142,7 +142,7 @@ let push f =
 
 let steps = ref 0
 
-(* 評価器を通らずに長く回る組み込み関数 (list.* など) も、同じ間隔でメモリの使用量を確かめる *)
+(* built-ins that loop for a long time without the evaluator (list.* etc.) also check memory usage at the same interval *)
 let tick () =
   incr steps;
   if !steps land 0xFFFF = 0 then check_memory ()
@@ -151,7 +151,7 @@ let rec is_ready th = match th.st with Done _ -> true | Ind t -> is_ready t | _ 
 
 let dummy_thunk = ready (VInt Z.zero)
 
-(* Num の値を作る (分母が 1 なら VInt) *)
+(* build a Num value (VInt if the denominator is 1) *)
 let num_v (q : Rat.t) = if Z.equal q.den Z.one then VInt q.num else VRat q
 
 let delay c env =
@@ -162,7 +162,7 @@ let delay c env =
   | Lam (n, body) -> ready (VClo (n, body, env, []))
   | _ -> { st = Delayed (c, env) }
 
-(* 評価中の「束縛と辞書の組」(0.26、B-1)。辞書は同じサンク (物理的に同じもの) を同じ辞書とみなす *)
+(* binding/dictionary pairs being evaluated (0.26, B-1). The same thunk (physically) is treated as the same dictionary *)
 let guards : (int * thunk array) list ref = ref []
 let same_dicts a b = Array.length a = Array.length b && Array.for_all2 ( == ) a b
 let remove_guard slot vals =
@@ -181,8 +181,8 @@ let rec ev c env =
   | Bind (rhs, body) ->
       let vals = [| dummy_thunk |] in
       let fr = Fr (vals, env) in
-      (* 右辺が名前や定数なら、そのサンクを共有する (新しいサンクを作ると、評価されないまま外側の環境を
-         持ち続け、古い値を手放せなくなる。#case が挿入する束縛など)。自分自身を指す Ref (0, _) だけは遅延のまま *)
+      (* If the right side is a name or constant, share that thunk (a new thunk would keep the outer environment alive
+         while unevaluated and hold on to old values; e.g. bindings inserted by #case). Only Ref (0, _) pointing to itself stays lazy *)
       vals.(0) <- (match rhs with Ref (0, _) -> { st = Delayed (rhs, fr) } | _ -> delay rhs fr);
       ev body fr
   | App (f, args) ->
@@ -198,7 +198,7 @@ let rec ev c env =
       push (KGuard (slot, vals));
       ev body env
 
-(* サンクを末尾の位置で評価する *)
+(* evaluate a thunk in tail position *)
 and fth th =
   match th.st with
   | Done v -> ret v
@@ -249,7 +249,7 @@ and app f args =
             primk p (have @ now) 0
       | _ -> not_fn ())
 
-(* 組み込み関数: 正格な引数を i 番目から順に評価してから呼ぶ *)
+(* built-ins: evaluate strict arguments in order from the i-th, then call *)
 and primk p args i =
   let rec next = function
     | [] -> None
@@ -259,8 +259,8 @@ and primk p args i =
   | Some j -> push (KPrim (p, args, j)); fth (List.nth args j)
   | None -> (match p.pfn args with VTail th -> fth th | v -> ret v)
 
-(* OCaml の側から評価器を呼ぶ。スタックの今の位置を底として、そこまで戻ったら値を返す。
-   失敗したら、評価中だったサンクを元に戻す *)
+(* Call the evaluator from OCaml. The current stack position is the bottom; return the value when it gets back there.
+   On failure, restore the thunks that were being evaluated *)
 let run_from f =
   let saved = !base in
   base := !sp;
@@ -288,7 +288,7 @@ let rec force t =
 let apply f args = match args with [] -> f | _ -> run_from (fun () -> app f args)
 let eval c env = run_from (fun () -> ev c env)
 
-(* 評価が終わった後のスタックを小さく戻す *)
+(* shrink the stack back after evaluation *)
 let reset_stack () =
   guards := [];
   stk := Array.make 1597 KNone;
@@ -296,7 +296,7 @@ let reset_stack () =
   sp := 0;
   base := 0
 
-(* 実行が終わった後、大域の値とスタックを手放す (同じプロセスで次の実行をするブラウザ版のため) *)
+(* release global values and the stack after a run (for the browser build, which runs again in the same process) *)
 let release () =
   reset_stack ();
   globals := [||]
@@ -305,10 +305,10 @@ let load_globals codes =
   reset_stack ();
   globals := Array.map (fun c -> { st = Delayed (c, Nil) }) codes
 
-(* 直和型の値 (Scott 符号化) のアームを、評価器を呼ばずに読む。コンストラクタが作る値の形
-   (\ アーム... , アームk フィールド...) なら、選ばれたアームの番号とフィールドのサンクを返す。
-   それ以外の形の値なら None (呼び出し側は値をアームに適用して調べる)。
-   この読み方は、値の本体を評価した場合と同じ結果になる *)
+(* Read the arm of a sum-type value (Scott encoding) without calling the evaluator. If the value has the form constructors build
+   (\ arms... , armk fields...), return the chosen arm's index and the field thunks.
+   For any other form, None (the caller applies the value to arms to find out).
+   This gives the same result as evaluating the value's body *)
 let select_fast v =
   match v with
   | VClo (_, Ref (0, k), _, []) -> Some (k, [])

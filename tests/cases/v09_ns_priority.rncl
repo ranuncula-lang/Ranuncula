@@ -1,6 +1,6 @@
 ;; expect: "mine"
 ;; warning: W0004
-;; 仕様「名前空間の中」: 名前空間の中の名前は初期環境の同じ名前より優先される
+;; spec "Inside namespaces": names in a namespace take precedence over the same names in the initial environment
 #ns(main
   not : \ _ , "mine" ,
   main : not 1

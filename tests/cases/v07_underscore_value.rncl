@@ -1,5 +1,5 @@
 ;; error: E0441
-;; 仕様「予約された形」: 値の位置の _ はエラー
+;; spec "Reserved forms": _ at a value position is an error
 #ns(main
   main : _
 )

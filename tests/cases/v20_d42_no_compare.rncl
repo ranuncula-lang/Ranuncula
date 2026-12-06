@@ -1,3 +1,3 @@
 ;; error: E0466
-;; D42 / 仕様「Set」: 要素を比べる関数 (#set の set.from-list) は compare を要求する
+;; D42 / spec "Set": functions comparing elements (set.from-list of #set) require compare
 #ns(main main : #set(1.0f 2.0f))

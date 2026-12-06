@@ -1,5 +1,5 @@
 ;; expect: 7
-;; 仕様「数値リテラル」: 先頭の 0 は許す
+;; spec "Numeric literals": leading 0s are allowed
 #ns(main
   main : 007
 )

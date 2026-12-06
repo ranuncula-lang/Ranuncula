@@ -1,5 +1,5 @@
 ;; error: E0101
-;; D39: U+FE0F は Emoji の性質を持つ文字の直後だけ
+;; D39: U+FE0F only right after a character with the Emoji property
 #ns(main
   a️ : 1 ,
   main : 1

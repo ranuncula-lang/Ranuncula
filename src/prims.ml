@@ -1,8 +1,8 @@
-(* 処理系の private API (組み込み関数)
+(* The implementation's private API (built-in functions)
 
-   型は Ranuncula の型の式で書き、使われた時点の型の環境で解釈する
-   (Bool や Maybe はプレリュードで定義される)。
-   直和型の値は Scott 符号化なので、OCaml 側でもアームを選ぶ関数として作る。 *)
+   Types are written as Ranuncula type expressions and interpreted in the type environment at the point of use
+   (Bool and Maybe are defined in the prelude).
+   Sum-type values are Scott-encoded, so on the OCaml side too they are built as functions choosing an arm. *)
 open Runtime
 
 let prim ?(strict = true) pname parity pfn =
@@ -10,10 +10,10 @@ let prim ?(strict = true) pname parity pfn =
 
 let arg l i = List.nth l i
 
-(* 直和型の値は Scott 符号化: n 個のアームを受け取り、k 番目のアームにフィールドを渡す関数 *)
+(* sum-type values are Scott-encoded: a function taking n arms and passing the fields to the k-th arm *)
 let cons_code = App (Ref (0, 1), [ Ref (1, 0); Ref (1, 1) ])
 
-(* 本体の式は (k, フィールドの数) ごとに共有する (リストの節ごとに作らない) *)
+(* the body expression is shared per (k, number of fields) (not built per list node) *)
 let ctor_codes : (int * int, code) Hashtbl.t = Hashtbl.create 16
 let ctor_code k nf =
   match Hashtbl.find_opt ctor_codes (k, nf) with
@@ -35,10 +35,10 @@ let err_v th = ctor_v 2 1 [ th ]
 let nil_v = ctor_v 2 0 []
 let cons_v h t = ctor_v 2 1 [ h; t ]
 let unit_v = ctor_v 1 0 []
-(* Order の値 (lt eq gt の順のアームを受け取る) *)
+(* Order values (take arms in the order lt eq gt) *)
 let order_v k = ctor_v 3 k []
 
-(* Error の値 (仕様「Error」のコンストラクタの順) *)
+(* Error values (in the constructor order of spec "Error") *)
 let invalid_number_e = ctor_v 8 0 []
 let out_of_range_e = ctor_v 8 1 []
 let division_by_zero_e = ctor_v 8 2 []
@@ -49,13 +49,13 @@ let invalid_regex_e msg = ctor_v 8 6 [ ready (VText msg) ]
 let invalid_utf8_e = ctor_v 8 7 []
 let err_e e = err_v (ready e)
 
-(* Run の値 *)
+(* Run values *)
 let run_v code out err = ctor_v 1 0 [ ready (VInt (Z.of_int code)); ready (VText out); ready (VText err) ]
 
-(* IEEE 754 の totalOrder (仕様「float.total-compare」) *)
+(* IEEE 754 totalOrder (spec "float.total-compare") *)
 let total_key x = let k = Int64.bits_of_float x in if Int64.compare k 0L < 0 then Int64.logxor k Int64.max_int else k
 
-(* 最も近い整数に丸め、ちょうど中間は偶数へ (roundTiesToEven) *)
+(* round to the nearest integer, ties to even (roundTiesToEven) *)
 let round_even x =
   if Float.is_integer x || Float.is_nan x || Float.is_integer (x *. 0.0 +. 0.0) = false then x
   else
@@ -72,13 +72,13 @@ let list_of_thunks l = List.fold_left (fun acc h -> cons_v h (ready acc)) nil_v 
 
 let boolean b = if b then true_v else false_v
 
-(* Num の値 (Rat.t。整数も) *)
+(* Num values (Rat.t; integers too) *)
 let numq th = match force th with VInt i -> Rat.of_bigint i | VRat q -> q | _ -> Errors.internal "not a Num"
 
-(* 回数、個数、長さ、幅、桁数: 整数でなければ切り捨てる (D61) *)
+(* counts, sizes, lengths, widths, digit counts: truncated if not an integer (D61) *)
 let int th = match force th with VInt i -> i | VRat q -> Num.trunc q | _ -> Errors.internal "not a Num"
 
-(* 位置: 整数でなければ None (範囲の外として扱う。D61) *)
+(* positions: None if not an integer (treated as out of range; D61) *)
 let index th = match force th with VInt i -> Some i | VRat _ -> None | _ -> Errors.internal "not a Num"
 
 let flt th = match force th with VFloat f -> f | _ -> Errors.internal "not a Float"
@@ -86,8 +86,8 @@ let txt th = match force th with VText s -> s | _ -> Errors.internal "not a Text
 let byt th = match force th with VBytes s -> s | _ -> Errors.internal "not a Bytes"
 let arr th = match force th with VArray a -> a | _ -> Errors.internal "not an Array"
 
-(* ---- Num (正確な有理数。D61) ----
-   整数どうしは Z のまま計算する (整数の速い道)。どちらかが分数なら Q で計算し、Runtime.num_v で整える *)
+(* ---- Num (exact rationals; D61) ----
+   Integers are computed in Z (the fast integer path). If either side is a fraction, compute with Q and normalize with Runtime.num_v *)
 let num_bin fz fq a b =
   match (force a, force b) with
   | VInt x, VInt y -> fz x y
@@ -97,13 +97,13 @@ let num_add = num_bin (fun x y -> VInt (Z.add x y)) (fun x y -> num_v (Rat.add x
 let num_sub = num_bin (fun x y -> VInt (Z.sub x y)) (fun x y -> num_v (Rat.sub x y))
 let num_mul = num_bin (fun x y -> VInt (Z.mul x y)) (fun x y -> num_v (Rat.mul x y))
 
-(* 正確な割り算。0 で割ると 0 *)
+(* exact division. Division by 0 gives 0 *)
 let num_div =
   num_bin
     (fun x y -> if Z.sign y = 0 then VInt Z.zero else num_v (Rat.make x y))
     (fun x y -> if Rat.sign y = 0 then VInt Z.zero else num_v (Rat.div x y))
 
-(* ユークリッド除算の商と剰余。0 で割ると 0 *)
+(* quotient and remainder of Euclidean division. Division by 0 gives 0 *)
 let num_ediv =
   num_bin
     (fun x y -> if Z.sign y = 0 then (VInt Z.zero, VInt Z.zero) else let q, r = Z.ediv_rem x y in (VInt q, VInt r))
@@ -117,14 +117,14 @@ let num_pow a e =
       if Z.equal x Z.zero then VInt (if Z.sign y = 0 then Z.one else Z.zero)
       else if Z.equal x Z.one then VInt Z.one
       else if Z.equal x Z.minus_one then VInt (if Z.is_even y then Z.one else Z.minus_one)
-      (* 上限は 2^40 (Z で比べる。int が 31 ビットのブラウザ版では 1 lsl 40 を作れない) *)
+      (* the limit is 2^40 (compared in Z; the browser build with 31-bit int cannot build 1 lsl 40) *)
       else if Z.gt y Num.pow_big || not (Z.fits_int y) then Runtime.out_of_memory ()
       else VInt (Z.pow x (Z.to_int y))
   | _ -> num_v (Num.pow ~too_big:Runtime.out_of_memory (numq a) (int e))
 
 let num_text th = match force th with VInt i -> Z.to_string i | VRat q -> Num.to_text q | _ -> "?"
 
-(* 有限の値は正確に、nan と無限大は 0 (仕様「演算の規則」) *)
+(* finite values exactly, nan and infinity give 0 (spec "Rules of arithmetic") *)
 let float_to_num x = num_v (Num.of_float x)
 
 (* ---- Float ---- *)
@@ -133,17 +133,17 @@ let float_div a b =
     if a = 0.0 || Float.is_nan a then Float.nan else Float.copy_sign Float.infinity a *. Float.copy_sign 1.0 b
   else a /. b
 
-(* 仕様「演算の規則」: a - |b| * floor(a / |b|) を IEEE 754 の演算で順に計算する *)
+(* spec "Rules of arithmetic": compute a - |b| * floor(a / |b|) step by step with IEEE 754 operations *)
 let float_mod a b =
   let m = Float.abs b in
   a -. (m *. Float.floor (a /. m))
 
-(* 有限で 0 以上の値を、元の値に戻せる最短の桁数で書く (仕様「show の形式」)。
-   1e21 以上か 1e-7 未満 (0 を除く) なら指数表記 (仮数は小数点を含む形)、それ以外は小数の形 *)
+(* Write a finite non-negative value with the fewest digits that round-trip (spec "show format").
+   1e21 or more, or less than 1e-7 (except 0), uses exponent notation (the mantissa includes a decimal point); otherwise decimal form *)
 let float_repr x =
   if x = 0.0 then "0.0"
   else begin
-    (* 最短の仮数を %.*e で求める: d.ddd e±XX *)
+    (* find the shortest mantissa with %.*e: d.ddd e±XX *)
     let rec shortest p =
       let s = Printf.sprintf "%.*e" p x in
       if p >= 16 || float_of_string s = x then s else shortest (p + 1)
@@ -152,8 +152,8 @@ let float_repr x =
     let k = String.index s 'e' in
     let mant = String.sub s 0 k and exp = int_of_string (String.sub s (k + 1) (String.length s - k - 1)) in
     let digits = String.concat "" (String.split_on_char '.' mant) in
-    (* 0.26 (C-10): 同じ桁数で戻せる候補が複数あれば、元の値に最も近いもの (等しければ最後の桁が偶数のもの)。
-       printf の丸め (ブラウザ版は JS の toExponential で、中間は大きい側) に任せず、隣の候補と正確に比べる *)
+    (* 0.26 (C-10): if several candidates with the same number of digits round-trip, take the one closest to the value (if equal, the one with an even last digit).
+       Instead of relying on printf rounding (the browser build uses JS toExponential, which rounds ties up), compare exactly with the neighbor candidates *)
     let digits, exp =
       let scale = exp - (String.length digits - 1) in
       let d = Z.of_string digits in
@@ -170,7 +170,7 @@ let float_repr x =
           let ds = Z.to_string best in
           (ds, scale + String.length ds - 1)
     in
-    (* 末尾の 0 を除く (先頭の1桁は残す) *)
+    (* remove trailing 0s (keep the first digit) *)
     let digits =
       let n = ref (String.length digits) in
       while !n > 1 && digits.[!n - 1] = '0' do decr n done;
@@ -181,16 +181,16 @@ let float_repr x =
       let frac = if len = 1 then "0" else String.sub digits 1 (len - 1) in
       Printf.sprintf "%c.%se%s" digits.[0] frac (if exp < 0 then "-" ^ string_of_int (- exp) else string_of_int exp)
     else
-      let point = exp + 1 (* 小数点より前の桁数 *) in
+      let point = exp + 1 (* number of digits before the decimal point *) in
       if point <= 0 then "0." ^ String.make (- point) '0' ^ digits
       else if point >= len then digits ^ String.make (point - len) '0' ^ ".0"
       else String.sub digits 0 point ^ "." ^ String.sub digits point (len - point)
   end
 
-(* 桁数 (切り捨てた整数。負なら 0、大きすぎれば out_of_memory) *)
+(* digit count (truncated integer; 0 if negative, out_of_memory if too large) *)
 let digits_count n = if Z.sign n < 0 then 0 else if Z.gt n (Z.of_int 100_000) then Runtime.out_of_memory () else Z.to_int n
 
-(* float.to-fixed (D43): 正確な 2 進数の値を、小数点以下 n 桁に丸める (ちょうど中間なら偶数側) *)
+(* float.to-fixed (D43): round the exact binary value to n fractional digits (ties to even) *)
 let to_fixed n x =
   if Float.is_nan x then "nan"
   else if x = Float.infinity then "inf"
@@ -198,7 +198,7 @@ let to_fixed n x =
   else begin
     let n = digits_count n in
     let fr, ex = Float.frexp (Float.abs x) in
-    (* |x| = m * 2^e (m は 53 ビットの整数) *)
+    (* |x| = m * 2^e (m is a 53-bit integer) *)
     let m = Z.of_float (Float.ldexp fr 53) and e = ex - 53 in
     let scaled = Z.mul m (Z.pow (Z.of_int 10) n) in
     let q =
@@ -213,7 +213,7 @@ let to_fixed n x =
     let digits = if String.length digits <= n then String.make (n + 1 - String.length digits) '0' ^ digits else digits in
     let k = String.length digits - n in
     let body = if n = 0 then digits else String.sub digits 0 k ^ "." ^ String.sub digits k n in
-    (* 負の数は - で始める。丸めた結果が 0 なら付けない (N52) *)
+    (* negative numbers start with -. Not added if the rounded result is 0 (N52) *)
     if x < 0.0 && String.exists (fun c -> c >= '1' && c <= '9') body then "-" ^ body else body
   end
 
@@ -224,7 +224,7 @@ let float_text x =
   else if Float.sign_bit x then "-" ^ float_repr (Float.neg x)
   else float_repr x
 
-(* show の Float (仕様「show の形式」): 有限の値は末尾に f を付ける。nan、inf、(~ inf) *)
+(* show for Float (spec "show format"): finite values end with f. nan, inf, (~ inf) *)
 let float_show x = if x = Float.neg_infinity then "(~ inf)" else if Float.is_finite x then float_text x ^ "f" else float_text x
 
 let _utf8_length s =
@@ -232,11 +232,11 @@ let _utf8_length s =
   String.iter (fun c -> if Char.code c land 0xC0 <> 0x80 then incr n) s;
   !n
 
-(* Scott 符号化のリストの要素 (サンク) を順に取り出す *)
+(* take the elements (thunks) of a Scott-encoded list in order *)
 let nil_arm = ready (VHit (0, []))
 let cons_arm = ready (prim ~strict:false "<cons>" 2 (fun l -> VHit (1, l)))
 
-(* 組み込み関数が作った「同じ組み込み関数を呼ぶサンク」(Coll.lazy_app) は、評価器を通さずに呼ぶ *)
+(* "thunks calling the same built-in" made by built-ins (Coll.lazy_app) are called without the evaluator *)
 let force_cell th =
   match th.st with
   | Delayed (App (Ref (0, 0), args), Fr (a, Nil)) -> (
@@ -249,7 +249,7 @@ let force_cell th =
       | _ -> force th)
   | _ -> force th
 
-(* リストの1つの節を読む: Some (先頭, 残り) か None (空) *)
+(* read one list node: Some (head, rest) or None (empty) *)
 let uncons th =
   tick ();
   let v = force_cell th in
@@ -264,17 +264,17 @@ let list_items th =
 
 let invalid_number () = err_e invalid_number_e
 
-(* 仕様「text.to-num」: f のない数値リテラルと同じ形 (前後の空白は受け付けない)。
-   指数が大きすぎる形は err out-of-range (0.26、A-8。絶対値 10000 以下は必ず ok) *)
+(* spec "text.to-num": the same form as a numeric literal without f (no surrounding whitespace accepted).
+   Forms whose exponent is too large give err out-of-range (0.26, A-8; absolute values up to 10000 are always ok) *)
 let text_to_num th =
   match Numlit.parse_full (txt th) with
   | Ok (Numlit.Num q) -> ok_v (ready (num_v q))
   | Error Numlit.Too_big -> err_e out_of_range_e
   | _ -> invalid_number ()
 
-(* show の形式 (仕様「show の形式」) の補助 *)
-(* show の Text の形 (仕様「show の形式」、0.26 C-3): 引用符とバックスラッシュと改行、タブ、復帰はエスケープ。そのほかの制御文字と
-   見えない文字 (U+0020 を除く) は \u{大文字の 16 進数}。絵文字の列の部品 U+200D、U+FE0F、タグ文字はそのまま *)
+(* helpers for the show format (spec "show format") *)
+(* show form of Text (spec "show format", 0.26 C-3): quotes, backslashes, line feeds, tabs and carriage returns are escaped. Other control characters and
+   invisible characters (except U+0020) become \u{uppercase hex}. Parts of emoji sequences (U+200D, U+FE0F, tag characters) are kept *)
 let quote_text s =
   let b = Buffer.create (String.length s + 2) in
   Buffer.add_char b '"';
@@ -299,9 +299,9 @@ let quote_text s =
   Buffer.add_char b '"';
   Buffer.contents b
 
-(* 仕様「show の形式」の括弧の規則 (0.26、C-4): show の結果を字句規則と文法の規則で読み、1つの atom として
-   読めるなら囲まない (空の文字列もそのまま)。それ以外 (2つ以上の atom の関数適用、`,` を含むもの、
-   構文として正しくないもの) はすべて括弧で囲む *)
+(* Bracket rule of spec "show format" (0.26, C-4): read the result of show with the lexical and grammar rules; if it reads as
+   one atom, it is not bracketed (an empty string too). Everything else (an application of 2 or more atoms, anything containing `,`,
+   anything syntactically invalid) is bracketed *)
 let is_one_atom s =
   let open Lexer in
   let src = Errors.make_source "show" s in
@@ -309,7 +309,7 @@ let is_one_atom s =
   | None -> false
   | Some toks ->
       let n = Array.length toks in
-      (* 最後は Eof。位置 k から始まる括弧の組の終わりの次の位置 *)
+      (* the last is Eof. The position after the end of the bracket pair starting at position k *)
       let close_from k =
         let depth = ref 0 and j = ref k and fin = ref None in
         while !fin = None && !j < n do
@@ -338,14 +338,14 @@ let is_one_atom s =
 
 let show_field s = if s = "" || is_one_atom s then s else "(" ^ s ^ ")"
 
-(* ---- 入出力 (仕様「Io と入出力」) ----
-   入出力の関数は、実行する処理 (action) を持つ Io の値を返すだけで、何も起こさない。
-   実行は Io_exec が main.main の値を解釈して行う。 *)
+(* ---- input/output (spec "Io and input/output") ----
+   I/O functions only return an Io value holding the operation (action); they cause nothing.
+   Io_exec performs it by interpreting the value of main.main. *)
 exception Exit_code of int
 
 let out_fn : (string -> unit) ref = ref print_string
 let err_fn : (string -> unit) ref = ref (fun s -> flush stdout; prerr_string s; flush stderr)
-(* 1行を、終わりの \n があれば含めて返す (\n の続かない \r を行の中身として残すため。0.27、N80) *)
+(* return one line including the trailing \n if any (so that \r not followed by \n stays in the line content; 0.27, N80) *)
 let read_line_stdin () =
   flush stdout;
   let b = Buffer.create 80 in
@@ -361,20 +361,20 @@ let read_line_fn : (unit -> string option) ref = ref read_line_stdin
 let read_all_fn : (unit -> string) ref = ref (fun () -> flush stdout; In_channel.input_all stdin)
 let program_args : string list ref = ref []
 
-(* UTF-8 として正しくない部分を U+FFFD に置き換える (N41、N44) *)
+(* replace invalid UTF-8 with U+FFFD (N41, N44) *)
 let utf8_lossy = Errors.utf8_lossy
 
-(* io.args が返す引数 (N41) *)
+(* arguments returned by io.args (N41) *)
 let visible_args () = List.map utf8_lossy !program_args
 
-(* io.env が some を返す環境変数の一覧 ("名前=値"。N41: WASI の拡張に渡す) *)
+(* environment variables for which io.env returns some ("name=value"; N41: passed to WASI extensions) *)
 let visible_env () =
   Sysio.environment ()
   |> List.filter (fun kv ->
          String.is_valid_utf_8 kv
          && match String.index_opt kv '=' with Some k -> Sysio.getenv (String.sub kv 0 k) = Some (String.sub kv (k + 1) (String.length kv - k - 1)) | None -> false)
 
-(* 標準入力の代わりに文字列を読む (テスト用) *)
+(* read a string instead of standard input (for tests) *)
 let set_input s =
   let pos = ref 0 in
   read_line_fn :=
@@ -388,15 +388,15 @@ let set_input s =
   read_all_fn := (fun () -> let r = if !pos >= String.length s then "" else String.sub s !pos (String.length s - !pos) in pos := String.length s; r)
 
 
-(* Pair と Seed の値 *)
+(* Pair and Seed values *)
 let pair_v a b = ctor_v 1 0 [ a; b ]
 let seed_v s = VText (Xoshiro.to_bytes s)
 let seed th = Xoshiro.of_bytes (txt th)
 
-(* 終了コード: 0 から 255 の外の値 (負の値を含む) は 1 (仕様「io.exit」「拡張」)。整数でない値も 1 (切り捨てない。0.26、A-5) *)
+(* exit code: values outside 0 to 255 (including negatives) give 1 (spec "io.exit", "Extensions"). Non-integers also give 1 (not truncated; 0.26, A-5) *)
 let exit_code c = if Z.geq c Z.zero && Z.leq c (Z.of_int 255) then Z.to_int c else 1
 
-(* 引数を評価せずに受け取り、実行する処理を持つ Io の値を返す関数 *)
+(* a function that takes its argument unevaluated and returns an Io value holding the operation *)
 let action aname parity arun = (parity, fun args -> VIo (IoAct ({ aname; arun }, args)))
 
 let sys_error_e path = function
@@ -404,17 +404,17 @@ let sys_error_e path = function
   | Sysio.Denied -> permission_denied_e path
   | Sysio.Other m -> io_error_e m
 
-(* io.list-dir: 項目の名前をコードポイントの辞書順 (UTF-8 のバイト列の順と同じ) に並べる *)
+(* io.list-dir: sort entry names by code point (same as UTF-8 byte order) *)
 let list_dir path =
   match Sysio.list_dir path with
   | Ok a ->
       let names = List.sort String.compare a in
-      (* Text は UTF-8 なので、UTF-8 として正しくない名前があれば失敗とする (N40、0.17.0 で明記) *)
+      (* Text is UTF-8, so a name that is not valid UTF-8 is a failure (N40, stated in 0.17.0) *)
       if not (List.for_all String.is_valid_utf_8 names) then err_e (io_error_e (path ^ (": contains a name that is not valid UTF-8")))
       else ok_v (ready (list_of_thunks (List.map (fun n -> ready (VText n)) names)))
   | Error e -> err_e (sys_error_e path e)
 
-(* io.glob (D51): 固定の部分のフォルダが読めなければ err *)
+(* io.glob (D51): err if the folder of the fixed part cannot be read *)
 let glob pattern =
   if not Sysio.glob_supported then err_e (io_error_e (pattern ^ (": not available in the browser version")))
   else
@@ -429,8 +429,8 @@ let read_file path =
   | Ok s -> if String.is_valid_utf_8 s then ok_v (ready (VText s)) else err_e (io_error_e (path ^ (": not valid UTF-8")))
   | Error e -> err_e (sys_error_e path e)
 
-(* io.read-line は行の終わりの \n と \r\n をどちらも取り除く (0.26、C-9) *)
-(* 行の終わりの \n と \r\n を取り除く。\n の続かない \r は残す (0.27、N80。text.lines と同じ) *)
+(* io.read-line removes both \n and \r\n at the end of a line (0.26, C-9) *)
+(* remove \n or \r\n at the end of a line. \r not followed by \n is kept (0.27, N80; same as text.lines) *)
 let strip_cr s =
   let n = String.length s in
   if n >= 2 && s.[n - 2] = '\r' && s.[n - 1] = '\n' then String.sub s 0 (n - 2)
@@ -440,7 +440,7 @@ let strip_cr s =
 let write_file path content =
   match Sysio.write_file path content with Ok () -> ok_v (ready unit_v) | Error e -> err_e (sys_error_e path e)
 
-(* 別のプログラムを起動し、終わるのを待つ *)
+(* start another program and wait for it to finish *)
 let run_program prog args input =
   match Sysio.run_program prog args input with
   | Ok (code, out, err) -> ok_v (ready (run_v code out err))
@@ -453,10 +453,10 @@ let io_table : (string * (string * (int * (thunk list -> value)))) list =
     ("io.eprint", ("-> Text (Io Unit)", action "io.eprint" 1 (fun l -> !err_fn (txt (arg l 0) ^ "\n"); unit_v)));
     ( "io.read-line",
       ("Io (Maybe Text)", action "io.read-line" 0 (fun _ -> match !read_line_fn () with Some s -> some_v (ready (VText (utf8_lossy (strip_cr s)))) | None -> none_v)) );
-    (* 標準入力が UTF-8 として正しくない場合は、正しくない部分を U+FFFD にする (N44、0.18.0) *)
+    (* if standard input is not valid UTF-8, invalid parts become U+FFFD (N44, 0.18.0) *)
     ("io.read-all", ("Io Text", action "io.read-all" 0 (fun _ -> VText (utf8_lossy (!read_all_fn ())))));
     ("io.read-file", ("-> Text (Io (Result Text Error))", action "io.read-file" 1 (fun l -> read_file (txt (arg l 0)))));
-    (* D64: 中身をそのままのバイト列として読み書きする (UTF-8 として確かめない) *)
+    (* D64: read and write the content as raw bytes (not checked as UTF-8) *)
     ("io.read-all-bytes", ("Io Bytes", action "io.read-all-bytes" 0 (fun _ -> VBytes (!read_all_fn ()))));
     ( "io.read-bytes",
       ( "-> Text (Io (Result Bytes Error))",
@@ -483,7 +483,7 @@ let io_table : (string * (string * (int * (thunk list -> value)))) list =
     ( "io.env",
       ( "-> Text (Io (Maybe Text))",
         action "io.env" 1 (fun l ->
-            (* UTF-8 として正しくない値は、ないものとする (N40、0.17.0 で明記) *)
+            (* values that are not valid UTF-8 are treated as absent (N40, stated in 0.17.0) *)
             match Sysio.getenv (txt (arg l 0)) with Some v when String.is_valid_utf_8 v -> some_v (ready (VText v)) | _ -> none_v) ) );
     ("io.list-dir", ("-> Text (Io (Result (List Text) Error))", action "io.list-dir" 1 (fun l -> list_dir (txt (arg l 0)))));
     ( "io.remove-file",
@@ -505,7 +505,7 @@ let io_table : (string * (string * (int * (thunk list -> value)))) list =
 let maybe_text = function Some t -> some_v (ready (VText t)) | None -> none_v
 let texts l = list_of_thunks (List.map (fun s -> ready (VText s)) l)
 
-(* text.pad-start / text.pad-end: 幅が大きすぎる場合はメモリが足りない *)
+(* text.pad-start / text.pad-end: out of memory if the width is too large *)
 let pad f l =
   let w = int (arg l 0) and fill = txt (arg l 1) and s = txt (arg l 2) in
   if Z.sign w <= 0 then s
@@ -515,19 +515,19 @@ let pad f l =
 let in_range i n = Z.sign i >= 0 && Z.lt i (Z.of_int n)
 
 let bin f = fun l -> f (arg l 0) (arg l 1)
-(* 演算の結果が NaN なら符号が正の NaN にする (0.26、C-1。x86 の 0/0 などは符号が負の NaN を作る) *)
+(* if the result is NaN, make it a NaN with positive sign (0.26, C-1; e.g. 0/0 on x86 produces a negative NaN) *)
 let canon x = if Float.is_nan x then Float.copy_sign Float.nan 1.0 else x
 let ff f = bin (fun a b -> VFloat (canon (f (flt a) (flt b))))
 let fu f = fun l -> VFloat (canon (f (flt (arg l 0))))
 let cmp conv f = bin (fun a b -> boolean (f (conv a) (conv b)))
 
-(* 名前: (型, 引数の数, 実装)。引数の数 0 は定数 (実装は引数を見ない) *)
+(* name: (type, number of arguments, implementation). 0 arguments means a constant (the implementation ignores its arguments) *)
 let table : (string * (string * int * (thunk list -> value))) list =
   [
     ("num.add", ("-> Num Num Num", 2, bin num_add));
     ("num.sub", ("-> Num Num Num", 2, bin num_sub));
     ("num.mul", ("-> Num Num Num", 2, bin num_mul));
-    (* 仕様「演算の規則」: / と num.div は正確な割り算、num.quot はユークリッド除算の商 (0.26、B-8)、mod は剰余。0 で割ると 0 *)
+    (* spec "Rules of arithmetic": / and num.div are exact division, num.quot is the Euclidean quotient (0.26, B-8), mod the remainder. Division by 0 gives 0 *)
     ("#num.divide", ("-> Num Num Num", 2, bin num_div));
     ("num.div", ("-> Num Num Num", 2, bin num_div));
     ("num.quot", ("-> Num Num Num", 2, bin (fun a b -> fst (num_ediv a b))));
@@ -551,7 +551,7 @@ let table : (string * (string * int * (thunk list -> value))) list =
     ("num.integer?", ("-> Num Bool", 1, fun l -> boolean (match force (arg l 0) with VInt _ -> true | _ -> false)));
     ("num.numerator", ("-> Num Num", 1, fun l -> VInt (numq (arg l 0)).num));
     ("num.denominator", ("-> Num Num", 1, fun l -> VInt (numq (arg l 0)).den));
-    (* 内部: 切り捨て (回数などの引数をプレリュードで整数にする)、床、天井、丸め *)
+    (* internal: truncation (turns count-like arguments into integers in the prelude), floor, ceiling, rounding *)
     ("#num.trunc", ("-> Num Num", 1, fun l -> VInt (int (arg l 0))));
     ("#num.floor", ("-> Num Num", 1, fun l -> VInt (Num.floor (numq (arg l 0)))));
     ("#num.ceil", ("-> Num Num", 1, fun l -> VInt (Num.ceil (numq (arg l 0)))));
@@ -574,7 +574,7 @@ let table : (string * (string * int * (thunk list -> value))) list =
     ("float.to-fixed", ("-> Num Float Text", 2, bin (fun n x -> VText (to_fixed (int n) (flt x)))));
     ("float.to-num", ("-> Float Num", 1, fun l -> float_to_num (flt (arg l 0))));
     ("#float.nan", ("Float", 0, fun _ -> VFloat (canon Float.nan)));
-    (* test.eq の失敗の理由 (文面の言語に従う。0.27、D65) *)
+    (* failure reason of test.eq (0.27, D65) *)
     ("#test.eq-reason", ("-> Text Text Text Text", 3, fun l -> VText (Printf.sprintf "%s: actual %s, expected %s" (txt (arg l 0)) (txt (arg l 1)) (txt (arg l 2)))));
     ("#float.inf", ("Float", 0, fun _ -> VFloat Float.infinity));
     ("text.concat", ("-> Text Text Text", 2, bin (fun a b -> VText (txt a ^ txt b))));
@@ -627,7 +627,7 @@ let table : (string * (string * int * (thunk list -> value))) list =
             else if Z.gt (Z.mul n (Z.of_int (String.length s))) (Z.of_int (Sys.max_string_length / 2)) then Runtime.out_of_memory ()
             else VText (Textfns.repeat (Z.to_int n) s)) ) );
     ("text.reverse", ("-> Text Text", 1, fun l -> VText (Textfns.reverse (txt (arg l 0)))));
-    (* パス (仕様「パス」、D51): 文字列のまま扱う純粋な関数 *)
+    (* paths (spec "Paths", D51): pure functions treating paths as strings *)
     ("path.join", ("-> Text Text Text", 2, bin (fun a b -> VText (Pathfns.join (txt a) (txt b)))));
     ("path.join-all", ("-> (List Text) Text", 1, fun l -> VText (Pathfns.join_all (List.map txt (list_items (arg l 0))))));
     ("path.split", ("-> Text (List Text)", 1, fun l -> texts (Pathfns.split (txt (arg l 0)))));
@@ -670,10 +670,10 @@ let table : (string * (string * int * (thunk list -> value))) list =
     ( "float.total-compare",
       ( "-> Float Float Order", 2,
         bin (fun a b -> order_v (1 + compare (total_key (flt a)) (total_key (flt b)))) ) );
-    (* 内部名: プレリュードの compare の Num と Text の実装が使う (Map と Set の比較を速くする) *)
+    (* internal name: used by the prelude's compare instances for Num and Text (makes Map and Set comparison faster) *)
     ("#num.compare", ("-> Num Num Order", 2, bin (fun a b -> order_v (1 + Int.min 1 (Int.max (-1) (num_cmp a b))))));
     ("#text.compare", ("-> Text Text Order", 2, bin (fun a b -> order_v (1 + Int.min 1 (Int.max (-1) (String.compare (txt a) (txt b)))))));
-    (* math.* の Float の実装 (Num の実装はプレリュードで num.to-float してから呼ぶ) *)
+    (* Float instances of math.* (the Num instances call these after num.to-float in the prelude) *)
     ("#math.sqrt", ("-> Float Float", 1, fu Float.sqrt));
     ("#math.exp", ("-> Float Float", 1, fu Float.exp));
     ("#math.log", ("-> Float Float", 1, fu Float.log));
@@ -685,18 +685,18 @@ let table : (string * (string * int * (thunk list -> value))) list =
     ("#math.round", ("-> Float Float", 1, fu round_even));
     ("#math.round-away", ("-> Float Float", 1, fu round_away));
     ("math.pow", ("-> Float Float Float", 2, ff Float.pow));
-    (* 内部名: プレリュードの math.abs の Float の実装が使う *)
+    (* internal name: used by the Float instance of the prelude's math.abs *)
     ("#float.abs", ("-> Float Float", 1, fun l -> VFloat (Float.abs (flt (arg l 0)))));
-    (* 内部名: プレリュードの show の実装だけが使う (利用者は #名前 を書けない) *)
+    (* internal name: used only by the prelude's show instances (users cannot write #name) *)
     ("#text.quote", ("-> Text Text", 1, fun l -> VText (quote_text (txt (arg l 0)))));
     ("#show-field", ("-> Text Text", 1, fun l -> VText (show_field (txt (arg l 0)))));
-    (* 長い #list の展開に使う (desugar.ml の list_of)。外のリストと各チャンクの骨格 (cons と nil) だけを評価し、
-       要素は評価しない。チャンクは cons と nil を並べたリテラルなので、骨格の評価は失敗しない *)
+    (* used to expand long #list (list_of in desugar.ml). Evaluates only the outer list and the skeleton (cons and nil) of each chunk,
+       not the elements. Chunks are literals of cons and nil, so evaluating the skeleton cannot fail *)
     ( "#list.concat",
       ("-> (List (List a)) (List a)", 1, fun l -> list_of_thunks (List.concat_map list_items (list_items (arg l 0)))) );
     ("array.to-list", ("-> (Array a) (List a)", 1, fun l -> list_of_thunks (Array.to_list (arr (arg l 0)))));
     ("array.of-list", ("-> (List a) (Array a)", 1, fun l -> VArray (Array.of_list (list_items (arg l 0)))));
-    (* strict a b: a を弱頭部正規形まで評価してから b を返す (b は末尾の位置で評価する) *)
+    (* strict a b: evaluate a to weak head normal form, then return b (b is evaluated in tail position) *)
     ("strict", ("-> a b b", 2, fun l -> VTail (arg l 1)));
     ("random.seed-of", ("-> Num Seed", 1, fun l -> seed_v (Xoshiro.seed_of (int (arg l 0)))));
     ( "random.int",
@@ -710,7 +710,7 @@ let table : (string * (string * int * (thunk list -> value))) list =
           let v, s = Xoshiro.float (seed (arg l 0)) in
           pair_v (ready (VFloat v)) (ready (seed_v s)) ) );
     ("array.length", ("-> (Array a) Num", 1, fun l -> VInt (Z.of_int (Array.length (arr (arg l 0))))));
-    (* ---- Bytes (仕様「Bytes」、D64) ---- *)
+    (* ---- Bytes (spec "Bytes", D64) ---- *)
     ("bytes.length", ("-> Bytes Num", 1, fun l -> VInt (Z.of_int (String.length (byt (arg l 0))))));
     ( "bytes.get",
       ( "-> Num Bytes (Maybe Num)", 2,
@@ -728,7 +728,7 @@ let table : (string * (string * int * (thunk list -> value))) list =
           | Some a, Some e when Z.sign a >= 0 && Z.leq a e && Z.leq e n -> some_v (ready (VBytes (String.sub b (Z.to_int a) (Z.to_int (Z.sub e a)))))
           | _ -> none_v ) );
     ("bytes.concat", ("-> Bytes Bytes Bytes", 2, bin (fun a b -> VBytes (byt a ^ byt b))));
-    (* 各要素を切り捨てて整数にし、256 で割った余り (0〜255) にする *)
+    (* truncate each element to an integer and take it modulo 256 (0-255) *)
     ( "bytes.of-list",
       ( "-> (List Num) Bytes", 1,
         fun l ->
@@ -753,23 +753,23 @@ let table : (string * (string * int * (thunk list -> value))) list =
           let n = String.length t in
           if n mod 2 <> 0 || String.exists (fun c -> hex c < 0) t then invalid_number ()
           else ok_v (ready (VBytes (String.init (n / 2) (fun i -> Char.chr ((hex t.[2 * i] * 16) + hex t.[(2 * i) + 1])))))) );
-    (* 内部名: プレリュードの Bytes の =、compare、show の実装が使う *)
+    (* internal name: used by the prelude's =, compare and show instances for Bytes *)
     ("#bytes.eq?", ("-> Bytes Bytes Bool", 2, cmp byt String.equal));
     ("#bytes.compare", ("-> Bytes Bytes Order", 2, bin (fun a b -> order_v (1 + Int.min 1 (Int.max (-1) (String.compare (byt a) (byt b)))))));
     ( "#bytes.show",
       ( "-> Bytes Text", 1,
         fun l -> let b = byt (arg l 0) in VText ("#bytes(" ^ String.concat " " (List.init (String.length b) (fun i -> string_of_int (Char.code b.[i]))) ^ ")") ) );
-    (* デバッグ (仕様「デバッグ」、D62): 評価されたときに msg を標準エラー出力に書き、x を返す *)
+    (* debugging (spec "Debugging", D62): when evaluated, write msg to standard error and return x *)
     ("debug.trace", ("-> Text a a", 2, fun l -> !err_fn (txt (arg l 0) ^ "\n"); VTail (arg l 1)));
   ]
 
-(* 呼ぶ前に評価しない引数の位置 (それ以外の引数は正格) *)
+(* positions of arguments not evaluated before the call (other arguments are strict) *)
 let lazy_args = ref [ ("array.push", [ 0 ]); ("array.set", [ 1 ]); ("strict", [ 1 ]); ("debug.trace", [ 1 ]) ]
 
 let table = table @ List.map (fun (n, (t, (k, f))) -> (n, (t, k, f))) io_table
 let io_names = List.map fst io_table
 
-(* ほかのモジュール (Extern) が足す組み込み関数 *)
+(* built-ins added by other modules (Extern) *)
 let extra : (string * (string * int * (thunk list -> value))) list ref = ref []
 
 let find name = match List.assoc_opt name table with Some x -> Some x | None -> List.assoc_opt name !extra

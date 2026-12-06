@@ -1,5 +1,5 @@
 ;; expect: #list((err division-by-zero) (err division-by-zero))
-;; Q11 / 仕様「演算の規則」: 0 で割った場合の失敗の理由は "division by zero"
+;; Q11 / spec "Rules of arithmetic": the failure reason for division by 0 is "division by zero"
 #ns(main
   main : #list((num.checked-div 1 0) (num.checked-mod 1 0))
 )

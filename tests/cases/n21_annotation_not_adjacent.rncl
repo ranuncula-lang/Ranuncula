@@ -1,5 +1,5 @@
 ;; error: E0451
-;; N21 (0.12.0 で決定): 型注釈の直後 (次の束縛) が同じ名前の定義でない場合はエラー
+;; N21 (decided in 0.12.0): an error if the binding right after a type annotation is not a definition of the same name
 #ns(main
   f : -> Num Num ,
   x : 1 ,

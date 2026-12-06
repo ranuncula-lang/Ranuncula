@@ -1,5 +1,5 @@
 ;; error: E0340
-;; 仕様「#sum: 直和型の定義」: コンストラクタの名前の重複はエラー
+;; spec "#sum: defining sum types": duplicate constructor names are an error
 #ns(main
   #sum(X : (a) (a)) ,
   main : 0

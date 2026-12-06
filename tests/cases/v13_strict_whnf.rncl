@@ -1,5 +1,5 @@
 ;; expect: 5
-;; 仕様「strict」: 弱頭部正規形まで。some のフィールドは評価しない
+;; spec "strict": to weak head normal form. Fields of some are not evaluated
 #ns(main
   bad : \ Num , bad %1 ,
   main : strict (some (bad 1)) 5

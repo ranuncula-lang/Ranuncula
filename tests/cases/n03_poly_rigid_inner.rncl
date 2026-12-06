@@ -1,5 +1,5 @@
 ;; error: E0404
-;; N3 / 仕様「型変数の範囲」: 多相関数の本体では、注釈の型変数は内側の注釈でも同じ固定の型
+;; N3 / spec "Scope of type variables": in a polymorphic function body, the annotation's type variable is the same fixed type in inner annotations too
 #ns(main
   f : -> a a ,
   f : \ _ , g : -> a a , g : \ Num , %1 , %1 ,

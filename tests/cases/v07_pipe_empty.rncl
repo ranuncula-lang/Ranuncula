@@ -1,5 +1,5 @@
 ;; error: E0320
-;; 仕様「#pipe と #pipef」: #pipe() はエラー
+;; spec "#pipe and #pipef": #pipe() is an error
 #ns(main
   main : #pipe()
 )

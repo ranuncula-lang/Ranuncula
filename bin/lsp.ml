@@ -1,19 +1,19 @@
-(* rana lsp: 標準入出力で話す Language Server Protocol のサーバー (道具。仕様の外)
+(* rana lsp: a Language Server Protocol server over standard input/output (a tool; outside the spec)
 
-   機能: 診断 (番号は diagnostic の code)、hover (型と ;;; の説明)、定義への移動、補完、整形 (rana fmt と同じ)。
-   - 開いたファイルが、近くのフォルダ (そのファイルのフォルダから上へ、proj.rncl か main.rncl のある最初のフォルダ) の
-     プロジェクトの読むソースに入っていれば、プロジェクトのソースをすべて検査する。そうでなければ単独のソースのモード。
-   - 開いている文書は、保存していない内容を使う。
-   - 入力が続く間は検査しない (最後の変更から delay 秒、次の入力がなければ検査する)。
-   位置は UTF-16 のコード単位 (LSP の既定)。文字列はすべて英語 (Rana の本体と同じ) *)
+   Features: diagnostics (the code is the diagnostic's code), hover (type and ;;; docs), go to definition, completion, formatting (same as rana fmt).
+   - If the opened file is among the sources read by the project of a nearby folder (from the file's folder upward, the first folder with proj.rncl or main.rncl),
+     every source of the project is checked. Otherwise single-source mode.
+   - Open documents use their unsaved content.
+   - No checking while input keeps coming (check when no input arrives for delay seconds after the last change).
+   Positions are UTF-16 code units (the LSP default). All strings are English (as in Rana itself) *)
 open Ranuncula
 
-(* ---- 送受信 (Content-Length の枠) ---- *)
+(* ---- sending and receiving (Content-Length framing) ---- *)
 let inbuf = Buffer.create 65536
 let in_eof = ref false
 
 let fill timeout =
-  (* timeout 秒まで待って、読めるだけ読む。読めたら true *)
+  (* wait up to timeout seconds and read what is available. true if something was read *)
   match Unix.select [ Unix.stdin ] [] [] timeout with
   | [], _, _ -> false
   | _ ->
@@ -22,7 +22,7 @@ let fill timeout =
       if n = 0 then (in_eof := true; false) else (if n > 0 then Buffer.add_subbytes inbuf chunk 0 n; n > 0)
   | exception Unix.Unix_error (Unix.EINTR, _, _) -> false
 
-(* バッファに 1 つの完全なメッセージがあれば取り出す *)
+(* take one complete message from the buffer if there is one *)
 let take_message () =
   let s = Buffer.contents inbuf in
   let rec find_sep i = if i + 3 >= String.length s then None else if String.sub s i 4 = "\r\n\r\n" then Some i else find_sep (i + 1) in
@@ -60,7 +60,7 @@ let respond_error id code msg =
 
 let notify meth params = send (Json.Assoc [ ("jsonrpc", Json.String "2.0"); ("method", Json.String meth); ("params", params) ])
 
-(* ---- URI とパス ---- *)
+(* ---- URIs and paths ---- *)
 let uri_to_path uri =
   let s = if String.length uri >= 7 && String.sub uri 0 7 = "file://" then String.sub uri 7 (String.length uri - 7) else uri in
   let b = Buffer.create (String.length s) in
@@ -86,13 +86,13 @@ let path_to_uri p =
     p;
   Buffer.contents b
 
-(* パスを絶対パスにし、. と .. を取り除く *)
+(* make the path absolute and remove . and .. *)
 let normalize p =
   let p = if Filename.is_relative p then Filename.concat (Sys.getcwd ()) p else p in
   let parts = List.fold_left (fun acc s -> match s with "" | "." -> acc | ".." -> (match acc with _ :: r -> r | [] -> []) | s -> s :: acc) [] (String.split_on_char '/' p) in
   "/" ^ String.concat "/" (List.rev parts)
 
-(* ---- 位置 (バイト位置と、行と UTF-16 の列) ---- *)
+(* ---- positions (byte offsets, and lines with UTF-16 columns) ---- *)
 let position_of text off =
   let off = max 0 (min off (String.length text)) in
   let line = ref 0 and start = ref 0 in
@@ -122,7 +122,7 @@ let offset_of text line character =
   done;
   !i
 
-(* off を含む名前のトークン (区切りでない文字の並び) の範囲 *)
+(* range of the name token (a run of non-delimiter characters) containing off *)
 let token_at text off =
   let n = String.length text in
   let delim i = Lexer.is_delim text i in
@@ -141,28 +141,28 @@ let token_range text off =
   let e = match token_at text off with Some (_, e) when e > off -> e | _ -> min (String.length text) (off + 1) in
   range text off e
 
-(* ---- 文書と検査の結果 ---- *)
-type target = Local of string * int (* パス、位置 *) | Global of string | Prelude
-let docs : (string, string) Hashtbl.t = Hashtbl.create 8 (* 開いている文書: パス -> 内容 *)
-let dirty : (string, unit) Hashtbl.t = Hashtbl.create 8 (* 検査を待つ文書 *)
+(* ---- documents and check results ---- *)
+type target = Local of string * int (* path, offset *) | Global of string | Prelude
+let docs : (string, string) Hashtbl.t = Hashtbl.create 8 (* open documents: path -> content *)
+let dirty : (string, unit) Hashtbl.t = Hashtbl.create 8 (* documents waiting to be checked *)
 
 type unit_info = {
-  files : (string * string * string) list; (* ソースの名前、パス、内容 *)
-  refs : (string * int * string * target * Types.ty) list; (* パス、位置、書いた名前、指す先、型 *)
-  locals : (string * int * string * Types.ty) list; (* パス、位置、名前、型 *)
-  defs : (string * string * int) list; (* 完全な名前、パス、位置 *)
-  report : (string * string) list; (* 完全な名前、型 *)
+  files : (string * string * string) list; (* source name, path, content *)
+  refs : (string * int * string * target * Types.ty) list; (* path, offset, written name, target, type *)
+  locals : (string * int * string * Types.ty) list; (* path, offset, name, type *)
+  defs : (string * string * int) list; (* full name, path, offset *)
+  report : (string * string) list; (* full name, type *)
 }
 
-(* パス -> そのファイルを含む検査の単位の、最後に検査できた結果 *)
+(* path -> the last successful check result of the unit containing that file *)
 let units : (string, unit_info) Hashtbl.t = Hashtbl.create 8
 
-(* 前回の診断を出したパス (消すため) *)
+(* paths that got diagnostics last time (to clear them) *)
 let published : (string, string list) Hashtbl.t = Hashtbl.create 8
 
 let read_text path = match Hashtbl.find_opt docs path with Some t -> t | None -> try Driver.read_file path with Sys_error _ -> ""
 
-(* ファイルのフォルダから上へ、proj.rncl か main.rncl のある最初のフォルダ *)
+(* from the file's folder upward, the first folder with proj.rncl or main.rncl *)
 let find_project path =
   let rec up d =
     if Sys.file_exists (Filename.concat d "proj.rncl") || Sys.file_exists (Filename.concat d "main.rncl") then Some d
@@ -172,7 +172,7 @@ let find_project path =
   in
   up (Filename.dirname path)
 
-(* 検査の単位: (プロジェクトのフォルダか None, ソースの名前とパス) *)
+(* check unit: (project folder or None, source names and paths) *)
 let unit_of path =
   match find_project path with
   | Some dir -> (
@@ -198,7 +198,7 @@ let diagnostic text kind (m : Msg.t) off =
 
 let check_time = ref 0.0
 
-(* path を含む単位を検査し、診断を出し、結果を覚える *)
+(* check the unit containing path, publish diagnostics, and remember the result *)
 let check path =
   let t0 = Unix.gettimeofday () in
   let diags : (string, Json.t list) Hashtbl.t = Hashtbl.create 4 in
@@ -240,7 +240,7 @@ let check path =
             match Option.bind pos place with
             | Some (p, t, off) -> add p (diagnostic t k m off)
             | None -> add path (diagnostic (read_text path) k m 0)));
-        (* 名前の記録 (構文エラーで何も読めなければ、前の結果を残す) *)
+        (* name records (if nothing could be read because of a syntax error, keep the previous result) *)
         let parsed = !Checker.rec_defs <> [] || !Checker.rec_refs <> [] in
         if parsed then begin
           let tr (pos : Errors.pos) = Option.map (fun (p, _, off) -> (p, off)) (place pos) in
@@ -255,14 +255,19 @@ let check path =
                   !Checker.rec_refs;
               locals = List.filter_map (fun (pos, n, t) -> Option.map (fun (p, off) -> (p, off, n, t)) (tr pos)) !Checker.rec_locals;
               defs = List.rev (List.filter_map (fun (n, pos) -> Option.map (fun (p, off) -> (n, p, off)) (tr pos)) !Checker.rec_defs);
-              report = List.rev !Checker.report;
+              report =
+                (let now = List.rev !Checker.report in
+                 (* a check that stopped at an error has types only for the definitions checked before it; keep the previous types of the others *)
+                 match (outcome, Hashtbl.find_opt units path) with
+                 | `Err _, Some old -> now @ List.filter (fun (n, _) -> not (List.mem_assoc n now)) old.report
+                 | _ -> now);
             }
           in
           List.iter (fun (_, p, _) -> Hashtbl.replace units p info) files
         end;
         List.map (fun (_, p, _) -> p) files
   in
-  (* 単位のすべてのファイルに出す (診断のないファイルは空にする)。前回出して今回は単位に入らないファイルも空にする *)
+  (* publish to every file of the unit (empty for files without diagnostics). Also clear files published last time that are no longer in the unit *)
   let old = Option.value (Hashtbl.find_opt published path) ~default:[] in
   List.iter (fun p -> if not (List.mem p targets) then notify "textDocument/publishDiagnostics" (Json.Assoc [ ("uri", Json.String (path_to_uri p)); ("diagnostics", Json.List []) ])) old;
   Hashtbl.replace published path targets;
@@ -284,7 +289,7 @@ let check_dirty () =
   Hashtbl.reset dirty;
   List.iter check (List.sort compare ps)
 
-(* ---- 初期環境の名前 ---- *)
+(* ---- initial-environment names ---- *)
 let prelude_index =
   lazy
     (let docs = Hashtbl.create 256 in
@@ -306,7 +311,7 @@ let prelude_type name =
   | Some t -> Some t
   | None -> (match Prims.find name with Some (sig_, _, _) -> Some (Types.show_type (Checker.prim_type name sig_)) | None -> None)
 
-(* 式の中の束縛の、表示する名前。構文糖の展開で付けた名前 (# で始まる) は、ソースのその位置のトークンにする *)
+(* display name of a binding inside an expression. Names given by sugar expansion (starting with #) become the token at that position in the source *)
 let local_name p o n =
   if n = "" || n.[0] <> '#' then Some n
   else
@@ -315,17 +320,17 @@ let local_name p o n =
     | Some (a, b) when a = o && t.[a] <> '#' && t.[a] <> '%' -> Some (String.sub t a (b - a))
     | _ -> None
 
-(* ---- hover と定義 ---- *)
+(* ---- hover and definition ---- *)
 type found = FLocal of string * int * string * Types.ty | FGlobal of string | FPrelude of string
 
-(* 構文糖の展開で付けた名前 (#root. と #prelude. で始まる、書いた名前を言い換えたものは除く) *)
+(* names given by sugar expansion (except those starting with #root. and #prelude., which restate a written name) *)
 let generated n =
   let pre p = String.length n > String.length p && String.sub n 0 (String.length p) = p in
   n <> "" && n.[0] = '#' && not (pre "#root." || pre "#prelude.")
 
-(* off のトークンが指すもの。同じ位置に構文糖の展開で入った参照もあるので、
-   1. 書いた名前がトークンと同じ参照、2. その位置の式の中の束縛、3. その位置の名前空間の名前の定義、
-   4. 展開で付けたのでない名前の参照 (#as の別名を通した名前など) の順に探す *)
+(* what the token at off refers to. References inserted by sugar expansion can share the position, so look in this order:
+   1. a reference whose written name equals the token, 2. a binding inside an expression at that position, 3. a namespace name defined at that position,
+   4. a reference to a name not given by expansion (such as a name through an #as alias) *)
 let lookup path off =
   let text = read_text path in
   match (Hashtbl.find_opt units path, token_at text off) with
@@ -381,9 +386,9 @@ let definition path off =
   | Some (u, FGlobal full) -> (match List.find_opt (fun (n, _, _) -> n = full) u.defs with Some (_, p, o) -> location p o | None -> Json.Null)
   | Some (_, FPrelude _) | None -> Json.Null
 
-(* ---- 補完 ---- *)
+(* ---- completion ---- *)
 
-(* ソースの #as(名前空間 別名) の組 (別名, 名前空間) *)
+(* pairs (alias, namespace) of #as(namespace alias) in the source *)
 let aliases text =
   let out = ref [] and i = ref 0 in
   let n = String.length text in
@@ -402,7 +407,7 @@ let kind_function = 3 and kind_variable = 6 and kind_module = 9
 
 let completion path off =
   let text = read_text path in
-  (* 打っている途中の名前: 区切りの後ろからカーソルまで *)
+  (* the name being typed: from after the delimiter to the cursor *)
   let a = ref (min off (String.length text)) in
   while !a > 0 && not (Lexer.is_delim text (!a - 1)) do decr a done;
   let prefix = String.sub text !a (min off (String.length text) - !a) in
@@ -415,7 +420,7 @@ let completion path off =
   let u = Hashtbl.find_opt units path in
   let report_type full = match u with Some u -> List.find_map (fun (n, t) -> if n = full then Some t else None) u.report | None -> None in
   let user_defs = match u with Some u -> List.filter (fun (n, _, _) -> n <> "" && n.[0] <> '#') u.defs | None -> [] in
-  (* カーソルを含むトップレベルの定義 (同じファイルで、位置がカーソルより前の最後の定義) *)
+  (* the top-level definition containing the cursor (the last definition in the same file positioned before the cursor) *)
   let enclosing = List.fold_left (fun acc (n, p, o) -> if p = path && o <= off then (match acc with Some (_, o') when o' > o -> acc | _ -> Some (n, o)) else acc) None user_defs in
   let cur_path = match enclosing with Some (n, _) -> (match List.rev (String.split_on_char '.' n) with _ :: r -> List.rev r | [] -> []) | None -> [ "main" ] in
   let seen = Hashtbl.create 256 in
@@ -426,11 +431,11 @@ let completion path off =
   let kind_of t = match t with Some t when is_lam t -> kind_function | _ -> kind_variable in
   (match String.rindex_opt prefix '.' with
   | Some k ->
-      (* 名前空間の中の名前: 完全な名前か、今の名前空間から見た名前 *)
+      (* names inside namespaces: the full name or the name as seen from the current namespace *)
       let q = String.sub prefix 0 (k + 1) in
       let starts s = String.length s > String.length q && String.sub s 0 (String.length q) = q in
       List.iter (fun n -> if starts n then let t = prelude_type n in add ?detail:t ~kind:(kind_of t) n) initial;
-      (* #as の別名: 別名. を名前空間の完全な名前に置き換えて探し、別名の形で出す *)
+      (* #as aliases: search with alias. replaced by the namespace's full name, and show results in the alias form *)
       let first = match String.index_opt q '.' with Some k -> String.sub q 0 k | None -> q in
       List.iter
         (fun (alias, target) ->
@@ -445,7 +450,7 @@ let completion path off =
       List.iter
         (fun (full, _, _) ->
           let segs = String.split_on_char '.' full in
-          (* 今の名前空間とその外側からの相対の名前も候補にする *)
+          (* names relative to the current namespace and its outer namespaces are candidates too *)
           let rec rels l = match l with [] -> [] | _ :: r -> String.concat "." l :: rels r in
           List.iter (fun r -> if starts r then let t = report_type full in add ?detail:t ~kind:(kind_of t) r) (rels segs))
         user_defs
@@ -463,7 +468,7 @@ let completion path off =
         (fun (full, _, _) ->
           let segs = String.split_on_char '.' full in
           let rec drop pre l = match (pre, l) with x :: pr, y :: r when x = y -> drop pr r | _ -> l in
-          (* 今の名前空間かその外側の名前は短い名前で、ほかは最初の名前空間の名前で *)
+          (* names of the current namespace or its outer ones by short name, others by the name of the first namespace *)
           let ns = match List.rev segs with _ :: r -> List.rev r | [] -> [] in
           let rec is_prefix a b = match (a, b) with [], _ -> true | x :: a, y :: b when x = y -> is_prefix a b | _ -> false in
           if is_prefix ns cur_path then (let t = report_type full in add ?detail:t ~kind:(kind_of t) (List.nth segs (List.length segs - 1)))
@@ -477,7 +482,7 @@ let completion path off =
         initial);
   Json.Assoc [ ("isIncomplete", Json.Bool false); ("items", Json.List (List.rev !items)) ]
 
-(* ---- 整形 ---- *)
+(* ---- formatting ---- *)
 let formatting path =
   let text = read_text path in
   match Parser.parse_source ~single:true (Errors.make_source path text) with
@@ -488,7 +493,7 @@ let formatting path =
       else
         Json.List [ Json.Assoc [ ("range", range text 0 (String.length text)); ("newText", Json.String out) ] ]
 
-(* ---- メッセージの処理 ---- *)
+(* ---- message handling ---- *)
 let delay = ref 0.3
 let shutdown = ref false
 
@@ -528,7 +533,7 @@ let handle msg =
   | "textDocument/didOpen" ->
       let p = text_doc_path params in
       Hashtbl.replace docs p (Option.value (Json.to_string_opt (Json.path params [ "textDocument"; "text" ])) ~default:"");
-      (* 開いたときはすぐに検査する *)
+      (* check right away when opened *)
       Hashtbl.remove dirty p;
       check p
   | "textDocument/didChange" -> (
@@ -546,7 +551,7 @@ let handle msg =
       Hashtbl.remove dirty p
   | "textDocument/hover" -> check_dirty (); let p, off = pos_of params in respond id (hover p off)
   | "textDocument/definition" -> check_dirty (); let p, off = pos_of params in respond id (definition p off)
-  | "textDocument/completion" -> let p, off = pos_of params in respond id (completion p off)
+  | "textDocument/completion" -> check_dirty (); let p, off = pos_of params in respond id (completion p off)
   | "textDocument/formatting" -> let p = text_doc_path params in respond id (formatting p)
   | _ -> if is_request then respond_error id (-32601) ("method not found: " ^ meth)
 
@@ -562,7 +567,7 @@ let main args =
         | exception Json.Parse_error m -> respond_error Json.Null (-32700) ("parse error: " ^ m))
     | None ->
         if !in_eof then exit (if !shutdown then 0 else 1);
-        (* 検査を待つ文書があれば、delay 秒だけ次の入力を待つ。来なければ検査する *)
+        (* if documents are waiting to be checked, wait delay seconds for further input. If none comes, check *)
         if Hashtbl.length dirty > 0 then (if not (fill !delay) && not !in_eof then check_dirty ()) else ignore (fill (-1.0)));
     loop ()
   in

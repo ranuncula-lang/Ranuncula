@@ -1,5 +1,5 @@
 ;; error: E0437
-;; 仕様「受け渡しの形」: モジュールは関数を公開している必要がある
+;; spec "Passing format": the module must export the function
 #ns(main
   #extern(f (-> Num Num) "wasm_modules/ext_pure.wasm" "nothing") ,
   main : f 1

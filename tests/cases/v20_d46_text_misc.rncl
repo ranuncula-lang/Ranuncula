@@ -1,5 +1,5 @@
 ;; expect: #list("ababab" "" "" "b🇯🇵a" "ababx" "x00" "xyz" "xyz" "true" "false" "aéaéx")
-;; D46 / 仕様「text.repeat」「text.reverse」「text.pad-start」「text.pad-end」「text.empty?」: 長さは書記素の単位、最後の繰り返しは途中で切る
+;; D46 / spec "text.repeat", "text.reverse", "text.pad-start", "text.pad-end", "text.empty?": lengths in graphemes; the last repetition is cut
 #ns(main
   main : #list((text.repeat 3 "ab") (text.repeat 0 "x") (text.repeat -1 "x") (text.reverse "a🇯🇵b") (text.pad-start 5 "ab" "x") (text.pad-end 3 "0" "x")
                (text.pad-start 1 "0" "xyz") (text.pad-start 9 "" "xyz") (show (text.empty? "")) (show (text.empty? " ")) (text.pad-start 5 "ae\u{301}" "x"))

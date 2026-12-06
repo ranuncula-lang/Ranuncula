@@ -4,8 +4,8 @@
 ;; out: ok #list("cases/glob_fixture/b.rncl")
 ;; out: ok #list()
 ;; out: err (file-not-found "cases/no_such_v22")
-;; D51: io.glob (* は区切りを含まない文字の並び、区切りに挟まれた ** は 0 個以上のフォルダの並び。結果はコードポイントの辞書順。
-;; 相対パスのパターンは相対パスで返す。固定の部分のフォルダが読めなければ err)。0.23 で . で始まる名前は合わなくなった (N63)
+;; D51: io.glob (* is a run of characters without a separator, ** between separators is zero or more folders. Results in code point order.
+;; patterns with relative paths return relative paths. err if the folder of the fixed part cannot be read). Since 0.23, names starting with . do not match (N63)
 #ns(main
   main : #io((io.all #list((io.glob "cases/glob_fixture/*.txt") (io.glob "cases/glob_fixture/**/*.txt")
                            (io.glob "cases/glob_fixture/sub/*") (io.glob "cases/glob_fixture/b.rncl")

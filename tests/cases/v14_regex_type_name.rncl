@@ -1,7 +1,7 @@
 ;; out: true
 ;; warning: W0003
-;; 仕様「正規表現」: Regex は標準ライブラリの型。0.26 (A-4) からは、核の型ではないので定義でき、隠したという警告を出す。
-;; 隠しても、regex.* と #re は標準の Regex を使い続ける
+;; spec "Regular expressions": Regex is a standard library type. Since 0.26 (A-4) it is not a core type, so it can be defined, with a warning about hiding.
+;; even when hidden, regex.* and #re keep using the standard Regex
 #ns(main
   #sum(Regex : (r)) ,
   main : io.println (show (regex.matches? #re("a+") "aa"))

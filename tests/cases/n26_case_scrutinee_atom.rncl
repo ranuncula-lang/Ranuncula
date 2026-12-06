@@ -1,5 +1,5 @@
 ;; error: E0243
-;; N26 (0.13.0 で決定): #case の最初の atom が値。関数適用は括弧で囲む
+;; N26 (decided in 0.13.0): the first atom of #case is the value. Applications are bracketed
 #ns(main
   main : #case(partial-compare 1 2 (some lt , true) (_ , false))
 )

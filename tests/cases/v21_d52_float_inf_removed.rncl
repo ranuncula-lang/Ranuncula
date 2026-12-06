@@ -1,5 +1,5 @@
 ;; error: E0447
-;; D52: float.nan と float.inf は消えた (nan と inf だけ)
+;; D52: float.nan and float.inf are gone (only nan and inf)
 #ns(main
   main : float.inf
 )

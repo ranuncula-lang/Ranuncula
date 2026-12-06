@@ -1,5 +1,5 @@
 ;; expect: #map((0 <function>) (1 <function>))
-;; D40: show を持たない値 (関数) の Map も、main の結果として #map の形で表示する
+;; D40: a Map of values without show (functions) is also printed in the #map form as the result of main
 #ns(main
   main : #map((1 (\ Num , %1)) (0 (\ Num , 2)))
 )

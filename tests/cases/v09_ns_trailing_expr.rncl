@@ -1,3 +1,3 @@
 ;; error: E0236
-;; 仕様「書き方」: 名前空間の最後に式は置かない
+;; spec "Writing style": no expression at the end of a namespace
 #ns(main main : 1 , 2)

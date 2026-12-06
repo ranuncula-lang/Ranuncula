@@ -1,5 +1,5 @@
 ;; expect: #list(true false false)
-;; D51: / で始まるパスを絶対パスとする
+;; D51: paths starting with / are absolute
 #ns(main
   main : #list((path.absolute? "/a") (path.absolute? "a/b") (path.absolute? ""))
 )

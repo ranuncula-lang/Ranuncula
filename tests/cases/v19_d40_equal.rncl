@@ -1,5 +1,5 @@
 ;; expect: #list(true false)
-;; D40: Map の = は中身で比べる (作った順によらない)
+;; D40: = of Map compares contents (regardless of construction order)
 #ns(main
   main : #list((= #map((1 "a") (2 "b")) (map.insert 1 "a" (map.singleton 2 "b"))) (= #map((1 "a")) #map((1 "b"))))
 )

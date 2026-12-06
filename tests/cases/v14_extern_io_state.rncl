@@ -1,5 +1,5 @@
 ;; out: 103
-;; 仕様「拡張」: import を持つモジュールは1つのインスタンスを使い続ける (N32 で決定)。_initialize が最初に一度だけ呼ばれ、数え始めは 100
+;; spec "Extensions": a module with imports keeps one instance (decided in N32). _initialize is called once first, and the count starts at 100
 #ns(main
   #extern(count (-> Unit (Io Num)) "wasm_modules/ext_wasi.wasm" "count") ,
   main : #io((count unit) (\ _ , count unit) (\ _ , count unit) (\ _ , io.println (show %1)))

@@ -1,5 +1,5 @@
 ;; expect: #list("ok 123456789012345678901234567890" "-123456789012345678901234567890" "true")
-;; 0.13.0: text.to-num と num.to-text は桁数によらない
+;; 0.13.0: text.to-num and num.to-text do not depend on the number of digits
 #ns(main
   big : ~123456789012345678901234567890 ,
   main : #list((show (text.to-num "123456789012345678901234567890")) (num.to-text big) (show (< big (~ (^ 2 64)))))

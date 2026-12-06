@@ -1,5 +1,5 @@
 ;; error: E0101
-;; D39: 書式文字 (Cf。双方向の上書き U+202E) は識別子に使えない
+;; D39: format characters (Cf; the bidi override U+202E) cannot be used in identifiers
 #ns(main
   ab‮cd : 1 ,
   main : 1

@@ -1,5 +1,5 @@
 ;; error: E0403
-;; 仕様「Pair」: pair.fst の型は -> (Pair a b) a
+;; spec "Pair": the type of pair.fst is -> (Pair a b) a
 #ns(main
   main : num.add (pair.fst (pair "a" 1)) 1
 )

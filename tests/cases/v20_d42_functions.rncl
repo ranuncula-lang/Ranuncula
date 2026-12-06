@@ -1,5 +1,5 @@
 ;; expect: #list("#set(1 2 3 5)" "#set(2 3)" "#set(1 3)" "true" "false" "#set(2 3)" "6" "#set(2 3)" "#set(4)" "3" "#set()" "true")
-;; D42 / 仕様「Set」: set.* の関数 (union、intersection、difference、subset?、filter、fold は小さい順、remove、singleton、size)
+;; D42 / spec "Set": set.* functions (union, intersection, difference, subset?, filter, fold in ascending order, remove, singleton, size)
 #ns(main
   s : #set(3 1 2) ,
   main : #list((show (set.union s #set(5 1))) (show (set.intersection s #set(2 3 9))) (show (set.difference s #set(2)))

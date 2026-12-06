@@ -1,5 +1,5 @@
 ;; error: R0004
-;; N53: map.fold も1段ごとに途中の値を弱頭部正規形まで評価する
+;; N53: map.fold also evaluates the intermediate value to weak head normal form at each step
 #ns(main
   bad : num.add bad 1 ,
   main : #pipe(#map((1 1) (2 2)) (map.fold (\ Num Num Num , #case((= %1 1) (true , bad) (false , 7))) 0))

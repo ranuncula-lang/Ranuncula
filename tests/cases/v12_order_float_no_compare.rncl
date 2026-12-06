@@ -1,5 +1,5 @@
 ;; error: E0466
-;; Float は partial-compare だけを持つ
+;; Float has only partial-compare
 #ns(main
   main : min 1.0f 2.0f
 )

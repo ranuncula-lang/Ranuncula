@@ -1,6 +1,6 @@
 #!/bin/sh
-# 標準の拡張 (正規表現) の wasm のモジュール stdext/regex.wasm を作り直す。
-# Rust と wasm32-unknown-unknown のターゲットが必要:
+# Rebuild the wasm module stdext/regex.wasm of the standard extension (regular expressions).
+# Requires Rust and the wasm32-unknown-unknown target:
 #   rustup target add wasm32-unknown-unknown
 set -e
 cd "$(dirname "$0")"

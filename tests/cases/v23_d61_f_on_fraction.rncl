@@ -1,5 +1,5 @@
 ;; error: E0108
-;; 0.23 (D61) 仕様「数値リテラル」: 接尾辞 f は分数の形に付けられない
+;; 0.23 (D61) spec "Numeric literals": the suffix f cannot be added to fractions
 #ns(main
   main : 1/3f
 )

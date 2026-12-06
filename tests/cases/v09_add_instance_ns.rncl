@@ -1,5 +1,5 @@
 ;; expect: #list("red" "green")
-;; 仕様「実装を持つ名前と、実装の集まり」の例: 名前空間の中でプレリュードの show に実装を足すと、プログラム全体で使える
+;; example of spec "Names with instances and instance groups": adding an instance to the prelude's show inside a namespace makes it usable in the whole program
 #ns(colors
   #sum(Color : (red) (green)) ,
   show : -> a Text ,

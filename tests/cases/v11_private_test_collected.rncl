@@ -1,7 +1,7 @@
 ;; mode: test
 ;; out: ok   main._t
 ;;; out: ;; tests: 1, passed: 1
-;; 外に見せない名前のテストも集める。取り出す関数は集めない
+;; tests with private names are collected too. Accessors are not collected
 #ns(main
   #sum(Pair : \ Type Type , (pair (fst %1) (snd %2))) ,
   _t : test.check "x" true

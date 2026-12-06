@@ -1,5 +1,5 @@
 ;; error: E0108
-;; Q12 / 仕様「数値リテラル」: 数値の形として読めない数字始まりのトークンは構文エラー
+;; Q12 / spec "Numeric literals": a token starting with a digit that does not read as a number is a syntax error
 #ns(main
   main : 1abc
 )

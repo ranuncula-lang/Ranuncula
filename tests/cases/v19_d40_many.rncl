@@ -1,5 +1,5 @@
 ;; expect: #list("1000" "499500" "#list(0 1 2)" "500")
-;; D40: 多くの要素 (平衡木) と、半分を消した後
+;; D40: many elements (balanced tree), and after removing half
 #ns(main
   build : \ #(i Num) #(m (Map Num Num)) ,
     #case((= i 1000) (true , m) (false , build (+ i 1) (map.insert (mod (* i 7919) 1000) (mod (* i 7919) 1000) m))) ,

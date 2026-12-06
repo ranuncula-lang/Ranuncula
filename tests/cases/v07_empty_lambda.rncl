@@ -1,5 +1,5 @@
 ;; error: E0206
-;; 仕様「文法」: 引数のない \ , は構文エラー
+;; spec "Grammar": \ , without arguments is a syntax error
 #ns(main
   f : \ , 1 ,
   main : 0

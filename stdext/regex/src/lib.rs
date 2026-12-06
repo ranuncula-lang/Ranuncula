@@ -1,19 +1,19 @@
-//! Ranuncula の標準の拡張: 正規表現 (仕様「正規表現」「標準の拡張」)。
-//! import を持たない wasm32 のモジュールで、仕様「受け渡しの形」で値をやりとりする。
+//! Standard extension of Ranuncula: regular expressions (spec "Regular expressions", "Standard extensions").
+//! A wasm32 module without imports, exchanging values in the form of spec "Passing format".
 //!
-//! 関数 (Ranuncula の側の型で書く。Regex は確かめ済みのパターンの Text として渡す):
-//!   compile  : -> Text (Result Unit Text)              正しければ ok unit、正しくなければ err 説明
-//!   matches  : -> Text Text Bool                       全体が合うか
+//! Functions (types written on the Ranuncula side; Regex is passed as the Text of an already validated pattern):
+//!   compile  : -> Text (Result Unit Text)              ok unit if valid, err description otherwise
+//!   matches  : -> Text Text Bool                       whether the whole text matches
 //!   find     : -> Text Text (Maybe Text)
 //!   find_all : -> Text Text (List Text)
 //!   groups   : -> Text Text (Maybe (List (Maybe Text)))
-//!   named_groups : -> Text Text (Maybe (List (Pair Text Text)))  名前の順。合わなかったグループは含めない
-//!   replace  : -> Text Text Text Text                  パターン、置き換え先、対象
+//!   named_groups : -> Text Text (Maybe (List (Pair Text Text)))  in name order; groups that did not match are left out
+//!   replace  : -> Text Text Text Text                  pattern, replacement, target
 //!   split    : -> Text Text (List Text)
 
 use regex::Regex;
 
-/// 受け渡しの形の版 (仕様「拡張」D55)。Rana はこれが 2 でないモジュールを読み込まない (0.23 で版 2)
+/// version of the passing format (spec "Extensions" D55). Rana does not load modules where this is not 2 (version 2 since 0.23)
 #[no_mangle]
 pub extern "C" fn ranuncula_abi_version() -> i32 {
     2
@@ -29,7 +29,7 @@ pub extern "C" fn alloc(n: i32) -> i32 {
 
 static mut RET: [u32; 2] = [0, 0];
 
-/// 結果のバイト列を置き、その位置と長さを並べた 8 バイトの場所の位置を返す
+/// place the result bytes and return the offset of an 8-byte area holding their offset and length
 fn ret(v: Vec<u8>) -> i32 {
     let b = v.into_boxed_slice();
     let len = b.len() as u32;
@@ -71,7 +71,7 @@ fn w_text(o: &mut Vec<u8>, s: &str) {
     w_u32(o, s.len() as u32);
     o.extend_from_slice(s.as_bytes());
 }
-/// List Text: cons (1) が続き、nil (0) で終わる
+/// List Text: cons (1) repeated, ending with nil (0)
 fn w_list(o: &mut Vec<u8>, items: &[&str]) {
     for s in items {
         w_u32(o, 1);
@@ -80,9 +80,9 @@ fn w_list(o: &mut Vec<u8>, items: &[&str]) {
     w_u32(o, 0);
 }
 
-/// 確かめ済みのパターン (#re か regex.compile を通ったもの) を作る
+/// build an already validated pattern (one that went through #re or regex.compile)
 fn re(p: &str) -> Regex {
-    Regex::new(p).expect("確かめ済みのパターン")
+    Regex::new(p).expect("validated pattern")
 }
 
 #[no_mangle]
@@ -110,7 +110,7 @@ pub extern "C" fn matches(p: i32, n: i32) -> i32 {
     let s = a.text();
     let r = re(&format!(r"\A(?:{pat})\z"));
     let mut o = Vec::new();
-    w_u32(&mut o, if r.is_match(&s) { 0 } else { 1 }); // Bool: true は 0、false は 1
+    w_u32(&mut o, if r.is_match(&s) { 0 } else { 1 }); // Bool: true is 0, false is 1
     ret(o)
 }
 

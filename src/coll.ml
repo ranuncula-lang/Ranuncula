@@ -1,12 +1,12 @@
-(* Map と Set の組み込み関数 (仕様「Map」「Set」)
+(* Built-ins of Map and Set (spec "Map", "Set")
 
-   中身は重み平衡木 (Adams の方法。delta 3、ratio 2) を OCaml で持つ (Runtime.tree)。
-   キーの比較は、プレリュードの包む関数が渡す `compare` の実装 (Ranuncula の関数) を評価器で呼ぶ。
-   キーは木に入れる時点で弱頭部正規形まで評価する (N48)。値は遅延のまま (サンク) で持つ。
-   Set は同じ木で、値に unit を入れる。
+   The content is a weight-balanced tree (Adams' method; delta 3, ratio 2) held in OCaml (Runtime.tree).
+   Keys are compared by calling, through the evaluator, the `compare` implementation (a Ranuncula function) passed by the prelude wrapper.
+   Keys are evaluated to weak head normal form when put into the tree (N48). Values stay lazy (thunks).
+   Set uses the same tree with unit as the value.
 
-   比べる必要のある関数は、名前を #map.* / #set.* とし、最初の引数に compare を受け取る。
-   プレリュードの map.* / set.* がこれを包み、compare の実装を渡す (N47: 比べる関数だけが compare を要求する)。 *)
+   Functions that need to compare are named #map.* / #set.* and take compare as the first argument.
+   The prelude's map.* / set.* wrap them and pass the compare implementation (N47: only functions that compare require compare). *)
 open Runtime
 open Prims
 
@@ -37,7 +37,7 @@ let balance k v l r =
     | Tip -> node k v l r
   else node k v l r
 
-(* compare の実装 f を呼び、Order を -1 / 0 / 1 にする *)
+(* call the compare implementation f and turn Order into -1 / 0 / 1 *)
 let order_arms = [ ready (VHit (0, [])); ready (VHit (1, [])); ready (VHit (2, [])) ]
 let ord_slow fv a b =
   let r = apply fv [ a; b ] in
@@ -48,8 +48,8 @@ let ord_slow fv a b =
       | VHit (k, _) -> k - 1
       | _ -> Errors.internal "compare did not return an Order")
 
-(* compare の実装が「2つの引数をそのまま正格な組み込み関数に渡す関数」(プレリュードの Num と Text の実装) なら、
-   評価器を通さずにその組み込み関数を呼ぶ。結果は評価器で呼んだ場合と同じ *)
+(* If the compare implementation is "a function passing both arguments as is to a strict built-in" (the prelude's Num and Text instances),
+   call that built-in without the evaluator. The result is the same as calling through the evaluator *)
 let direct_prim fv =
   match fv with
   | VClo (2, App (f, [ Ref (0, 0); Ref (0, 1) ]), _, []) -> (
@@ -66,27 +66,27 @@ let ord f a b =
       match select_fast (p.pfn [ a; b ]) with Some (k, _) -> k - 1 | None -> ord_slow fv a b)
   | None -> ord_slow fv a b
 
-(* Bool、Maybe、Pair の値を読む *)
+(* read Bool, Maybe and Pair values *)
 let to_bool v = match apply v [ ready (VHit (0, [])); ready (VHit (1, [])) ] with VHit (0, _) -> true | _ -> false
 let some_arm = ready (prim ~strict:false "<some>" 1 (fun l -> VHit (1, l)))
 let to_maybe v = match apply v [ ready (VHit (0, [])); some_arm ] with VHit (1, [ x ]) -> Some x | _ -> None
 let pair_arm = ready (prim ~strict:false "<pair>" 2 (fun l -> VHit (0, l)))
 let to_pair th = match apply (force th) [ pair_arm ] with VHit (0, [ a; b ]) -> (a, b) | _ -> Errors.internal "not a Pair"
 
-(* 関数 f を引数に適用する式の、まだ評価しないサンク *)
+(* an unevaluated thunk of the expression applying f to the arguments *)
 let app_codes = Array.init 8 (fun n -> App (Ref (0, 0), List.init n (fun i -> Ref (0, i + 1))))
 let lazy_app f args =
   let n = List.length args in
   { st = Delayed (app_codes.(n), Fr (Array.of_list (f :: args), Nil)) }
 
-(* キーを弱頭部正規形まで評価する (N48) *)
+(* evaluate a key to weak head normal form (N48) *)
 let whnf k = ignore (force k); k
 
-(* fold の積み重ね (N53): 1段ごとに途中の値 (f の結果) を弱頭部正規形まで評価する。
-   最初の値 a は評価しない (f が使えば、そのときに評価される)。step x acc は次の途中の値のサンク *)
+(* Accumulation of fold (N53): at each step, evaluate the intermediate value (the result of f) to weak head normal form.
+   The initial value a is not evaluated (it is evaluated when f uses it). step x acc is the thunk of the next intermediate value *)
 let strict_fold step a xs = VTail (List.fold_left (fun acc x -> whnf (step x acc)) a xs)
 
-(* combine new old: キーがすでにあるときの値 *)
+(* combine new old: the value when the key already exists *)
 let rec insert c combine k v = function
   | Tip -> Bin (1, k, v, Tip, Tip)
   | Bin (s, kx, vx, l, r) ->
@@ -118,12 +118,12 @@ let rec find c k = function
   | Tip -> None
   | Bin (_, kx, vx, l, r) -> let o = ord c k kx in if o < 0 then find c k l else if o > 0 then find c k r else Some vx
 
-(* 小さい順の (キー, 値) の並び。右から左へたどり、先頭に積む (再帰の深さは木の高さ) *)
+(* (key, value) list in ascending order. Walk from right to left, pushing to the front (recursion depth is the tree height) *)
 let to_list t =
   let rec go acc = function Tip -> acc | Bin (_, k, v, l, r) -> go ((k, v) :: go acc r) l in
   go [] t
 
-(* 小さい順に並んだ (キー, 値) の配列から、釣り合った木を作る (n に比例) *)
+(* build a balanced tree from an array of (key, value) in ascending order (linear in n) *)
 let of_sorted a =
   let rec build lo hi = if lo >= hi then Tip else
       let m = (lo + hi) / 2 in
@@ -136,7 +136,7 @@ let tree th = match force th with VTree t -> t | _ -> Errors.internal "not a Map
 let tv t = VTree t
 let unit_th = ready unit_v
 
-(* 小さい順に並んだ2つの並びを合わせる (Set の和、積、差) *)
+(* merge two ascending lists (Set union, intersection, difference) *)
 let merge c keep_a keep_b keep_both a b =
   let out = ref [] in
   let rec go a b =
@@ -155,7 +155,7 @@ let merge c keep_a keep_b keep_both a b =
 
 let cmp_ty = "(-> k k Order)"
 
-(* 名前: (型, 引数の数, 実装, 評価しない引数の位置) *)
+(* name: (type, number of arguments, implementation, positions of arguments not evaluated) *)
 let table : (string * (string * int * (thunk list -> value) * int list)) list =
   [
     ("map.empty", ("Map k v", 0, (fun _ -> tv Tip), []));
@@ -237,7 +237,7 @@ let table : (string * (string * int * (thunk list -> value) * int list)) list =
         (fun l -> let c = arg l 0 and a = tree (arg l 1) and b = tree (arg l 2) in
           boolean (size a <= size b && List.for_all (fun (k, _) -> find c k b <> None) (to_list a))),
         [] ) );
-    (* compare は使わないが、仕様では要求する (D42) ので、プレリュードから受け取る *)
+    (* compare is not used, but the spec requires it (D42), so it is received from the prelude *)
     ( "#set.filter",
       ( "-> (-> a a Order) (-> a Bool) (Set a) (Set a)", 3,
         (fun l -> let p = force (arg l 1) in
@@ -249,13 +249,13 @@ let table : (string * (string * int * (thunk list -> value) * int list)) list =
         [ 0; 1 ] ) );
   ]
 
-(* ---- list.* のうち、よく使う関数 (D46) ----
-   新しいリストは遅延して作る: 残りの部分は、同じ組み込み関数を呼ぶ評価していないサンクにする
-   (list.iterate の無限のリストとも組み合わせられる)。すべての要素を見る関数は、OCaml のループで回る *)
+(* ---- commonly used list.* functions (D46) ----
+   New lists are built lazily: the rest is an unevaluated thunk calling the same built-in
+   (so it combines with the infinite lists of list.iterate). Functions that look at every element loop in OCaml *)
 let self_ref : (string, value) Hashtbl.t = Hashtbl.create 8
 let self name = ready (Hashtbl.find self_ref name)
 
-(* 整数でない値もそのまま扱う (list.range 1/2 2 は 1/2 3/2)。整数どうしは Z のまま *)
+(* non-integer values are handled as is (list.range 1/2 2 is 1/2 3/2). Integers stay in Z *)
 let range_fn l =
   let a = arg l 0 and b = arg l 1 in
   if num_cmp a b > 0 then nil_v else cons_v a (lazy_app (self "list.range") [ ready (num_add a (ready (VInt Z.one))); b ])
@@ -305,7 +305,7 @@ let list_table : (string * (string * int * (thunk list -> value) * int list)) li
     ( "list.fold",
       ( "-> (-> a b b) b (List a) b", 3,
         (fun l -> let f = arg l 0 in
-          (* 1段ごとに途中の値を弱頭部正規形まで評価する (N53) *)
+          (* at each step, evaluate the intermediate value to weak head normal form (N53) *)
           let rec go th acc = match uncons th with None -> acc | Some (h, t) -> go t (whnf (lazy_app f [ h; acc ])) in
           VTail (go (arg l 2) (arg l 1))),
         [ 0; 1 ] ) );
@@ -313,7 +313,7 @@ let list_table : (string * (string * int * (thunk list -> value) * int list)) li
       ( "-> (-> a a Order) (List a) (List a)", 2,
         (fun l -> let c = arg l 0 in list_of_thunks (List.stable_sort (fun a b -> ord c a b) (list_items (arg l 1)))),
         [] ) );
-    (* compare の結果が o (gt なら最大、lt なら最小) の要素。等しければ先のもの *)
+    (* the element whose compare result is o (gt for maximum, lt for minimum). The earlier one if equal *)
     ( "#list.best",
       ( "-> (-> a a Order) Num (List a) (Maybe a)", 3,
         (fun l -> let c = arg l 0 and o = Z.to_int (int (arg l 1)) in

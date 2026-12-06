@@ -10,14 +10,14 @@
   p : #new(geo.three-d (x 1)
                        (y 2)
                        (z 3)) ,
-  q : #copy(geo.three-d p (z 0)) ,       ;; x 1、y 2、z 0
+  q : #copy(geo.three-d p (z 0)) ,       ;; x 1, y 2, z 0
 
   twice : \ #(s Text) ,
     #then((text.to-num s)
           (\ _ , ok (* %1 2))) ,
 
   fact-5 : test.eq "fact 5" (fact 5) 120 ,
-  red-eq : test.eq "色" colors.red colors.red ,
+  red-eq : test.eq "color" colors.red colors.red ,
   p-x : test.eq "x" (geo.three-d.x p) 1 ,
   q-eq : test.eq "copy" q (geo.three-d 1 2 0) ,
   twice-ok : test.eq "twice" (twice "21") (ok 42) ,

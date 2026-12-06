@@ -1,5 +1,5 @@
 ;; error: E0259
-;; D50: 先頭以外の #! は構文エラーのまま
+;; D50: #! not at the start is still a syntax error
 #!/usr/bin/env rana
 #ns(main
   main : 1

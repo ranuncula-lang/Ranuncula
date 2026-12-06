@@ -1,5 +1,5 @@
 ;; out: [exit 1]
-;; N30 (0.15 で決定): 負の値も 0 から 255 の外なので、終了コードは 1
+;; N30 (decided in 0.15): negative values are also outside 0 to 255, so the exit code is 1
 #ns(main
   main : io.exit ~1
 )

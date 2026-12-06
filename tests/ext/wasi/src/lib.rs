@@ -1,7 +1,7 @@
-//! テスト用の、WASI 0.1 の import を持つモジュール
+//! A test module with WASI 0.1 imports
 use std::io::Write;
 
-/// 受け渡しの形の版 (仕様「拡張」D55)。Rana はこれが 2 でないモジュールを読み込まない (0.23 で版 2)
+/// version of the passing format (spec "Extensions" D55). Rana does not load modules where this is not 2 (version 2 since 0.23)
 #[no_mangle]
 pub extern "C" fn ranuncula_abi_version() -> i32 {
     2
@@ -28,7 +28,7 @@ fn ret(v: Vec<u8>) -> i32 {
     }
 }
 
-/// 呼ばれた回数を Num で返す。インスタンスは使い続けるので 1、2、3 と増える (-> Unit (Io Num))
+/// return the number of calls as a Num. The instance is kept, so it grows 1, 2, 3 (-> Unit (Io Num))
 #[no_mangle]
 pub extern "C" fn count(_p: i32, _n: i32) -> i32 {
     unsafe {
@@ -36,13 +36,13 @@ pub extern "C" fn count(_p: i32, _n: i32) -> i32 {
         let mut o = vec![0u8];
         o.extend_from_slice(&4u32.to_le_bytes());
         o.extend_from_slice(&COUNT.to_le_bytes());
-        o.extend_from_slice(&1u32.to_le_bytes()); // 分母 1
+        o.extend_from_slice(&1u32.to_le_bytes()); // denominator 1
         o.push(1);
         ret(o)
     }
 }
 
-/// 標準出力に書く (-> Text (Io Unit))
+/// write to standard output (-> Text (Io Unit))
 #[no_mangle]
 pub extern "C" fn say(p: i32, n: i32) -> i32 {
     let b = unsafe { std::slice::from_raw_parts(p as usize as *const u8, n as usize) };
@@ -54,30 +54,30 @@ pub extern "C" fn say(p: i32, n: i32) -> i32 {
     ret(vec![0, 0, 0, 0])
 }
 
-/// インスタンスを作ったときに一度だけ呼ばれる (仕様「拡張」)。count の数え始めを 100 にする
+/// called once when the instance is created (spec "Extensions"). Makes count start at 100
 #[no_mangle]
 pub extern "C" fn _initialize() {
     unsafe { COUNT += 100 }
 }
 
-/// 引数のバイト列の長さを Num で返す (関数でない Io Num の宣言で、引数が空であることを確かめる)
+/// return the length of the argument bytes as a Num (checks that a non-function Io Num declaration gets empty arguments)
 #[no_mangle]
 pub extern "C" fn arglen(_p: i32, n: i32) -> i32 {
     let mut o = vec![0u8];
     o.extend_from_slice(&4u32.to_le_bytes());
     o.extend_from_slice(&(n as u32).to_le_bytes());
-    o.extend_from_slice(&1u32.to_le_bytes()); // 分母 1
+    o.extend_from_slice(&1u32.to_le_bytes()); // denominator 1
     o.push(1);
     ret(o)
 }
 
-/// 終了コード 200 で終える (WASI の proc_exit)
+/// exit with code 200 (WASI proc_exit)
 #[no_mangle]
 pub extern "C" fn quit_mid(_p: i32, _n: i32) -> i32 {
     std::process::exit(200)
 }
 
-/// 終了コード 300 (0〜255 の外) で終える
+/// exit with code 300 (outside 0-255)
 #[no_mangle]
 pub extern "C" fn quit_big(_p: i32, _n: i32) -> i32 {
     std::process::exit(300)
@@ -89,14 +89,14 @@ fn ret_text(s: &str) -> i32 {
     ret(o)
 }
 
-/// WASI の引数 (argv[0] を含む) を改行でつないだ Text を返す (Io Text)
+/// return the WASI arguments (including argv[0]) joined with line feeds as Text (Io Text)
 #[no_mangle]
 pub extern "C" fn argv(_p: i32, _n: i32) -> i32 {
     let a: Vec<String> = std::env::args_os().map(|a| a.to_string_lossy().into_owned()).collect();
     ret_text(&a.join("\n"))
 }
 
-/// WASI の環境変数の値を返す。ない場合は "<none>" (-> Text (Io Text))
+/// return the value of a WASI environment variable, or "<none>" if absent (-> Text (Io Text))
 #[no_mangle]
 pub extern "C" fn env_of(p: i32, n: i32) -> i32 {
     let b = unsafe { std::slice::from_raw_parts(p as usize as *const u8, n as usize) };

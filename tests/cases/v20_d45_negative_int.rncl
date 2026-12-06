@@ -1,5 +1,5 @@
 ;; expect: #list(3 -3 -3 -255 -5 2 -10)
-;; D45 / 仕様「数値リテラル」: -3 は負の数。~3 も同じ。引き算は - の後ろに空白を置く (- 0 -3 は 3)
+;; D45 / spec "Numeric literals": -3 is a negative number, as is ~3. Subtraction needs a space after - (- 0 -3 is 3)
 #ns(main
   main : #list((- 0 -3) -3 ~3 -0xff (~ 5) (- 5 3) -1_0)
 )

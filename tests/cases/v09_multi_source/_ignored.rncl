@@ -1,2 +1,2 @@
-;; このファイルは _ で始まるので読み込まれない (読み込まれると名前空間 main が重複してエラーになる)
+;; this file starts with _, so it is not read (if read, namespace main would be duplicated, an error)
 #ns(main main : 0)

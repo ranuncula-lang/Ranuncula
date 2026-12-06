@@ -4,8 +4,8 @@
 ;; out: ok   main.empty
 ;; out: ok   main.inner.nested
 ;;; out: ;; tests: 4, passed: 3
-;; 仕様「テストの実行」: すべての名前空間 (入れ子を含む) の、型が Test のトップレベルの定義を、完全な名前で報告する。
-;; #sum のコンストラクタと、型が Test でない定義は集めない。main.main は評価しない
+;; spec "Running tests": top-level definitions of type Test in every namespace (including nested ones) are reported by full name.
+;; #sum constructors and definitions not of type Test are not collected. main.main is not evaluated
 #ns(main
   fact : -> Num Num ,
   fact : \ _ , #case((= %1 0) (true , 1) (false , * %1 (fact (- %1 1)))) ,

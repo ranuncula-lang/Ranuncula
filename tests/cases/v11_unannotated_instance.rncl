@@ -1,5 +1,5 @@
 ;; expect: "R"
-;; 注釈のない定義 show : \ Color , ... で実装を足せる
+;; an instance can be added with a definition without annotation show : \ Color , ...
 #ns(main
   #sum(Color : (red) (green)) ,
   show : \ Color , %1 "R" "G" ,

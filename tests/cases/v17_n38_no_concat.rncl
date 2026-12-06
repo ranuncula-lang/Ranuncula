@@ -1,5 +1,5 @@
 ;; error: E0447
-;; N38 / 仕様 0.17.0「コメント」: コメントの前後はつながらない (abcd という1つの名前にはならない)
+;; N38 / spec 0.17.0 "Comments": the parts before and after a comment do not join (it does not become one name abcd)
 #ns(main
   abcd : 1 ,
   main : ab;c

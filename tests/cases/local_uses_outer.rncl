@@ -1,5 +1,5 @@
 ;; expect: #list("10" "abc")
-;; 仕様「式の中の束縛の型」 の例: 補助関数は外側の型変数と、外側が受け取った実装を使える
+;; example of spec "Types of bindings in expressions": a helper can use the outer type variables and the instances the outer function received
 #ns(main
   sum-all : -> (List a) a a ,
   sum-all : \ _ _ ,

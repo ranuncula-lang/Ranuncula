@@ -1,5 +1,5 @@
 ;; expect: 1
-;; N48: キーは弱頭部正規形までだけ評価する (some k の k は評価しない)。比べる相手がなければ中は見ない
+;; N48: keys are evaluated only to weak head normal form (k in some k is not evaluated). With nothing to compare against, the inside is not looked at
 #ns(main
   k : num.add k 1 ,
   main : map.size (map.singleton (some k) "v")

@@ -1,5 +1,5 @@
 ;; error: E0103
-;; 仕様「文字列リテラル」: 未定義のエスケープは構文エラー
+;; spec "String literals": undefined escapes are a syntax error
 #ns(main
   main : "a\q"
 )

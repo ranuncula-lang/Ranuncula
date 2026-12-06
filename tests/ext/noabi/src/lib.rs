@@ -1,4 +1,4 @@
-//! テスト用: ranuncula_abi_version を公開していないモジュール (D55。読み込みの段階でエラーになる)
+//! For tests: a module that does not export ranuncula_abi_version (D55; an error at load time)
 #[no_mangle]
 pub extern "C" fn alloc(n: i32) -> i32 {
     let mut v: Vec<u8> = Vec::with_capacity(n.max(1) as usize);

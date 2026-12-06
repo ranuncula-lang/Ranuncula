@@ -1,7 +1,7 @@
-(* OCaml の Unix のシグナルの番号を OS の番号にする (sys_stubs.c) *)
+(* turn OCaml Unix signal numbers into OS numbers (sys_stubs.c) *)
 external os_signal_number : int -> int = "rana_os_signal_number"
 
-(* 入出力のうち環境に依存するもの: ネイティブ版 (Unix) *)
+(* Environment-dependent parts of I/O: native build (Unix) *)
 
 type error = Not_found | Denied | Other of string
 
@@ -66,7 +66,7 @@ let make_dir path =
       if Sys.is_directory path then Ok () else Error (Other (path ^ (": a file with the same name exists")))
   | exception Unix.Unix_error (e, _, _) -> Error (unix_error path e)
 
-(* 入出力は一時ファイルを通す *)
+(* input and output go through temporary files *)
 let run_program prog args input =
   let tin = Filename.temp_file "rana" ".in" and tout = Filename.temp_file "rana" ".out" and terr = Filename.temp_file "rana" ".err" in
   Out_channel.with_open_bin tin (fun oc -> output_string oc input);
@@ -82,7 +82,7 @@ let run_program prog args input =
       | Error e -> Error (unix_error prog e)
       | Ok pid ->
           let _, st = Unix.waitpid [] pid in
-          (* シグナルで終わったら 128 にシグナルの番号 (OS の番号) を足す (0.26、D-2) *)
+          (* when ended by a signal, 128 plus the signal number (OS number) (0.26, D-2) *)
           let code = match st with Unix.WEXITED c -> c | Unix.WSIGNALED s | Unix.WSTOPPED s -> 128 + os_signal_number s in
           let rd f = In_channel.with_open_bin f In_channel.input_all in
           Ok (code, rd tout, rd terr))

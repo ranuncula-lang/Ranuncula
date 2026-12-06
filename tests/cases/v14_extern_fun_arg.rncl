@@ -1,4 +1,4 @@
-;; error: 受け渡せるのは Num、Bytes、Float、Text と #sum で定義した型の値だけです
+;; error: E0432
 ;; 仕様「宣言」: 関数を含む型はエラー
 #ns(main
   #extern(echo (-> (-> Num Num) Num) "wasm_modules/ext_pure.wasm" "echo") ,

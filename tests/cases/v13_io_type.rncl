@@ -1,4 +1,4 @@
-;; error: 型が合いません
+;; error: E0403
 ;; 仕様「#io」: 各段は値を受け取って Io を返す関数
 #ns(main
   main : #io((io.println "a") (\ _ , 1))

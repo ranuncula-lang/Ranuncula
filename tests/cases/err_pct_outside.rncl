@@ -1,4 +1,4 @@
-;; error: `%1` はラムダの外では使えません
+;; error: E0443
 #ns(main
   main : %1
 )

@@ -1,6 +1,7 @@
 // ブラウザ版 (build.sh の出力) を Node.js で動かし、tests/cases の試験を流す。
 //   node browser/test/run_tests.mjs <build.sh の出力先> <tests/cases>
-// 指示の行の読み方は tests/run_tests.ml と同じ。ブラウザ版で意味を持たない試験は、
+// 指示の行の読み方は tests/run_tests.ml と同じ。;; error: と ;; warning: の番号 (E0402 など) は診断の code と比べる。
+// ;; lang: ja の試験は lang: "ja" で動かす。ブラウザ版で意味を持たない試験は、
 // browser/test/browser_cases.mjs の表で、除くか期待する結果を変える。
 import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -48,36 +49,42 @@ for (const f of files) {
   if (ov.out || ov.expect || ov.error) { if (!ov.out) outs = []; if (!ov.expect) expect = null; if (!ov.error) error = null; }
   const wantWarn = ov.warnings ?? pick(";; warning: ");
   const noWarn = lines.includes(";; no-warning");
+  const lang = lines.includes(";; lang: ja") ? "ja" : "en";
+  const isCode = (w) => /^[EWR]\d{4}$/.test(w);
 
   let result, warns;
   if (isTest) {
-    const r = rana.test(text);
-    warns = r.diagnostics.filter((d) => d.severity === "warning").map((d) => d.message);
+    const r = rana.test(text, { lang });
+    warns = r.diagnostics.filter((d) => d.severity === "warning");
     const errs = r.diagnostics.filter((d) => d.severity === "error");
-    if (errs.length) result = { err: errs[0].message };
+    if (errs.length) result = { err: errs[0].message, code: errs[0].code };
     else {
       const ls = r.results.map((t) => (t.pass ? `ok   ${t.name}` : t.message === "" ? `FAIL ${t.name}` : `FAIL ${t.name}: ${t.message}`));
-      ls.push(`;; ${r.results.length} 個中 ${r.results.filter((t) => t.pass).length} 個成功`);
+      const n = r.results.length, k = r.results.filter((t) => t.pass).length;
+      ls.push(lang === "ja" ? `;; ${n} 個中 ${k} 個成功` : `;; tests: ${n}, passed: ${k}`);
       result = { ok: ls.join("\n") };
     }
   } else {
-    const r = rana.run(text, { stdin: ov.stdin ?? (stdin.length ? stdin.join("\n") + "\n" : ""), args: ov.args ?? [], maxMemoryBytes: ov.maxMemoryBytes ?? 256 * 1024 * 1024 });
-    warns = r.diagnostics.filter((d) => d.severity === "warning").map((d) => d.message);
+    const r = rana.run(text, { stdin: ov.stdin ?? (stdin.length ? stdin.join("\n") + "\n" : ""), args: ov.args ?? [], maxMemoryBytes: ov.maxMemoryBytes ?? 256 * 1024 * 1024, lang });
+    warns = r.diagnostics.filter((d) => d.severity === "warning");
     const errs = r.diagnostics.filter((d) => d.severity === "error");
     let io = r.events.map((e) => (e.stream === "err" ? "[stderr] " + e.text : e.text)).join("");
     if (io.endsWith("\n")) io = io.slice(0, -1);
-    if (errs.length) result = { err: errs[0].message, from: errs[0].from };
+    if (errs.length) result = { err: errs[0].message, code: errs[0].code, from: errs[0].from };
     else if (r.value !== null) result = { ok: r.value };
     else result = { ok: r.exitCode !== 0 ? (io === "" ? "" : io + "\n") + `[exit ${r.exitCode}]` : io };
   }
   const show = (r) => (r.err !== undefined ? "エラー " + r.err : "出力 " + r.ok);
   let ok, msg;
-  const missing = wantWarn.filter((w) => !warns.some((x) => x.includes(w)));
-  if (noWarn && warns.length) [ok, msg] = [false, "警告が出ないはずが出ました: " + warns.join(" / ")];
-  else if (missing.length) [ok, msg] = [false, `警告 ${missing.join(", ")} が出ていません (出た警告: ${warns.join(" / ")})`];
+  // 番号なら code と、そうでなければ message に含まれるかを比べる
+  const missing = wantWarn.filter((w) => !warns.some((x) => (isCode(w) ? x.code === w : x.message.includes(w))));
+  const warnText = warns.map((x) => x.message).join(" / ");
+  if (noWarn && warns.length) [ok, msg] = [false, "警告が出ないはずが出ました: " + warnText];
+  else if (missing.length) [ok, msg] = [false, `警告 ${missing.join(", ")} が出ていません (出た警告: ${warnText})`];
   else if (outs.length) [ok, msg] = [result.ok === outs.join("\n"), `期待\n${outs.join("\n")}\n実際\n${show(result)}`];
   else if (expect !== null) [ok, msg] = [result.ok === expect, `期待 ${expect} / 実際 ${show(result)}`];
-  else if (error !== null) [ok, msg] = [result.err !== undefined && result.err.includes(error), `期待するエラー ${error} / 実際 ${show(result)}`];
+  else if (error !== null)
+    [ok, msg] = [result.err !== undefined && (isCode(error) ? result.code === error : result.err.includes(error)), `期待するエラー ${error} / 実際 ${show(result)}`];
   else [ok, msg] = [false, "先頭行に ;; expect: か ;; error: (または ;; out: の行) がありません"];
   // errorAt: [行, 列] (列はコードポイントで数える。ネイティブ版の表示と同じ)。診断の from (UTF-16) と比べる
   const errorAt = ov.errorAt ?? autoAt;

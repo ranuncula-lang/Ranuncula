@@ -1,4 +1,6 @@
-(* tests/cases/*.rncl を実行し、先頭行の `;; expect:` / `;; error:` と照合する *)
+(* tests/cases/*.rncl を実行し、先頭行の `;; expect:` / `;; error:` と照合する。
+   `;; error:` と `;; warning:` には、番号 (E0402 など。0.27、D65) か、文面に含まれる文字列を書く。
+   文面は `;; lang: ja` の試験だけ日本語、ほかは英語 (標準) *)
 open Ranuncula
 
 let starts_with p s = String.length s >= String.length p && String.sub s 0 (String.length p) = p
@@ -12,11 +14,13 @@ let contains sub s =
    期待する結果は main.rncl の先頭に書く *)
 let run_case path =
   let read f = In_channel.with_open_bin f In_channel.input_all in
+  let text0 = read (if Sys.is_directory path then Filename.concat path "main.rncl" else path) in
+  Msg.lang := (if List.mem ";; lang: ja" (String.split_on_char '\n' text0) then Msg.Ja else Msg.En);
   let sources, text =
     if Sys.is_directory path then
       (* ディレクトリはプロジェクトのフォルダとして読む (仕様「読み込むソース」) *)
-      let srcs = try Driver.project_sources path with Errors.Error (k, m, p) -> [ ("#error", Errors.render k m p) ] in
-      (srcs, read (Filename.concat path "main.rncl"))
+      let srcs = try Driver.project_sources path with Errors.Error (k, m, p) -> [ ("#error", m.code ^ "\n" ^ Errors.render k m p) ] in
+      (srcs, text0)
     else
       let t = read path in
       ([ (Filename.basename path, t) ], t)
@@ -50,7 +54,9 @@ let run_case path =
         else None)
       lines
   in
-  Prims.set_input (String.concat "\n" stdin_lines ^ if stdin_lines = [] then "" else "\n");
+  (* ;; stdin-noeol は、最後の行の後ろに改行を付けない *)
+  let noeol = List.mem ";; stdin-noeol" lines in
+  Prims.set_input (String.concat "\n" stdin_lines ^ if stdin_lines = [] || noeol then "" else "\n");
   (* ;; args: の行は、プログラムの引数 (空白で区切る。OCaml の文字列のエスケープ \xff などを書ける) *)
   Prims.program_args :=
     List.concat_map
@@ -65,14 +71,17 @@ let run_case path =
   in
   let result =
     match sources with
-    | [ ("#error", e) ] -> Error e
+    | [ ("#error", e) ] -> (match String.index_opt e '\n' with Some i -> Error (String.sub e 0 i, String.sub e (i + 1) (String.length e - i - 1)) | None -> Error ("", e))
     | _ -> (
         match Driver.run_sources ~mode ~single:(not (Sys.is_directory path)) sources with
         | out -> Ok (if !Driver.io_ran then io_out () else out)
         | exception Prims.Exit_code c -> Ok (let o = io_out () in (if o = "" then "" else o ^ "\n") ^ Printf.sprintf "[exit %d]" c)
-        | exception Errors.Error (k, msg, pos) -> Error (Errors.render k msg pos))
+        | exception Errors.Error (k, msg, pos) -> Error (msg.code, Errors.render k msg pos))
   in
-  let show = function Ok s -> "出力 " ^ s | Error e -> "エラー " ^ e in
+  let show = function Ok s -> "出力 " ^ s | Error (_, e) -> "エラー " ^ e in
+  (* 番号 (E0402 など) なら番号を、そうでなければ文面に含まれるかを比べる *)
+  let is_code w = String.length w = 5 && String.contains "EWR" w.[0] && String.for_all (fun c -> c >= '0' && c <= '9') (String.sub w 1 4) in
+  let matches want (code, text) = if is_code want then want = code else contains want text in
   (* ;; warning: で始まる行は、その文字列を含む警告が出ることを求める *)
   let want_warnings =
     List.filter_map
@@ -80,7 +89,8 @@ let run_case path =
       lines
   in
   let warns = !Driver.warnings in
-  let missing = List.filter (fun w -> not (List.exists (contains w) warns)) want_warnings in
+  let warn_pairs = List.map2 (fun (_, (m : Msg.t)) w -> (m.code, w)) !Driver.warning_list warns in
+  let missing = List.filter (fun w -> not (List.exists (matches w) warn_pairs)) want_warnings in
   let no_warning = List.exists (fun l -> l = ";; no-warning") lines in
   if no_warning && warns <> [] then (false, "警告が出ないはずが出ました: " ^ String.concat " / " warns)
   else if missing <> [] then
@@ -93,7 +103,7 @@ let run_case path =
     (result = Ok want, Printf.sprintf "期待 %s / 実際 %s" want (show result))
   else if starts_with ";; error: " first then
     let want = String.sub first 10 (String.length first - 10) in
-    ((match result with Error e -> contains want e | Ok _ -> false), Printf.sprintf "期待するエラー %s / 実際 %s" want (show result))
+    ((match result with Error e -> matches want e | Ok _ -> false), Printf.sprintf "期待するエラー %s / 実際 %s" want (show result))
   else (false, "先頭行に ;; expect: か ;; error: (または ;; out: の行) がありません")
 
 let () =

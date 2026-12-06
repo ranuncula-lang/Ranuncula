@@ -1,4 +1,4 @@
-;; error: パターンの `foo` は `#sum` で定義したコンストラクタではありません
+;; error: E0491
 #ns(main
   foo : \ _ , 1 ,
   f : \ _ , #case(%1 (foo x , 1)) ,

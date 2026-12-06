@@ -75,7 +75,7 @@ let ctor_names d =
 let select th d =
   match apply (force th) (arms_for d) with
   | VHit (j, ths) -> (j, ths)
-  | _ -> Errors.runtime_err "直和型の値がアームを呼びませんでした"
+  | _ -> Errors.runtime_err (Msg.p "R0006" "直和型の値がアームを呼びませんでした")
 
 let show_dynamic = function
   | VInt i -> Z.to_string i
@@ -89,7 +89,7 @@ let t_dummy = TFun (TCon (Checker.d_type, []), TCon (Checker.d_type, []))
 
 let rec show ?(nested = false) th t =
   match prune t with
-  | TFun _ -> "<関数>"
+  | TFun _ -> (Msg.s "<関数>")
   | TCon (d, args) ->
       if d == Checker.d_num || d == Checker.d_float then show_dynamic (force th)
       else if d == Checker.d_text || d == Checker.d_bytes then show_dynamic (force th)
@@ -97,7 +97,7 @@ let rec show ?(nested = false) th t =
         match force th with
         | VArray a -> "#[" ^ String.concat " " (Array.to_list (Array.map (fun x -> show ~nested:true x (List.hd args)) a)) ^ "]"
         | _ -> "<?>")
-      else if d == Checker.d_type then "<型>"
+      else if d == Checker.d_type then (Msg.s "<型>")
       else if d == Checker.d_map || d == Checker.d_set then begin
         (* Map と Set: 中身の形は見せず、#map((キー 値) ...) と #set(...) の形にする (小さい順) *)
         match force th with
@@ -126,7 +126,7 @@ let rec show ?(nested = false) th t =
       else begin
         let j, ths = select th d in
         let name =
-          match (ctor_names d).(j) with Some n -> n | None -> Printf.sprintf "<%s の%d番目>" d.dname (j + 1)
+          match (ctor_names d).(j) with Some n -> n | None -> Msg.sprintf "<%s の%d番目>" d.dname (j + 1)
         in
         let fts = List.map (fun f -> subst_params f args) (List.nth d.ctors j) in
         if fts = [] then name

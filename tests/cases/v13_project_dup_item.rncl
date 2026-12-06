@@ -1,4 +1,4 @@
-;; error: `#project` の項目 `spec` が重複しています
+;; error: E0257
 ;; 仕様「#project」: 同じ項目の重複はエラー
 #project((spec "0.13") (spec "0.13")) ,
 #ns(main main : 1)

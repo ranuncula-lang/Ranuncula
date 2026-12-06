@@ -1,4 +1,4 @@
-;; error: 型エラー
+;; error: E0403
 ;; 仕様「値の表現」: 関数型と Maybe Num は別の型 (要素の順序によらない)
 #ns(main
   main : #list((some 1) (\ _ _ , 5))

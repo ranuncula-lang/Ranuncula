@@ -1,7 +1,7 @@
 ;; expect: 7
 ;; 仕様「#project」: main.rncl の中に書ける。1つのファイルのソースの名前は main.rncl として扱わない (テストではファイル名が違う) ので、
 ;; ここでは #project がソースの直下に置けることと、無視されたときの警告を確かめる
-;; warning: このソースの `#project` は無視します
+;; warning: W0011
 #project((spec "0.13")
          (entry "main.main")) ,
 #ns(main

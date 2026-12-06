@@ -1,4 +1,5 @@
 ;; stdin-esc: a\nb\r
+;; stdin-noeol
 ;; out: #list("a" "b\r")
 ;; out: #list("a" "b\r")
 ;; out: #list("x" "y\rz" "w")

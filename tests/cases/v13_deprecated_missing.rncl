@@ -1,4 +1,4 @@
-;; error: `#deprecated`: 名前空間 `main` の直下に `nothing` がありません
+;; error: E0455
 ;; 仕様「#deprecated」: 名前は同じ名前空間の直下の定義、型、コンストラクタ
 #ns(main
   #deprecated(nothing "x") ,

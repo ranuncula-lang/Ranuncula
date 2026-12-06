@@ -1,3 +1,3 @@
-;; error: v19_d41_err_lone_close.rncl:3:24: 構文エラー: `#fmt` の `}` に対応する `{` がありません (文字の `}` は `}}` と書きます)
+;; error: E0308
 ;; D41 / 仕様「#fmt」: 対になる { のない }
 #ns(main main : #fmt("a}b"))

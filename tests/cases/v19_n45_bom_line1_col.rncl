@@ -1,5 +1,5 @@
 ﻿#ns(main​
-;; error: v19_n45_bom_line1_col.rncl:1:10: 構文エラー: 見えない文字 U+200B は識別子に使えません
+;; error: E0101
 ;; N45: 位置は BOM を含めて数える (1 行目の列は BOM を 1 文字として数える)
   main : 1
 )

@@ -1,3 +1,3 @@
-;; error: v19_d40_float_key.rncl:3:17: 型エラー: `compare` の型 `-> Float Float Order` に対する実装がありません
+;; error: E0466
 ;; D40 / 仕様「Map」: Float は compare を持たないので、キーにできない
 #ns(main main : map.get 1.0f #map((1.0f 2)))

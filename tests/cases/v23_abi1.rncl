@@ -1,4 +1,4 @@
-;; error: v23_abi1.rncl:4:11: 型エラー: `#extern`: モジュール `wasm_modules/ext_abi1.wasm` の受け渡しの形の版 (ranuncula_abi_version) は 1 です (Rana が扱えるのは 2)
+;; error: E0701
 ;; 0.23: 受け渡しの形の版は 2。版 1 のモジュールは読み込みの段階でエラー
 #ns(main
   #extern(answer (-> Num Num) "wasm_modules/ext_abi1.wasm" "answer") ,

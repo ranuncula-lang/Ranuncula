@@ -1,4 +1,4 @@
-;; error: 名前 `text.ge` は定義されていません
+;; error: E0447
 ;; 仕様 0.16.0: 古い名前 text.ge は残さない (text.ge? に改名した)
 #ns(main
   main : text.ge "a" "a"

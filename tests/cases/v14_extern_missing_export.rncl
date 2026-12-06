@@ -1,4 +1,4 @@
-;; error: は関数 `nothing` を公開していません
+;; error: E0437
 ;; 仕様「受け渡しの形」: モジュールは関数を公開している必要がある
 #ns(main
   #extern(f (-> Num Num) "wasm_modules/ext_pure.wasm" "nothing") ,

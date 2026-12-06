@@ -64,7 +64,7 @@ let () =
   check "test: 失敗と実行時の失敗の両方は 3" (r ("test -e " ^ src "#ns(main x : + x 1 , a : test.eq \"b\" 1 2 , t : test.eq \"d\" x 1 , main : 0)")) 3 None;
   (* N56: 指定したファイルだけを読む。その中の #project は無視して警告する (同じフォルダの他の .rncl も読まない) *)
   check_err "N56: ファイルを指定すると #project は無視して警告" (r "run cli/n56/main.rncl") 0 "1"
-    "起動の対象として指定したファイルの `#project` は無視します";
+    "[W0012]";
   (* N67: 起動したフォルダの名前が UTF-8 として正しくなければ、io.current-dir は正しくないバイトを U+FFFD にする *)
   let bad = Filename.concat tmp (Printf.sprintf "rana_cli_x\xff_%d" (Unix.getpid ())) in
   (try Unix.mkdir bad 0o755 with Unix.Unix_error (Unix.EEXIST, _, _) -> ());
@@ -80,14 +80,28 @@ let () =
   check "fmt: 構文エラーは 2" ("echo '#ns(main main : (1)' | " ^ r "fmt") 2 None;
   check "fmt: 標準入力を整形する" ("echo '#ns(main main : #list(1 2))' | " ^ r "fmt") 0 (Some "#ns(main main : #list(1\n                      2))");
   check "fmt: --no-break" ("echo '#ns(main main : #list(1 2))' | " ^ r "fmt --no-break") 0 (Some "#ns(main main : #list(1 2))");
+  (* 0.27 (D65): 文面の言語。標準は英語、RANA_LANG=ja か --lang ja で日本語 (--lang が優先)。番号は言語によらない *)
+  let bad = src "main : nothing" in
+  check_err "D65: 標準は英語" (r ("-e " ^ bad)) 2 "" "type error [E0447]: the name `nothing` is not defined";
+  check_err "D65: RANA_LANG=ja" ("RANA_LANG=ja " ^ r ("-e " ^ bad)) 2 "" "型エラー [E0447]: 名前 `nothing` は定義されていません";
+  check_err "D65: --lang ja" (r ("--lang ja -e " ^ bad)) 2 "" "型エラー [E0447]";
+  check_err "D65: --lang が RANA_LANG より優先" ("RANA_LANG=ja " ^ r ("--lang en -e " ^ bad)) 2 "" "type error [E0447]";
+  check_err "D65: run の後ろの --lang" (r ("run --lang ja -e " ^ bad)) 2 "" "型エラー [E0447]";
+  check_err "D65: 実行時の失敗" (r ("--lang ja -e " ^ src "x : + x 1 , main : x")) 3 "" "実行時エラー [R0004]";
+  check_err "D65: --lang の値の誤り" (r "--lang fr -e 1") 2 "" "error [E0805]: the value of --lang must be en or ja: fr";
+  check_err "D65: 知らない指定" (r "--lang ja --nope") 2 "" "エラー [E0801]: 知らない指定です: --nope";
+  check_err "D65: fmt の --lang" ("echo '#ns(main main : (1)' | " ^ r "fmt --lang ja") 2 "" "構文エラー [E0";
+  check "D65: repl の --lang" (Printf.sprintf "printf '%%s\n' 'g 1' | %s repl --lang ja 2>&1 | tail -n +2" (Filename.quote rana)) 0
+    (Some "rana> <repl>:3:1: 型エラー [E0447]: 名前 `g` は定義されていません\n  g 1\n  ^\nrana>");
+  check "D65: test の失敗の理由" (r ("test --lang ja -e " ^ src "t : test.eq \"a\" 1 2 , main : 0")) 1 (Some "FAIL main.t: a: 実際 1, 期待 2\n;; 1 個中 0 個成功");
   (* rana repl (道具): 定義を覚えて後で使う、複数の行の入力、:type、Io の実行 *)
   (* 0.23 (D61、D64、D62): REPL で分数、f の Float、#bytes、debug.trace *)
   check "repl: Num と Bytes" (Printf.sprintf "printf '%%s\\n' '/ 1 3' '0.5f' '#bytes(1 2)' ':type #bytes()' 'debug.trace \"t\" 1' | %s repl 2>&1 | tail -n +2" (Filename.quote rana)) 0
     (Some "rana> 1/3\nrana> 0.5f\nrana> #bytes(1 2)\nrana> Bytes\nrana> t\n1\nrana>");
   check "repl" (Printf.sprintf "printf '%%s\\n' 'f : \\ Num ,' '  + %%1 1' 'f 41' ':type f' '#list(1 (f 2)' ' 3)' 'io.println \"hi\"' 'f : \\ Num , * %%1 10' 'f 4' 'g 1' 'io.exit 3' | %s repl 2>&1 | tail -n +2" (Filename.quote rana)) 0
-    (Some "rana> ....> ;; f\nrana> 42\nrana> -> Num Num\nrana> ....> #list(1 3 3)\nrana> hi\nrana> ;; f\nrana> 40\nrana> <repl>:4:1: 型エラー: 名前 `g` は定義されていません\n  g 1\n  ^\nrana> [exit 3]\nrana>");
+    (Some "rana> ....> ;; f\nrana> 42\nrana> -> Num Num\nrana> ....> #list(1 3 3)\nrana> hi\nrana> ;; f\nrana> 40\nrana> <repl>:4:1: type error [E0447]: the name `g` is not defined\n  g 1\n  ^\nrana> [exit 3]\nrana>");
   (* rana doc (道具): ;;; の説明と名前と型を Markdown で出す。プレリュードも *)
-  check "doc" (r "doc cli/doc/geo.rncl") 0 (Some (String.trim (read "cli/doc/geo.md")));
+  check "doc (--lang ja)" (r "doc --lang ja cli/doc/geo.rncl") 0 (Some (String.trim (read "cli/doc/geo.md")));
   check "doc --prelude" (r "doc --prelude | grep -c '^### '") 0 None;
   check "doc --prelude の型" (r "doc --prelude | grep -A3 '^### `result.then`' | tail -1") 0
     (Some "result.then : -> (Result a e) (-> a (Result b e)) (Result b e)");

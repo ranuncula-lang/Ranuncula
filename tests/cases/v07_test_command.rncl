@@ -1,4 +1,5 @@
 ;; mode: test
+;; lang: ja
 ;; out: ok   main.fact-5
 ;; out: FAIL main.wrong: 2 + 2: 実際 4, 期待 5
 ;; out: ok   main.empty

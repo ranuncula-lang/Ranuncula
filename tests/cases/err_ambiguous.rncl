@@ -1,4 +1,4 @@
-;; error: エントリポイント `main.main` で型変数が残り、実装を選べません
+;; error: E0459
 #ns(main
   x : \ _ , + %1 %1 ,
   main : x

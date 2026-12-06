@@ -1,4 +1,4 @@
-;; error: コンストラクタ `c` にフィールド `z` はありません
+;; error: E0487
 #ns(main
   #sum(T : (c (x Num) (y Num))) ,
   f : \ _ , #case(%1 (c (x) (z) , x)) ,

@@ -1,4 +1,4 @@
-;; error: の import `env.host_thing` は用意できません
+;; error: E0435
 ;; 仕様「import」: 用意できない import を持つモジュールは、読み込みの段階でエラー
 #ns(main
   #extern(f (-> Unit (Io Unit)) "wasm_modules/ext_envimport.wasm" "f") ,

@@ -122,25 +122,25 @@ fn fail(e: wasmtime::Error) -> Fail {
 fn call_in<T>(store: &mut Store<T>, inst: &Instance, fname: &str, args: &[u8]) -> Result<Vec<u8>, Fail> {
     let mem: Memory = inst
         .get_memory(&mut *store, "memory")
-        .ok_or_else(|| Fail::Trap("モジュールが memory を公開していません".into()))?;
+        .ok_or_else(|| Fail::Trap("the module does not export memory".into()))?;
     let alloc = inst
         .get_typed_func::<i32, i32>(&mut *store, "alloc")
-        .map_err(|_| Fail::Trap("モジュールが alloc : (i32) -> i32 を公開していません".into()))?;
+        .map_err(|_| Fail::Trap("the module does not export alloc : (i32) -> i32".into()))?;
     let f = inst
         .get_typed_func::<(i32, i32), i32>(&mut *store, fname)
-        .map_err(|_| Fail::Trap(format!("モジュールが関数 {fname} : (i32, i32) -> i32 を公開していません")))?;
+        .map_err(|_| Fail::Trap(format!("the module does not export the function {fname} : (i32, i32) -> i32")))?;
     let p = alloc.call(&mut *store, args.len() as i32).map_err(fail)?;
     mem.write(&mut *store, p as u32 as usize, args)
-        .map_err(|_| Fail::Trap("引数を書く場所がメモリの範囲外です".into()))?;
+        .map_err(|_| Fail::Trap("the argument location is outside the memory".into()))?;
     let r = f.call(&mut *store, (p, args.len() as i32)).map_err(fail)?;
     let mut head = [0u8; 8];
     mem.read(&*store, r as u32 as usize, &mut head)
-        .map_err(|_| Fail::Trap("結果の位置がメモリの範囲外です".into()))?;
+        .map_err(|_| Fail::Trap("the result location is outside the memory".into()))?;
     let pos = u32::from_le_bytes(head[0..4].try_into().unwrap()) as usize;
     let len = u32::from_le_bytes(head[4..8].try_into().unwrap()) as usize;
     let mut out = vec![0u8; len];
     mem.read(&*store, pos, &mut out)
-        .map_err(|_| Fail::Trap("結果のバイト列がメモリの範囲外です".into()))?;
+        .map_err(|_| Fail::Trap("the result bytes are outside the memory".into()))?;
     // dealloc : (i32 位置, i32 大きさ) -> () を公開していれば、引数と結果の場所を返す (0.26、D-3)
     if let Ok(dealloc) = inst.get_typed_func::<(i32, i32), ()>(&mut *store, "dealloc") {
         dealloc.call(&mut *store, (p, args.len() as i32)).map_err(fail)?;

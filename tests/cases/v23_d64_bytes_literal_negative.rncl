@@ -1,4 +1,4 @@
-;; error: `#bytes` の要素 -1 は 0 以上 255 以下の整数ではありません
+;; error: E0325
 ;; 0.23 (D64) 仕様「#bytes」: 負のリテラルはエラー
 #ns(main
   main : #bytes(-1)

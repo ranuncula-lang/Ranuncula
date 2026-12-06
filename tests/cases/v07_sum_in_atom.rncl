@@ -1,4 +1,4 @@
-;; error: `#sum` は束縛の位置
+;; error: E0248
 ;; 仕様「書き方」: 束縛の位置の構文糖を atom の位置に置くとエラー
 #ns(main
   main : #list(#sum(X : (a)))

@@ -1,3 +1,3 @@
-;; error: エントリポイント `main.main`
+;; error: E0457
 ;; 仕様「エントリポイント」: main.main がない場合はエラー
 #ns(lib x : 1)

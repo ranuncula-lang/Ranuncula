@@ -1,4 +1,4 @@
-;; error: 無限ループ
+;; error: R0004
 #ns(main
   x : x ,
   main : x

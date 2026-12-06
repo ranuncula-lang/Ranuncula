@@ -1,4 +1,4 @@
-;; error: 同じ位置に、違う型のコンストラクタ `none` と `nil` があります
+;; error: E0495
 #ns(main
   f : \ _ , #case(%1 (none , 1) (nil , 2)) ,
   main : 1

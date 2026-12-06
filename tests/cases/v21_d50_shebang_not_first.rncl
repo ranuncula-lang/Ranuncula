@@ -1,4 +1,4 @@
-;; error: v21_d50_shebang_not_first.rncl:3:1: 構文エラー: ソースの直下には `#ns( ... )` と `#project( ... )` だけを置けます
+;; error: E0259
 ;; D50: 先頭以外の #! は構文エラーのまま
 #!/usr/bin/env rana
 #ns(main

@@ -1,4 +1,4 @@
-;; error: 名前 `text.gt` は定義されていません
+;; error: E0447
 ;; 仕様 0.16.0: 古い名前 text.gt は残さない (text.gt? に改名した)
 #ns(main
   main : text.gt "a" "a"

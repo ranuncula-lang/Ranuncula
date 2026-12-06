@@ -1,4 +1,4 @@
-;; error: `#project` の値には文字列か、文字列の `#list` だけを書けます
+;; error: E0253
 ;; 仕様「#project」: 値はリテラルだけ
 #project((entry (+ "main." "main"))) ,
 #ns(main main : 1)

@@ -1,6 +1,6 @@
 ;; expect: 1
-;; warning: shape.Old は非推奨です。
-;; warning: shape.old-c は非推奨です。
+;; warning: W0001
+;; warning: W0001
 ;; 仕様「#deprecated」: 型とコンストラクタも対象。パターンでの参照でも警告する
 #ns(shape
   #sum(Old : (old-c Num)) ,

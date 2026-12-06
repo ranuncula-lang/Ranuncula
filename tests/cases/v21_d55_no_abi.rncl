@@ -1,4 +1,4 @@
-;; error: v21_d55_no_abi.rncl:4:11: 型エラー: `#extern`: モジュール `wasm_modules/ext_noabi.wasm` は受け渡しの形の版を返す関数 ranuncula_abi_version : () -> i32 を公開していません
+;; error: E0702
 ;; D55: ranuncula_abi_version を公開していないモジュールは、読み込みの段階でエラー
 #ns(main
   #extern(answer (-> Num Num) "wasm_modules/ext_noabi.wasm" "answer") ,

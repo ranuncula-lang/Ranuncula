@@ -1,4 +1,4 @@
-;; error: `f` の再帰的な使い方の型が一致しません
+;; error: E0402
 ;; 型注釈のない関数の多相再帰は型エラー
 #ns(main
   f : \ _ , #case(true (true , 0) (false , f (some %1))) ,

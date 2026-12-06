@@ -1,4 +1,4 @@
-;; error: `#pipe` には初期値が必要です
+;; error: E0320
 ;; 仕様「#pipe と #pipef」: #pipe() はエラー
 #ns(main
   main : #pipe()

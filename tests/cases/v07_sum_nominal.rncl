@@ -1,4 +1,4 @@
-;; error: `Maybe Num` の位置に `main.Box Num` の値は置けません
+;; error: E0403
 ;; 仕様「名目的な型」: 中身の形が同じでも、別の名前の型は別の型
 #ns(main
   #sum(Box : \ Type , (box %1)) ,

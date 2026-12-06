@@ -1,4 +1,4 @@
-;; error: 名前 `num.to-text` は定義されていません
+;; error: E0447
 ;; N17 / 仕様「初期環境の名前空間」: 隠された初期環境の名前空間 num の名前は、利用者のプログラムから見えない
 #ns(num add : \ _ _ , 0) ,
 #ns(main main : num.to-text 1)

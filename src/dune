@@ -2,7 +2,7 @@
 ; 実行ファイルが実装 (rana_platform_native か rana_platform_browser) を選ぶ
 (library
  (name ranuncula)
- (libraries rana_platform rana_tailrec zarith)
+ (libraries rana_msg rana_platform rana_tailrec zarith)
  (flags (:standard -open Rana_tailrec)))
 
 (rule

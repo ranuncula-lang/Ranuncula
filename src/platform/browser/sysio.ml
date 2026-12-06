@@ -23,7 +23,7 @@ let random_bytes n =
 
 let getenv _ = None
 let environment () = []
-let unsupported what = Error (Other (what ^ ": ブラウザ版では使えません"))
+let unsupported what = Error (Other (what ^ (Msg.s ": ブラウザ版では使えません")))
 let read_file path = unsupported path
 let write_file path _ = unsupported path
 let list_dir path = unsupported path
@@ -40,10 +40,10 @@ let run_program prog _ _ = unsupported prog
 let provided : (string, string) Hashtbl.t = Hashtbl.create 4
 let provide name bytes = Hashtbl.replace provided name bytes
 
-let read_module path = match Hashtbl.find_opt provided path with Some b -> Ok b | None -> Error (path ^ ": ブラウザ版ではファイルを読めません")
+let read_module path = match Hashtbl.find_opt provided path with Some b -> Ok b | None -> Error (path ^ (Msg.s ": ブラウザ版ではファイルを読めません"))
 
 let stdext_regex () =
-  match Hashtbl.find_opt provided "#stdext/regex" with Some b -> b | None -> failwith "標準の拡張 regex (regex.wasm) が読み込まれていません"
+  match Hashtbl.find_opt provided "#stdext/regex" with Some b -> b | None -> failwith "the standard extension regex (regex.wasm) is not loaded"
 
 (* JS のヒープの使用量: Node は process.memoryUsage().heapUsed、Chrome は performance.memory.usedJSHeapSize。
    どちらもない環境では測れない *)

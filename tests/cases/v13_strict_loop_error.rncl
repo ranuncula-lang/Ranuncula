@@ -1,4 +1,4 @@
-;; error: 無限ループ
+;; error: R0004
 ;; 仕様「strict」: 1つ目の引数は評価する
 #ns(main
   x : x ,

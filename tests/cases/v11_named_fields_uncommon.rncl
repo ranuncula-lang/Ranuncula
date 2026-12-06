@@ -1,4 +1,4 @@
-;; error: 取り出す関数 `rect.w` はありません (すべてのコンストラクタに共通するフィールドではないので作られません。`#case` を使ってください)
+;; error: E0446
 #ns(main
   #sum(Shape : (rect (name Text) (w Float) (h Float))
                (circle (name Text) (r Float))) ,

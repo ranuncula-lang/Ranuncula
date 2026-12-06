@@ -1,5 +1,5 @@
 ;; expect: "i"
-;; warning: 実装を持つ名前 `show` を隠します
+;; warning: W0002
 #ns(main
   f : \ _ , show : -> a Text , show : \ Num , "i" , show %1 ,
   main : f 1

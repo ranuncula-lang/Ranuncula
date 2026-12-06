@@ -21,7 +21,7 @@ let arms (s : xsum) =
 let select (s : xsum) th =
   match apply (force th) (arms s) with
   | VHit (k, fields) -> (k, fields)
-  | _ -> Errors.runtime_err "内部エラー: 直和型の値がアームを呼びませんでした"
+  | _ -> Errors.internal "a sum type value did not call an arm"
 
 let encode (vals : (thunk * xty) list) =
   let b = Buffer.create 64 in
@@ -37,7 +37,7 @@ let encode (vals : (thunk * xty) list) =
             let num, den = match force th with
               | VInt z -> (z, Z.one)
               | VRat q -> (q.num, q.den)
-              | _ -> Errors.runtime_err "内部エラー: Num ではありません" in
+              | _ -> Errors.internal "not a Num" in
             let mag z =
               let m = Z.to_bits (Z.abs z) in
               (* 上位の 0 のバイトは除く *)
@@ -56,15 +56,15 @@ let encode (vals : (thunk * xty) list) =
                 for i = 0 to 7 do
                   Buffer.add_char b (Char.chr (Int64.to_int (Int64.logand (Int64.shift_right_logical x (8 * i)) 0xFFL)))
                 done
-            | _ -> Errors.runtime_err "内部エラー: Float ではありません")
+            | _ -> Errors.internal "not a Float")
         | XText -> (
             match force th with
             | VText s -> w_u32 b (String.length s); Buffer.add_string b s
-            | _ -> Errors.runtime_err "内部エラー: Text ではありません")
+            | _ -> Errors.internal "not a Text")
         | XBytes -> (
             match force th with
             | VBytes s -> w_u32 b (String.length s); Buffer.add_string b s
-            | _ -> Errors.runtime_err "内部エラー: Bytes ではありません")
+            | _ -> Errors.internal "not a Bytes")
         | XSum s ->
             let k, fields = select s th in
             w_u32 b k;
@@ -162,8 +162,8 @@ let call_module (m : Wasm.t) ~io what fname (args : (thunk * xty) list) ret =
   | Wasm.Done bytes -> (
       try decode ret bytes
       with Mismatch | Invalid_argument _ ->
-        Errors.runtime_err (Printf.sprintf "wasm の関数 %s が返したバイト列が、宣言の型に合いません" what))
-  | Wasm.Trap msg -> Errors.runtime_err (Printf.sprintf "wasm の関数 %s の実行が止まりました (trap): %s" what msg)
+        Errors.runtime_err (Msg.p "R0007" "wasm の関数 %s が返したバイト列が、宣言の型に合いません" what))
+  | Wasm.Trap msg -> Errors.runtime_err (Msg.p "R0008" "wasm の関数 %s の実行が止まりました (trap): %s" what msg)
   | Wasm.Exit c -> raise (Prims.Exit_code (Prims.exit_code (Z.of_int c)))
 
 (* #extern で宣言した関数の値。すべての引数がそろったときに呼ぶ (Io を返すなら、その Io の実行時に呼ぶ) *)
@@ -184,10 +184,10 @@ let check_abi shown m =
   match Wasm.abi_version m with
   | Wasm.Abi v when v = abi_supported -> Ok ()
   | Wasm.Abi v ->
-      Error (Printf.sprintf "モジュール `%s` の受け渡しの形の版 (ranuncula_abi_version) は %d です (Rana が扱えるのは %d)" shown v abi_supported)
+      Error (Msg.p "E0701" "モジュール `%s` の受け渡しの形の版 (ranuncula_abi_version) は %d です (Rana が扱えるのは %d)" shown v abi_supported)
   | Wasm.Abi_missing ->
-      Error (Printf.sprintf "モジュール `%s` は受け渡しの形の版を返す関数 ranuncula_abi_version : () -> i32 を公開していません" shown)
-  | Wasm.Abi_trap e -> Error (Printf.sprintf "モジュール `%s` の ranuncula_abi_version を呼べません: %s" shown e)
+      Error (Msg.p "E0702" "モジュール `%s` は受け渡しの形の版を返す関数 ranuncula_abi_version : () -> i32 を公開していません" shown)
+  | Wasm.Abi_trap e -> Error (Msg.p "E0703" "モジュール `%s` の ranuncula_abi_version を呼べません: %s" shown e)
 
 let load_module ?(shown = "") path =
   let shown = if shown = "" then path else shown in
@@ -195,7 +195,7 @@ let load_module ?(shown = "") path =
   | Some m -> Ok m
   | None -> (
       match Sysio.read_module path with
-      | Error _ -> Error (Printf.sprintf "モジュールのファイル `%s` が読めません" shown)
+      | Error _ -> Error (Msg.p "E0704" "モジュールのファイル `%s` が読めません" shown)
       | Ok bytes -> (
           match Wasm.load bytes with
           | Ok m -> (
@@ -206,14 +206,14 @@ let load_module ?(shown = "") path =
                  argv[0] は #extern に書いたモジュールのファイルのパス (N41) *)
               Wasm.set_wasi m ~args:(shown :: Prims.visible_args ()) ~env:(Prims.visible_env ());
               Hashtbl.replace modules path m; Ok m)
-          | Error e -> Error (Printf.sprintf "モジュールのファイル `%s` を wasm として読み込めません: %s" shown e)))
+          | Error e -> Error (Msg.p "E0705" "モジュールのファイル `%s` を wasm として読み込めません: %s" shown e)))
 
 (* ---- 標準の拡張: 正規表現 (仕様「正規表現」) ---- *)
 let regex_module =
   lazy
     (match Wasm.load (Sysio.stdext_regex ()) with
-    | Ok m -> (match check_abi "標準の拡張 regex" m with Ok () -> m | Error e -> failwith e)
-    | Error e -> failwith ("標準の拡張 regex を読み込めません: " ^ e))
+    | Ok m -> (match check_abi "regex" m with Ok () -> m | Error (e : Msg.t) -> failwith e.text)
+    | Error e -> failwith ("cannot load the standard extension regex: " ^ e))
 
 let sum name ctors = let s = { sname = name; sctors = [||] } in s.sctors <- ctors; s
 let x_bool = XSum (sum "Bool" [| []; [] |])

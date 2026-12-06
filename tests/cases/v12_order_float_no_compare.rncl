@@ -1,4 +1,4 @@
-;; error: `compare` の型 `-> Float Float Order` に対する実装がありません
+;; error: E0466
 ;; Float は partial-compare だけを持つ
 #ns(main
   main : min 1.0f 2.0f

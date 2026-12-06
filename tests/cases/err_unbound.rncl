@@ -1,4 +1,4 @@
-;; error: 名前 `foo` は定義されていません
+;; error: E0447
 #ns(main
   main : foo 1
 )

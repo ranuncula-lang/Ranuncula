@@ -1,4 +1,4 @@
-;; error: wasm の関数 main.boom の実行が止まりました (trap)
+;; error: R0008
 ;; 仕様「失敗」: trap は実行時の失敗
 #ns(main
   #extern(boom (-> Unit Num) "wasm_modules/ext_pure.wasm" "boom") ,

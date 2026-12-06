@@ -2,8 +2,11 @@
 
    wasm_of_ocaml で wasm にし、rana.js (ES モジュール) から読み込む。初期化が終わると
    globalThis.__rana_on_ready に、次の関数を持つオブジェクトを渡す:
-   run、check、test、tokenize、provide (rana.js が使う。標準の拡張 regex を与える)、version、specVersion。
-   位置はソースの先頭からの UTF-16 のコード単位。 *)
+   run、check、test、tokenize、provide (rana.js が使う。標準の拡張 regex を与える)、version、specVersion、
+   nestingLimit (rana.js が使う。入れ子が深すぎるときの診断)。
+   位置はソースの先頭からの UTF-16 のコード単位。
+   診断は severity、message、from、to と、番号の code (0.27、D65)。run、check、test の options の lang
+   ("en" か "ja"。省略時は "en") が文面の言語 *)
 open Js_of_ocaml
 open Ranuncula
 
@@ -28,7 +31,7 @@ let utf16_index text =
 let js_str s = Js.Unsafe.inject (Js.string s)
 let js_arr l = Js.Unsafe.inject (Js.array (Array.of_list l))
 
-let diag text ~severity msg (pos : Errors.pos option) =
+let diag text ~severity ~code msg (pos : Errors.pos option) =
   let from, to_ =
     match pos with
     | Some p when p.src.name = source_name ->
@@ -37,21 +40,29 @@ let diag text ~severity msg (pos : Errors.pos option) =
     | _ -> (0, 0)
   in
   Js.Unsafe.obj
-    [| ("severity", js_str severity); ("message", js_str msg); ("from", Js.Unsafe.inject from); ("to", Js.Unsafe.inject to_) |]
+    [|
+      ("severity", js_str severity);
+      ("message", js_str msg);
+      ("from", Js.Unsafe.inject from);
+      ("to", Js.Unsafe.inject to_);
+      ("code", js_str code);
+    |]
 
-let warnings text = List.map (fun (p, m) -> diag text ~severity:"warning" ("警告: " ^ m) (Some p)) !Driver.warning_list
+(* message は「種類 [番号]: 文面」の形 (ネイティブ版と同じ) *)
+let warnings text =
+  List.map (fun (p, (m : Msg.t)) -> diag text ~severity:"warning" ~code:m.code (Errors.head Errors.Warning m ^ ": " ^ m.text) (Some p)) !Driver.warning_list
 
-let error_diag text k msg pos = diag text ~severity:"error" (Errors.kind_text k ^ ": " ^ msg) pos
+let error_diag text k (m : Msg.t) pos = diag text ~severity:"error" ~code:m.code (Errors.head k m ^ ": " ^ m.text) pos
 
 (* 実行の途中の、OCaml の外から来た失敗 (JS の RangeError など) *)
 let other_error text e =
   match e with
-  | Stack_overflow | Out_of_memory -> error_diag text Errors.Runtime "メモリが足りません" None
+  | Stack_overflow | Out_of_memory -> error_diag text Errors.Runtime (Msg.p "R0001" "メモリが足りません") None
   | Js_error.Exn je ->
       let m = Js.to_string (Js_error.to_error je)##.message in
-      if Js.to_string (Js_error.to_error je)##.name = "RangeError" then error_diag text Errors.Runtime ("メモリが足りません (" ^ m ^ ")") None
-      else error_diag text Errors.Runtime ("内部エラー: " ^ m) None
-  | e -> error_diag text Errors.Runtime ("内部エラー: " ^ Printexc.to_string e) None
+      if Js.to_string (Js_error.to_error je)##.name = "RangeError" then error_diag text Errors.Runtime (Msg.p "R0003" "メモリが足りません (%s)" m) None
+      else error_diag text Errors.Runtime (Msg.p "R0999" "内部エラー: %s" m) None
+  | e -> error_diag text Errors.Runtime (Msg.p "R0999" "内部エラー: %s" (Printexc.to_string e)) None
 
 let nullish : Js.Unsafe.any = Js.Unsafe.js_expr "(function (v) { return v === undefined || v === null; })"
 let is_nullish v = Js.to_bool (Js.Unsafe.fun_call nullish [| Js.Unsafe.inject v |])
@@ -77,16 +88,23 @@ let source_text source =
   if i < 0 then Ok (Js.to_string source)
   else
     let c = int_of_float (Js.float_of_number (Js.Unsafe.meth_call source "charCodeAt" [| Js.Unsafe.inject i |])) in
+    let m = Msg.p "E0607" "ソースに対になっていないサロゲート (U+%04X) があります" c in
     Error
       (Js.Unsafe.obj
          [|
-           ("severity", Js.Unsafe.inject (Js.string "error"));
-           ("message", Js.Unsafe.inject (Js.string (Printf.sprintf "構文エラー: ソースに対になっていないサロゲート (U+%04X) があります" c)));
+           ("severity", js_str "error");
+           ("message", js_str (Errors.head Errors.Syntax m ^ ": " ^ m.text));
            ("from", Js.Unsafe.inject i);
            ("to", Js.Unsafe.inject (i + 1));
+           ("code", js_str m.code);
          |])
 
 let get_opt o k = let v = Js.Unsafe.get o k in if is_nullish v then None else Some v
+
+(* options の lang ("en" か "ja"。省略時と、それ以外の値は "en") *)
+let set_lang opts =
+  Msg.lang := Msg.En;
+  if not (is_nullish opts) then match get_opt opts "lang" with Some l -> ignore (Msg.set_lang (Js.to_string l)) | None -> ()
 
 (* 1回の実行の準備: 入出力を events に積み、stdin と args とメモリの上限を設定する *)
 let prepare opts =
@@ -115,6 +133,7 @@ let prepare opts =
   events
 
 let run source opts =
+  set_lang opts;
   match source_text source with
   | Error d ->
       Js.Unsafe.obj
@@ -137,7 +156,8 @@ let run source opts =
   | exception Errors.Error (k, msg, pos) -> finish ~exit_code:(if k = Errors.Runtime then 3 else 2) ~value:None (warnings text @ [ error_diag text k msg pos ])
   | exception e -> finish ~exit_code:3 ~value:None (warnings text @ [ other_error text e ])
 
-let check source =
+let check source opts =
+  set_lang opts;
   match source_text source with
   | Error d -> Js.Unsafe.obj [| ("diagnostics", js_arr [ d ]) |]
   | Ok text ->
@@ -149,7 +169,8 @@ let check source =
   in
   Js.Unsafe.obj [| ("diagnostics", js_arr diags) |]
 
-let test source =
+let test source opts =
+  set_lang opts;
   match source_text source with
   | Error d -> Js.Unsafe.obj [| ("results", js_arr []); ("exitCode", Js.Unsafe.inject 2); ("diagnostics", js_arr [ d ]) |]
   | Ok text ->
@@ -180,6 +201,13 @@ let tokenize source =
        (fun (a, b, k) -> Js.Unsafe.obj [| ("from", Js.Unsafe.inject (u a)); ("to", Js.Unsafe.inject (u b)); ("kind", js_str k) |])
        (Highlight.tokenize text))
 
+(* 入れ子が深すぎるときの診断 (rana.js が RangeError を受けたときに使う) *)
+let nesting_limit opts =
+  set_lang opts;
+  let m = Driver.nesting_limit_msg () in
+  Js.Unsafe.obj
+    [| ("severity", js_str "error"); ("message", js_str (Errors.head Errors.Syntax m ^ ": " ^ m.text)); ("from", Js.Unsafe.inject 0); ("to", Js.Unsafe.inject 0); ("code", js_str m.code) |]
+
 let provide name bytes = Sysio.provide (Js.to_string name) (Typed_array.String.of_uint8Array bytes)
 
 let () =
@@ -193,7 +221,7 @@ let () =
         ("provide", Js.Unsafe.inject (Js.wrap_callback provide));
         ("version", js_str Driver.version);
         ("specVersion", js_str Driver.spec_label);
-        ("nestingLimitMessage", js_str (Errors.kind_text Errors.Syntax ^ ": " ^ Driver.nesting_limit_msg));
+        ("nestingLimit", Js.Unsafe.inject (Js.wrap_callback nesting_limit));
       |]
   in
   let cb = Js.Unsafe.get Js.Unsafe.global "__rana_on_ready" in

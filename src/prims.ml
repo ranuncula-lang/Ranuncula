@@ -73,18 +73,18 @@ let list_of_thunks l = List.fold_left (fun acc h -> cons_v h (ready acc)) nil_v 
 let boolean b = if b then true_v else false_v
 
 (* Num の値 (Rat.t。整数も) *)
-let numq th = match force th with VInt i -> Rat.of_bigint i | VRat q -> q | _ -> Errors.runtime_err "内部エラー: Num ではありません"
+let numq th = match force th with VInt i -> Rat.of_bigint i | VRat q -> q | _ -> Errors.internal "not a Num"
 
 (* 回数、個数、長さ、幅、桁数: 整数でなければ切り捨てる (D61) *)
-let int th = match force th with VInt i -> i | VRat q -> Num.trunc q | _ -> Errors.runtime_err "内部エラー: Num ではありません"
+let int th = match force th with VInt i -> i | VRat q -> Num.trunc q | _ -> Errors.internal "not a Num"
 
 (* 位置: 整数でなければ None (範囲の外として扱う。D61) *)
-let index th = match force th with VInt i -> Some i | VRat _ -> None | _ -> Errors.runtime_err "内部エラー: Num ではありません"
+let index th = match force th with VInt i -> Some i | VRat _ -> None | _ -> Errors.internal "not a Num"
 
-let flt th = match force th with VFloat f -> f | _ -> Errors.runtime_err "内部エラー: Float ではありません"
-let txt th = match force th with VText s -> s | _ -> Errors.runtime_err "内部エラー: Text ではありません"
-let byt th = match force th with VBytes s -> s | _ -> Errors.runtime_err "内部エラー: Bytes ではありません"
-let arr th = match force th with VArray a -> a | _ -> Errors.runtime_err "内部エラー: Array ではありません"
+let flt th = match force th with VFloat f -> f | _ -> Errors.internal "not a Float"
+let txt th = match force th with VText s -> s | _ -> Errors.internal "not a Text"
+let byt th = match force th with VBytes s -> s | _ -> Errors.internal "not a Bytes"
+let arr th = match force th with VArray a -> a | _ -> Errors.internal "not an Array"
 
 (* ---- Num (正確な有理数。D61) ----
    整数どうしは Z のまま計算する (整数の速い道)。どちらかが分数なら Q で計算し、Runtime.num_v で整える *)
@@ -410,13 +410,13 @@ let list_dir path =
   | Ok a ->
       let names = List.sort String.compare a in
       (* Text は UTF-8 なので、UTF-8 として正しくない名前があれば失敗とする (N40、0.17.0 で明記) *)
-      if not (List.for_all String.is_valid_utf_8 names) then err_e (io_error_e (path ^ ": UTF-8 として正しくない名前があります"))
+      if not (List.for_all String.is_valid_utf_8 names) then err_e (io_error_e (path ^ (Msg.s ": UTF-8 として正しくない名前があります")))
       else ok_v (ready (list_of_thunks (List.map (fun n -> ready (VText n)) names)))
   | Error e -> err_e (sys_error_e path e)
 
 (* io.glob (D51): 固定の部分のフォルダが読めなければ err *)
 let glob pattern =
-  if not Sysio.glob_supported then err_e (io_error_e (pattern ^ ": ブラウザ版では使えません"))
+  if not Sysio.glob_supported then err_e (io_error_e (pattern ^ (Msg.s ": ブラウザ版では使えません")))
   else
   match
     Pathfns.glob ~list_dir:Sysio.list_dir ~is_dir:Sysio.is_dir ~is_link:Sysio.is_link ~exists:Sysio.exists pattern
@@ -426,7 +426,7 @@ let glob pattern =
 
 let read_file path =
   match Sysio.read_file path with
-  | Ok s -> if String.is_valid_utf_8 s then ok_v (ready (VText s)) else err_e (io_error_e (path ^ ": UTF-8 として正しくありません"))
+  | Ok s -> if String.is_valid_utf_8 s then ok_v (ready (VText s)) else err_e (io_error_e (path ^ (Msg.s ": UTF-8 として正しくありません")))
   | Error e -> err_e (sys_error_e path e)
 
 (* io.read-line は行の終わりの \n と \r\n をどちらも取り除く (0.26、C-9) *)
@@ -496,7 +496,7 @@ let io_table : (string * (string * (int * (thunk list -> value)))) list =
     ("io.current-dir", ("Io Text", action "io.current-dir" 0 (fun _ -> VText (utf8_lossy (Sysio.current_dir ())))));
     ("io.glob", ("-> Text (Io (Result (List Text) Error))", action "io.glob" 1 (fun l -> glob (txt (arg l 0)))));
     ( "io.real-path",
-      ("-> Text (Io (Result Text Error))", action "io.real-path" 1 (fun l -> let p = txt (arg l 0) in match Sysio.real_path p with Ok r when String.is_valid_utf_8 r -> ok_v (ready (VText r)) | Ok _ -> err_e (io_error_e (p ^ ": UTF-8 として正しくない名前があります")) | Error e -> err_e (sys_error_e p e))) );
+      ("-> Text (Io (Result Text Error))", action "io.real-path" 1 (fun l -> let p = txt (arg l 0) in match Sysio.real_path p with Ok r when String.is_valid_utf_8 r -> ok_v (ready (VText r)) | Ok _ -> err_e (io_error_e (p ^ (Msg.s ": UTF-8 として正しくない名前があります"))) | Error e -> err_e (sys_error_e p e))) );
     ("io.pure", ("-> a (Io a)", (1, fun l -> VIo (IoPure (arg l 0)))));
     ("io.then", ("-> (Io a) (-> a (Io b)) (Io b)", (2, fun l -> VIo (IoThen (arg l 0, arg l 1)))));
     ("io.all", ("-> (List (Io a)) (Io (List a))", (1, fun l -> VIo (IoAll (arg l 0)))));
@@ -574,6 +574,8 @@ let table : (string * (string * int * (thunk list -> value))) list =
     ("float.to-fixed", ("-> Num Float Text", 2, bin (fun n x -> VText (to_fixed (int n) (flt x)))));
     ("float.to-num", ("-> Float Num", 1, fun l -> float_to_num (flt (arg l 0))));
     ("#float.nan", ("Float", 0, fun _ -> VFloat (canon Float.nan)));
+    (* test.eq の失敗の理由 (文面の言語に従う。0.27、D65) *)
+    ("#test.eq-reason", ("-> Text Text Text Text", 3, fun l -> VText (Msg.sprintf "%s: 実際 %s, 期待 %s" (txt (arg l 0)) (txt (arg l 1)) (txt (arg l 2)))));
     ("#float.inf", ("Float", 0, fun _ -> VFloat Float.infinity));
     ("text.concat", ("-> Text Text Text", 2, bin (fun a b -> VText (txt a ^ txt b))));
     ("text.length", ("-> Text Num", 1, fun l -> VInt (Z.of_int (Grapheme.length (txt (arg l 0))))));

@@ -1,6 +1,6 @@
 ;; mode: test
 ;; out: ok   main._t
-;;; out: ;; 1 個中 1 個成功
+;;; out: ;; tests: 1, passed: 1
 ;; 外に見せない名前のテストも集める。取り出す関数は集めない
 #ns(main
   #sum(Pair : \ Type Type , (pair (fst %1) (snd %2))) ,

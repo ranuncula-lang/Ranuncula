@@ -1,4 +1,4 @@
-;; error: `Sum` には `(Fields ...)` が1つ以上必要です
+;; error: E0417
 ;; 仕様「宣言」: Sum には1つ以上の引数が必要
 #ns(main
   X : Sum ,

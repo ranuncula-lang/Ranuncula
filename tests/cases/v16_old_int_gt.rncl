@@ -1,4 +1,4 @@
-;; error: 名前 `num.gt` は定義されていません
+;; error: E0447
 ;; 仕様 0.16.0: 古い名前 num.gt は残さない (num.gt? に改名した)
 #ns(main
   main : num.gt 1 1

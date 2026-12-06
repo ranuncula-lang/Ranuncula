@@ -1,6 +1,6 @@
 # Rana
 
-言語 Ranuncula の標準実装 Rana です。言語仕様 Draft 0.26 (`docs/spec.typ`) に従います。コマンド名は `rana`、ソースファイルの拡張子は `.rncl` です。
+言語 Ranuncula の標準実装 Rana です。言語仕様 Draft 0.27 (`docs/spec.typ`) に従います。コマンド名は `rana`、ソースファイルの拡張子は `.rncl` です。
 
 ## 使い方
 
@@ -49,13 +49,16 @@ dune test
 |---|---|
 | `rana [run]` | 起動したフォルダをプロジェクトのフォルダとして、仕様「読み込むソース」のとおりに読み込み (`proj.rncl` か `main.rncl` の `#project`、なければ直下の `.rncl`)、`main.main` を評価して表示する。型が `Io` なら実行する |
 | `rana [run] FILE [ARG...]` | 指定したファイルだけを読み込む。そのファイルの `#project` は無視して警告する (N56)。プロジェクトのフォルダ (`#extern` のパスの基準) は、そのファイルがあるフォルダ (D49) |
-| `rana [run] -e SOURCE [ARG...]` | ソースを直接与える (Rana の拡張)。プロジェクトのフォルダは起動したフォルダ |
+| `rana [run] -e SOURCE [ARG...]` | ソースを直接与える (Rana の拡張)。プロジェクトのフォルダは起動したフォルダ。ファイルを1つ指定した場合と同じく、単独のソースのモード (`#ns` に包まない束縛の並びを書ける。N81) |
 | `rana [run] -- ARG...` | ファイルを指定せずに、プログラムへの引数を渡す |
 | `rana [run] --max-memory SIZE ...` | 使うメモリの上限 (`512M`、`2G` など。`0` は上限なし)。環境変数 `RANA_MAX_MEMORY` でも指定できる。既定は物理メモリの半分 |
+| `rana [run] --lang en\|ja ...` | 診断と実行時の失敗の文面の言語 (標準は `en`)。環境変数 `RANA_LANG` でも指定でき、`--lang` が優先する (0.27、D65)。`rana fmt`、`rana repl`、`rana doc` でも使える |
 | `rana check ...` | 実行せず、定義の型 (実装・必要な辞書を含む) を完全な名前で表示する |
 | `rana test ...` | すべての名前空間の、型が `Test` のトップレベルの定義を評価し、完全な名前で結果を表示する。終了コードは下の表 (D57) |
 
-警告は標準エラー出力に `ファイル:行:列: 警告: ...` の形で出します。
+エラーと警告は標準エラー出力に `ファイル:行:列: 種類 [番号]: 文面` の形で出します (例: `main.rncl:3:8: type error [E0447]: the name \`nothing\` is not defined`)。
+
+**診断の番号と言語 (0.27、D65)**: すべての診断 (検査のエラー、警告) と実行時の失敗に、番号を付けています。`E` は検査のエラー (終了コード 2)、`W` は警告、`R` は実行時の失敗 (終了コード 3) で、後ろの 4 桁は分類ごとの通し番号です (`E01xx` 字句、`E02xx` 構文、`E03xx` 構文糖、`E04xx`〜`E05xx` 型・名前・実装・パターン、`E06xx` 読み込み、`E07xx` 拡張のモジュール、`E08xx` コマンドライン、`E0999` と `R0999` は処理系の誤り)。番号は一度付けたら意味を変えません。文面は英語が標準で、`--lang ja` か `RANA_LANG=ja` で 0.26 までの日本語の文面になります。一覧 (番号、英語、日本語、分類) は [docs/errors.md](docs/errors.md) です。文面の表は `src/msg/messages.tsv` にあり、`python3 tools/gen_messages.py` で `src/msg/msg_table.ml` と `docs/errors.md` を作ります (ソースに書いた日本語と表の一致、英語と日本語の書式の変換の並びの一致も確かめる)。`rana test` の結果の行、`test.eq` の失敗の理由、`io-error` の説明、`show` を持たない値の表示 (`<function>`) も、同じ言語に従います。
 
 **引数の渡し方 (D49)**: rana 自身への指定 (`run` などのコマンドと `--max-memory`) は、ファイル (または `-e SOURCE`、`--`) より前に書きます。ファイルより後ろは、`-` で始まるものも `--` も含めて、すべてそのままプログラムへの引数になり、プログラムは渡された順に `io.args` で受け取ります。rana 自身への指定とファイルの名前は `io.args` に含まれません。
 
@@ -140,7 +143,7 @@ rana doc --prelude
 
 ### 編集器
 
-tree-sitter の文法と強調表示のクエリは [rei78-4e/tree-sitter-ranuncula](https://github.com/rei78-4e/tree-sitter-ranuncula) にあります (Draft 0.26 の字句規則 (エスケープ `\r` を含む)、`#fmt` の `{名前}`、先頭の `#!` の行、分数と接尾辞 `f` に対応)。
+tree-sitter の文法と強調表示のクエリは [rei78-4e/tree-sitter-ranuncula](https://github.com/rei78-4e/tree-sitter-ranuncula) にあります (Draft 0.27 の字句規則 (エスケープ `\r` を含む)、`#fmt` の `{名前}`、先頭の `#!` の行、分数と接尾辞 `f` に対応)。
 
 ## ブラウザ版
 
@@ -154,20 +157,20 @@ const r = rana.run(source, { stdin: "", args: [], maxMemoryBytes: 256 * 1024 * 1
 
 | 関数 | 結果 |
 |---|---|
-| `run(source, { stdin, args, maxMemoryBytes })` | `{ events, exitCode, value, diagnostics }`。`value` は `main.main` が `Io` でない場合の表示、`Io` なら `null` |
-| `check(source)` | `{ diagnostics }` |
-| `test(source)` | `{ results: [{ name, pass, message }], diagnostics }` |
+| `run(source, { stdin, args, maxMemoryBytes, lang })` | `{ events, exitCode, value, diagnostics }`。`value` は `main.main` が `Io` でない場合の表示、`Io` なら `null` |
+| `check(source, { lang })` | `{ diagnostics }` |
+| `test(source, { lang })` | `{ results: [{ name, pass, message }], exitCode, diagnostics }` |
 | `tokenize(source)` | `[{ from, to, kind }]`。kind は comment、doc-comment、string、escape、number、type、sugar、positional、wildcard、private、identifier、symbol。負の数のリテラル (`-3`、`~3`) は number、`-x` と `-` は identifier。`#map`、`#set`、`#bytes`、`#fmt` は sugar。分数 (`1/3`) と接尾辞 `f` の `Float` (`0.1f`) は number。`#fmt("...")` の文字列の中の `{` と `}` は sugar、`{{` と `}}` は escape、`{名前}` の名前は名前の kind (identifier、positional など) |
-| `version`、`specVersion` | `"0.26.0"`、`"Draft 0.26"` |
+| `version`、`specVersion` | `"0.27.0"`、`"Draft 0.27"` |
 
-- 診断は `{ severity: "error" | "warning", message, from, to }`。位置はソースの先頭からの UTF-16 のコード単位。位置のない診断 (実行時エラー) は `from` と `to` が 0。
+- 診断は `{ severity: "error" | "warning", message, from, to, code }`。`code` は番号 (`E0447` など。0.27、D65 で追加。ほかの項目は変えていない)。`message` は `種類 [番号]: 文面` の形。`lang` (`"en"` か `"ja"`。省略時とほかの値は `"en"`) で文面の言語を選ぶ。位置はソースの先頭からの UTF-16 のコード単位。位置のない診断 (実行時エラー) は `from` と `to` が 0。
 - ソースは1つだけで、名前は `main.rncl` として扱います (`#project` も読みます)。
 - 文字コード: ソースに対になっていないサロゲートがあれば、その位置で構文エラーにします (置き換えない。N43)。`args` と `stdin` の対になっていないサロゲートは、1つを U+FFFD 1つにします (N44)。`tokenize` だけは止まらないように置き換えてから切り分けます。
-- 入出力: `io.print`、`io.println`、`io.eprint`、`debug.trace` (D62。stream は `"err"`) は `events` に積みます。`io.read-line` と `io.read-all` は `stdin` を、`io.read-all-bytes` は `stdin` を UTF-8 にしたバイト列を、`io.args` は `args` を読みます。`io.exit` は実行を止めて `exitCode` を返します。`io.now` は `Date.now`、`io.monotonic` は `performance.now`、`io.seed` は `crypto.getRandomValues` を使います。`io.read-file`、`io.write-file`、`io.read-bytes`、`io.write-bytes`、`io.list-dir`、`io.run`、`io.remove-file`、`io.make-dir`、`io.real-path`、`io.glob` は `err (io-error ...)`、`io.current-dir` は `"/"`、`io.exists?`、`io.file?`、`io.dir?` は `false`、`io.env` は `none` です。`exitCode` はネイティブ版の終了コードと同じです (検査の段階のエラーは 2、実行時の失敗は 3、D49)。`test` の結果にも `exitCode` があります (D57)。
+- 入出力: `io.print`、`io.println`、`io.eprint`、`debug.trace` (D62。stream は `"err"`) は `events` に積みます。`io.read-line` と `io.read-all` は `stdin` を (`io.read-line` は行の終わりの `\n` か `\r\n` だけを取り除き、後ろに `\n` がない `\r` は残す。0.27、N80)、`io.read-all-bytes` は `stdin` を UTF-8 にしたバイト列を、`io.args` は `args` を読みます。`io.exit` は実行を止めて `exitCode` を返します。`io.now` は `Date.now`、`io.monotonic` は `performance.now`、`io.seed` は `crypto.getRandomValues` を使います。`io.read-file`、`io.write-file`、`io.read-bytes`、`io.write-bytes`、`io.list-dir`、`io.run`、`io.remove-file`、`io.make-dir`、`io.real-path`、`io.glob` は `err (io-error ...)`、`io.current-dir` は `"/"`、`io.exists?`、`io.file?`、`io.dir?` は `false`、`io.env` は `none` です。`exitCode` はネイティブ版の終了コードと同じです (検査の段階のエラーは 2、実行時の失敗は 3、D49)。`test` の結果にも `exitCode` があります (D57)。
 - 拡張: import を持つモジュール (WASI など) は読み込みの段階でエラーです。ファイルを読めないので、`#extern` で使えるのは正規表現の標準の拡張 (`regex.wasm`) だけです。
 - メモリの上限 (`maxMemoryBytes`、既定 256MB): JS のヒープの使用量で確かめます (Node.js は `process.memoryUsage().heapUsed`、Chrome の画面のスレッドは `performance.memory`)。使用量には回収されていないゴミも入るので、実行を始めたときの使用量を足した値を上限とし、8 回続けて (評価の 65536 歩ごとに確かめる) 超えた場合に「メモリが足りません」で終えます。使用量を測れない環境 (ブラウザの Worker) では、評価のスタックの深さ (1 段 512 バイトとする) で見積もります。この場合、深い再帰は止まりますが、スタックを使わずに大きなデータを作るプログラムは止まりません。
 - 実行のメモリの基準の使用量は、型検査が終わって評価を始めるときに取ります (検査のゴミを実行の分に数えないため)。
-- 入れ子の深すぎる式 (数千段の括弧、`#pipe` など) で wasm のスタックが溢れた場合 (RangeError) は、例外にせず「処理系の限界: 式の入れ子が深すぎて検査できません」の診断を返します。その後も API はそのまま使えます。
+- 入れ子の深すぎる式 (数千段の括弧、`#pipe` など) で wasm のスタックが溢れた場合 (RangeError) は、例外にせず番号 `E0601` (処理系の限界: 式の入れ子が深すぎる) の診断を返します。その後も API はそのまま使えます。
 - 同期の `WebAssembly.Module` で拡張を読み込むので、Worker の中で動かす前提です。
 
 作り方と試験 (OCaml 4.14、dune 3.20 以降、js_of_ocaml と js_of_ocaml-ppx と wasm_of_ocaml-compiler 6.5.0、zarith、binaryen、Node.js 22 以降):
@@ -180,7 +183,7 @@ sh browser/build.sh dist
 sh browser/test.sh dist
 ```
 
-出力は `rana.js`、`rana_web.js` (wasm_of_ocaml の読み込み用の JS)、`code-*.wasm` (本体)、`regex.wasm`。Rana のリリースのタグ (`rana-v0.26.0` の形。仕様 D47: Rana の版は仕様の版 0.26 に修正の回数を付けたもの) を push すると、CI (`.github/workflows/browser.yml`) がこれらを作り、試験し、GitHub のリリースに添付します。
+出力は `rana.js`、`rana_web.js` (wasm_of_ocaml の読み込み用の JS)、`code-*.wasm` (本体)、`regex.wasm`。Rana のリリースのタグ (`rana-v0.27.0` の形。仕様 D47: Rana の版は仕様の版 0.27 に修正の回数を付けたもの) を push すると、CI (`.github/workflows/browser.yml`) がこれらを作り、試験し、GitHub のリリースに添付します。
 
 ネイティブ版と同じソースから作り、環境に依存する部分 (`src/platform/`) だけを差し替えます。ブラウザ版の多倍長整数は [ocaml-wasm/zarith_stubs_js](https://github.com/ocaml-wasm/zarith_stubs_js) の `wasm-latest` ブランチ (コミットを固定して `browser/vendor/` に取り込んだもの) で、`int` は 31 ビットです。
 
@@ -188,6 +191,7 @@ sh browser/test.sh dist
 
 | ファイル | 内容 |
 |---|---|
+| `src/msg/` | 診断と実行時の失敗の文面 (0.27、D65)。`messages.tsv` (番号、日本語、英語、分類) が元で、`msg_table.ml` は `tools/gen_messages.py` が作る。`msg.ml` は言語の選択と、番号から文面を引く `Msg.p` |
 | `src/lexer.ml` | 字句解析 (仕様「字句規則」。範囲のコメントと `;;;` を含む) |
 | `src/numlit.ml` | 数値リテラルの形 (10 進数、16 進数、2 進数、桁の区切り、指数表記、分数、接尾辞 `f`)。字句解析と `text.to-num` が共有する |
 | `src/num.ml`、`src/rat.ml` | `Num` (正確な有理数。D61) の計算: 切り捨て、床、丸め、ユークリッド除算、累乗、`show` の形、`num.to-fixed`、正しく丸めた `num.to-float`。`rat.ml` は Z の上の有理数 (約分済み、分母は正) |
@@ -388,8 +392,9 @@ zarith の `Q` を使わないのは、ブラウザ版のリンクのためで�
 テストの書き方:
 - 1つのファイル、またはディレクトリ (プロジェクトのフォルダとして読み込む。期待する結果は `main.rncl` に書く)
 - 指示の行は `;; ` (または `;;; `) で始める
-- 先頭行の `;; expect: 値` (表示される値) か `;; error: 文字列` (エラーにその文字列を含む)。1 行目にコードが要る試験では、2 行目以降に書いてよい
-- `;; warning: 文字列` (その警告が出る)、`;; no-warning` (警告が出ない)
+- 先頭行の `;; expect: 値` (表示される値) か `;; error: 番号` (`E0447` の形。その番号のエラー)。番号の形でなければ、エラーの文面がその文字列を含むかを見る。1 行目にコードが要る試験では、2 行目以降に書いてよい
+- `;; warning: 番号` (その警告が出る。番号の形でなければ文面で比べる)、`;; no-warning` (警告が出ない)
+- `;; lang: ja` (日本語の文面で走らせる。標準は英語)、`;; stdin-noeol` (標準入力の最後に改行を付けない)
 - `;; mode: test` と `;; out: 行` の並び (テスト用のコマンドの出力)
 - `;; out: 行` の並びは、`main.main` が `Io` のときの標準出力にも使う。`;; stdin: 行` の並びが標準入力になり、`io.exit` で終わると最後に `[exit N]` の行が付く
 

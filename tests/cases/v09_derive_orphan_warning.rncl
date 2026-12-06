@@ -1,5 +1,5 @@
 ;; expect: 1
-;; warning: `#derive` の実装は、型 `Bool` を定義した名前空間に書いてください
+;; warning: W0009
 ;; 仕様「#derive: 実装の自動生成」: 型を定義した名前空間以外に書くと孤児の実装になり、警告を出す
 #ns(lib #derive(Bool = show)) ,
 #ns(main main : 1)

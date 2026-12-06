@@ -1,5 +1,5 @@
 ;; expect: 5
-;; warning: 別名 `other` は、同じ名前の名前空間を隠します
+;; warning: W0006
 #ns(util x : 5) ,
 #ns(other x : 6) ,
 #ns(main

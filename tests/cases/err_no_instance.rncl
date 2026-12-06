@@ -1,4 +1,4 @@
-;; error: `main.describe` の型 `-> Bool Text` に対する実装がありません
+;; error: E0466
 #ns(main
   describe : -> a Text ,
   describe : \ Num , num.to-text %1 ,

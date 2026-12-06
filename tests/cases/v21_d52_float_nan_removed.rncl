@@ -1,4 +1,4 @@
-;; error: v21_d52_float_nan_removed.rncl:4:10: 型エラー: 名前 `float.nan` は定義されていません
+;; error: E0447
 ;; D52: float.nan と float.inf は消えた (nan と inf だけ)
 #ns(main
   main : float.nan

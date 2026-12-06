@@ -1,4 +1,4 @@
 ;; expect: 1
-;; warning: 名前空間 `math` は、初期環境の名前空間 `math` を隠します
+;; warning: W0005
 #ns(math x : 1) ,
 #ns(main main : math.x)

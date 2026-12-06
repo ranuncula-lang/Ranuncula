@@ -520,6 +520,6 @@ test.check : \ _ _ , %2 pass (fail %1) ,
 test.eq : -> Text a a Test ,
 test.eq : \ #(what Text) #(actual _) #(expected _) ,
   #case((= actual expected) (true , pass)
-    (false , fail (+ what (+ ": 実際 " (+ (show actual) (+ ", 期待 " (show expected))))))) ,
+    (false , fail (#test.eq-reason what (show actual) (show expected)))) ,
 
 0

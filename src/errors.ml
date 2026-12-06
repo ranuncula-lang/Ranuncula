@@ -11,17 +11,22 @@ type pos = { src : source; off : int }
 
 type kind = Syntax | Type_err | Runtime | Warning
 
-exception Error of kind * string * pos option
+(* 文面は番号付き (Msg.t。0.27、D65) *)
+exception Error of kind * Msg.t * pos option
 
-let syntax_err pos msg = raise (Error (Syntax, msg, Some pos))
-let type_err pos msg = raise (Error (Type_err, msg, Some pos))
-let runtime_err msg = raise (Error (Runtime, msg, None))
+let syntax_err pos (msg : Msg.t) = raise (Error (Syntax, msg, Some pos))
+let type_err pos (msg : Msg.t) = raise (Error (Type_err, msg, Some pos))
+let runtime_err (msg : Msg.t) = raise (Error (Runtime, msg, None))
+
+(* 処理系の誤り (起きないはずのこと)。説明は英語だけ *)
+let internal detail = runtime_err (Msg.p "R0999" "内部エラー: %s" detail)
+let internal_at pos detail = raise (Error (Type_err, Msg.p "E0999" "内部エラー (検査): %s" detail, Some pos))
 
 let kind_text = function
-  | Syntax -> "構文エラー"
-  | Type_err -> "型エラー"
-  | Runtime -> "実行時エラー"
-  | Warning -> "警告"
+  | Syntax -> (Msg.s "構文エラー")
+  | Type_err -> (Msg.s "型エラー")
+  | Runtime -> (Msg.s "実行時エラー")
+  | Warning -> (Msg.s "警告")
 
 (* 行番号 (1 始まり) と、その行の先頭バイト位置 *)
 let line_of src off =
@@ -66,10 +71,13 @@ let utf8_lossy s =
     go 0; Buffer.contents b
   end
 
-let render kind msg pos =
+(* 種類と番号: 「型エラー [E0402]」の形 *)
+let head kind (m : Msg.t) = Printf.sprintf "%s [%s]" (kind_text kind) m.code
+
+let render kind (m : Msg.t) pos =
   match pos with
-  | None -> Printf.sprintf "%s: %s" (kind_text kind) msg
+  | None -> Printf.sprintf "%s: %s" (head kind m) m.text
   | Some p ->
       let ln, col = linecol p in
-      Printf.sprintf "%s:%d:%d: %s: %s\n  %s\n  %s^" p.src.name ln col (kind_text kind) msg
+      Printf.sprintf "%s:%d:%d: %s: %s\n  %s\n  %s^" p.src.name ln col (head kind m) m.text
         (utf8_lossy (line_text p.src ln)) (String.make (col - 1) ' ')

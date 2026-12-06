@@ -1,4 +1,4 @@
-;; error: 型は具体的な型にしてください
+;; error: E0433
 ;; 仕様「宣言」: 型変数を含む型はエラー
 #ns(main
   #extern(echo (-> a a) "wasm_modules/ext_pure.wasm" "echo") ,

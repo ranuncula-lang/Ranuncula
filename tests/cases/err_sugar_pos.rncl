@@ -1,4 +1,4 @@
-;; error: err_sugar_pos.rncl:4:20: 型エラー
+;; error: E0403
 ;; 展開後のエラーは元のソースの位置で報告する
 #ns(main
   main : #list(1 2 "x")

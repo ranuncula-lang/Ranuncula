@@ -1,4 +1,4 @@
-;; error: `#new` でコンストラクタ `c` のフィールド `y` がありません
+;; error: E0517
 #ns(main
   #sum(T : (c (x Num) (y Num))) ,
   main : #new(c (x 1))

@@ -50,7 +50,7 @@ src = `#ns(main\n  main : text.length "${"あ".repeat(n)}"\n)\n`;
 report("10 万文字の文字列", r.value === "100000", r.thrown ?? `${r.value ?? errs(r)}、${t}`);
 
 // 5. 入れ子の深さは処理系の限界: スタックが溢れたら診断にする (例外を投げない)。その後も使える
-const limited = (r) => !r.thrown && (errs(r).length === 0 || errs(r)[0].includes("処理系の限界"));
+const limited = (r) => !r.thrown && (errs(r).length === 0 || errs(r)[0].includes("[E0601]"));
 src = `#ns(main\n  inc : \\ #(x Num) , + x 1 ,\n  main : #pipe(0 ${"inc ".repeat(n)})\n)\n`;
 [r, t] = time(() => rana.check(src));
 report("長さ 10 万の #pipe は限界の診断", limited(r), r.thrown ?? errs(r)[0] ?? "検査できた");

@@ -1,4 +1,4 @@
-;; error: 引数の型が合いません
+;; error: E0403
 ;; 仕様「数値リテラル」: 1e3 は Float なので、Num の場所には置けない
 #ns(main
   main : num.add 1e3f 1

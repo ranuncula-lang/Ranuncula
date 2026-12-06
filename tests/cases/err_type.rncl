@@ -1,4 +1,4 @@
-;; error: `Num` の位置に `Text` の値は置けません
+;; error: E0403
 #ns(main
   main : + 1 "x"
 )

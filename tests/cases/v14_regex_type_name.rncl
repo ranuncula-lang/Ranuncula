@@ -1,5 +1,5 @@
 ;; out: true
-;; warning: 型 `Regex` は初期環境の型 `Regex` を隠します
+;; warning: W0003
 ;; 仕様「正規表現」: Regex は標準ライブラリの型。0.26 (A-4) からは、核の型ではないので定義でき、隠したという警告を出す。
 ;; 隠しても、regex.* と #re は標準の Regex を使い続ける
 #ns(main

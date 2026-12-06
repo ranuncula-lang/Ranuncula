@@ -13,7 +13,7 @@ type k =
   | KAll of thunk list * thunk list (* 残りの Io と、集めた結果 (逆順) *)
 
 let as_io th =
-  match force th with VIo io -> io | _ -> Errors.runtime_err "内部エラー: Io ではない値を実行しようとしました"
+  match force th with VIo io -> io | _ -> Errors.internal "tried to run a value that is not Io"
 
 let run (start : thunk) : thunk =
   let rec exec io ks =

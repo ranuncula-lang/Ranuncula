@@ -1,4 +1,4 @@
-;; error: フィールド `w` は型のすべてのコンストラクタに共通しないので
+;; error: E0518
 #ns(main
   #sum(Shape : (rect (name Text) (w Float) (h Float))
                (circle (name Text) (r Float))) ,

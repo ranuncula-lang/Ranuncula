@@ -1,4 +1,4 @@
-;; error: `if`
+;; error: E0447
 ;; 仕様 0.17.0: プレリュードから if を削除した。分岐は #case で書く
 #ns(main
   main : if true 1 2

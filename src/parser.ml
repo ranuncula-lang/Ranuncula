@@ -80,7 +80,7 @@ let tok_text = function
   | Num q -> Num.to_text q
   | Float f -> string_of_float f
   | Str s -> "\"" ^ s ^ "\""
-  | Eof -> "終端"
+  | Eof -> (Msg.s "終端")
 
 let parse_tokens toks =
   let toks = Array.of_list toks in
@@ -95,9 +95,9 @@ let parse_tokens toks =
   let last_multi = ref false in
   let expect_close (opening : token) what =
     let c = next () in
-    if is_sym c ',' then syntax_err c.pos "`,` の左に束縛以外の式があります";
-    if c.tok = Eof then syntax_err opening.pos (Printf.sprintf "%s の `(` に対応する `)` がありません" what);
-    if not (is_sym c ')') then syntax_err c.pos "`)` が必要です"
+    if is_sym c ',' then syntax_err c.pos (Msg.p "E0201" "`,` の左に束縛以外の式があります");
+    if c.tok = Eof then syntax_err opening.pos (Msg.p "E0202" "%s の `(` に対応する `)` がありません" what);
+    if not (is_sym c ')') then syntax_err c.pos (Msg.p "E0203" "`)` が必要です")
   in
   (* # の後ろ: 名前と ( が空白なしで続くこと *)
   let sugar_head (t : token) =
@@ -108,7 +108,7 @@ let parse_tokens toks =
         ignore (next ());
         Some n
     | Sym '(', _ when adjacent t (peek 0) 1 -> ignore (next ()); None
-    | _ -> syntax_err t.pos "`#` の直後に、空白を置かずに構文糖の名前と `(` を書いてください (例: `#list(1 2)`)"
+    | _ -> syntax_err t.pos (Msg.p "E0204" "`#` の直後に、空白を置かずに構文糖の名前と `(` を書いてください (例: `#list(1 2)`)")
   in
   (* 束縛の位置の構文糖 #名前( の名前 *)
   let bsugar_at k =
@@ -127,21 +127,21 @@ let parse_tokens toks =
         ignore (next ());
         let types = ref [] in
         while not (is_sym (peek 0) ',') do
-          if (peek 0).tok = Eof then syntax_err t.pos "`\\` に対応する `,` がありません";
+          if (peek 0).tok = Eof then syntax_err t.pos (Msg.p "E0205" "`\\` に対応する `,` がありません");
           types := parse_atom () :: !types
         done;
-        if !types = [] then syntax_err t.pos "`\\` の後ろに引数の型が1つもありません";
+        if !types = [] then syntax_err t.pos (Msg.p "E0206" "`\\` の後ろに引数の型が1つもありません");
         ignore (next ());
         let body = parse_expr () in
         Lam (List.rev !types, body, t.pos)
     | Name name when is_sym (peek 1) ':' ->
-        if name = "_" then syntax_err t.pos "`_` は予約された記号なので、定義の名前にできません";
-        if name.[0] = '%' then syntax_err t.pos (Printf.sprintf "`%s` は位置による参照なので、定義の名前にできません" name);
+        if name = "_" then syntax_err t.pos (Msg.p "E0207" "`_` は予約された記号なので、定義の名前にできません");
+        if name.[0] = '%' then syntax_err t.pos (Msg.p "E0208" "`%s` は位置による参照なので、定義の名前にできません" name);
         ignore (next ());
         ignore (next ());
         let rhs = parse_expr () in
         let c = peek 0 in
-        if not (is_sym c ',') then syntax_err c.pos (Printf.sprintf "束縛 `%s :` に対応する `,` がありません" name);
+        if not (is_sym c ',') then syntax_err c.pos (Msg.p "E0209" "束縛 `%s :` に対応する `,` がありません" name);
         ignore (next ());
         let body = parse_expr () in
         Bind (name, rhs, body, t.pos)
@@ -150,20 +150,20 @@ let parse_tokens toks =
         ignore (sugar_head t);
         let def = parse_derive t in
         let c = peek 0 in
-        if not (is_sym c ',') then syntax_err c.pos "`#derive( ... )` の後ろに `,` が必要です";
+        if not (is_sym c ',') then syntax_err c.pos (Msg.p "E0210" "`#derive( ... )` の後ろに `,` が必要です");
         ignore (next ());
         let body = parse_expr () in
         DeriveDef (def, body, t.pos)
-    | Sym '#' when bsugar_at 0 = Some "ns" -> syntax_err t.pos "`#ns` はソースの直下か、別の `#ns` の直下にだけ置けます"
-    | Sym '#' when bsugar_at 0 = Some "deprecated" -> syntax_err t.pos "`#deprecated` は名前空間の直下にだけ置けます"
-    | Sym '#' when bsugar_at 0 = Some "extern" -> syntax_err t.pos "`#extern` は名前空間の直下にだけ置けます"
-    | Sym '#' when bsugar_at 0 = Some "project" -> syntax_err t.pos "`#project` はソースの直下にだけ置けます"
+    | Sym '#' when bsugar_at 0 = Some "ns" -> syntax_err t.pos (Msg.p "E0211" "`#ns` はソースの直下か、別の `#ns` の直下にだけ置けます")
+    | Sym '#' when bsugar_at 0 = Some "deprecated" -> syntax_err t.pos (Msg.p "E0212" "`#deprecated` は名前空間の直下にだけ置けます")
+    | Sym '#' when bsugar_at 0 = Some "extern" -> syntax_err t.pos (Msg.p "E0213" "`#extern` は名前空間の直下にだけ置けます")
+    | Sym '#' when bsugar_at 0 = Some "project" -> syntax_err t.pos (Msg.p "E0214" "`#project` はソースの直下にだけ置けます")
     | Sym '#' when bsugar_at 0 = Some "as" ->
         ignore (next ());
         ignore (sugar_head t);
         let target, tp, alias = parse_as t in
         let c = peek 0 in
-        if not (is_sym c ',') then syntax_err c.pos "`#as( ... )` の後ろに `,` が必要です";
+        if not (is_sym c ',') then syntax_err c.pos (Msg.p "E0215" "`#as( ... )` の後ろに `,` が必要です");
         ignore (next ());
         let body = parse_expr () in
         AsBind (target, tp, alias, body, t.pos)
@@ -172,7 +172,7 @@ let parse_tokens toks =
         ignore (next ()); (* : *)
         let rhs = parse_expr () in
         let c = peek 0 in
-        if not (is_sym c ',') then syntax_err c.pos "束縛での分解 `( ... ) :` に対応する `,` がありません";
+        if not (is_sym c ',') then syntax_err c.pos (Msg.p "E0216" "束縛での分解 `( ... ) :` に対応する `,` がありません");
         ignore (next ());
         let body = parse_expr () in
         Destr (pat, rhs, body, t.pos)
@@ -181,7 +181,7 @@ let parse_tokens toks =
         ignore (sugar_head t);
         let def = parse_sum t in
         let c = peek 0 in
-        if not (is_sym c ',') then syntax_err c.pos "`#sum( ... )` の後ろに `,` が必要です";
+        if not (is_sym c ',') then syntax_err c.pos (Msg.p "E0217" "`#sum( ... )` の後ろに `,` が必要です");
         ignore (next ());
         let body = parse_expr () in
         SumDef (def, body, t.pos)
@@ -189,15 +189,15 @@ let parse_tokens toks =
   (* #sum の括弧の中: 型の名前 : [\ atom... ,] (名前 atom の並び) ... *)
   and parse_sum (t : token) =
     let nt = next () in
-    let sname = match nt.tok with Name n -> n | _ -> syntax_err nt.pos "`#sum` の括弧の中は `型の名前 : ...` で始めてください" in
+    let sname = match nt.tok with Name n -> n | _ -> syntax_err nt.pos (Msg.p "E0218" "`#sum` の括弧の中は `型の名前 : ...` で始めてください") in
     let c = next () in
-    if not (is_sym c ':') then syntax_err c.pos "`#sum` の型の名前の後ろに `:` が必要です";
+    if not (is_sym c ':') then syntax_err c.pos (Msg.p "E0219" "`#sum` の型の名前の後ろに `:` が必要です");
     let sparams =
       if is_sym (peek 0) '\\' then begin
         ignore (next ());
         let ps = ref [] in
         while not (is_sym (peek 0) ',') do
-          if (peek 0).tok = Eof then syntax_err t.pos "`\\` に対応する `,` がありません";
+          if (peek 0).tok = Eof then syntax_err t.pos (Msg.p "E0205" "`\\` に対応する `,` がありません");
           ps := parse_atom () :: !ps
         done;
         ignore (next ());
@@ -208,13 +208,13 @@ let parse_tokens toks =
     let ctors = ref [] in
     while not (is_sym (peek 0) ')') do
       let o = next () in
-      if o.tok = Eof then syntax_err t.pos "`#sum` の `(` に対応する `)` がありません";
-      if not (is_sym o '(') then syntax_err o.pos "コンストラクタは `(名前 型...)` の形で書いてください";
+      if o.tok = Eof then syntax_err t.pos (Msg.p "E0220" "`#sum` の `(` に対応する `)` がありません");
+      if not (is_sym o '(') then syntax_err o.pos (Msg.p "E0221" "コンストラクタは `(名前 型...)` の形で書いてください");
       let n = next () in
-      let cname = match n.tok with Name x -> x | _ -> syntax_err n.pos "コンストラクタの名前が必要です" in
+      let cname = match n.tok with Name x -> x | _ -> syntax_err n.pos (Msg.p "E0222" "コンストラクタの名前が必要です") in
       let fields = ref [] in
       while not (is_sym (peek 0) ')') do
-        if (peek 0).tok = Eof then syntax_err o.pos "コンストラクタの `(` に対応する `)` がありません";
+        if (peek 0).tok = Eof then syntax_err o.pos (Msg.p "E0223" "コンストラクタの `(` に対応する `)` がありません");
         fields := parse_atom () :: !fields
       done;
       ignore (next ());
@@ -226,21 +226,21 @@ let parse_tokens toks =
   and parse_derive (t : token) =
     let items = ref [] in
     while not (is_sym (peek 0) ')') do
-      if (peek 0).tok = Eof then syntax_err t.pos "`#derive` の `(` に対応する `)` がありません";
+      if (peek 0).tok = Eof then syntax_err t.pos (Msg.p "E0224" "`#derive` の `(` に対応する `)` がありません");
       let a = next () in
       match a.tok with
       | Name n -> items := (n, a.pos) :: !items
-      | _ -> syntax_err a.pos "`#derive` の括弧の中は、型の名前と実装を持つ名前を並べてください"
+      | _ -> syntax_err a.pos (Msg.p "E0225" "`#derive` の括弧の中は、型の名前と実装を持つ名前を並べてください")
     done;
     ignore (next ());
     match List.rev !items with
     | (ty, tp) :: names -> { dtype = ty; dtype_pos = tp; dnames = names }
-    | [] -> syntax_err t.pos "`#derive` には型の名前が必要です"
+    | [] -> syntax_err t.pos (Msg.p "E0226" "`#derive` には型の名前が必要です")
   (* #ns の括弧の中 (#ns( の後ろから) *)
   and parse_ns (t : token) =
     let nt = next () in
     let nsname =
-      match nt.tok with Name n -> n | _ -> syntax_err nt.pos "`#ns` の括弧の中は名前空間の名前で始めてください"
+      match nt.tok with Name n -> n | _ -> syntax_err nt.pos (Msg.p "E0227" "`#ns` の括弧の中は名前空間の名前で始めてください")
     in
     { nsname; nspos = nt.pos; items = parse_items ~top:false t }
   (* 名前空間の中身。top なら単独ファイルのモードのソース全体 (ソースの終わりまで。0.26、A-3) *)
@@ -265,11 +265,11 @@ let parse_tokens toks =
           let c = next () in
           (match (a.tok, b.tok) with
           | Name n, Str d when is_sym c ')' -> items := IDeprecated (n, a.pos, d) :: !items
-          | _ -> syntax_err s.pos "`#deprecated` は `#deprecated(名前 \"説明\")` の形で書いてください")
+          | _ -> syntax_err s.pos (Msg.p "E0228" "`#deprecated` は `#deprecated(名前 \"説明\")` の形で書いてください"))
       | _, Some "extern" ->
           ignore (next ());
           ignore (sugar_head s);
-          let form () = syntax_err s.pos "`#extern` は `#extern(名前 (型) \"モジュールのファイル\" \"関数名\")` の形で書いてください" in
+          let form () = syntax_err s.pos (Msg.p "E0229" "`#extern` は `#extern(名前 (型) \"モジュールのファイル\" \"関数名\")` の形で書いてください") in
           let a = next () in
           let name = match a.tok with Name n -> n | _ -> form () in
           if (peek 0).tok = Eof || is_sym (peek 0) ')' then form ();
@@ -281,25 +281,25 @@ let parse_tokens toks =
           | Str file, Str fn when is_sym c ')' -> items := IExtern (name, ty, file, fn, a.pos) :: !items
           | _ -> form ())
       | _, Some ("ns" | "project") when top ->
-          syntax_err s.pos "束縛の並びだけで書いたソースに `#ns` や `#project` は置けません (束縛の並びと `#ns`、`#project` を同じソースに混ぜることはできません)"
-      | _, Some "project" -> syntax_err s.pos "`#project` はソースの直下にだけ置けます"
-      | Sym '(', _ when destr_ahead () -> syntax_err s.pos "束縛での分解は名前空間の直下には置けません (取り出す関数で1つずつ定義してください)"
+          syntax_err s.pos (Msg.p "E0230" "束縛の並びだけで書いたソースに `#ns` や `#project` は置けません (束縛の並びと `#ns`、`#project` を同じソースに混ぜることはできません)")
+      | _, Some "project" -> syntax_err s.pos (Msg.p "E0214" "`#project` はソースの直下にだけ置けます")
+      | Sym '(', _ when destr_ahead () -> syntax_err s.pos (Msg.p "E0231" "束縛での分解は名前空間の直下には置けません (取り出す関数で1つずつ定義してください)")
       | Name name, _ when is_sym (peek 1) ':' ->
-          if name = "_" then syntax_err s.pos "`_` は予約された記号なので、定義の名前にできません";
-          if name.[0] = '%' then syntax_err s.pos (Printf.sprintf "`%s` は位置による参照なので、定義の名前にできません" name);
+          if name = "_" then syntax_err s.pos (Msg.p "E0207" "`_` は予約された記号なので、定義の名前にできません");
+          if name.[0] = '%' then syntax_err s.pos (Msg.p "E0208" "`%s` は位置による参照なので、定義の名前にできません" name);
           ignore (next ());
           ignore (next ());
           let rhs = parse_expr () in
           items := IBind (name, rhs, s.pos) :: !items
-      | Sym '\\', _ -> syntax_err s.pos "名前空間の直下には `\\` による束縛を置けません"
-      | Sym ')', _ when not top -> syntax_err s.pos "名前空間の中で、`,` の後ろに束縛がありません"
-      | Eof, _ when top -> syntax_err s.pos "`,` の後ろに束縛がありません"
-      | Eof, _ -> syntax_err t.pos "`#ns` の `(` に対応する `)` がありません"
-      | _ -> syntax_err s.pos "名前空間の中には、定義、型注釈、型の定義、`#sum`、`#derive`、`#as`、`#deprecated`、`#extern`、`#ns` だけを置けます (最後に式は置けません)");
+      | Sym '\\', _ -> syntax_err s.pos (Msg.p "E0232" "名前空間の直下には `\\` による束縛を置けません")
+      | Sym ')', _ when not top -> syntax_err s.pos (Msg.p "E0233" "名前空間の中で、`,` の後ろに束縛がありません")
+      | Eof, _ when top -> syntax_err s.pos (Msg.p "E0234" "`,` の後ろに束縛がありません")
+      | Eof, _ -> syntax_err t.pos (Msg.p "E0235" "`#ns` の `(` に対応する `)` がありません")
+      | _ -> syntax_err s.pos (Msg.p "E0236" "名前空間の中には、定義、型注釈、型の定義、`#sum`、`#derive`、`#as`、`#deprecated`、`#extern`、`#ns` だけを置けます (最後に式は置けません)"));
       let c = next () in
       if is_sym c ',' then (if not (top && (peek 0).tok = Eof) then item ())
-      else if top then (if c.tok <> Eof then syntax_err c.pos "束縛の後ろには `,` か、ソースの終わりが必要です")
-      else if not (is_sym c ')') then syntax_err c.pos "名前空間の中の束縛の後ろには `,` か `)` が必要です"
+      else if top then (if c.tok <> Eof then syntax_err c.pos (Msg.p "E0237" "束縛の後ろには `,` か、ソースの終わりが必要です"))
+      else if not (is_sym c ')') then syntax_err c.pos (Msg.p "E0238" "名前空間の中の束縛の後ろには `,` か `)` が必要です")
     in
     if (not top) && is_sym (peek 0) ')' then ignore (next ()) else item ();
     List.rev !items
@@ -310,7 +310,7 @@ let parse_tokens toks =
     let c = next () in
     match (a.tok, b.tok) with
     | Name target, Name alias when is_sym c ')' -> (target, a.pos, alias)
-    | _ -> syntax_err t.pos "`#as` は `#as(名前空間 別名)` の形で書いてください"
+    | _ -> syntax_err t.pos (Msg.p "E0239" "`#as` は `#as(名前空間 別名)` の形で書いてください")
   (* 今の位置の ( に対応する ) の直後が : なら、束縛での分解 *)
   and destr_ahead () =
     let rec go k depth =
@@ -327,7 +327,7 @@ let parse_tokens toks =
     let o = next () in
     let atoms = ref [] in
     while not (is_sym (peek 0) ')') do
-      if (peek 0).tok = Eof then syntax_err o.pos "`(` に対応する `)` がありません";
+      if (peek 0).tok = Eof then syntax_err o.pos (Msg.p "E0240" "`(` に対応する `)` がありません");
       atoms := parse_pat_atom () :: !atoms
     done;
     ignore (next ());
@@ -341,7 +341,7 @@ let parse_tokens toks =
       | [ (Var _ as v) ] -> App (v, [], o.pos)
       | [ x ] -> x
       | f :: args -> App (f, args, o.pos)
-      | [] -> syntax_err o.pos "空の括弧はパターンに書けません"
+      | [] -> syntax_err o.pos (Msg.p "E0241" "空の括弧はパターンに書けません")
     end
     else parse_atom ()
   (* #case の括弧の中 (#case( の後ろから) *)
@@ -350,29 +350,29 @@ let parse_tokens toks =
     let arms = ref [] in
     while not (is_sym (peek 0) ')') do
       let o = next () in
-      if o.tok = Eof then syntax_err t.pos "`#case` の `(` に対応する `)` がありません";
-      if not (is_sym o '(') then syntax_err o.pos "`#case` のアームは `(パターン , 本体)` の形で書いてください";
+      if o.tok = Eof then syntax_err t.pos (Msg.p "E0242" "`#case` の `(` に対応する `)` がありません");
+      if not (is_sym o '(') then syntax_err o.pos (Msg.p "E0243" "`#case` のアームは `(パターン , 本体)` の形で書いてください");
       let pat = ref [] in
       while not (is_sym (peek 0) ',') do
         if (peek 0).tok = Eof || is_sym (peek 0) ')' then
-          syntax_err o.pos "`#case` のアームは `(パターン , 本体)` の形で書いてください (`,` がありません)";
+          syntax_err o.pos (Msg.p "E0244" "`#case` のアームは `(パターン , 本体)` の形で書いてください (`,` がありません)");
         pat := parse_pat_atom () :: !pat
       done;
       ignore (next ());
       let body = parse_expr () in
       let c = next () in
-      if not (is_sym c ')') then syntax_err c.pos "`#case` のアームの `)` が必要です";
+      if not (is_sym c ')') then syntax_err c.pos (Msg.p "E0245" "`#case` のアームの `)` が必要です");
       arms := { pat = List.rev !pat; body; arm_pos = o.pos } :: !arms
     done;
     ignore (next ());
-    if !arms = [] then syntax_err t.pos "`#case` にはアームが1つ以上必要です";
+    if !arms = [] then syntax_err t.pos (Msg.p "E0246" "`#case` にはアームが1つ以上必要です");
     Case (v, List.rev !arms, t.pos)
   and parse_apply () =
     let head = parse_atom () in
     let args = ref [] in
     while atom_start (peek 0) do
       (match (peek 0).tok with
-      | Name _ when is_sym (peek 1) ':' -> syntax_err (peek 0).pos "関数適用の途中に束縛 `名前 :` は置けません"
+      | Name _ when is_sym (peek 1) ':' -> syntax_err (peek 0).pos (Msg.p "E0247" "関数適用の途中に束縛 `名前 :` は置けません")
       | _ -> ());
       args := parse_atom () :: !args
     done;
@@ -391,58 +391,58 @@ let parse_tokens toks =
         last_multi := false;
         let e = parse_expr () in
         let multi = (match e with App _ -> !last_multi | _ -> false) in
-        expect_close t "括弧";
+        expect_close t (Msg.s "括弧");
         (e, multi)
     | Sym '#' ->
         let name = sugar_head t in
         (match name with
         | Some ("sum" | "derive" | "ns" | "as" | "deprecated" | "extern" | "project" as n) ->
-            syntax_err t.pos (Printf.sprintf "`#%s` は束縛の位置にだけ置けます" n)
+            syntax_err t.pos (Msg.p "E0248" "`#%s` は束縛の位置にだけ置けます" n)
         | _ -> ());
         if name = Some "case" then (parse_case t, false) else
         let items = ref [] in
         while not (is_sym (peek 0) ')') do
-          if (peek 0).tok = Eof then syntax_err t.pos "構文糖の `(` に対応する `)` がありません";
+          if (peek 0).tok = Eof then syntax_err t.pos (Msg.p "E0249" "構文糖の `(` に対応する `)` がありません");
           items := parse_atom_flag () :: !items
         done;
         ignore (next ());
         (Sugar (name, List.rev !items, t.pos), false)
-    | Eof -> syntax_err t.pos "式が途中で終わっています"
-    | tk -> syntax_err t.pos (Printf.sprintf "ここに `%s` は置けません (式が必要です)" (tok_text tk))
+    | Eof -> syntax_err t.pos (Msg.p "E0250" "式が途中で終わっています")
+    | tk -> syntax_err t.pos (Msg.p "E0251" "ここに `%s` は置けません (式が必要です)" (tok_text tk))
   in
   let expr_program () =
     let e = parse_expr () in
     let t = peek 0 in
-    if is_sym t ',' then syntax_err t.pos "`,` の左に束縛以外の式があります";
-    if t.tok <> Eof then syntax_err t.pos (Printf.sprintf "予期しないトークン `%s` です" (tok_text t.tok));
+    if is_sym t ',' then syntax_err t.pos (Msg.p "E0201" "`,` の左に束縛以外の式があります");
+    if t.tok <> Eof then syntax_err t.pos (Msg.p "E0252" "予期しないトークン `%s` です" (tok_text t.tok));
     `Expr e
   in
   (* #project((項目 値) ...) の括弧の中 (#project( の後ろから)。値はリテラルだけ *)
   let parse_project (t : token) =
     let items = ref [] in
-    let str () = match (next ()) with { tok = Str s; _ } -> s | k -> syntax_err k.pos "`#project` の値には文字列か、文字列の `#list` だけを書けます" in
+    let str () = match (next ()) with { tok = Str s; _ } -> s | k -> syntax_err k.pos (Msg.p "E0253" "`#project` の値には文字列か、文字列の `#list` だけを書けます") in
     while not (is_sym (peek 0) ')') do
       let o = next () in
-      if not (is_sym o '(') then syntax_err o.pos "`#project` の中は `(項目の名前 値)` の並びで書いてください";
+      if not (is_sym o '(') then syntax_err o.pos (Msg.p "E0254" "`#project` の中は `(項目の名前 値)` の並びで書いてください");
       let nt = next () in
-      let name = match nt.tok with Name n -> n | _ -> syntax_err nt.pos "`#project` の項目の名前がありません" in
+      let name = match nt.tok with Name n -> n | _ -> syntax_err nt.pos (Msg.p "E0255" "`#project` の項目の名前がありません") in
       if not (List.mem name [ "spec"; "sources"; "entry" ]) then
-        syntax_err nt.pos (Printf.sprintf "`#project` に項目 `%s` はありません (使えるのは spec sources entry)" name);
-      if List.exists (fun (n, _, _) -> n = name) !items then syntax_err nt.pos (Printf.sprintf "`#project` の項目 `%s` が重複しています" name);
+        syntax_err nt.pos (Msg.p "E0256" "`#project` に項目 `%s` はありません (使えるのは spec sources entry)" name);
+      if List.exists (fun (n, _, _) -> n = name) !items then syntax_err nt.pos (Msg.p "E0257" "`#project` の項目 `%s` が重複しています" name);
       let v =
         match (peek 0).tok with
         | Str _ -> PText (str ())
         | Sym '#' ->
             let h = next () in
-            if sugar_head h <> Some "list" then syntax_err h.pos "`#project` の値には文字列か、文字列の `#list` だけを書けます";
+            if sugar_head h <> Some "list" then syntax_err h.pos (Msg.p "E0253" "`#project` の値には文字列か、文字列の `#list` だけを書けます");
             let l = ref [] in
             while not (is_sym (peek 0) ')') do l := str () :: !l done;
             ignore (next ());
             PList (List.rev !l)
-        | _ -> syntax_err (peek 0).pos "`#project` の値には文字列か、文字列の `#list` だけを書けます"
+        | _ -> syntax_err (peek 0).pos (Msg.p "E0253" "`#project` の値には文字列か、文字列の `#list` だけを書けます")
       in
       let c = next () in
-      if not (is_sym c ')') then syntax_err c.pos "`#project` の項目は `(項目の名前 値)` の形で書いてください";
+      if not (is_sym c ')') then syntax_err c.pos (Msg.p "E0258" "`#project` の項目は `(項目の名前 値)` の形で書いてください");
       items := (name, v, nt.pos) :: !items
     done;
     ignore (next ());
@@ -476,13 +476,13 @@ let parse_tokens toks =
           ignore (sugar_head s);
           projs := parse_project s :: !projs
       | _ ->
-          let hint = match s.tok with Name _ when is_sym (peek 1) ':' -> " (`#ns` に包まない束縛の並びは、起動の対象としてファイルを1つ指定した場合だけ書けます)" | _ -> "" in
-          syntax_err s.pos ("ソースの直下には `#ns( ... )` と `#project( ... )` だけを置けます" ^ hint));
+          let hint = match s.tok with Name _ when is_sym (peek 1) ':' -> (Msg.s " (`#ns` に包まない束縛の並びは、単独のソースのモードでだけ書けます)") | _ -> "" in
+          syntax_err s.pos (Msg.p "E0259" "ソースの直下には `#ns( ... )` と `#project( ... )` だけを置けます%s" hint));
       let c = next () in
       if is_sym c ',' then one ()
-      else if c.tok <> Eof then syntax_err c.pos "`#ns( ... )` の後ろには `,` か、ソースの終わりが必要です"
+      else if c.tok <> Eof then syntax_err c.pos (Msg.p "E0260" "`#ns( ... )` の後ろには `,` か、ソースの終わりが必要です")
     in
-    if (peek 0).tok = Eof then syntax_err (peek 0).pos "ソースには `#ns( ... )` か `#project( ... )` が1つ以上必要です";
+    if (peek 0).tok = Eof then syntax_err (peek 0).pos (Msg.p "E0261" "ソースには `#ns( ... )` か `#project( ... )` が1つ以上必要です");
     one ();
     `Source (List.rev !nss, List.rev !projs)
   in

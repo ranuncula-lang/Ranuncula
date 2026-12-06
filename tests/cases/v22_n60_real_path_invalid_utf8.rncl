@@ -1,4 +1,4 @@
-;; out: err (io-error "bad_utf8_link: UTF-8 として正しくない名前があります")
+;; out: err (io-error "bad_utf8_link: contains a name that is not valid UTF-8")
 ;; N60: io.real-path の結果が UTF-8 として正しくなければ err (io-error ...)。bad_utf8_link は試験の準備で作るシンボリックリンク
 #ns(main
   main : #io((io.real-path "bad_utf8_link") (\ _ , io.println (show %1)))

@@ -1,4 +1,4 @@
-;; error: フィールドの名前 `x` が重複しています
+;; error: E0334
 #ns(main
   #sum(T : (c (x Num) (x Num))) ,
   main : 1

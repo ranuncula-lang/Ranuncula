@@ -1,6 +1,6 @@
 ;; out: ok unit
 ;; out: ok #bytes(0 255 10 128)
-;; out: err (io-error "_v23_bytes.tmp: UTF-8 として正しくありません")
+;; out: err (io-error "_v23_bytes.tmp: not valid UTF-8")
 ;; out: err (file-not-found "_no_such_dir/x.bin")
 ;; out: err (file-not-found "_no_such_dir/x.bin")
 ;; out: ok unit

@@ -1,4 +1,4 @@
-;; error: は import を持つので、`main.count` は返り値が Io の型で宣言してください
+;; error: E0436
 ;; 仕様「純粋さ」: import を持つモジュールの関数を Io のない型で宣言したらエラー
 #ns(main
   #extern(count (-> Unit Num) "wasm_modules/ext_wasi.wasm" "count") ,

@@ -1,4 +1,4 @@
-;; error: 宣言には型変数が必要です
+;; error: E0475
 #ns(main
   f : -> Num Num ,
   g : 1 ,

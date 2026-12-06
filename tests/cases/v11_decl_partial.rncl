@@ -1,4 +1,4 @@
-;; error: `d` の注釈に続く定義の一部だけが実装になります
+;; error: E0480
 #ns(main
   d : -> a Text ,
   d : \ Num , "i" ,

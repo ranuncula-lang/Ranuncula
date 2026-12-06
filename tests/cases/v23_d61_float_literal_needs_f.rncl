@@ -1,4 +1,4 @@
-;; error: 型エラー
+;; error: E0403
 ;; 0.23 (D61) 仕様「演算の規則」: Num と Float の暗黙の変換はしない (Float には f のリテラルを書く)
 #ns(main
   main : float.add 1.5f 0.5

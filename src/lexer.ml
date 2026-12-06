@@ -61,7 +61,7 @@ let invisible_in t a b =
 
 let check_invisible src a b =
   match invisible_in src.text a b with
-  | Some (off, cp) -> syntax_err { src; off } (Printf.sprintf "見えない文字 U+%04X は識別子に使えません" cp)
+  | Some (off, cp) -> syntax_err { src; off } (Msg.p "E0101" "見えない文字 U+%04X は識別子に使えません" cp)
   | None -> ()
 
 (* ソースの先頭の BOM (EF BB BF) の長さ (仕様「ソースの文字コード」、N45)。位置は BOM を含めて数える *)
@@ -86,11 +86,11 @@ let read_string src start =
   let n = String.length t in
   let b = Buffer.create 16 in
   let rec go i =
-    if i >= n then syntax_err { src; off = start } "文字列リテラルが閉じていません";
+    if i >= n then syntax_err { src; off = start } (Msg.p "E0102" "文字列リテラルが閉じていません");
     match t.[i] with
     | '"' -> (i + 1, Buffer.contents b)
     | '\\' ->
-        let bad () = syntax_err { src; off = i } "不正なエスケープです (使えるのは \\n \\t \\r \\\" \\\\ \\u{XXXX})" in
+        let bad () = syntax_err { src; off = i } (Msg.p "E0103" "不正なエスケープです (使えるのは \\n \\t \\r \\\" \\\\ \\u{XXXX})") in
         if i + 1 >= n then bad ();
         (match t.[i + 1] with
         | 'n' -> Buffer.add_char b '\n'; go (i + 2)
@@ -134,7 +134,7 @@ let tokenize ?(internal = false) src =
   let n = String.length t in
   (* UTF-8 として正しくないソースは、コメントや文字列リテラルの中も含めてエラー (N43、0.18.0) *)
   (match first_invalid_utf8 t with
-  | Some i -> syntax_err { src; off = i } (Printf.sprintf "ソースが UTF-8 として正しくありません (0x%02X のバイト)" (Char.code t.[i]))
+  | Some i -> syntax_err { src; off = i } (Msg.p "E0104" "ソースが UTF-8 として正しくありません (0x%02X のバイト)" (Char.code t.[i]))
   | None -> ());
   let toks = ref [] in
   let push tok off = toks := { tok; pos = { src; off } } :: !toks in
@@ -145,7 +145,7 @@ let tokenize ?(internal = false) src =
     else if unicode_space_at t !i <> None then begin
       let cp = Option.get (unicode_space_at t !i) in
       syntax_err { src; off = !i }
-        (Printf.sprintf "U+%04X は空白として使えません (空白はスペース、タブ、改行、復帰の4つだけです)" cp)
+        (Msg.p "E0105" "U+%04X は空白として使えません (空白はスペース、タブ、改行、復帰の4つだけです)" cp)
     end
     else if c = ';' then i := skip_comment src !i
     else if internal && c = '#' && !i + 1 < n && not (is_delim t (!i + 1)) && (
@@ -172,14 +172,14 @@ let tokenize ?(internal = false) src =
         match Numlit.parse_full w with
         | Ok (Numlit.Num q) -> push (Num q) !i
         | Ok (Numlit.Float f) -> push (Float f) !i
-        | Error Numlit.Zero_denominator -> syntax_err pos (Printf.sprintf "数値リテラル `%s`: 分数の分母が 0 です" w)
+        | Error Numlit.Zero_denominator -> syntax_err pos (Msg.p "E0106" "数値リテラル `%s`: 分数の分母が 0 です" w)
         | Error Numlit.Too_big ->
             syntax_err pos
-              (Printf.sprintf "処理系の限界: 数値リテラル `%s` の指数が大きすぎます (Num の指数表記の指数は絶対値 %d まで)" w Numlit.max_exponent)
-        | Error Numlit.Bad -> syntax_err pos (Printf.sprintf "数値リテラル `%s` の形式が正しくありません" w)
+              (Msg.p "E0107" "処理系の限界: 数値リテラル `%s` の指数が大きすぎます (Num の指数表記の指数は絶対値 %d まで)" w Numlit.max_exponent)
+        | Error Numlit.Bad -> syntax_err pos (Msg.p "E0108" "数値リテラル `%s` の形式が正しくありません" w)
       end
       else if (check_invisible src !i !j; w.[0] = '%' && not (valid_pct w)) then
-        syntax_err pos (Printf.sprintf "`%s`: `%%` で始まるトークンは `%%n` (0 で始まらない10進数) の形だけです" w)
+        syntax_err pos (Msg.p "E0109" "`%s`: `%%` で始まるトークンは `%%n` (0 で始まらない10進数) の形だけです" w)
       else push (Name w) !i;
       i := !j
     end

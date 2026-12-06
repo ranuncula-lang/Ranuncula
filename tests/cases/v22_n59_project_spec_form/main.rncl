@@ -1,5 +1,5 @@
 ;; expect: 1
-;; warning: `#project` の spec "0.27.0" は、Rana が対象とする仕様の版 0.27 と違います (仕様の版は "0.27" の形で書きます)
+;; warning: W0010
 ;; N59: Major.Patch の形でない値 (Rana の版の形 0.27.0) も、違う版として警告する。警告には書き方の案内を添える
 #project((spec "0.27.0")) ,
 #ns(main main : 1)

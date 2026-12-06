@@ -1,4 +1,4 @@
-;; error: `#new` は名前付きのフィールドを持つコンストラクタにだけ使えます
+;; error: E0512
 #ns(main
   #sum(T : (c Num)) ,
   main : #new(c (x 1))

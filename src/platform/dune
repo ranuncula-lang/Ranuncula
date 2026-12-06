@@ -2,4 +2,5 @@
 (library
  (name rana_platform)
  (wrapped false)
+ (libraries rana_msg)
  (virtual_modules wasm sysio))

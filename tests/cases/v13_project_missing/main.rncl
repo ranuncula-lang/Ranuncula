@@ -1,4 +1,4 @@
-;; error: `#project` の sources: `nothing` がありません
+;; error: E0605
 ;; 仕様「#project」: 存在しないパスはエラー
 #project((sources #list("nothing"))) ,
 #ns(main main : 1)

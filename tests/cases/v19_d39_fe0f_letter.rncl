@@ -1,4 +1,4 @@
-;; error: v19_d39_fe0f_letter.rncl:4:4: 構文エラー: 見えない文字 U+FE0F は識別子に使えません
+;; error: E0101
 ;; D39: U+FE0F は Emoji の性質を持つ文字の直後だけ
 #ns(main
   a️ : 1 ,

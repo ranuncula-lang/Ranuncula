@@ -1,4 +1,4 @@
-;; error: モジュールのファイル `wasm_modules/none.wasm` が読めません
+;; error: E0704
 ;; 仕様「宣言」: モジュールのファイルはプロジェクトのフォルダからの相対パス
 #ns(main
   #extern(f (-> Num Num) "wasm_modules/none.wasm" "f") ,

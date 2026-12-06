@@ -1,4 +1,4 @@
-;; error: 構文糖 `#foo` はありません
+;; error: E0327
 #ns(main
   main : #foo(1)
 )

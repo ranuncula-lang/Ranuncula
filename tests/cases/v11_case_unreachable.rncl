@@ -1,5 +1,5 @@
 ;; expect: "many"
-;; warning: このアームには届きません
+;; warning: W0008
 #ns(main
   count : \ #(xs (List Num)) ,
     #case(xs (cons _ _ , "many")

@@ -1,4 +1,4 @@
-;; error: `#io` には最初の値が必要です
+;; error: E0322
 ;; 仕様「#io」: #io() はエラー
 #ns(main
   main : #io()

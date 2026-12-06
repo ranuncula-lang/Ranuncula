@@ -1,4 +1,4 @@
-;; error: 1つのアームの中で、変数 `x` を2回使っています
+;; error: E0494
 #ns(main
   #sum(P : (pair Num Num)) ,
   f : \ _ , #case(%1 (pair x x , 1)) ,

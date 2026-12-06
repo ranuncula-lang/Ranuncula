@@ -1,5 +1,5 @@
 ;; expect: "3"
-;; warning: `describe` の新しい束縛が、実装を持つ名前 `describe` を隠します
+;; warning: W0002
 ;; 本体の推論で引数が Num に決まるだけの定義は実装にならず、名前の定義になる (外側を隠す警告)
 #ns(main
   describe : -> a Text ,

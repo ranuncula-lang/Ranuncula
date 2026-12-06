@@ -1,4 +1,4 @@
-;; error: 名前 `num.lt` は定義されていません
+;; error: E0447
 ;; 仕様 0.16.0: 古い名前 num.lt は残さない (num.lt? に改名した)
 #ns(main
   main : num.lt 1 1

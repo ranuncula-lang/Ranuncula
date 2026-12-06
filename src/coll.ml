@@ -46,7 +46,7 @@ let ord_slow fv a b =
   | None -> (
       match apply r order_arms with
       | VHit (k, _) -> k - 1
-      | _ -> Errors.runtime_err "内部エラー: compare が Order を返しませんでした")
+      | _ -> Errors.internal "compare did not return an Order")
 
 (* compare の実装が「2つの引数をそのまま正格な組み込み関数に渡す関数」(プレリュードの Num と Text の実装) なら、
    評価器を通さずにその組み込み関数を呼ぶ。結果は評価器で呼んだ場合と同じ *)
@@ -71,7 +71,7 @@ let to_bool v = match apply v [ ready (VHit (0, [])); ready (VHit (1, [])) ] wit
 let some_arm = ready (prim ~strict:false "<some>" 1 (fun l -> VHit (1, l)))
 let to_maybe v = match apply v [ ready (VHit (0, [])); some_arm ] with VHit (1, [ x ]) -> Some x | _ -> None
 let pair_arm = ready (prim ~strict:false "<pair>" 2 (fun l -> VHit (0, l)))
-let to_pair th = match apply (force th) [ pair_arm ] with VHit (0, [ a; b ]) -> (a, b) | _ -> Errors.runtime_err "内部エラー: Pair ではありません"
+let to_pair th = match apply (force th) [ pair_arm ] with VHit (0, [ a; b ]) -> (a, b) | _ -> Errors.internal "not a Pair"
 
 (* 関数 f を引数に適用する式の、まだ評価しないサンク *)
 let app_codes = Array.init 8 (fun n -> App (Ref (0, 0), List.init n (fun i -> Ref (0, i + 1))))
@@ -132,7 +132,7 @@ let of_sorted a =
   in
   build 0 (Array.length a)
 
-let tree th = match force th with VTree t -> t | _ -> Errors.runtime_err "内部エラー: Map / Set ではありません"
+let tree th = match force th with VTree t -> t | _ -> Errors.internal "not a Map / Set"
 let tv t = VTree t
 let unit_th = ready unit_v
 

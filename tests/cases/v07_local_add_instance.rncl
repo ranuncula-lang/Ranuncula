@@ -1,5 +1,5 @@
 ;; expect: "i"
-;; warning: 実装を持つ名前 `show` を隠します
+;; warning: W0002
 ;; 0.11.0「式の中の束縛の型」: 式の中で実装を持つ名前に注釈を付け直した定義は、名前を隠す束縛 (警告)
 #ns(main
   f : \ _ , show : -> a Text , show : \ Num , "i" , show %1 ,

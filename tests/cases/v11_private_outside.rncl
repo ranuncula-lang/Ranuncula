@@ -1,4 +1,4 @@
-;; error: `util._sq` は外に見せない名前
+;; error: E0445
 #ns(util
   _sq : \ Num , * %1 %1
 ) ,

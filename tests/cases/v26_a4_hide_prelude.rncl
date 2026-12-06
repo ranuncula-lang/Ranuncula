@@ -1,7 +1,7 @@
 ;; out: #list("main.mine" "main.some 1" "true")
-;; warning: 型 `Order` は初期環境の型 `Order` を隠します
-;; warning: 名前 `some` は初期環境の名前 `some` を隠します
-;; warning: 名前 `not` は初期環境の名前 `not` を隠します
+;; warning: W0003
+;; warning: W0004
+;; warning: W0004
 ;; 0.26 (A-4) 仕様「型」: プレリュードと標準ライブラリの名前は利用者が定義してよい。利用者の定義が優先され、隠したという警告を出す
 #ns(main
   #sum(Order : (mine)) ,

@@ -45,10 +45,10 @@ let js_call : Js.Unsafe.any =
     new Uint8Array(ex.memory.buffer).set(args, p);
     const r = ex[fname](p, args.length) >>> 0;
     const buf = ex.memory.buffer;
-    if (r + 8 > buf.byteLength) return [1, "結果の位置がメモリの範囲の外です"];
+    if (r + 8 > buf.byteLength) return [1, "the result location is outside the memory"];
     const dv = new DataView(buf);
     const pos = dv.getUint32(r, true), len = dv.getUint32(r + 4, true);
-    if (pos + len > buf.byteLength) return [1, "結果がメモリの範囲の外です"];
+    if (pos + len > buf.byteLength) return [1, "the result bytes are outside the memory"];
     const out = new Uint8Array(buf, pos, len).slice();
     // dealloc を公開していれば、引数と結果の場所を返す (0.26、D-3)
     if (typeof ex.dealloc === "function") { ex.dealloc(p, args.length); ex.dealloc(pos, len); }
@@ -66,7 +66,7 @@ let load bytes =
     let imports = List.map (fun p -> (Js.to_string (Js.Unsafe.get p 0), Js.to_string (Js.Unsafe.get p 1))) (strs (Js.Unsafe.get r 2)) in
     let exports = List.map Js.to_string (strs (Js.Unsafe.get r 3)) in
     match imports with
-    | (mn, n) :: _ -> Error (Printf.sprintf "ブラウザ版では import を持つモジュール (WASI など) は使えません (import: %s.%s)" mn n)
+    | (mn, n) :: _ -> Error (Msg.sprintf "ブラウザ版では import を持つモジュール (WASI など) は使えません (import: %s.%s)" mn n)
     | [] -> Ok { modl = Js.Unsafe.get r 1; shared = Js.Unsafe.obj [| ("inst", Js.Unsafe.inject Js.null) |]; imports; exports }
 
 let imports m = m.imports

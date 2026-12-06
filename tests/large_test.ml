@@ -19,7 +19,7 @@ let time f =
 let run ?(mode = Driver.Run) name src =
   match time (fun () -> Driver.run_sources ~mode [ ("main.rncl", src) ]) with
   | out, t -> (Ok out, t)
-  | exception Errors.Error (_, msg, _) -> (Error msg, name)
+  | exception Errors.Error (_, msg, _) -> (Error (msg : Msg.t).text, name)
 
 let lines n f = String.concat "" (List.init n f)
 
@@ -30,7 +30,7 @@ let () =
   let toks, t = time (fun () -> Highlight.tokenize src) in
   report "tokenize 10 万行" (List.length toks = (10 * n) + 8) (Printf.sprintf "%d トークン、%s" (List.length toks) t);
   (match run ~mode:Driver.Check "check" src with
-  | Ok out, t -> report "check 10 万行" (String.ends_with ~suffix:";; main.main の型: Num" out) t
+  | Ok out, t -> report "check 10 万行" (String.ends_with ~suffix:": Num" out) t
   | Error m, _ -> report "check 10 万行" false m);
   (match run "run" src with Ok out, t -> report "run 10 万行" (out = "2") t | Error m, _ -> report "run 10 万行" false m);
   (* 2. 10 万要素の #list と #array *)
@@ -52,11 +52,11 @@ let () =
   (* 5. 入れ子の深さは処理系の限界: スタックが溢れたら診断にする (落ちない) *)
   let src = "#ns(main\n  inc : \\ #(x Num) , + x 1 ,\n  main : #pipe(0 " ^ String.concat " " (List.init n (fun _ -> "inc")) ^ ")\n)\n" in
   (match run ~mode:Driver.Check "pipe" src with
-  | Error m, _ -> report "長さ 10 万の #pipe は限界の診断" (m = Driver.nesting_limit_msg) m
+  | Error m, _ -> report "長さ 10 万の #pipe は限界の診断" (m = (Driver.nesting_limit_msg ()).text) m
   | Ok _, _ -> report "長さ 10 万の #pipe は限界の診断" true "検査できた");
   let src = "#ns(main\n  main : " ^ String.concat "" (List.init n (fun _ -> "(+ 1 ")) ^ "0" ^ String.make n ')' ^ "\n)\n" in
   (match run ~mode:Driver.Check "paren" src with
-  | Error m, _ -> report "入れ子 10 万段の括弧は限界の診断" (m = Driver.nesting_limit_msg) m
+  | Error m, _ -> report "入れ子 10 万段の括弧は限界の診断" (m = (Driver.nesting_limit_msg ()).text) m
   | Ok _, _ -> report "入れ子 10 万段の括弧は限界の診断" true "検査できた");
   (* 6. 100 万要素のリスト (D46): list.* はリストの長さに比例してスタックを使わない。
         list.iterate と list.take で作る無限のリストも動く *)

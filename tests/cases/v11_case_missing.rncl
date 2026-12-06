@@ -1,4 +1,4 @@
-;; error: `#case` で `some nil` の場合がありません
+;; error: E0497
 #ns(main
   f : \ #(m (Maybe (List Num))) ,
     #case(m (none , 0)

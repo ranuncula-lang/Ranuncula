@@ -1,4 +1,4 @@
-;; error: `#extern` は名前空間の直下にだけ置けます
+;; error: E0213
 ;; 仕様「構文糖」: #extern は名前空間の直下にだけ置ける
 #ns(main
   main : x : 1 , #extern(f (-> Num Num) "wasm_modules/ext_pure.wasm" "echo") , x

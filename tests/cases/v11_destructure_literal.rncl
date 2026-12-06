@@ -1,4 +1,4 @@
-;; error: 束縛での分解のパターンには、リテラルは書けません
+;; error: E0500
 #ns(main
   #sum(P : (pair Num Num)) ,
   g : \ _ , (pair 0 x) : %1 , x ,

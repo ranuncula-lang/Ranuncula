@@ -1,5 +1,5 @@
 ;; expect: "mine"
-;; warning: 名前 `not` は初期環境の名前 `not` を隠します
+;; warning: W0004
 ;; 仕様「名前空間の中」: 名前空間の中の名前は初期環境の同じ名前より優先される
 #ns(main
   not : \ _ , "mine" ,

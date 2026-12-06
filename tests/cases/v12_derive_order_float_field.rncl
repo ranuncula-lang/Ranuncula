@@ -1,4 +1,4 @@
-;; error: `compare` の型 `-> main.F main.F Order` に対する実装がありません
+;; error: E0466
 ;; Float のフィールドがあれば partial-compare だけを作る
 #ns(main
   #sum(F : (f Float)) ,

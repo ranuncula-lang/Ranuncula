@@ -69,24 +69,24 @@ let globals : thunk array ref = ref [||]
 let ready v = { st = Done v }
 let lit v = Lit { v; th = None }
 
-let target h = match h.target with Some c -> c | None -> Errors.runtime_err "内部エラー: 未解決の実装"
+let target h = match h.target with Some c -> c | None -> Errors.internal "unresolved implementation"
 
 let rec lookup env h =
   match env with
   | Fr (vals, p) -> if h = 0 then vals else lookup p (h - 1)
-  | Nil -> Errors.runtime_err "内部エラー: フレームがありません"
+  | Nil -> Errors.internal "no frame"
 
 let rec split n l = if n = 0 then ([], l) else match l with x :: r -> let a, b = split (n - 1) r in (x :: a, b) | [] -> ([], [])
 
-let not_fn () = Errors.runtime_err "関数ではない値に引数を適用しようとしました"
-let loop_err () = Errors.runtime_err "値の計算が自分自身の結果を必要としています (無限ループ)"
+let not_fn () = Errors.runtime_err (Msg.p "R0005" "関数ではない値に引数を適用しようとしました")
+let loop_err () = Errors.runtime_err (Msg.p "R0004" "値の計算が自分自身の結果を必要としています (無限ループ)")
 
 (* ---- メモリの上限 (仕様「再帰の深さ」: 利用者が変えられる上限。0 は上限なし) ---- *)
 let max_memory = ref 0
 
 (* 上限を KB で持つ (31 ビットの int のブラウザ版でも 1GB を超える上限を表せるように)。0 は max_memory (バイト) を使う *)
 let max_memory_kb = ref 0
-let out_of_memory () = Errors.runtime_err "メモリが足りません"
+let out_of_memory () = Errors.runtime_err (Msg.p "R0001" "メモリが足りません")
 
 let over_count = ref 0
 
@@ -223,7 +223,7 @@ and ret v =
     | KApply args -> app v args
     | KPrim (p, args, i) -> primk p args (i + 1)
     | KGuard (slot, vals) -> remove_guard slot vals; ret v
-    | KNone -> Errors.runtime_err "内部エラー: 空の継続"
+    | KNone -> Errors.internal "empty continuation"
   end
 
 and app f args =

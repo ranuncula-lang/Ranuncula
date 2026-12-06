@@ -1,4 +1,4 @@
-;; error: `util._p` は外に見せない名前
+;; error: E0445
 #ns(util x : 5 , _p : 1) ,
 #ns(main
   #as(util u) ,

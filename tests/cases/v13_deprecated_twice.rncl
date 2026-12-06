@@ -1,4 +1,4 @@
-;; error: `#deprecated`: `x` に `#deprecated` が2回置かれています
+;; error: E0456
 ;; 仕様「#deprecated」: 同じ名前に2回置いたらエラー
 #ns(main
   x : 1 ,

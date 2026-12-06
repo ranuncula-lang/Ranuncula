@@ -1,4 +1,4 @@
-﻿;; error: v19_n45_bom_error_pos.rncl:4:10: 型エラー: 名前 `nothing` は定義されていません
+﻿;; error: v19_n45_bom_error_pos.rncl:4:10: type error [E0447]: the name `nothing` is not defined
 ;; N45: BOM があってもエラーの位置はファイルの中の位置 (ブラウザ版では UTF-16 の位置に BOM を含める)
 #ns(main
   main : nothing

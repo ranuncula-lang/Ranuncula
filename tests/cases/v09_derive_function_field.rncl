@@ -1,4 +1,4 @@
-;; error: フィールドに関数型を含む型 `main.F` には `show` を作れません
+;; error: E0342
 ;; 仕様「#derive」: フィールドの型に関数型を含む型に show を指定すると、定義の時点でエラー
 #ns(main
   #sum(F : (f (-> Num Num))) ,

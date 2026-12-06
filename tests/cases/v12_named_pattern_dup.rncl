@@ -1,4 +1,4 @@
-;; error: パターンでフィールド `x` を2回書いています
+;; error: E0489
 #ns(main
   #sum(T : (c (x Num) (y Num))) ,
   f : \ _ , #case(%1 (c (x) (x a) , x)) ,

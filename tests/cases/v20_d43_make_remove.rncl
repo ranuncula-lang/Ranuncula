@@ -2,10 +2,10 @@
 ;; out: ok unit
 ;; out: err (file-not-found "_v20_no_such/x")
 ;; out: ok unit
-;; out: err (io-error "_v20_file.tmp: 同じ名前のファイルがあります")
+;; out: err (io-error "_v20_file.tmp: a file with the same name exists")
 ;; out: ok unit
 ;; out: err (file-not-found "_v20_file.tmp")
-;; out: err (io-error "_v20_dir.tmp: フォルダです (io.remove-file はファイルだけを消します)")
+;; out: err (io-error "_v20_dir.tmp: is a folder (io.remove-file only removes files)")
 ;; D43 / 仕様「io.make-dir」「io.remove-file」: 同じ名前のフォルダがあれば ok、途中のフォルダは作らない、同じ名前のファイルがあれば io-error。
 ;; remove-file はファイルだけを消し、なければ file-not-found
 #ns(main

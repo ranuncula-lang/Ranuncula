@@ -1,5 +1,5 @@
 ;; expect: 1
-;; warning: 実装を持つ名前 `+` を隠します
+;; warning: W0002
 ;; N12: 同じ型の注釈 (-> a a a) に多相の定義が続く + は、名前空間 main の新しい名前
 #ns(main
   + : -> a a a ,

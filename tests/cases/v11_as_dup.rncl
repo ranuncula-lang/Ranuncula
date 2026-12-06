@@ -1,4 +1,4 @@
-;; error: 同じ名前空間の中に別名 `u` が2つあります
+;; error: E0344
 #ns(util x : 5) ,
 #ns(main
   #as(util u) ,

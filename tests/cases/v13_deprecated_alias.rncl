@@ -1,5 +1,5 @@
 ;; expect: 1
-;; warning: util.one は非推奨です。
+;; warning: W0001
 ;; 仕様「#deprecated」: #as の別名を通した参照でも警告する
 #ns(util
   one : 1 ,

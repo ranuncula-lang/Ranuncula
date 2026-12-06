@@ -1,4 +1,4 @@
-;; error: 名前 `num.ge` は定義されていません
+;; error: E0447
 ;; 仕様 0.16.0: 古い名前 num.ge は残さない (num.ge? に改名した)
 #ns(main
   main : num.ge 1 1

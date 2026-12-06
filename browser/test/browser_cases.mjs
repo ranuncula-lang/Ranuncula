@@ -7,17 +7,17 @@
 //   args: io.args に渡す引数、stdin: 標準入力
 //   source: ソースを書き換える関数、maxMemoryBytes: メモリの上限 (既定 256MB)
 
-const importErr = "ブラウザ版では import を持つモジュール (WASI など) は使えません";
+const importErr = "the browser version cannot use modules with imports such as WASI";
 const wasi = { error: importErr + " (import: wasi_snapshot_preview1." };
 // U+FFFD (Node が正しくないバイトを読み替えたもの) を、対になっていないサロゲート U+D800 にする
 const lone = (t) => t.replaceAll("\uFFFD", "\uD800");
-const na = (p) => `err (io-error "${p}: ブラウザ版では使えません")`;
+const na = (p) => `err (io-error "${p}: not available in the browser version")`;
 
 export const overrides = {
   // 位置はメッセージではなく診断の from と to で返す
-  "err_sugar_pos.rncl": { error: "型エラー: 引数の型が合いません", errorAt: [4, 20] },
+  "err_sugar_pos.rncl": { error: "E0403", errorAt: [4, 20] },
   // ブラウザ版のソースは main.rncl なので、#project は無視されずに読まれる
-  "v13_project_single_file.rncl": { expect: "7", warnings: ['`#project` の spec "0.13"'] },
+  "v13_project_single_file.rncl": { expect: "7", warnings: ["W0010"] },
 
   // WASI などの import を持つ拡張
   "n32_extern_shared_instance.rncl": wasi,
@@ -47,7 +47,7 @@ export const overrides = {
   "v17_n40_env_invalid_utf8.rncl": { out: ["none"] },
   "v13_project_missing/main.rncl": { skip: "#project の sources のファイルを読む試験。ブラウザ版はファイルを読まない" },
   "v21_d51_file_dir.rncl": { out: ["#list(false false false false false false)"] },
-  "v21_d51_real_path.rncl": { out: ['#list("false" "false" "err (io-error \\"_no_such_v21/x: ブラウザ版では使えません\\")")'] },
+  "v21_d51_real_path.rncl": { out: ['#list("false" "false" "err (io-error \\"_no_such_v21/x: not available in the browser version\\")")'] },
   // 0.22: io.glob はブラウザ版では err (io-error ...)、io.current-dir は "/"、ファイルの情報はすべて false
   "v22_d51_glob.rncl": { out: ["cases/glob_fixture/*.txt", "cases/glob_fixture/**/*.txt", "cases/glob_fixture/sub/*", "cases/glob_fixture/b.rncl", "cases/glob_fixture/none.txt", "cases/no_such_v22/*"].map(na) },
   "v23_n63_glob_dot.rncl": { out: ["cases/glob_fixture/*.txt", "cases/glob_fixture/.*.txt", "cases/glob_fixture/.hidden.txt", "cases/glob_fixture/.hdir/**/*.txt", "cases/glob_fixture/**/x.txt"].map(na) },
@@ -56,6 +56,7 @@ export const overrides = {
   "v24_n71_glob_dot_prefix.rncl": { out: ["./cases/glob_fixture/*.txt", "./cases/./glob_fixture/a.txt"].map(na) },
   "v26_a3_dir_needs_ns/main.rncl": { skip: "フォルダを指定して複数のソースを読む試験。ブラウザ版は1つのソースだけを受け取る" },
   "v26_c9_read_line_crlf.rncl": { stdin: "a\r\nb\nc" },
+  "v27_n80_read_line_lone_cr.rncl": { stdin: "a\nb\r" },
   "v23_n66_glob_no_star.rncl": { out: ["cases/glob_fixture/a.txt", "cases/glob_fixture/none.txt", "cases/no_such_v23/x.txt"].map(na) },
   "v22_d51_current_dir.rncl": { out: ['#list(true false)'] },
   "v22_n57_device.rncl": { out: ["#list(false false false)"] },
@@ -67,10 +68,10 @@ export const overrides = {
 
   // UTF-8 として正しくないソース (N43): Node で読むと U+FFFD になるので、そこを対になっていないサロゲートに戻す。
   // ブラウザ版はソースを UTF-16 で受け取るので、対になっていないサロゲートを同じくエラーにする
-  "v18_n43_invalid_in_string.rncl": { source: lone, error: "対になっていないサロゲート (U+D800)", errorAt: [4, 12] },
-  "v18_n43_invalid_in_comment.rncl": { source: lone, error: "対になっていないサロゲート (U+D800)", errorAt: [4, 15] },
-  "v18_n43_invalid_surrogate.rncl": { source: lone, error: "対になっていないサロゲート (U+D800)", errorAt: [3, 9] },
-  "v18_n43_first_invalid.rncl": { source: lone, error: "対になっていないサロゲート (U+D800)", errorAt: [4, 3] },
+  "v18_n43_invalid_in_string.rncl": { source: lone, error: "syntax error [E0607]: the source contains an unpaired surrogate (U+D800)", errorAt: [4, 12] },
+  "v18_n43_invalid_in_comment.rncl": { source: lone, error: "syntax error [E0607]: the source contains an unpaired surrogate (U+D800)", errorAt: [4, 15] },
+  "v18_n43_invalid_surrogate.rncl": { source: lone, error: "syntax error [E0607]: the source contains an unpaired surrogate (U+D800)", errorAt: [3, 9] },
+  "v18_n43_first_invalid.rncl": { source: lone, error: "syntax error [E0607]: the source contains an unpaired surrogate (U+D800)", errorAt: [4, 3] },
   // 標準入力 (N44): JS の文字列で受け取るので、対になっていないサロゲート1つを U+FFFD 1つにする
   "v18_n44_stdin_invalid.rncl": {
     stdin: "a\uD800b\nx\uDC00(y\n\uDC00\uD800z\n",

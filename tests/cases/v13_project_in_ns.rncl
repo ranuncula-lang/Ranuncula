@@ -1,4 +1,4 @@
-;; error: `#project` はソースの直下にだけ置けます
+;; error: E0214
 ;; 仕様「構文糖」: #project はソースの直下にだけ置ける
 #ns(main
   #project((entry "main.main")) ,

@@ -1,4 +1,4 @@
-;; error: 名前 `float.lt` は定義されていません
+;; error: E0447
 ;; 仕様 0.16.0: 古い名前 float.lt は残さない (float.lt? に改名した)
 #ns(main
   main : float.lt 1.0f 1.0f

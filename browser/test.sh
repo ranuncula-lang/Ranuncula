@@ -3,6 +3,7 @@
 #   1. tests/cases (rana.js の run、check、test を通す。browser/test/run_tests.mjs)
 #   2. 乱数の参照値 (tests/random_test.ml) と書記素の分割 (tests/grapheme_test.ml) を wasm にして動かす
 #   3. 大きな入力 (browser/test/large.mjs。入力の大きさに比例してスタックを使わないこと)
+#   (ほかに tokenize、終了コード、診断の取り決め (番号と言語。0.27、D65))
 #   4. 付録のサンプル (examples/sample) が 245 を出すこと
 set -eu
 cd "$(dirname "$0")/.."
@@ -14,6 +15,7 @@ node browser/test/run_tests.mjs "$DIST" tests/cases
 node browser/test/large.mjs "$DIST"
 node browser/test/tokenize.mjs "$DIST"
 node browser/test/exit_codes.mjs "$DIST"
+node browser/test/diagnostics.mjs "$DIST"
 
 dune build --profile browser browser/test/random_test_web.bc browser/test/grapheme_test_web.bc
 rm -rf "$T"

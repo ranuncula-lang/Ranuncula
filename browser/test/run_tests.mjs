@@ -1,7 +1,7 @@
 // ブラウザ版 (build.sh の出力) を Node.js で動かし、tests/cases の試験を流す。
 //   node browser/test/run_tests.mjs <build.sh の出力先> <tests/cases>
 // 指示の行の読み方は tests/run_tests.ml と同じ。;; error: と ;; warning: の番号 (E0402 など) は診断の code と比べる。
-// ;; lang: ja の試験は lang: "ja" で動かす。ブラウザ版で意味を持たない試験は、
+// ブラウザ版で意味を持たない試験は、
 // browser/test/browser_cases.mjs の表で、除くか期待する結果を変える。
 import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -49,23 +49,22 @@ for (const f of files) {
   if (ov.out || ov.expect || ov.error) { if (!ov.out) outs = []; if (!ov.expect) expect = null; if (!ov.error) error = null; }
   const wantWarn = ov.warnings ?? pick(";; warning: ");
   const noWarn = lines.includes(";; no-warning");
-  const lang = lines.includes(";; lang: ja") ? "ja" : "en";
   const isCode = (w) => /^[EWR]\d{4}$/.test(w);
 
   let result, warns;
   if (isTest) {
-    const r = rana.test(text, { lang });
+    const r = rana.test(text);
     warns = r.diagnostics.filter((d) => d.severity === "warning");
     const errs = r.diagnostics.filter((d) => d.severity === "error");
     if (errs.length) result = { err: errs[0].message, code: errs[0].code };
     else {
       const ls = r.results.map((t) => (t.pass ? `ok   ${t.name}` : t.message === "" ? `FAIL ${t.name}` : `FAIL ${t.name}: ${t.message}`));
       const n = r.results.length, k = r.results.filter((t) => t.pass).length;
-      ls.push(lang === "ja" ? `;; ${n} 個中 ${k} 個成功` : `;; tests: ${n}, passed: ${k}`);
+      ls.push(`;; tests: ${n}, passed: ${k}`);
       result = { ok: ls.join("\n") };
     }
   } else {
-    const r = rana.run(text, { stdin: ov.stdin ?? (stdin.length ? stdin.join("\n") + "\n" : ""), args: ov.args ?? [], maxMemoryBytes: ov.maxMemoryBytes ?? 256 * 1024 * 1024, lang });
+    const r = rana.run(text, { stdin: ov.stdin ?? (stdin.length ? stdin.join("\n") + "\n" : ""), args: ov.args ?? [], maxMemoryBytes: ov.maxMemoryBytes ?? 256 * 1024 * 1024 });
     warns = r.diagnostics.filter((d) => d.severity === "warning");
     const errs = r.diagnostics.filter((d) => d.severity === "error");
     let io = r.events.map((e) => (e.stream === "err" ? "[stderr] " + e.text : e.text)).join("");

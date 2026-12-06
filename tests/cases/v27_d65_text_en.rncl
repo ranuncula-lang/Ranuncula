@@ -1,5 +1,5 @@
 ;; error: v27_d65_text_en.rncl:5:8: type error [E0447]: the name `nothing` is not defined
 ;; warning: warning [W0004]: the name `not` hides the name `not` of the initial environment (the name refers to this definition)
-;; 0.27 (D65): 文面は英語が標準。番号は「種類 [番号]」の形で添える (文面そのものを確かめる試験)
+;; 0.27 (D65、0.27.1): 文面は英語だけ。番号は「種類 [番号]」の形で添える (文面そのものを確かめる試験)
 not : \ Bool , %1 ,
 main : nothing

@@ -5,14 +5,9 @@ let read_file f = In_channel.with_open_bin f In_channel.input_all
 
 (* コマンドラインの誤り: 「error [E0801]: ...」を出して終了コード 2 *)
 let cli_error ?usage (m : Msg.t) =
-  prerr_endline (Printf.sprintf "%s [%s]: %s" (Msg.s "エラー") m.code m.text);
+  prerr_endline (Printf.sprintf "%s [%s]: %s" ("error") m.code m.text);
   Option.iter prerr_endline usage;
   exit 2
-
-let set_lang v = if not (Msg.set_lang v) then cli_error (Msg.p "E0805" "--lang の値は en か ja です: %s" v)
-
-(* 道具の引数から --lang v を取り除き、言語を決める *)
-let rec lang_args = function "--lang" :: v :: r -> set_lang v; lang_args r | a :: r -> a :: lang_args r | [] -> []
 
 (* rana fmt [--check] [--no-break] [FILE...]
    FILE を指定すれば、そのファイルを書き換える。指定しなければ標準入力を整形して標準出力に出す。
@@ -22,7 +17,7 @@ let fmt args =
   let check = List.mem "--check" args and break = not (List.mem "--no-break" args) in
   let files = List.filter (fun a -> a <> "--check" && a <> "--no-break") args in
   (match List.find_opt (fun a -> String.length a > 0 && a.[0] = '-') files with
-  | Some a -> cli_error ~usage:(Msg.s "使い方: " ^ "rana fmt [--lang en|ja] [--check] [--no-break] [FILE...]") (Msg.p "E0801" "知らない指定です: %s" a)
+  | Some a -> cli_error ~usage:("usage: " ^ "rana fmt [--check] [--no-break] [FILE...]") (Msg.p "E0801" "unknown option: %s" a)
   | None -> ());
   let format name text =
     match ignore (Parser.parse_source ~single:true (Errors.make_source name text)) with
@@ -38,7 +33,7 @@ let fmt args =
   else
     List.iter
       (fun f ->
-        let text = try read_file f with Sys_error m -> cli_error (Msg.p "E0803" "ファイルを読めません: %s" m) in
+        let text = try read_file f with Sys_error m -> cli_error (Msg.p "E0803" "cannot read the file: %s" m) in
         let out = format f text in
         if out <> text then
           if check then (need := true; print_endline f)
@@ -71,7 +66,7 @@ let open_depth text =
 
 (* 入力が定義する名前 (定義として読めなければ None) *)
 let defined_names input =
-  match Parser.parse_source (Errors.make_source (Msg.s "<入力>") ("#ns(main\n" ^ input ^ "\n)")) with
+  match Parser.parse_source (Errors.make_source ("<input>") ("#ns(main\n" ^ input ^ "\n)")) with
   | exception Errors.Error _ -> None
   | [ ns ] ->
       (* 名前空間の直下の束縛の名前と、#sum の型とコンストラクタの名前 *)
@@ -98,16 +93,16 @@ let repl _args =
     | out -> warn (); Ok out
     | exception Prims.Exit_code c -> warn (); Driver.io_ran := false; Ok (Printf.sprintf "[exit %d]" c)
     | exception Errors.Error (k, msg, pos) -> warn (); Error (Errors.render k msg pos)
-    | exception (Stack_overflow | Out_of_memory) -> Error (Errors.render Errors.Runtime (Msg.p "R0001" "メモリが足りません") None)
+    | exception (Stack_overflow | Out_of_memory) -> Error (Errors.render Errors.Runtime (Msg.p "R0001" "out of memory") None)
   in
   let eval input =
     let t = String.trim input in
     if t = "" then ()
     else if t = ":quit" || t = ":q" then raise Exit
     else if t = ":defs" then List.iter (fun (_, d) -> print_endline d) !defs
-    else if t = ":reset" then (defs := []; print_endline (Msg.s ";; 定義を捨てました"))
+    else if t = ":reset" then (defs := []; print_endline (";; definitions cleared"))
     else if t = ":help" then
-      print_endline (Msg.s ";; 式: 評価して表示 (Io なら実行) / 名前 : 式: 定義 / :type 式 / :defs / :reset / :quit")
+      print_endline (";; expr: evaluate and print (run it if Io) / name : expr: define / :type expr / :defs / :reset / :quit")
     else if String.length t > 6 && String.sub t 0 6 = ":type " then (
       match run Driver.Check (program ("main : " ^ String.sub t 6 (String.length t - 6))) with
       | Ok out ->
@@ -129,7 +124,7 @@ let repl _args =
           | Ok out -> if not !Driver.io_ran then print_endline out else flush stdout
           | Error e -> prerr_endline e)
   in
-  print_endline (Msg.sprintf ";; Rana %s (%s) の REPL。:help で使い方、:quit で終わる" Driver.version Driver.spec_label);
+  print_endline (Printf.sprintf ";; Rana %s (%s) REPL. :help for help, :quit to exit" Driver.version Driver.spec_label);
   let rec loop buf =
     print_string (if buf = "" then "rana> " else "....> ");
     flush stdout;
@@ -210,7 +205,7 @@ let doc args =
   let sources =
     if prelude then [ ("prelude.rncl", Prelude_src.text) ]
     else if files = [] then (try Driver.current_dir_sources () with Errors.Error (k, m, p) -> fail k m p)
-    else List.map (fun f -> (f, try read_file f with Sys_error m -> cli_error (Msg.p "E0803" "ファイルを読めません: %s" m))) files
+    else List.map (fun f -> (f, try read_file f with Sys_error m -> cli_error (Msg.p "E0803" "cannot read the file: %s" m))) files
   in
   (* 型: 検査して、rana check と同じ表示を集める *)
   let program = if prelude then [ ("<doc>", "#ns(main main : 0)") ] else sources in
@@ -233,7 +228,7 @@ let doc args =
   List.iter
     (fun (name, text) ->
       let defs = try if prelude then prelude_defs text else source_defs text with Errors.Error (k, m, p) -> fail k m p in
-      pr "# %s\n" (if prelude then (Msg.s "プレリュード") else name);
+      pr "# %s\n" (if prelude then ("Prelude") else name);
       let seen = Hashtbl.create 64 and cur_ns = ref None in
       List.iter
         (fun (path, n, off, ctor_names) ->
@@ -246,12 +241,12 @@ let doc args =
           | None ->
               let r = ref docs in
               Hashtbl.replace seen full r;
-              if (not prelude) && !cur_ns <> Some path then (cur_ns := Some path; pr (Msg.fmt "\n## 名前空間 `%s`\n") (String.concat "." path));
+              if (not prelude) && !cur_ns <> Some path then (cur_ns := Some path; pr ("\n## Namespace `%s`\n") (String.concat "." path));
               (* 説明は後で入れる (宣言と実装のどちらの前に書いてもよい) *)
               pr "\n### `%s`\n\n```\n" n;
               let show full = match types full with [] -> pr "%s\n" full | ts -> List.iter (fun t -> pr "%s : %s\n" full t) ts in
               (match ctor_names with
-              | Some cs -> pr (Msg.fmt "%s : 型\n") full; List.iter (fun c -> show (String.concat "." (path @ [ c ]))) cs
+              | Some cs -> pr ("%s : Type\n") full; List.iter (fun c -> show (String.concat "." (path @ [ c ]))) cs
               | None -> show full);
               pr "```\n\x00%s\x00" full)
         defs;

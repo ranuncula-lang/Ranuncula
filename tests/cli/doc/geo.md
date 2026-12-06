@@ -1,11 +1,11 @@
 # cli/doc/geo.rncl
 
-## 名前空間 `geo`
+## Namespace `geo`
 
 ### `Shape`
 
 ```
-geo.Shape : 型
+geo.Shape : Type
 geo.rect : -> Float Float geo.Shape
 geo.circle : -> Float geo.Shape
 ```

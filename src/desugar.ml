@@ -61,17 +61,17 @@ let list_of pos items =
 (* 別名の表: 別名 -> 置き換える先 (#root.名前空間 または #prelude.名前空間) *)
 let alias_target target pos =
   if String.contains target '.' && String.length target > 0 && target.[0] = '#' then
-    syntax_err pos (Msg.p "E0301" "`#as` の名前空間の名前が正しくありません");
+    syntax_err pos (Msg.p "E0301" "invalid namespace name in `#as`");
   if List.mem target !user_namespaces then "#root." ^ target
   else if List.mem target initial_namespaces then "#prelude." ^ target
-  else syntax_err pos (Msg.p "E0302" "`#as` の対象 `%s` は名前空間ではありません (root からの完全な名前で書いてください)" target)
+  else syntax_err pos (Msg.p "E0302" "the target of `#as`, `%s`, is not a namespace (write the full name from the root)" target)
 
 let check_alias_name alias pos =
   if not (starts_lower alias) || String.contains alias '.' then
-    syntax_err pos (Msg.p "E0303" "別名 `%s` は、ASCII の小文字の英字で始め、`.` を含まない名前にしてください" alias);
+    syntax_err pos (Msg.p "E0303" "the alias `%s` must start with a lowercase ASCII letter and must not contain `.`" alias);
   let roots = List.filter (fun n -> not (String.contains n '.')) !user_namespaces in
   if List.mem alias roots || List.mem alias initial_namespaces then
-    warnings := (pos, Msg.p "W0006" "別名 `%s` は、同じ名前の名前空間を隠します (`%s.x` は別名を通した名前になります)" alias alias) :: !warnings
+    warnings := (pos, Msg.p "W0006" "the alias `%s` hides the namespace with the same name (`%s.x` refers to names through the alias)" alias alias) :: !warnings
 
 (* 別名から始まる名前を、元の名前空間の名前に置き換える *)
 let apply_alias al name =
@@ -102,13 +102,13 @@ let expand_map ex items p =
             (match literal_key k with
             | Some (key, shown) ->
                 if Hashtbl.mem seen key then
-                  syntax_err (pos_of k) (Msg.p "E0304" "`#map` のキー %s が2回あります (同じ値のリテラルのキーは書けません)" shown);
+                  syntax_err (pos_of k) (Msg.p "E0304" "the key %s appears twice in `#map` (literal keys with the same value are not allowed)" shown);
                 Hashtbl.replace seen key ()
             | None -> ());
             App (prelude "pair" ip, [ ex k; ex v ], ip)
         | App (_, _ :: _ :: _, ip) when multi ->
-            syntax_err ip (Msg.p "E0305" "`#map` の要素の括弧の中は、キーと値の2つの atom にしてください")
-        | e -> syntax_err (pos_of e) (Msg.p "E0306" "`#map` の要素は `(キー 値)` のように、2つの atom を括弧で囲んで書いてください"))
+            syntax_err ip (Msg.p "E0305" "each `#map` entry must contain exactly two atoms, a key and a value")
+        | e -> syntax_err (pos_of e) (Msg.p "E0306" "write each `#map` entry as two atoms in parentheses, like `(key value)`"))
       items
   in
   App (prelude "map.from-list" p, [ list_of p pairs ], p)
@@ -121,7 +121,7 @@ let expand_set ex items p =
       match literal_key e with
       | Some (key, shown) ->
           if Hashtbl.mem seen key then
-            syntax_err (pos_of e) (Msg.p "E0307" "`#set` の要素 %s が2回あります (同じ値のリテラルの要素は書けません)" shown);
+            syntax_err (pos_of e) (Msg.p "E0307" "the element %s appears twice in `#set` (literal elements with the same value are not allowed)" shown);
           Hashtbl.replace seen key ()
       | None -> ())
     items;
@@ -143,7 +143,7 @@ let fmt_parts (sp : pos) =
   in
   let is_name_char c = not (Lexer.is_space c || Lexer.is_sym c || c = '"' || c = '{' || c = '}') in
   let rec go i =
-    if i >= n then syntax_err sp (Msg.p "E0102" "文字列リテラルが閉じていません")
+    if i >= n then syntax_err sp (Msg.p "E0102" "unterminated string literal")
     else
       match t.[i] with
       | '"' -> flush (); i
@@ -161,31 +161,31 @@ let fmt_parts (sp : pos) =
               go (k + 1))
       | '{' when i + 1 < n && t.[i + 1] = '{' -> if Buffer.length buf = 0 then buf_start := i; Buffer.add_char buf '{'; go (i + 2)
       | '}' when i + 1 < n && t.[i + 1] = '}' -> if Buffer.length buf = 0 then buf_start := i; Buffer.add_char buf '}'; go (i + 2)
-      | '}' -> syntax_err (at i) (Msg.p "E0308" "`#fmt` の `}` に対応する `{` がありません (文字の `}` は `}}` と書きます)")
+      | '}' -> syntax_err (at i) (Msg.p "E0308" "the `}` in `#fmt` has no matching `{` (write a literal `}` as `}}`)")
       | '{' ->
           flush ();
           let j = ref (i + 1) in
           while !j < n && is_name_char t.[!j] && t.[!j] <> ';' do incr j done;
           let name = String.sub t (i + 1) (!j - i - 1) in
           let close_or_err () =
-            if !j >= n || t.[!j] = '"' then syntax_err (at i) (Msg.p "E0309" "`#fmt` の `{` が閉じていません")
+            if !j >= n || t.[!j] = '"' then syntax_err (at i) (Msg.p "E0309" "unclosed `{` in `#fmt`")
             else if t.[!j] <> '}' then
-              syntax_err (at !j) (Msg.p "E0310" "`#fmt` の `{ }` の中には名前を1つだけ書けます (関数の適用や空白は書けません)")
+              syntax_err (at !j) (Msg.p "E0310" "`{ }` in `#fmt` can contain only a single name (no function application or spaces)")
           in
           if name = "" then (
-            if !j < n && t.[!j] = '}' then syntax_err (at i) (Msg.p "E0311" "`#fmt` の `{ }` の中に名前がありません");
-            if !j >= n || t.[!j] = '"' then syntax_err (at i) (Msg.p "E0309" "`#fmt` の `{` が閉じていません");
-            syntax_err (at i) (Msg.p "E0312" "`#fmt` の `{` の後ろに名前がありません"));
+            if !j < n && t.[!j] = '}' then syntax_err (at i) (Msg.p "E0311" "no name inside `{ }` in `#fmt`");
+            if !j >= n || t.[!j] = '"' then syntax_err (at i) (Msg.p "E0309" "unclosed `{` in `#fmt`");
+            syntax_err (at i) (Msg.p "E0312" "no name after `{` in `#fmt`"));
           close_or_err ();
           let np = at (i + 1) in
           let c = name.[0] in
           if Lexer.is_digit c || ((c = '~' || c = '-') && String.length name > 1 && Lexer.is_digit name.[1]) then
-            syntax_err np (Msg.p "E0313" "`#fmt` の `{ }` の中にリテラルは書けません (名前を書いてください)");
+            syntax_err np (Msg.p "E0313" "a literal cannot appear inside `{ }` in `#fmt` (write a name)");
           Lexer.check_invisible sp.src (i + 1) !j;
           if c = '%' && not (Lexer.valid_pct name) then
-            syntax_err np (Msg.p "E0109" "`%s`: `%%` で始まるトークンは `%%n` (0 で始まらない10進数) の形だけです" name);
-          if name = "_" then syntax_err np (Msg.p "E0314" "`#fmt` の `{ }` の中に `_` は書けません (名前を書いてください)");
-          if starts_upper name then syntax_err np (Msg.p "E0315" "`#fmt` の `{ }` の中に型の名前は書けません (値の名前を書いてください)");
+            syntax_err np (Msg.p "E0109" "`%s`: a token starting with `%%` must have the form `%%n` (a decimal number without a leading 0)" name);
+          if name = "_" then syntax_err np (Msg.p "E0314" "`_` cannot appear inside `{ }` in `#fmt` (write a name)");
+          if starts_upper name then syntax_err np (Msg.p "E0315" "a type name cannot appear inside `{ }` in `#fmt` (write a value name)");
           parts := FName (name, np) :: !parts;
           buf_start := !j + 1;
           go (!j + 1)
@@ -207,7 +207,7 @@ let expand_fmt items p =
       | [] -> Str ("", sp)
       | [ FText (x, _) ] -> Str (x, sp)
       | first :: rest -> List.fold_left (fun acc x -> App (prelude "text.concat" p, [ acc; piece x ], p)) (piece first) rest)
-  | _ -> syntax_err p (Msg.p "E0316" "`#fmt` の括弧の中は文字列リテラル1つにしてください")
+  | _ -> syntax_err p (Msg.p "E0316" "`#fmt` takes exactly one string literal")
 
 let rec expand ?(al = []) e =
   let ex = expand ~al in
@@ -218,15 +218,15 @@ let rec expand ?(al = []) e =
   | Bind (n, rhs, body, p) -> Bind (n, ex rhs, ex body, p)
   | Lam (types, body, p) -> expand_lambda ~al types body p
   | SLam (n, body, p) -> SLam (n, ex body, p)
-  | SumDef (_, _, p) -> syntax_err p (Msg.p "E0317" "`#sum` は名前空間の直下にだけ置けます")
-  | DeriveDef (_, _, p) -> syntax_err p (Msg.p "E0318" "`#derive` は名前空間の直下にだけ置けます")
+  | SumDef (_, _, p) -> syntax_err p (Msg.p "E0317" "`#sum` can only appear directly inside a namespace")
+  | DeriveDef (_, _, p) -> syntax_err p (Msg.p "E0318" "`#derive` can only appear directly inside a namespace")
   | AsBind (target, tp, alias, body, _) ->
       check_alias_name alias tp;
       let repl = alias_target target tp in
       expand ~al:((alias, repl) :: al) body
   | Case (v, arms, p) -> Case (ex v, List.map (fun a -> { a with pat = List.map ex a.pat; body = ex a.body }) arms, p)
   | Destr (pat, rhs, body, p) -> Destr (List.map ex pat, ex rhs, ex body, p)
-  | Sugar (None, _, p) -> syntax_err p (Msg.p "E0319" "名前のない `#( ... )` はここでは使えません (`\\` の後ろの名前付きの引数でのみ使えます)")
+  | Sugar (None, _, p) -> syntax_err p (Msg.p "E0319" "an unnamed `#( ... )` cannot be used here (it is only for named arguments after `\\`)")
   | Sugar (Some ("pipe" | "pipef" as name), items, p) -> (
       (* 段の種類は、展開する前の形で判定する (仕様「#pipe と #pipef」) *)
       let first = name = "pipef" in
@@ -239,26 +239,26 @@ let rec expand ?(al = []) e =
         | _ -> App (ex st, [ prev ], pos_of st) (* それ以外: 段を関数として適用する *)
       in
       match items with
-      | [] -> syntax_err p (Msg.p "E0320" "`#%s` には初期値が必要です" name)
+      | [] -> syntax_err p (Msg.p "E0320" "`#%s` needs an initial value" name)
       | (init, _) :: stages -> List.fold_left stage (ex init) stages)
   | Sugar (Some "then", items, p) -> (
       (* 仕様「#then」: 段を左から順に result.then でつなぐ *)
       match List.map (fun (x, _) -> ex x) items with
-      | [] -> syntax_err p (Msg.p "E0321" "`#then` には最初の値が必要です")
+      | [] -> syntax_err p (Msg.p "E0321" "`#then` needs a first value")
       | r :: stages -> List.fold_left (fun acc st -> App (prelude "result.then" (pos_of st), [ acc; st ], pos_of st)) r stages)
   | Sugar (Some "io", items, p) -> (
       (* 仕様「#io」: 段を左から順に io.then でつなぐ *)
       match List.map (fun (x, _) -> ex x) items with
-      | [] -> syntax_err p (Msg.p "E0322" "`#io` には最初の値が必要です")
+      | [] -> syntax_err p (Msg.p "E0322" "`#io` needs a first value")
       | r :: stages -> List.fold_left (fun acc st -> App (prelude "io.then" (pos_of st), [ acc; st ], pos_of st)) r stages)
   | Sugar (Some "re", items, p) -> (
       (* 仕様「#re」: 構文の段階で標準の拡張の compile で確かめる *)
       match items with
       | [ (Str (pat, sp), _) ] -> (
           match Extern.regex_error pat with
-          | Some m -> syntax_err sp (Msg.p "E0323" "正しくない正規表現です (invalid-regex): %s" m)
+          | Some m -> syntax_err sp (Msg.p "E0323" "invalid regular expression (invalid-regex): %s" m)
           | None -> App (prelude "#regex.checked" p, [ Str (pat, sp) ], p))
-      | _ -> syntax_err p (Msg.p "E0324" "`#re` の括弧の中は文字列リテラル1つにしてください"))
+      | _ -> syntax_err p (Msg.p "E0324" "`#re` takes exactly one string literal"))
   | Sugar (Some "map", items, p) -> expand_map ex items p
   | Sugar (Some "set", items, p) -> expand_set ex items p
   | Sugar (Some "bytes", items, p) ->
@@ -267,8 +267,8 @@ let rec expand ?(al = []) e =
         (fun (e, _) ->
           match e with
           | Num (NNum q, _) when Num.is_int q && Z.sign q.num >= 0 && Z.leq q.num (Z.of_int 255) -> ()
-          | Num (NNum q, np) -> syntax_err np (Msg.p "E0325" "`#bytes` の要素 %s は 0 以上 255 以下の整数ではありません" (Num.to_text q))
-          | e -> syntax_err (pos_of e) (Msg.p "E0326" "`#bytes` の要素は 0 以上 255 以下の整数のリテラルにしてください"))
+          | Num (NNum q, np) -> syntax_err np (Msg.p "E0325" "the `#bytes` element %s is not an integer from 0 to 255" (Num.to_text q))
+          | e -> syntax_err (pos_of e) (Msg.p "E0326" "`#bytes` elements must be integer literals from 0 to 255"))
         items;
       App (prelude "bytes.of-list" p, [ list_of p (List.map fst items) ], p)
   | Sugar (Some "fmt", items, p) -> expand_fmt items p
@@ -282,7 +282,7 @@ let rec expand ?(al = []) e =
       | "array" -> App (prelude "array.of-list" p, [ list_of p items ], p)
       | _ ->
           syntax_err p
-            (Msg.p "E0327" "構文糖 `#%s` はありません (使えるのは #list #array #map #set #bytes #pipe #pipef #then #io #re #fmt #case #new #copy)" name))
+            (Msg.p "E0327" "there is no sugar `#%s` (available: #list #array #map #set #bytes #pipe #pipef #then #io #re #fmt #case #new #copy)" name))
 
 (* \ の後ろの #(名前 型...) は、名前付きの引数1つ *)
 and expand_lambda ~al types body p =
@@ -292,7 +292,7 @@ and expand_lambda ~al types body p =
       (fun i t ->
         match t with
         | Sugar (None, (Var (n, np), _) :: _, _) when String.contains n '.' ->
-            syntax_err np (Msg.p "E0328" "名前付きの引数の名前 `%s` に `.` は使えません" n)
+            syntax_err np (Msg.p "E0328" "the named argument `%s` must not contain `.`" n)
         | Sugar (None, (Var (n, np), _) :: rest, sp) when starts_lower n && rest <> [] ->
             named := (n, np, i + 1) :: !named;
             let ty =
@@ -303,10 +303,10 @@ and expand_lambda ~al types body p =
             in
             ty
         | Sugar (None, [ (Var (n, np), _) ], _) when starts_lower n ->
-            syntax_err np (Msg.p "E0329" "名前付きの引数 `%s` に型がありません (推論に任せる場合は `#(%s _)`)" n n)
+            syntax_err np (Msg.p "E0329" "the named argument `%s` has no type (write `#(%s _)` to let it be inferred)" n n)
         | Sugar (None, (Var (n, np), _) :: _, _) ->
-            syntax_err np (Msg.p "E0330" "名前付きの引数の名前 `%s` は、ASCII の小文字の英字で始めてください" n)
-        | Sugar (None, _, sp) -> syntax_err sp (Msg.p "E0331" "名前付きの引数は `#(名前 型)` の形で書いてください")
+            syntax_err np (Msg.p "E0330" "the named argument `%s` must start with a lowercase ASCII letter" n)
+        | Sugar (None, _, sp) -> syntax_err sp (Msg.p "E0331" "write a named argument as `#(name Type)`")
         | t -> expand ~al t)
       types
   in
@@ -364,7 +364,7 @@ let split_fields (c, cp, fs) =
             let ty = match ts with [ t ] -> t | f :: args -> App (f, args, ap) | [] -> assert false in
             Some (n, np, ty)
         | Var (n, np) when starts_lower n ->
-            syntax_err np (Msg.p "E0332" "名前付きのフィールド `%s` に型がありません" n)
+            syntax_err np (Msg.p "E0332" "the named field `%s` has no type" n)
         | _ -> None)
       fs
   in
@@ -374,28 +374,28 @@ let split_fields (c, cp, fs) =
     List.iter
       (function
         | Some (n, np, _) ->
-            if String.contains n '.' then syntax_err np (Msg.p "E0333" "フィールドの名前 `%s` に `.` は使えません" n);
-            if Hashtbl.mem seen n then syntax_err np (Msg.p "E0334" "フィールドの名前 `%s` が重複しています" n);
+            if String.contains n '.' then syntax_err np (Msg.p "E0333" "the field name `%s` must not contain `.`" n);
+            if Hashtbl.mem seen n then syntax_err np (Msg.p "E0334" "duplicate field name `%s`" n);
             Hashtbl.replace seen n ()
         | None -> ())
       named;
     (c, cp, List.map (function Some (_, _, t) -> t | None -> assert false) named, Some names)
   end
   else if List.exists (fun x -> x <> None) named then
-    syntax_err cp (Msg.p "E0335" "コンストラクタ `%s` の中で、名前付きのフィールドと名前のないフィールドを混ぜられません" c)
+    syntax_err cp (Msg.p "E0335" "named and unnamed fields cannot be mixed in the constructor `%s`" c)
   else (c, cp, fs, None)
 
 let check_sum (d : sum_def) p =
-  if not (starts_upper d.sname) then syntax_err d.sname_pos (Msg.p "E0336" "`#sum` の型の名前は大文字で始めてください");
-  if d.sctors = [] then syntax_err p (Msg.p "E0337" "`#sum` にはコンストラクタが1つ以上必要です");
+  if not (starts_upper d.sname) then syntax_err d.sname_pos (Msg.p "E0336" "the type name in `#sum` must start with an uppercase letter");
+  if d.sctors = [] then syntax_err p (Msg.p "E0337" "`#sum` needs at least one constructor");
   let seen = Hashtbl.create 8 in
   List.iter
     (fun (c, cp, _) ->
       (* `#` で始まる内部名はプレリュードだけが書ける (Map のコンストラクタ。利用者は #case で分けられない) *)
       if not (starts_lower c || (String.length c > 1 && c.[0] = '#')) then
-        syntax_err cp (Msg.p "E0338" "コンストラクタの名前 `%s` は、ASCII の小文字の英字で始めてください" c);
-      if String.contains c '.' then syntax_err cp (Msg.p "E0339" "コンストラクタの名前 `%s` に `.` は使えません" c);
-      if Hashtbl.mem seen c then syntax_err cp (Msg.p "E0340" "コンストラクタの名前 `%s` が重複しています" c);
+        syntax_err cp (Msg.p "E0338" "the constructor name `%s` must start with a lowercase ASCII letter" c);
+      if String.contains c '.' then syntax_err cp (Msg.p "E0339" "the constructor name `%s` must not contain `.`" c);
+      if Hashtbl.mem seen c then syntax_err cp (Msg.p "E0340" "duplicate constructor name `%s`" c);
       Hashtbl.replace seen c ())
     d.sctors
 
@@ -516,7 +516,7 @@ let lookup_sum ~path (name, pos) =
   in
   match found with
   | Some i -> i
-  | None -> syntax_err pos (Msg.p "E0341" "`#derive` の型 `%s` は、`#sum` で定義した型ではありません" name)
+  | None -> syntax_err pos (Msg.p "E0341" "the type `%s` in `#derive` is not defined with `#sum`" name)
 
 (* #derive の展開 (仕様「#derive: 実装の自動生成」)。プレリュードの = と show への実装の追加を返す *)
 let expand_derive ~al ~path (d : derive_def) p =
@@ -538,7 +538,7 @@ let expand_derive ~al ~path (d : derive_def) p =
   let ctors = info.si_ctors in
   let one (name, np) =
     if List.exists (fun (_, fs, _) -> List.exists has_fn fs) ctors then
-      syntax_err np (Msg.p "E0342" "フィールドに関数型を含む型 `%s` には `%s` を作れません" info.si_full name);
+      syntax_err np (Msg.p "E0342" "the type `%s` has a field of function type, so `%s` cannot be derived for it" info.si_full name);
     match name with
     | "show" ->
         let ann = App (Var ("->", p), [ Var ("a", p); Var ("Text", p) ], p) in
@@ -637,7 +637,7 @@ let expand_derive ~al ~path (d : derive_def) p =
         let def = Lam ([ self_ty () ], app (v "show") [ pct 1 p ], p) in
         derived := (def, info) :: !derived;
         [ ("#prelude.display", ann, np); ("#prelude.display", def, np) ]
-    | other -> syntax_err np (Msg.p "E0343" "`#derive` で作れるのは `=`、`show`、`display`、`<` だけです (`%s` は作れません)" other)
+    | other -> syntax_err np (Msg.p "E0343" "`#derive` can only create `=`, `show`, `display` and `<` (not `%s`)" other)
   in
   List.concat_map one d.dnames
 
@@ -692,7 +692,7 @@ let expand_sources (nss : ns_def list) : xns list =
         | IAs (target, tp, alias, ap) ->
             check_alias_name alias ap;
             if Hashtbl.mem seen alias then
-              syntax_err ap (Msg.p "E0344" "同じ名前空間の中に別名 `%s` が2つあります" alias);
+              syntax_err ap (Msg.p "E0344" "the alias `%s` is defined twice in the same namespace" alias);
             Hashtbl.replace seen alias ();
             Some (alias, alias_target target tp)
         | _ -> None)
@@ -712,7 +712,7 @@ let expand_sources (nss : ns_def list) : xns list =
   let rec go al path (ns : ns_def) =
     if not (starts_lower ns.nsname) || String.contains ns.nsname '.' then
       syntax_err ns.nspos
-        (Msg.p "E0345" "名前空間の名前 `%s` は、ASCII の小文字の英字で始め、`.` を含まない名前にしてください" ns.nsname);
+        (Msg.p "E0345" "the namespace name `%s` must start with a lowercase ASCII letter and must not contain `.`" ns.nsname);
     let path = path @ [ ns.nsname ] in
     let al = ns_aliases ns @ al in
     let items =

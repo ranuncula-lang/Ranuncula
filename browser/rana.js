@@ -1,10 +1,9 @@
 // Rana のブラウザ版 (wasm_of_ocaml)。ES モジュールとして読み込む。
 //
 //   import rana from "./rana.js";
-//   const r = rana.run(source, { stdin: "", args: [], maxMemoryBytes: 256 * 1024 * 1024, lang: "en" });
+//   const r = rana.run(source, { stdin: "", args: [], maxMemoryBytes: 256 * 1024 * 1024 });
 //
 // default export は run、check、test、tokenize と、version、specVersion を持つ。
-// run、check、test の options の lang ("en" か "ja"。省略時は "en") は、診断の文面の言語 (0.27、D65)。
 // 診断は { severity, message, from, to, code } (code は E0402 などの番号)。
 // 同じ場所に rana_web.js、code-*.wasm、regex.wasm を置く。Worker の中で使う前提
 // (拡張の wasm を同期の WebAssembly.Module で読み込むため)。Node.js 22 以降でも動く。
@@ -58,8 +57,7 @@ const wf = (s) => {
 
 // 式の入れ子が深すぎると、構文解析・展開・型検査が wasm のスタックを使い切り、RangeError になる
 // (wasm の中では捕まえられない)。ネイティブ版と同じ診断にして返す
-const lang = (options) => ({ lang: options?.lang === "ja" ? "ja" : "en" });
-const limit = (options) => [api.nestingLimit(lang(options))];
+const limit = () => [api.nestingLimit()];
 const guard = (f, onLimit) => {
   try {
     return f();
@@ -77,14 +75,13 @@ export default {
           stdin: wf(options.stdin),
           args: (options.args ?? []).map(wf),
           maxMemoryBytes: options.maxMemoryBytes,
-          ...lang(options),
         }),
       // 検査の段階のエラーなので、終了コードは 2 (D49)
-      () => ({ events: [], exitCode: 2, value: null, diagnostics: limit(options) }),
+      () => ({ events: [], exitCode: 2, value: null, diagnostics: limit() }),
     ),
-  check: (source, options = {}) => guard(() => api.check(String(source ?? ""), lang(options)), () => ({ diagnostics: limit(options) })),
-  test: (source, options = {}) =>
-    guard(() => api.test(String(source ?? ""), lang(options)), () => ({ results: [], exitCode: 2, diagnostics: limit(options) })),
+  check: (source) => guard(() => api.check(String(source ?? "")), () => ({ diagnostics: limit() })),
+  test: (source) =>
+    guard(() => api.test(String(source ?? "")), () => ({ results: [], exitCode: 2, diagnostics: limit() })),
   tokenize: (source) => api.tokenize(wf(source)),
   version: api.version,
   specVersion: api.specVersion,

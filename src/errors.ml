@@ -19,14 +19,14 @@ let type_err pos (msg : Msg.t) = raise (Error (Type_err, msg, Some pos))
 let runtime_err (msg : Msg.t) = raise (Error (Runtime, msg, None))
 
 (* 処理系の誤り (起きないはずのこと)。説明は英語だけ *)
-let internal detail = runtime_err (Msg.p "R0999" "内部エラー: %s" detail)
-let internal_at pos detail = raise (Error (Type_err, Msg.p "E0999" "内部エラー (検査): %s" detail, Some pos))
+let internal detail = runtime_err (Msg.p "R0999" "internal error: %s" detail)
+let internal_at pos detail = raise (Error (Type_err, Msg.p "E0999" "internal error (checking): %s" detail, Some pos))
 
 let kind_text = function
-  | Syntax -> (Msg.s "構文エラー")
-  | Type_err -> (Msg.s "型エラー")
-  | Runtime -> (Msg.s "実行時エラー")
-  | Warning -> (Msg.s "警告")
+  | Syntax -> ("syntax error")
+  | Type_err -> ("type error")
+  | Runtime -> ("runtime error")
+  | Warning -> ("warning")
 
 (* 行番号 (1 始まり) と、その行の先頭バイト位置 *)
 let line_of src off =

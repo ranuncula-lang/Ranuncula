@@ -35,7 +35,7 @@ let run_tests codes =
     List.map
       (fun (name, slot, _, _) ->
         match test_decl with
-        | None -> (name, false, (Msg.s "Test 型がありません"))
+        | None -> (name, false, ("the Test type is missing"))
         | Some td -> (
             match Printer.select !Runtime.globals.(slot) td with
             | 0, _ -> (name, true, "")
@@ -44,7 +44,7 @@ let run_tests codes =
                 (name, false, r)
             | _ -> (name, false, "")
             | exception Errors.Error (k, msg, pos) -> test_runtime_failed := true; (name, false, Errors.render k msg pos)
-            | exception (Stack_overflow | Out_of_memory) -> test_runtime_failed := true; (name, false, Errors.render Errors.Runtime (Msg.p "R0001" "メモリが足りません") None)))
+            | exception (Stack_overflow | Out_of_memory) -> test_runtime_failed := true; (name, false, Errors.render Errors.Runtime (Msg.p "R0001" "out of memory") None)))
       tests
   in
   test_results := results;
@@ -53,17 +53,17 @@ let run_tests codes =
     List.map (fun (name, ok, m) -> if ok then "ok   " ^ name else if m = "" then "FAIL " ^ name else "FAIL " ^ name ^ ": " ^ m) results
   in
   let passed = List.length (List.filter (fun l -> String.length l >= 2 && String.sub l 0 2 = "ok") lines) in
-  String.concat "\n" (lines @ [ Msg.sprintf ";; %d 個中 %d 個成功" (List.length lines) passed ])
+  String.concat "\n" (lines @ [ Printf.sprintf ";; tests: %d, passed: %d" (List.length lines) passed ])
 
 (* 処理系が対象とする仕様の版 *)
 let spec_version = "0.27"
 
 (* Rana の版と、対象とする仕様の版の表示 (ブラウザ版でも公開する) *)
-let version = "0.27.0"
+let version = "0.27.1"
 let spec_label = "Draft 0.27"
 
 let nesting_limit_msg () =
-  (Msg.p "E0601" "処理系の限界: 式の入れ子が深すぎて検査できません (括弧の入れ子、長い #pipe・#pipef・#then・#io、アームの多い #case を分けてください)")
+  (Msg.p "E0601" "implementation limit: the expression is nested too deeply to check (split deeply nested parentheses, long #pipe / #pipef / #then / #io chains, or #case with many arms)")
 
 (* 実行したのが Io の main.main だったか (そのときは値を表示しない) *)
 let io_ran = ref false
@@ -86,18 +86,18 @@ let project_warnings (p : Parser.project) =
           in
           if differs then
             (* Major.Patch の形でない値には、書き方の案内を添える (N59) *)
-            let hint = if parse v = None then Msg.sprintf " (仕様の版は \"%s\" の形で書きます)" spec_version else "" in
-            Some (pos, Msg.p "W0010" "`#project` の spec \"%s\" は、Rana が対象とする仕様の版 %s と違います%s" v spec_version hint)
+            let hint = if parse v = None then Printf.sprintf " (write the spec version as \"%s\")" spec_version else "" in
+            Some (pos, Msg.p "W0010" "the `#project` spec \"%s\" differs from the spec version %s that Rana implements%s" v spec_version hint)
           else None
       | _ -> None)
     p.pitems
 
 (* sources: (ファイル名, 内容) の並び。各ソースは #ns と #project だけからなる (仕様「ソースと root」)。
    project_files: #project を読むファイルの名前。それ以外のソースの #project は無視して警告する *)
-let ignored_project_msg () = (Msg.p "W0011" "このソースの `#project` は無視します (`#project` は proj.rncl か main.rncl に書きます)")
+let ignored_project_msg () = (Msg.p "W0011" "the `#project` in this source is ignored (write `#project` in proj.rncl or main.rncl)")
 
 (* 起動の対象としてファイルを指定した場合 (N56): そのファイルだけを読み、その中の #project は無視する *)
-let file_project_msg () = (Msg.p "W0012" "単独のソースのモードのソースの `#project` は無視します (このモードでは、そのソースだけを読みます)")
+let file_project_msg () = (Msg.p "W0012" "the `#project` in the source is ignored (in single-source mode only that source is read)")
 
 let run_sources ?(mode = Run) ?(project_files = [ "proj.rncl"; "main.rncl" ]) ?(ignored_msg = ignored_project_msg) ?(single = false) (sources : (string * string) list) =
   Printer.name_cache := [];
@@ -131,7 +131,7 @@ let run_sources ?(mode = Run) ?(project_files = [ "proj.rncl"; "main.rncl" ]) ?(
             parsed
         in
         (match projects with
-        | _ :: b :: _ -> raise (Errors.Error (Errors.Syntax, (Msg.p "E0602" "`#project` が2つあります (proj.rncl か main.rncl のどちらか1つに書いてください)"), Some b.ppos))
+        | _ :: b :: _ -> raise (Errors.Error (Errors.Syntax, (Msg.p "E0602" "there are two `#project`s (write it in only one of proj.rncl or main.rncl)"), Some b.ppos))
         | _ -> ());
         List.iter (fun p -> extra := project_warnings p @ !extra) projects;
         let entry = match projects with [ p ] -> Option.value ~default:"main.main" (project_entry p) | _ -> "main.main" in
@@ -143,7 +143,7 @@ let run_sources ?(mode = Run) ?(project_files = [ "proj.rncl"; "main.rncl" ]) ?(
   match mode with
   | Check ->
       let lines = List.rev_map (fun (n, d) -> n ^ " : " ^ d) !Checker.report in
-      let main = match result.main_ty with Some t -> [ (Msg.s ";; main.main の型: ") ^ Types.show_type t ] | None -> [] in
+      let main = match result.main_ty with Some t -> [ (";; type of main.main: ") ^ Types.show_type t ] | None -> [] in
       String.concat "\n" (lines @ main)
   | Test -> !Runtime.eval_start (); run_tests result.all_codes
   | Run -> (
@@ -165,7 +165,7 @@ let run_sources ?(mode = Run) ?(project_files = [ "proj.rncl"; "main.rncl" ]) ?(
         | None, Some code, Some t -> Printer.show { Runtime.st = Runtime.Delayed (code, Runtime.Nil) } t
         | _ -> ""
       with
-      | Stack_overflow -> Errors.runtime_err (Msg.p "R0002" "メモリが足りません (表示の入れ子が深すぎます)")
+      | Stack_overflow -> Errors.runtime_err (Msg.p "R0002" "out of memory (the value to display is nested too deeply)")
       | Out_of_memory -> Runtime.out_of_memory ())
 
 let run_source ?mode name text = run_sources ?mode ~single:true [ (name, text) ]
@@ -202,7 +202,7 @@ let project_files dir =
     else []
   in
   let pp = projects "proj.rncl" and pm = projects "main.rncl" in
-  if pp <> [] && pm <> [] then project_error (Msg.p "E0603" "proj.rncl と main.rncl の両方に `#project` があります");
+  if pp <> [] && pm <> [] then project_error (Msg.p "E0603" "both proj.rncl and main.rncl contain `#project`");
   let proj = match pp @ pm with p :: _ -> Some p | [] -> None in
   let sources = Option.bind proj (fun p -> List.find_map (fun (n, v, _) -> if n = "sources" then Some v else None) p.Parser.pitems) in
   let listed =
@@ -215,13 +215,13 @@ let project_files dir =
             let rel = String.concat Filename.dir_sep (String.split_on_char '/' s) in
             if Filename.basename s = "**" then
               let d = at (Filename.dirname rel) in
-              if not (Sys.file_exists d && Sys.is_directory d) then project_error (Msg.p "E0604" "`#project` の sources: フォルダ `%s` がありません" s);
+              if not (Sys.file_exists d && Sys.is_directory d) then project_error (Msg.p "E0604" "`#project` sources: the folder `%s` does not exist" s);
               recursive_rncl d
             else
               let p = at rel in
-              if not (Sys.file_exists p) then project_error (Msg.p "E0605" "`#project` の sources: `%s` がありません" s)
+              if not (Sys.file_exists p) then project_error (Msg.p "E0605" "`#project` sources: `%s` does not exist" s)
               else if Sys.is_directory p then direct_rncl p
-              else if not (is_rncl p) then project_error (Msg.p "E0606" "`#project` の sources: `%s` は .rncl のファイルではありません" s)
+              else if not (is_rncl p) then project_error (Msg.p "E0606" "`#project` sources: `%s` is not a .rncl file" s)
               else [ p ])
           items
   in

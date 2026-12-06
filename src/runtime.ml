@@ -78,15 +78,15 @@ let rec lookup env h =
 
 let rec split n l = if n = 0 then ([], l) else match l with x :: r -> let a, b = split (n - 1) r in (x :: a, b) | [] -> ([], [])
 
-let not_fn () = Errors.runtime_err (Msg.p "R0005" "関数ではない値に引数を適用しようとしました")
-let loop_err () = Errors.runtime_err (Msg.p "R0004" "値の計算が自分自身の結果を必要としています (無限ループ)")
+let not_fn () = Errors.runtime_err (Msg.p "R0005" "tried to apply arguments to a value that is not a function")
+let loop_err () = Errors.runtime_err (Msg.p "R0004" "the value requires its own result to be computed (infinite loop)")
 
 (* ---- メモリの上限 (仕様「再帰の深さ」: 利用者が変えられる上限。0 は上限なし) ---- *)
 let max_memory = ref 0
 
 (* 上限を KB で持つ (31 ビットの int のブラウザ版でも 1GB を超える上限を表せるように)。0 は max_memory (バイト) を使う *)
 let max_memory_kb = ref 0
-let out_of_memory () = Errors.runtime_err (Msg.p "R0001" "メモリが足りません")
+let out_of_memory () = Errors.runtime_err (Msg.p "R0001" "out of memory")
 
 let over_count = ref 0
 

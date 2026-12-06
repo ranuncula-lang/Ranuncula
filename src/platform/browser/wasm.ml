@@ -66,7 +66,7 @@ let load bytes =
     let imports = List.map (fun p -> (Js.to_string (Js.Unsafe.get p 0), Js.to_string (Js.Unsafe.get p 1))) (strs (Js.Unsafe.get r 2)) in
     let exports = List.map Js.to_string (strs (Js.Unsafe.get r 3)) in
     match imports with
-    | (mn, n) :: _ -> Error (Msg.sprintf "ブラウザ版では import を持つモジュール (WASI など) は使えません (import: %s.%s)" mn n)
+    | (mn, n) :: _ -> Error (Printf.sprintf "the browser version cannot use modules with imports such as WASI (import: %s.%s)" mn n)
     | [] -> Ok { modl = Js.Unsafe.get r 1; shared = Js.Unsafe.obj [| ("inst", Js.Unsafe.inject Js.null) |]; imports; exports }
 
 let imports m = m.imports

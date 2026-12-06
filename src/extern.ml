@@ -162,8 +162,8 @@ let call_module (m : Wasm.t) ~io what fname (args : (thunk * xty) list) ret =
   | Wasm.Done bytes -> (
       try decode ret bytes
       with Mismatch | Invalid_argument _ ->
-        Errors.runtime_err (Msg.p "R0007" "wasm の関数 %s が返したバイト列が、宣言の型に合いません" what))
-  | Wasm.Trap msg -> Errors.runtime_err (Msg.p "R0008" "wasm の関数 %s の実行が止まりました (trap): %s" what msg)
+        Errors.runtime_err (Msg.p "R0007" "the bytes returned by the wasm function %s do not match the declared type" what))
+  | Wasm.Trap msg -> Errors.runtime_err (Msg.p "R0008" "the wasm function %s trapped: %s" what msg)
   | Wasm.Exit c -> raise (Prims.Exit_code (Prims.exit_code (Z.of_int c)))
 
 (* #extern で宣言した関数の値。すべての引数がそろったときに呼ぶ (Io を返すなら、その Io の実行時に呼ぶ) *)
@@ -184,10 +184,10 @@ let check_abi shown m =
   match Wasm.abi_version m with
   | Wasm.Abi v when v = abi_supported -> Ok ()
   | Wasm.Abi v ->
-      Error (Msg.p "E0701" "モジュール `%s` の受け渡しの形の版 (ranuncula_abi_version) は %d です (Rana が扱えるのは %d)" shown v abi_supported)
+      Error (Msg.p "E0701" "the module `%s` uses ABI version %d (ranuncula_abi_version); Rana supports %d" shown v abi_supported)
   | Wasm.Abi_missing ->
-      Error (Msg.p "E0702" "モジュール `%s` は受け渡しの形の版を返す関数 ranuncula_abi_version : () -> i32 を公開していません" shown)
-  | Wasm.Abi_trap e -> Error (Msg.p "E0703" "モジュール `%s` の ranuncula_abi_version を呼べません: %s" shown e)
+      Error (Msg.p "E0702" "the module `%s` does not export ranuncula_abi_version : () -> i32, which returns its ABI version" shown)
+  | Wasm.Abi_trap e -> Error (Msg.p "E0703" "cannot call ranuncula_abi_version of the module `%s`: %s" shown e)
 
 let load_module ?(shown = "") path =
   let shown = if shown = "" then path else shown in
@@ -195,7 +195,7 @@ let load_module ?(shown = "") path =
   | Some m -> Ok m
   | None -> (
       match Sysio.read_module path with
-      | Error _ -> Error (Msg.p "E0704" "モジュールのファイル `%s` が読めません" shown)
+      | Error _ -> Error (Msg.p "E0704" "cannot read the module file `%s`" shown)
       | Ok bytes -> (
           match Wasm.load bytes with
           | Ok m -> (
@@ -206,7 +206,7 @@ let load_module ?(shown = "") path =
                  argv[0] は #extern に書いたモジュールのファイルのパス (N41) *)
               Wasm.set_wasi m ~args:(shown :: Prims.visible_args ()) ~env:(Prims.visible_env ());
               Hashtbl.replace modules path m; Ok m)
-          | Error e -> Error (Msg.p "E0705" "モジュールのファイル `%s` を wasm として読み込めません: %s" shown e)))
+          | Error e -> Error (Msg.p "E0705" "cannot load the module file `%s` as wasm: %s" shown e)))
 
 (* ---- 標準の拡張: 正規表現 (仕様「正規表現」) ---- *)
 let regex_module =

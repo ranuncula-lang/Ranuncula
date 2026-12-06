@@ -181,7 +181,7 @@ let warn_deprecated pos (cur : nsenv) (found : nsenv) name =
   let last = match String.rindex_opt name '.' with Some k -> String.sub name (k + 1) (String.length name - k - 1) | None -> name in
   match Hashtbl.find_opt deprecated (found.npath, last) with
   | Some desc when not (is_prefix found.npath cur.npath) ->
-      warnings := (pos, Msg.p "W0001" "%s は非推奨です。%s" (full_name found.npath last) desc) :: !warnings
+      warnings := (pos, Msg.p "W0001" "%s is deprecated. %s" (full_name found.npath last) desc) :: !warnings
   | _ -> ()
 
 let rec lookup_name ?pos get (cur : nsenv) name =
@@ -244,7 +244,7 @@ let rec all_insts g =
 let warn_hides_entry name pos = function
   | Some (GGroup g) when all_insts g <> [] ->
       warn pos
-        (Msg.p "W0002" "`%s` の新しい束縛が、実装を持つ名前 `%s` を隠します (元の名前の実装の集まりは変わりません)" name name)
+        (Msg.p "W0002" "the new binding of `%s` hides `%s`, a name with implementations (the implementations of the original name are unchanged)" name name)
   | _ -> ()
 
 let warn_hides name pos = warn_hides_entry name pos (resolve_value name)
@@ -279,7 +279,7 @@ let pct_index n =
 
 let check_pct name pos =
   if pct_invalid name then
-    type_err pos (Msg.p "E0401" "`%s`: `%%` の後ろは 0 で始まらない10進数で書いてください" name)
+    type_err pos (Msg.p "E0401" "`%s`: `%%` must be followed by a decimal number without a leading 0" name)
 
 let unify_at a b pos what =
   try unify a b
@@ -287,7 +287,7 @@ let unify_at a b pos what =
     let names = Hashtbl.create 8 in
     let sa = show_type ~names a in
     let sb = show_type ~names b in
-    type_err pos (Msg.p "E0402" "%s: `%s` と `%s` が一致しません" what sa sb)
+    type_err pos (Msg.p "E0402" "%s: `%s` and `%s` do not match" what sa sb)
 
 (* 値を型 expected の位置に置く (関数の引数) *)
 let flow_at expected actual pos what =
@@ -299,12 +299,12 @@ let flow_at expected actual pos what =
     let hint =
       match (prune expected, prune actual) with
       | TCon (d, _), TFun _ when d.is_sum ->
-          (Msg.s " (関数型の値は、直和型の型注釈と照らし合わせた場合にだけ直和型の値になります)")
+          (" (a function value becomes a sum type value only when checked against a sum type annotation)")
       | TFun _, TCon (d, _) when d.is_sum ->
-          (Msg.s " (直和型と関数型は別の型です。直和型の値を場合分けできるのは、関数適用の先頭に置いた場合だけです)")
+          (" (sum types and function types are different; a sum type value can be matched only at the head of a function application)")
       | _ -> ""
     in
-    type_err pos (Msg.p "E0403" "%s: `%s` の位置に `%s` の値は置けません%s" what se sa hint)
+    type_err pos (Msg.p "E0403" "%s: where `%s` is expected, a value of type `%s` cannot be used%s" what se sa hint)
 
 let check_at expected actual pos what =
   try unify_check expected actual
@@ -314,9 +314,9 @@ let check_at expected actual pos what =
     let sa = show_type ~names actual in
     let rec returns_sum t = match prune t with TFun (_, b) -> returns_sum b | TCon (d, _) -> d.is_sum | _ -> false in
     let hint =
-      if returns_sum expected then (Msg.s " (直和型の値の定義では、アームを呼んだ結果の型 r をそのまま返す必要があります)") else ""
+      if returns_sum expected then (" (a sum type value definition must return the result type r of the arm call as is)") else ""
     in
-    type_err pos (Msg.p "E0404" "%s: 注釈 `%s` と定義 `%s` が一致しません%s" what se sa hint)
+    type_err pos (Msg.p "E0404" "%s: the annotation `%s` and the definition `%s` do not match%s" what se sa hint)
 
 let new_slot () =
   if !ncodes >= Array.length !codes then codes := Array.append !codes (Array.make (max 16 !ncodes) None);
@@ -385,7 +385,7 @@ let rec resolve_type name pos : tdef option =
 and force_alias name a pos =
   match a.astate with
   | `Done d -> d
-  | `Doing -> type_err pos (Msg.p "E0405" "別名 `%s` が自分自身を含んでいます。再帰する型は `Sum` で定義してください" name)
+  | `Doing -> type_err pos (Msg.p "E0405" "the alias `%s` contains itself; define recursive types with `Sum`" name)
   | `Todo ->
       a.astate <- `Doing;
       let saved = !cur_ns in
@@ -401,14 +401,14 @@ and conv_type_ref : (int -> A.expr -> ty) ref = ref (fun _ _ -> assert false)
 
 let type_app name args pos =
   match resolve_type name pos with
-  | None -> type_err pos (Msg.p "E0406" "型 `%s` は定義されていません" name)
+  | None -> type_err pos (Msg.p "E0406" "the type `%s` is not defined" name)
   | Some (D d) ->
       if d.arity <> List.length args then
-        type_err pos (Msg.p "E0407" "型 `%s` には引数が %d 個必要です (%d 個あります)" name d.arity (List.length args));
+        type_err pos (Msg.p "E0407" "the type `%s` takes %d arguments (%d given)" name d.arity (List.length args));
       TCon (d, args)
   | Some (Alias (n, tmpl)) ->
       if n <> List.length args then
-        type_err pos (Msg.p "E0407" "型 `%s` には引数が %d 個必要です (%d 個あります)" name n (List.length args));
+        type_err pos (Msg.p "E0407" "the type `%s` takes %d arguments (%d given)" name n (List.length args));
       subst_params tmpl args
 
 let rec conv_type ?nparams (vm : varmap option) e =
@@ -418,28 +418,28 @@ let rec conv_type ?nparams (vm : varmap option) e =
       match pct_index name with
       | Some k -> (
           match nparams with
-          | None -> type_err pos (Msg.p "E0408" "型の並びの中の `%%n` は 0.x の間は扱いません (型の定義の中でのみ使えます)")
+          | None -> type_err pos (Msg.p "E0408" "`%%n` in a type list is not supported during 0.x (it can only be used inside a type definition)")
           | Some n ->
-              if k < 1 || k > n then type_err pos (Msg.p "E0409" "`%s` に対応する引数がありません" name);
+              if k < 1 || k > n then type_err pos (Msg.p "E0409" "there is no argument for `%s`" name);
               TParam (k - 1))
       | None ->
-          if name = "Sum" || name = "Fields" then type_err pos (Msg.p "E0410" "`%s` は型の定義の右辺でのみ使えます" name);
-          if name = "->" then type_err pos (Msg.p "E0411" "`->` には引数の型と返り値の型が必要です");
+          if name = "Sum" || name = "Fields" then type_err pos (Msg.p "E0410" "`%s` can only be used on the right-hand side of a type definition" name);
+          if name = "->" then type_err pos (Msg.p "E0411" "`->` needs argument types and a return type");
           if is_type_name name then type_app name [] pos
           else (
             match vm with
-            | None -> type_err pos (Msg.p "E0412" "ここでは型変数 `%s` は使えません" name)
+            | None -> type_err pos (Msg.p "E0412" "the type variable `%s` cannot be used here" name)
             | Some vm -> vm_get vm name))
   | A.App (A.Var (name, _), args, pos) when name = "->" ->
-      if List.length args < 2 then type_err pos (Msg.p "E0411" "`->` には引数の型と返り値の型が必要です");
+      if List.length args < 2 then type_err pos (Msg.p "E0411" "`->` needs argument types and a return type");
       let ts = List.map (conv_type ?nparams vm) args in
       let rev = List.rev ts in
       fun_chain (List.rev (List.tl rev)) (List.hd rev)
   | A.App (A.Var (name, _), _, pos) when name = "Sum" || name = "Fields" ->
-      type_err pos (Msg.p "E0410" "`%s` は型の定義の右辺でのみ使えます" name)
+      type_err pos (Msg.p "E0410" "`%s` can only be used on the right-hand side of a type definition" name)
   | A.App (A.Var (name, _), args, pos) when is_type_name name ->
       type_app name (List.map (conv_type ?nparams vm) args) pos
-  | e -> type_err (A.pos_of e) (Msg.p "E0413" "型の式として正しくありません")
+  | e -> type_err (A.pos_of e) (Msg.p "E0413" "invalid type expression")
 
 let () = conv_type_ref := fun n body -> conv_type ~nparams:n None body
 
@@ -451,7 +451,7 @@ let reset_externs () = Coll.init (); Hashtbl.reset extern_cache; Hashtbl.reset E
 let xty_of pos t =
   let seen = ref [] in
   let rec go depth t =
-    if depth > 200 then type_err pos (Msg.p "E0431" "`#extern`: 型の入れ子が深すぎます");
+    if depth > 200 then type_err pos (Msg.p "E0431" "`#extern`: the type is nested too deeply");
     match prune t with
     | TCon (d, []) when d == d_num -> Extern.XNum
     | TCon (d, []) when d == d_float -> Extern.XFloat
@@ -468,7 +468,7 @@ let xty_of pos t =
             Extern.XSum s)
     | t ->
         type_err pos
-          (Msg.p "E0432" "`#extern`: 受け渡せるのは Num、Bytes、Float、Text と #sum で定義した型の値だけです (`%s` は使えません)" (show_type t))
+          (Msg.p "E0432" "`#extern`: only Num, Bytes, Float, Text and types defined with #sum can be passed (`%s` cannot)" (show_type t))
   in
   go 0 t
 
@@ -479,24 +479,24 @@ let infer_extern k pos =
       let ty_e, file, fname, full, epos = List.assoc k !Desugar.externs in
       let vm = { vlevel = 1; vars = []; order = [] } in
       let t = conv_type (Some vm) ty_e in
-      if vm.order <> [] then type_err epos (Msg.p "E0433" "`#extern`: 型は具体的な型にしてください (型変数を含む型は使えません)");
+      if vm.order <> [] then type_err epos (Msg.p "E0433" "`#extern`: the type must be concrete (no type variables)");
       let rec peel t = match prune t with TFun (a, b) -> let ps, r = peel b in (a :: ps, r) | r -> ([], r) in
       let params, ret = peel t in
       let io, ret = match prune ret with TCon (d, [ r ]) when d == d_io -> (true, r) | r -> (false, r) in
       (* 関数でない型は Io a だけ (実行した時点で、引数を空のバイト列にして呼ぶ) *)
-      if params = [] && not io then type_err epos (Msg.p "E0434" "`#extern`: 型は関数型か、関数でない `Io a` の型にしてください");
+      if params = [] && not io then type_err epos (Msg.p "E0434" "`#extern`: the type must be a function type or a non-function `Io a`");
       let xs = List.map (xty_of epos) params and xr = xty_of epos ret in
       let path = if Filename.is_relative file then Filename.concat !Extern.base_dir file else file in
       let m = match Extern.load_module ~shown:file path with Ok m -> m | Error (e : Msg.t) -> type_err epos { e with text = "`#extern`: " ^ e.text } in
       (match List.filter (fun (mn, _) -> mn <> "wasi_snapshot_preview1") (Wasm.imports m) with
       | (mn, n) :: _ ->
-          type_err epos (Msg.p "E0435" "`#extern`: モジュール `%s` の import `%s.%s` は用意できません (用意できるのは WASI 0.1 の import)" file mn n)
+          type_err epos (Msg.p "E0435" "`#extern`: the module `%s` imports `%s.%s`, which cannot be provided (only WASI 0.1 imports are provided)" file mn n)
       | [] -> ());
       if Wasm.imports m <> [] && not io then
         type_err epos
-          (Msg.p "E0436" "`#extern`: モジュール `%s` は import を持つので、`%s` は返り値が Io の型で宣言してください" file full);
+          (Msg.p "E0436" "`#extern`: the module `%s` has imports, so `%s` must be declared with an Io return type" file full);
       List.iter
-        (fun f -> if not (List.mem f (Wasm.exports m)) then type_err epos (Msg.p "E0437" "`#extern`: モジュール `%s` は関数 `%s` を公開していません" file f))
+        (fun f -> if not (List.mem f (Wasm.exports m)) then type_err epos (Msg.p "E0437" "`#extern`: the module `%s` does not export the function `%s`" file f))
         [ fname; "alloc" ];
       let r = (t, R.lit (Extern.extern_value m full fname xs xr ~io)) in
       ignore pos;
@@ -520,8 +520,8 @@ let hides_prelude_value n =
 let hides_prelude_type n =
   match !prelude_tenv with Some t -> SMap.mem n t && not (List.mem n reserved_types) | None -> false
 
-let hide_type_msg n = Msg.p "W0003" "型 `%s` は初期環境の型 `%s` を隠します (この名前はこの定義を指します)" n n
-let hide_value_msg n = Msg.p "W0004" "名前 `%s` は初期環境の名前 `%s` を隠します (この名前はこの定義を指します)" n n
+let hide_type_msg n = Msg.p "W0003" "the type `%s` hides the type `%s` of the initial environment (the name refers to this definition)" n n
+let hide_value_msg n = Msg.p "W0004" "the name `%s` hides the name `%s` of the initial environment (the name refers to this definition)" n n
 
 let define_type ?(local = false) name rhs =
   let add name d =
@@ -531,12 +531,12 @@ let define_type ?(local = false) name rhs =
       | None -> tenv := SMap.add name d !tenv
   in
   if List.mem name reserved_types then
-    type_err (A.pos_of rhs) (Msg.p "E0415" "言語の核の型の名前 `%s` は定義できません" name);
+    type_err (A.pos_of rhs) (Msg.p "E0415" "`%s` is a core type of the language and cannot be defined" name);
   let n, body =
     match rhs with
     | A.Lam (params, body, _) ->
         List.iter
-          (function A.Var ("Type", _) -> () | p -> type_err (A.pos_of p) (Msg.p "E0416" "型の定義の引数は `Type` のみ対応しています"))
+          (function A.Var ("Type", _) -> () | p -> type_err (A.pos_of p) (Msg.p "E0416" "only `Type` is supported as a parameter of a type definition"))
           params;
         (List.length params, body)
     | _ -> (0, rhs)
@@ -547,14 +547,14 @@ let define_type ?(local = false) name rhs =
       let d = { dname = name; arity = n; is_sum = true; ctors = []; cnames = []; dns = None } in
       add name (D d); (* 再帰的な参照のため先に登録する *)
       let ctors = match body with A.App (_, args, _) -> args | _ -> [] in
-      if ctors = [] then type_err (A.pos_of body) (Msg.p "E0417" "`Sum` には `(Fields ...)` が1つ以上必要です");
+      if ctors = [] then type_err (A.pos_of body) (Msg.p "E0417" "`Sum` needs at least one `(Fields ...)`");
       d.cnames <- (match List.assq_opt rhs !Desugar.sum_ctors with Some ns -> ns | None -> []);
       d.ctors <-
         List.map
           (function
             | A.Var ("Fields", _) -> []
             | A.App (A.Var ("Fields", _), fs, _) -> List.map (conv_type ~nparams:n None) fs
-            | c -> type_err (A.pos_of c) (Msg.p "E0418" "`Sum` の引数は `(Fields ...)` で書いてください"))
+            | c -> type_err (A.pos_of c) (Msg.p "E0418" "write the arguments of `Sum` as `(Fields ...)`"))
           ctors
   | _ ->
       let rec mentions = function
@@ -564,12 +564,12 @@ let define_type ?(local = false) name rhs =
       in
       if mentions body then
         type_err (A.pos_of body)
-          (Msg.p "E0405" "別名 `%s` が自分自身を含んでいます。再帰する型は `Sum` で定義してください" name);
+          (Msg.p "E0405" "the alias `%s` contains itself; define recursive types with `Sum`" name);
       add name (Alias (n, conv_type ~nparams:n None body)));
-  if not !in_prelude then report := (name, (Msg.s "型")) :: !report
+  if not !in_prelude then report := (name, ("Type")) :: !report
 
 let prim_type name sig_ =
-  let src = make_source (Msg.sprintf "<組み込み %s>" name) sig_ in
+  let src = make_source (Printf.sprintf "<builtin %s>" name) sig_ in
   (* 組み込み関数の型の名前は、利用者の型の定義に影響されず初期環境の型を指す *)
   let saved_ns = !cur_ns and saved_local = !local_types in
   cur_ns := None;
@@ -591,11 +591,11 @@ let () = pending_apps_reset_hook := fun () -> pending_apps := []
 let rec try_app app =
   match app.args with
   | [] ->
-      unify_at app.result app.head app.apos (Msg.s "関数適用の結果の型が合いません");
+      unify_at app.result app.head app.apos ("the result type of the function application does not match");
       true
   | (ta, pos) :: rest -> (
       let step p r =
-        flow_at p ta pos (Msg.s "引数の型が合いません");
+        flow_at p ta pos ("the argument type does not match");
         app.head <- r;
         app.args <- rest;
         try_app app
@@ -606,7 +606,7 @@ let rec try_app app =
       | TCon (d, targs) when d.is_sum -> (
           (* 場合分け: 直和型を1段展開する。r は展開ごとに新しい型変数 *)
           match unfold d targs app.alevel with TFun (p, r) -> step p r | _ -> assert false)
-      | t -> type_err pos (Msg.p "E0420" "関数ではない値 (型 `%s`) に引数を適用しています" (show_type t)))
+      | t -> type_err pos (Msg.p "E0420" "applying arguments to a value that is not a function (type `%s`)" (show_type t)))
 
 (* 定義の推論の終わり: 決まらない先頭は関数型とする *)
 let resolve_apps () =
@@ -619,7 +619,7 @@ let resolve_apps () =
         (match (prune a.head, a.args) with
         | (TVar _ as h), (_, pos) :: _ ->
             let p = new_var a.alevel and r = new_var a.alevel in
-            unify_at h (TFun (p, r)) pos (Msg.s "関数ではありません")
+            unify_at h (TFun (p, r)) pos ("not a function")
         | _ -> ());
         loop ()
   in
@@ -645,7 +645,7 @@ let rec infer e =
         when (not (Num.is_int q)) && (not (locally_bound "^"))
              && (match (resolve_value "^", prelude_value "^") with Some a, Some b -> a == b | _ -> false) ->
           ignore fp;
-          warn qp (Msg.p "W0007" "`^` の指数 %s は整数ではありません (切り捨てて %s として扱います。近似の累乗には math.pow を使います)" (Num.to_text q) (Z.to_string (Num.trunc q)))
+          warn qp (Msg.p "W0007" "the exponent %s of `^` is not an integer (it is truncated to %s; use math.pow for approximate powers)" (Num.to_text q) (Z.to_string (Num.trunc q)))
       | _ -> ());
       let tf, cf = infer f in
       let targs = List.map (fun a -> let ta, ca = infer a in ((ta, A.pos_of a), ca)) args in
@@ -672,7 +672,7 @@ let rec infer e =
 
 and infer_var name pos =
   check_pct name pos;
-  if name = "_" then type_err pos (Msg.p "E0441" "`_` は予約された記号なので、値として使えません");
+  if name = "_" then type_err pos (Msg.p "E0441" "`_` is a reserved symbol and cannot be used as a value");
   let plen = String.length prelude_prefix in
   if String.length name > plen && String.sub name 0 plen = prelude_prefix then
     infer_prelude_name (String.sub name plen (String.length name - plen)) pos
@@ -693,15 +693,15 @@ and infer_var name pos =
       let rec find i = function
         | FLam ts :: _ ->
             if k < 1 || k > List.length ts then
-              type_err pos (Msg.p "E0442" "`%s` に対応する引数がありません (引数は %d 個)" name (List.length ts));
+              type_err pos (Msg.p "E0442" "there is no argument for `%s` (there are %d arguments)" name (List.length ts));
             (List.nth ts (k - 1), R.Ref (i, k - 1))
         | _ :: rest -> find (i + 1) rest
-        | [] -> type_err pos (Msg.p "E0443" "`%s` はラムダの外では使えません" name)
+        | [] -> type_err pos (Msg.p "E0443" "`%s` cannot be used outside a lambda" name)
       in
       find 0 !scope
   | None -> (
       if is_type_name name then
-        type_err pos (Msg.p "E0444" "型の名前 `%s` を値として使うことは 0.x の間は扱いません" name);
+        type_err pos (Msg.p "E0444" "using the type name `%s` as a value is not supported during 0.x" name);
       let rec find_local i = function
         | FBind b :: _ when b.bname = name ->
             let t =
@@ -720,7 +720,7 @@ and infer_var name pos =
           match resolve_value_full ~pos name with
           | Some (_, Some (f, q)) when private_violation f q name ->
               let shown = if has_prefix root_prefix name then drop_prefix root_prefix name else name in
-              type_err pos (Msg.p "E0445" "`%s` は外に見せない名前 (`_` で始まる名前) なので、名前空間 `%s` の外からは参照できません" shown (String.concat "." f.npath))
+              type_err pos (Msg.p "E0445" "`%s` is a private name (it starts with `_`) and cannot be referenced from outside the namespace `%s`" shown (String.concat "." f.npath))
           | r -> infer_entry ~user:true (Option.map fst r) name pos))
 
 (* 構文糖が挿入した名前: 初期環境の定義を引く *)
@@ -760,8 +760,8 @@ and infer_entry ?(user = false) entry name pos =
                   let suffix x = x = key || (String.length x > String.length key && String.sub x (String.length x - String.length key - 1) (String.length key + 1) = "." ^ key) in
                   if user && List.exists suffix !Desugar.uncommon_fields then
                     type_err pos
-                      (Msg.p "E0446" "取り出す関数 `%s` はありません (すべてのコンストラクタに共通するフィールドではないので作られません。`#case` を使ってください)" name)
-                  else type_err pos (Msg.p "E0447" "名前 `%s` は定義されていません" key))
+                      (Msg.p "E0446" "there is no accessor `%s` (it is not created because the field is not shared by all constructors; use `#case`)" name)
+                  else type_err pos (Msg.p "E0447" "the name `%s` is not defined" key))
 
 (* ---- 式の中の束縛 (ローカル) ---- *)
 and locally_bound name = List.exists (function FBind b -> b.bname = name | _ -> false) !scope
@@ -779,13 +779,13 @@ and infer_bind name rhs body pos =
     match body with
     | A.Bind (n2, rhs2, body2, pos2) when n2 = name && not (is_annotation n2 rhs2) ->
         local_def name rhs2 body2 pos2 (Some ann_t)
-    | _ -> type_err pos (Msg.p "E0448" "型注釈 `%s` の直後に同じ名前の定義がありません" name)
+    | _ -> type_err pos (Msg.p "E0448" "the type annotation `%s` is not immediately followed by a definition of the same name" name)
   end
   else local_def name rhs body pos None
 
 and local_def name rhs body pos ann =
   if (not !in_prelude) && String.contains name '.' && not (name <> "" && name.[0] = '#') then
-    type_err pos (Msg.p "E0449" "束縛の名前 `%s` に `.` は使えません" name);
+    type_err pos (Msg.p "E0449" "the binding name `%s` must not contain `.`" name);
   if not (locally_bound name) then warn_hides name pos;
   let outer = !level in
   set_level (outer + 1);
@@ -797,8 +797,8 @@ and local_def name rhs body pos ann =
   (* 式の中の束縛は一般化しない (仕様「式の中の束縛の型」)。外側の型変数はそのまま共有する *)
   (match ann with
   | Some _ ->
-      check_at mono t (A.pos_of rhs) (Msg.sprintf "`%s` の定義の型が注釈と一致しません" name)
-  | None -> unify_at mono t (A.pos_of rhs) (Msg.sprintf "`%s` の再帰的な使い方の型が一致しません" name));
+      check_at mono t (A.pos_of rhs) (Printf.sprintf "the type of the definition of `%s` does not match its annotation" name)
+  | None -> unify_at mono t (A.pos_of rhs) (Printf.sprintf "the types of the recursive uses of `%s` do not match" name));
   let tb, cb =
     match (ann, body) with
     | Some _, A.Bind (n2, rhs2, body2, pos2) when n2 = name && not (is_annotation n2 rhs2) ->
@@ -908,7 +908,7 @@ let rec commit p inst owner =
       (fun g sk ->
         match List.assq_opt g mapping with
         | Some v when (match prune v with TRigid r -> r != sk | _ -> true) ->
-            type_err p.ppos (Msg.p "E0461" "`%s` の実装の中で、自分自身を別の型で呼ぶこと (多相再帰) はできません (仕様「多相再帰」)" gname)
+            type_err p.ppos (Msg.p "E0461" "inside an implementation of `%s`, it cannot call itself at a different type (polymorphic recursion; see the spec section on polymorphic recursion)" gname)
         | _ -> ())
       inst.gens inst.skolems;
     inst.self_refs <- p :: inst.self_refs;
@@ -922,7 +922,7 @@ let rec commit p inst owner =
       (fun s ->
         if s.depth > max_depth then
           type_err p.ppos
-            (Msg.p "E0462" "`%s` の実装の解決が終わりません (実装が必要とする型が元の型より小さくなっていません)"
+            (Msg.p "E0462" "resolving the implementation of `%s` does not terminate (the type required by the implementation is not smaller than the original type)"
                (group_of s).gname))
       subs;
     p.hole.target <-
@@ -975,7 +975,7 @@ and solve phs deferable owner =
         if var_headed then begin
           (* 辞書で受け取る使用でも、必要な型がどの実装の型とも単一化できなければエラー (仕様「実装の選択」) *)
           if not (unifiable_any g t) then
-            type_err p.ppos (Msg.p "E0463" "`%s` の型 `%s` に合う実装がありません (どの実装の型とも一致しません)" g.gname (ty ()));
+            type_err p.ppos (Msg.p "E0463" "no implementation of `%s` matches the type `%s` (it matches none of the implementation types)" g.gname (ty ()));
           if deferable t then begin
             let rec find i = function
               | (g', t') :: rest -> if g' == g && same_type t' t then i else find (i + 1) rest
@@ -983,7 +983,7 @@ and solve phs deferable owner =
             in
             p.hole.target <- Some (R.Ref (p.hops, find 0 !deferred))
           end
-          else type_err p.ppos (Msg.p "E0464" "`%s` の型 `%s` に型変数が残っており、実装を選べません" g.gname (ty ()))
+          else type_err p.ppos (Msg.p "E0464" "`%s`: type variables remain in the type `%s`, so no implementation can be selected" g.gname (ty ()))
         end
         else begin
           (* 先頭が型の名前か -> なら、型変数が残っていてもその場で選ぶ (文脈の簡約)。
@@ -993,11 +993,11 @@ and solve phs deferable owner =
           | [] ->
               if candidates g t <> [] then
                 type_err p.ppos
-                  (Msg.p "E0465" "`%s` の型 `%s` は、どの実装の型を具体化した形にもなっていないので、実装を選べません" g.gname (ty ()))
-              else type_err p.ppos (Msg.p "E0466" "`%s` の型 `%s` に対する実装がありません" g.gname (ty ()))
+                  (Msg.p "E0465" "`%s`: the type `%s` is not an instance of any implementation type, so no implementation can be selected" g.gname (ty ()))
+              else type_err p.ppos (Msg.p "E0466" "`%s` has no implementation for the type `%s`" g.gname (ty ()))
           | cs ->
               type_err p.ppos
-                (Msg.p "E0467" "`%s` の型 `%s` に合う実装が %d 個あり、1つに選べません" g.gname (ty ()) (List.length cs))
+                (Msg.p "E0467" "`%s`: the type `%s` matches %d implementations, and one cannot be chosen" g.gname (ty ()) (List.length cs))
         end
   in
   List.iter process (List.filter (fun p -> (not p.is_self) && p.hole.target = None) (List.rev phs));
@@ -1021,7 +1021,7 @@ let scheme_text s =
   let t = show_type ~names s.sty in
   if s.cons = [] then t
   else
-    t ^ (Msg.s "   ;; 必要な実装: ")
+    t ^ ("   ;; required implementations: ")
     ^ String.concat ", " (List.map (fun (g, ct) -> g.gname ^ " : " ^ show_type ~names ct) s.cons)
 
 (* プレリュードの名前の型 (rana doc 用) *)
@@ -1051,13 +1051,13 @@ let process_plain name rhs =
   let t, code = infer rhs in
   resolve_apps ();
   unify_at ent.stype t (A.pos_of rhs)
-    (Msg.sprintf "`%s` の再帰的な使い方の型が一致しません (直和型の値を受け取る再帰関数には型注釈が必要です)" name);
+    (Printf.sprintf "the types of the recursive uses of `%s` do not match (a recursive function that takes a sum type value needs a type annotation)" name);
   let deferred = solve !pending (fun t -> List.exists (fun v -> v.level > 0) (free_vars t)) None in
   generalize t 0;
   List.iter
     (fun (g, ct) ->
       if List.exists (fun v -> v.level <> generic) (free_vars ct) then
-        type_err (A.pos_of rhs) (Msg.p "E0468" "`%s` の型 `%s` が決まらず、実装を選べません" g.gname (show_type ct)))
+        type_err (A.pos_of rhs) (Msg.p "E0468" "`%s`: the type `%s` is ambiguous, so no implementation can be selected" g.gname (show_type ct)))
     deferred;
   let k = List.length deferred in
   List.iter (fun p -> p.hole.target <- Some (self_code slot k p.hops)) ent.refs;
@@ -1143,7 +1143,7 @@ let rec pat_text ?(top = true) = function
 
 let ctor_arity_err c n pos =
   type_err pos
-    (Msg.p "E0481" "コンストラクタ `%s` のフィールドは %d 個です (パターンには %d 個あります)" c.c_short c.c_arity n)
+    (Msg.p "E0481" "the constructor `%s` has %d fields (the pattern has %d)" c.c_short c.c_arity n)
 
 (* フィールドの位置のパターン *)
 let rec conv_field_pat locals e =
@@ -1154,13 +1154,13 @@ let rec conv_field_pat locals e =
       | Some c -> if c.c_arity <> 0 then ctor_arity_err c 0 p else PCon (c, [])
       | None ->
           if List.mem n locals && lookup_ctor n <> None then
-            type_err p (Msg.p "E0482" "パターンの `%s` は、式の中の束縛で隠されたコンストラクタの名前なので、変数としても使えません" n);
+            type_err p (Msg.p "E0482" "`%s` in the pattern is a constructor name hidden by a local binding, so it cannot be used as a variable either" n);
           if String.contains n '.' || not (n <> "" && ((n.[0] >= 'a' && n.[0] <= 'z') || n.[0] = '_' || n.[0] = '#')) then
-            type_err p (Msg.p "E0483" "パターンの `%s` はコンストラクタではありません" n);
+            type_err p (Msg.p "E0483" "`%s` in the pattern is not a constructor" n);
           PVar (n, p))
   | A.Num _ | A.Str _ -> PLit e
   | A.App (A.Var (n, p), args, _) -> conv_ctor_pat locals n p args
-  | e -> type_err (A.pos_of e) (Msg.p "E0484" "パターンとして正しくありません (`_`、変数、リテラル、`(コンストラクタ パターン...)` が書けます)")
+  | e -> type_err (A.pos_of e) (Msg.p "E0484" "invalid pattern (allowed: `_`, variables, literals, `(constructor pattern...)`)")
 
 and conv_ctor_pat locals n p args =
   match if List.mem n locals then None else lookup_ctor ~pos:p n with
@@ -1178,23 +1178,23 @@ and conv_ctor_pat locals n p args =
                           (* (w) は、フィールドと同じ名前の変数で受ける。w がコンストラクタとして見えていればエラー *)
                           if (not (List.mem f locals)) && lookup_ctor f <> None then
                             type_err fp
-                              (Msg.p "E0485" "`(%s)`: `%s` はコンストラクタの名前なので省略形は使えません。`(%s 別の名前)` と書いてください" f f f);
+                              (Msg.p "E0485" "`(%s)`: `%s` is a constructor name, so the short form cannot be used; write `(%s other-name)`" f f f);
                           PVar (f, fp)
                       | [ x ] -> conv_field_pat locals x
-                      | x :: _ -> type_err (A.pos_of x) (Msg.p "E0486" "フィールド `%s` のパターンは1つだけ書いてください" f)
+                      | x :: _ -> type_err (A.pos_of x) (Msg.p "E0486" "write only one pattern for the field `%s`" f)
                     in
                     (f, fp, pt)
                 | A.App (A.Var (f, fp), _, _) when not (List.mem f fs) && not (String.contains f '.') && lookup_ctor f = None ->
-                    type_err fp (Msg.p "E0487" "コンストラクタ `%s` にフィールド `%s` はありません" c.c_short f)
+                    type_err fp (Msg.p "E0487" "the constructor `%s` has no field `%s`" c.c_short f)
                 | e ->
                     type_err (A.pos_of e)
-                      (Msg.p "E0488" "コンストラクタ `%s` のパターンで、名前で書いたフィールドと位置で書いたフィールドを混ぜられません" c.c_short))
+                      (Msg.p "E0488" "named and positional fields cannot be mixed in a pattern for the constructor `%s`" c.c_short))
               args
           in
           let seen = Hashtbl.create 8 in
           List.iter
             (fun (f, fp, _) ->
-              if Hashtbl.mem seen f then type_err fp (Msg.p "E0489" "パターンでフィールド `%s` を2回書いています" f);
+              if Hashtbl.mem seen f then type_err fp (Msg.p "E0489" "the field `%s` appears twice in the pattern" f);
               Hashtbl.replace seen f ())
             given;
           PCon (c, List.map (fun f -> match List.find_opt (fun (g, _, _) -> g = f) given with Some (_, _, pt) -> pt | None -> PWild) fs)
@@ -1203,8 +1203,8 @@ and conv_ctor_pat locals n p args =
           PCon (c, List.map (conv_field_pat locals) args))
   | None ->
       if List.mem n locals then
-        type_err p (Msg.p "E0490" "パターンの `%s` は、式の中の束縛で隠されているので、コンストラクタとして使えません" n);
-      type_err p (Msg.p "E0491" "パターンの `%s` は `#sum` で定義したコンストラクタではありません" n)
+        type_err p (Msg.p "E0490" "`%s` in the pattern is hidden by a local binding, so it cannot be used as a constructor" n);
+      type_err p (Msg.p "E0491" "`%s` in the pattern is not a constructor defined with `#sum`" n)
 
 (* 最上位のパターン (#case のアーム) *)
 let conv_top_pat locals pats =
@@ -1216,11 +1216,11 @@ let conv_top_pat locals pats =
       | Some c -> if c.c_arity <> 0 then ctor_arity_err c 0 p else PCon (c, [])
       | None ->
           if List.mem n locals then
-            type_err p (Msg.p "E0490" "パターンの `%s` は、式の中の束縛で隠されているので、コンストラクタとして使えません" n);
+            type_err p (Msg.p "E0490" "`%s` in the pattern is hidden by a local binding, so it cannot be used as a constructor" n);
           type_err p
-            (Msg.p "E0492" "最上位のパターンに変数 `%s` だけを書くことはできません (コンストラクタの名前の打ち間違いを防ぐため。値そのものは場合分けする値の名前で使ってください)" n))
+            (Msg.p "E0492" "a top-level pattern cannot be just the variable `%s` (this guards against misspelled constructor names; refer to the value itself by the name of the scrutinee)" n))
   | A.Var (n, p) :: args -> conv_ctor_pat locals n p args
-  | e :: _ -> type_err (A.pos_of e) (Msg.p "E0493" "パターンとして正しくありません")
+  | e :: _ -> type_err (A.pos_of e) (Msg.p "E0493" "invalid pattern")
   | [] -> assert false
 
 let rec pat_vars = function
@@ -1232,7 +1232,7 @@ let check_dup_vars pat =
   let seen = Hashtbl.create 8 in
   List.iter
     (fun (n, p) ->
-      if Hashtbl.mem seen n then type_err p (Msg.p "E0494" "1つのアームの中で、変数 `%s` を2回使っています" n);
+      if Hashtbl.mem seen n then type_err p (Msg.p "E0494" "the variable `%s` is used twice in one arm" n);
       Hashtbl.replace seen n ())
     (pat_vars pat)
 
@@ -1244,7 +1244,7 @@ let same_ctor_type pos (cs : ctor_info list) =
         (fun d ->
           if d.c_type.si_full <> c.c_type.si_full then
             type_err pos
-              (Msg.p "E0495" "同じ位置に、違う型のコンストラクタ `%s` と `%s` があります" c.c_short d.c_short))
+              (Msg.p "E0495" "constructors of different types, `%s` and `%s`, appear in the same position" c.c_short d.c_short))
         rest
   | [] -> ()
 
@@ -1276,7 +1276,7 @@ let default_rows rows = List.filter_map (function p :: rest when wild_like p -> 
 let head_ctors pos rows =
   let cs = List.filter_map (function PCon (c, _) :: _ -> Some c | _ -> None) rows in
   let has_lit = List.exists (function PLit _ :: _ -> true | _ -> false) rows in
-  if cs <> [] && has_lit then type_err pos (Msg.p "E0496" "同じ位置に、コンストラクタとリテラルが混ざっています");
+  if cs <> [] && has_lit then type_err pos (Msg.p "E0496" "constructors and literals are mixed in the same position");
   same_ctor_type pos cs;
   cs
 
@@ -1394,12 +1394,12 @@ and expand_case locals v arms p =
   let rows = ref [] in
   List.iter
     (fun (pt, (a : A.case_arm)) ->
-      if not (useful p (List.rev !rows) [ pt ]) then warn a.arm_pos (Msg.p "W0008" "このアームには届きません (それより前のアームに先に合います)");
+      if not (useful p (List.rev !rows) [ pt ]) then warn a.arm_pos (Msg.p "W0008" "this arm is unreachable (an earlier arm always matches first)");
       rows := [ pt ] :: !rows)
     pats;
   (match missing p (List.rev !rows) 1 with
-  | Some [ w ] -> type_err p (Msg.p "E0497" "`#case` で `%s` の場合がありません" (pat_text w))
-  | Some _ -> type_err p (Msg.p "E0498" "`#case` で漏れている場合があります")
+  | Some [ w ] -> type_err p (Msg.p "E0497" "`#case` does not handle the case `%s`" (pat_text w))
+  | Some _ -> type_err p (Msg.p "E0498" "`#case` does not handle all cases")
   | None -> ());
   let ctor = List.find_map (fun (pt, _) -> first_ctor pt) pats in
   bind_scrut v ctor
@@ -1424,16 +1424,16 @@ and expand_destr locals pats rhs body p =
   let pt =
     match pats with
     | A.Var (n, np) :: args -> conv_ctor_pat locals n np args
-    | e :: _ -> type_err (A.pos_of e) (Msg.p "E0499" "束縛での分解の左側は `(コンストラクタ パターン...)` の形で書いてください")
-    | [] -> type_err p (Msg.p "E0499" "束縛での分解の左側は `(コンストラクタ パターン...)` の形で書いてください")
+    | e :: _ -> type_err (A.pos_of e) (Msg.p "E0499" "write the left side of a destructuring binding as `(constructor pattern...)`")
+    | [] -> type_err p (Msg.p "E0499" "write the left side of a destructuring binding as `(constructor pattern...)`")
   in
   check_dup_vars pt;
   let rec irrefutable = function
-    | PLit l -> type_err (A.pos_of l) (Msg.p "E0500" "束縛での分解のパターンには、リテラルは書けません (合わないかもしれない場合は `#case` を使ってください)")
+    | PLit l -> type_err (A.pos_of l) (Msg.p "E0500" "a destructuring pattern cannot contain literals (use `#case` when the value might not match)")
     | PCon (c, ps) ->
         if List.length c.c_type.si_ctors <> 1 then
           type_err p
-            (Msg.p "E0501" "束縛での分解のパターンのコンストラクタ `%s` の型にはコンストラクタが %d 個あります (必ず合うパターンだけが書けます。`#case` を使ってください)"
+            (Msg.p "E0501" "the type of the constructor `%s` in the destructuring pattern has %d constructors (only irrefutable patterns are allowed; use `#case`)"
                c.c_short (List.length c.c_type.si_ctors));
         List.iter irrefutable ps
     | _ -> ()
@@ -1465,7 +1465,7 @@ and field_items what locals items =
       | A.App (A.Var (f, fp), args, ap), _ ->
           let e = match args with [ x ] -> x | x :: rest -> A.App (x, rest, ap) | [] -> assert false in
           (f, fp, nexp locals e)
-      | e, _ -> type_err (A.pos_of e) (Msg.p "E0511" "`#%s` のフィールドは `(フィールドの名前 式)` の形で書いてください" what))
+      | e, _ -> type_err (A.pos_of e) (Msg.p "E0511" "write the fields of `#%s` as `(field expression)`" what))
     items
 
 and named_ctor what locals = function
@@ -1475,22 +1475,22 @@ and named_ctor what locals = function
           match c.c_fields with
           | Some names -> (c, names, np)
           | None ->
-              type_err np (Msg.p "E0512" "`#%s` は名前付きのフィールドを持つコンストラクタにだけ使えます (`%s` のフィールドには名前がありません)" what c.c_short))
-      | None -> type_err np (Msg.p "E0513" "`#%s` の `%s` は `#sum` で定義したコンストラクタではありません" what n))
-  | (e, _) -> type_err (A.pos_of e) (Msg.p "E0514" "`#%s` の最初は、コンストラクタの名前です" what)
+              type_err np (Msg.p "E0512" "`#%s` can only be used with constructors that have named fields (the fields of `%s` have no names)" what c.c_short))
+      | None -> type_err np (Msg.p "E0513" "`#%s`: `%s` is not a constructor defined with `#sum`" what n))
+  | (e, _) -> type_err (A.pos_of e) (Msg.p "E0514" "`#%s` must start with a constructor name" what)
 
 and check_fields what c names fields =
   let seen = Hashtbl.create 8 in
   List.iter
     (fun (f, fp, _) ->
-      if not (List.mem f names) then type_err fp (Msg.p "E0487" "コンストラクタ `%s` にフィールド `%s` はありません" c.c_short f);
-      if Hashtbl.mem seen f then type_err fp (Msg.p "E0515" "`#%s` でフィールド `%s` を2回指定しています" what f);
+      if not (List.mem f names) then type_err fp (Msg.p "E0487" "the constructor `%s` has no field `%s`" c.c_short f);
+      if Hashtbl.mem seen f then type_err fp (Msg.p "E0515" "`#%s`: the field `%s` is given twice" what f);
       Hashtbl.replace seen f ())
     fields
 
 and expand_new locals items p =
   match items with
-  | [] -> type_err p (Msg.p "E0516" "`#new` にはコンストラクタの名前が必要です")
+  | [] -> type_err p (Msg.p "E0516" "`#new` needs a constructor name")
   | first :: rest ->
       let c, names, np = named_ctor "new" locals first in
       let fields = field_items "new" locals rest in
@@ -1500,7 +1500,7 @@ and expand_new locals items p =
           (fun f ->
             match List.find_opt (fun (g, _, _) -> g = f) fields with
             | Some (_, _, e) -> e
-            | None -> type_err p (Msg.p "E0517" "`#new` でコンストラクタ `%s` のフィールド `%s` がありません" c.c_short f))
+            | None -> type_err p (Msg.p "E0517" "`#new`: the constructor `%s` is missing the field `%s`" c.c_short f))
           names
       in
       if args = [] then ctor_ref c np else A.App (ctor_ref c np, args, p)
@@ -1517,7 +1517,7 @@ and expand_copy locals items p =
              || List.mem (c.c_full ^ "." ^ f) !Desugar.uncommon_fields
           then
             type_err fp
-              (Msg.p "E0518" "フィールド `%s` は型のすべてのコンストラクタに共通しないので (取り出す関数 `%s.%s` がないので)、`#copy` で変えられません" f c.c_short f))
+              (Msg.p "E0518" "the field `%s` is not shared by all constructors of the type (there is no accessor `%s.%s`), so `#copy` cannot change it" f c.c_short f))
         fields;
       let v = nexp locals v in
       let all = all_ctors_of c in
@@ -1537,7 +1537,7 @@ and expand_copy locals items p =
           in
           A.App (A.Var (x, p), arms, p))
         p
-  | _ -> type_err p (Msg.p "E0519" "`#copy` は `#copy(コンストラクタ 値 (フィールド 式)...)` の形で書いてください")
+  | _ -> type_err p (Msg.p "E0519" "write `#copy` as `#copy(constructor value (field expression)...)`")
 (* ==== 宣言と実装の判別 (仕様「宣言と実装の判別」): 書かれた型だけで決める ==== *)
 
 (* 型変数 (一般化済み) の並び (重複なし、出現順) *)
@@ -1591,17 +1591,17 @@ let lambda_match (d : scheme) rhs =
             | A.Var ("_", _) -> new_var 1
             | A.Var (n, pos) when not (is_type_name n) ->
                 check_pct n pos;
-                if pct_index n <> None then type_err pos (Msg.p "E0414" "型の並びの中の `%%n` は 0.x の間は扱いません");
+                if pct_index n <> None then type_err pos (Msg.p "E0414" "`%%n` in a type list is not supported during 0.x");
                 (match List.assoc_opt n !named with Some r -> TRigid r | None -> let r = new_rigid n in named := (n, r) :: !named; TRigid r)
-            | A.Var (n, pos) when n = "->" -> type_err pos (Msg.p "E0411" "`->` には引数の型と返り値の型が必要です")
+            | A.Var (n, pos) when n = "->" -> type_err pos (Msg.p "E0411" "`->` needs argument types and a return type")
             | A.Var (n, pos) -> type_app n [] pos
             | A.App (A.Var ("->", _), args, pos) ->
-                if List.length args < 2 then type_err pos (Msg.p "E0411" "`->` には引数の型と返り値の型が必要です");
+                if List.length args < 2 then type_err pos (Msg.p "E0411" "`->` needs argument types and a return type");
                 let ts = List.map conv args in
                 let rev = List.rev ts in
                 fun_chain (List.rev (List.tl rev)) (List.hd rev)
             | A.App (A.Var (n, _), args, pos) when is_type_name n -> type_app n (List.map conv args) pos
-            | e -> type_err (A.pos_of e) (Msg.p "E0413" "型の式として正しくありません")
+            | e -> type_err (A.pos_of e) (Msg.p "E0413" "invalid type expression")
           in
           List.iteri (fun i p -> unify p (conv (List.nth ws i))) ps;
           let vs = List.map (fun (_, v) -> prune v) mapping in
@@ -1671,14 +1671,14 @@ let infer_poly ?(poly_rec = false) name gname (ann : scheme) rhs slot set_entry 
     copy_type (function TVar v when v.level = generic -> Option.map (fun r -> TRigid r) (List.assq_opt v rig) | _ -> None) ann.sty
   in
   let t, code = infer rhs in
-  check_at inst_t t (A.pos_of rhs) (Msg.sprintf "`%s` の定義の型が注釈と一致しません" name);
+  check_at inst_t t (A.pos_of rhs) (Printf.sprintf "the type of the definition of `%s` does not match its annotation" name);
   resolve_apps ();
   (* 自分への参照は単相の再帰 *)
   List.iter
     (fun p ->
       pending := List.filter (fun q -> q != p) !pending;
       p.is_self <- true;
-      unify_at p.pty inst_t p.ppos (Msg.sprintf "`%s` の再帰的な使い方の型が一致しません" name))
+      unify_at p.pty inst_t p.ppos (Printf.sprintf "the types of the recursive uses of `%s` do not match" name))
     tn.occ;
   let sks = List.map snd rig in
   let deferred = solve !pending (rigid_deferable sks) None in
@@ -1697,7 +1697,7 @@ let overlap_check name target itype pos =
   List.iter
     (fun o ->
       if alpha_eq o.ischeme.sty itype then
-        type_err pos (Msg.p "E0469" "`%s` の型 `%s` の実装が2つあります (仕様「一貫性」)" name (show_type itype));
+        type_err pos (Msg.p "E0469" "`%s` has two implementations for the type `%s` (see the spec section on coherence)" name (show_type itype));
       let m = mark () in
       let overlap =
         try
@@ -1709,7 +1709,7 @@ let overlap_check name target itype pos =
       rollback m;
       if overlap then
         type_err pos
-          (Msg.p "E0470" "`%s` の実装 `%s` は、実装 `%s` と重なり合っています (仕様「一貫性」)" name (show_type itype)
+          (Msg.p "E0470" "`%s`: the implementation `%s` overlaps with the implementation `%s` (see the spec section on coherence)" name (show_type itype)
              (show_type o.ischeme.sty)))
     target
 
@@ -1729,7 +1729,7 @@ let prelude_instances group defs =
       defs
   in
   Hashtbl.replace globals group.gname (GGroup group);
-  List.iter (fun (inst, rhs) -> infer_instance inst rhs (Msg.sprintf "`%s` の実装の型が一致しません" group.gname)) insts;
+  List.iter (fun (inst, rhs) -> infer_instance inst rhs (Printf.sprintf "the type of the implementation of `%s` does not match" group.gname)) insts;
   set_level 1;
   List.iter (fun (inst, _) -> finalize_instance inst) insts;
   set_level 0
@@ -1763,14 +1763,14 @@ let check_prelude prelude =
       match (ann, run, decl_of name) with
       | Some a, [], prev ->
           (* 宣言 *)
-          if not (has_vars a) then type_err pos (Msg.p "E0471" "実装を持つ名前の宣言には型変数が必要です");
-          (match prev with Some g when alpha_eq g.gscheme.sty a.sty -> type_err pos (Msg.p "E0472" "`%s` は宣言済みです" name) | _ -> ());
+          if not (has_vars a) then type_err pos (Msg.p "E0471" "the declaration of a name with implementations needs type variables");
+          (match prev with Some g when alpha_eq g.gscheme.sty a.sty -> type_err pos (Msg.p "E0472" "`%s` is already declared" name) | _ -> ());
           Hashtbl.replace globals name (GGroup { gname = name; gscheme = a; insts = []; gparent = None; gns = None })
       | _, _, Some g ->
           let cls = List.map (fun (r, p, orig) -> (r, p, orig, classify_def g.gscheme ann r)) run in
           if List.for_all (fun (_, _, _, c) -> c <> None) cls then
             prelude_instances g (List.map (fun (r, p, d, c) -> (r, p, Option.get c, d)) cls)
-          else type_err pos (Msg.p "E0473" "プレリュードの `%s` の定義が実装になりません" name)
+          else type_err pos (Msg.p "E0473" "the prelude definition of `%s` is not an implementation" name)
       | Some a, _, None when has_vars a ->
           let cls = List.map (fun (r, p, d) -> (r, p, d, lambda_match a r)) run in
           if List.for_all (fun (_, _, _, c) -> c <> None) cls then begin
@@ -1783,16 +1783,16 @@ let check_prelude prelude =
                 let slot = new_slot () in
                 let g = infer_poly name name a r slot (fun e -> Hashtbl.replace globals name e) in
                 register g r
-            | _ -> type_err pos (Msg.p "E0452" "`%s` が2回定義されています" name)
+            | _ -> type_err pos (Msg.p "E0452" "`%s` is defined twice" name)
           end
-          else type_err pos (Msg.p "E0474" "`%s` の定義の一部だけが実装になります" name)
+          else type_err pos (Msg.p "E0474" "only some of the definitions of `%s` are implementations" name)
       | Some a, [ (r, _, _) ], None ->
           let slot = new_slot () in
           let g = infer_poly name name a r slot (fun e -> Hashtbl.replace globals name e) in
           ignore ann_rhs;
           register g r
       | None, [ (r, _, _) ], None -> process_plain name r
-      | _ -> type_err pos (Msg.p "E0452" "`%s` が2回定義されています" name)
+      | _ -> type_err pos (Msg.p "E0452" "`%s` is defined twice" name)
     end
   done;
   in_prelude := false;
@@ -1902,7 +1902,7 @@ let check_sources ?(need_main = true) ?(entry = "main.main") (nss : Desugar.xns 
   let ns_list = ref [] in
   let rec build parent (x : Desugar.xns) =
     if Hashtbl.mem parent.nchildren x.xname then
-      type_err x.xpos (Msg.p "E0454" "同じ名前の名前空間 `%s` が2つあります" (String.concat "." x.xpath));
+      type_err x.xpos (Msg.p "E0454" "there are two namespaces named `%s`" (String.concat "." x.xpath));
     let ns = new_ns x.xpath (Some parent) in
     Hashtbl.add parent.nchildren x.xname ns;
     ns_list := (ns, x) :: !ns_list;
@@ -1914,7 +1914,7 @@ let check_sources ?(need_main = true) ?(entry = "main.main") (nss : Desugar.xns 
     (fun (x : Desugar.xns) ->
       if List.mem x.xname initial_namespaces then
         warn x.xpos
-          (Msg.p "W0005" "名前空間 `%s` は、初期環境の名前空間 `%s` を隠します (`%s.x` はこの名前空間の名前を指します)" x.xname x.xname x.xname))
+          (Msg.p "W0005" "the namespace `%s` hides the namespace `%s` of the initial environment (`%s.x` refers to names in this namespace)" x.xname x.xname x.xname))
     nss;
   let binds (x : Desugar.xns) = List.filter_map (function Desugar.XBind (n, r, p) -> Some (n, r, p) | _ -> None) x.xitems in
   (* ---- 型の定義: 先にすべて登録して、互いに参照できるようにする ---- *)
@@ -1925,14 +1925,14 @@ let check_sources ?(need_main = true) ?(entry = "main.main") (nss : Desugar.xns 
         (fun (n, rhs, pos) ->
           if is_type_name n then begin
             if List.mem n reserved_types then
-              type_err pos (Msg.p "E0415" "言語の核の型の名前 `%s` は定義できません" n);
+              type_err pos (Msg.p "E0415" "`%s` is a core type of the language and cannot be defined" n);
             if hides_prelude_type n then warn pos (hide_type_msg n);
-            if Hashtbl.mem ns.ntypes n then type_err pos (Msg.p "E0419" "型 `%s` が同じ名前空間で2回定義されています" n);
+            if Hashtbl.mem ns.ntypes n then type_err pos (Msg.p "E0419" "the type `%s` is defined twice in the same namespace" n);
             let k, body =
               match rhs with
               | A.Lam (ps, b, _) ->
                   List.iter
-                    (function A.Var ("Type", _) -> () | p -> type_err (A.pos_of p) (Msg.p "E0416" "型の定義の引数は `Type` のみ対応しています"))
+                    (function A.Var ("Type", _) -> () | p -> type_err (A.pos_of p) (Msg.p "E0416" "only `Type` is supported as a parameter of a type definition"))
                     ps;
                   (List.length ps, b)
               | _ -> (0, rhs)
@@ -1961,9 +1961,9 @@ let check_sources ?(need_main = true) ?(entry = "main.main") (nss : Desugar.xns 
         (function
           | Desugar.XDeprecated (n, pos, desc) ->
               if not (Hashtbl.mem ns.ntypes n || Hashtbl.mem ns_names (ns.npath, n)) then
-                type_err pos (Msg.p "E0455" "`#deprecated`: 名前空間 `%s` の直下に `%s` がありません" (String.concat "." ns.npath) n);
+                type_err pos (Msg.p "E0455" "`#deprecated`: the namespace `%s` has no `%s` directly inside it" (String.concat "." ns.npath) n);
               if Hashtbl.mem deprecated (ns.npath, n) then
-                type_err pos (Msg.p "E0456" "`#deprecated`: `%s` に `#deprecated` が2回置かれています" n);
+                type_err pos (Msg.p "E0456" "`#deprecated`: `%s` is marked `#deprecated` twice" n);
               Hashtbl.replace deprecated (ns.npath, n) desc
           | _ -> ())
         x.xitems)
@@ -1972,13 +1972,13 @@ let check_sources ?(need_main = true) ?(entry = "main.main") (nss : Desugar.xns 
     (fun (ns, d, k, body) ->
       cur_ns := Some ns;
       let ctors = match body with A.App (_, args, _) -> args | _ -> [] in
-      if ctors = [] then type_err (A.pos_of body) (Msg.p "E0417" "`Sum` には `(Fields ...)` が1つ以上必要です");
+      if ctors = [] then type_err (A.pos_of body) (Msg.p "E0417" "`Sum` needs at least one `(Fields ...)`");
       d.ctors <-
         List.map
           (function
             | A.Var ("Fields", _) -> []
             | A.App (A.Var ("Fields", _), fs, _) -> List.map (conv_type ~nparams:k None) fs
-            | c -> type_err (A.pos_of c) (Msg.p "E0418" "`Sum` の引数は `(Fields ...)` で書いてください"))
+            | c -> type_err (A.pos_of c) (Msg.p "E0418" "write the arguments of `Sum` as `(Fields ...)`"))
           ctors)
     (List.rev !sums);
   List.iter
@@ -2004,7 +2004,7 @@ let check_sources ?(need_main = true) ?(entry = "main.main") (nss : Desugar.xns 
         List.iter
           (fun (n, _, pos) ->
             if (not (is_type_name n)) && String.contains n '.' && not (n <> "" && n.[0] = '#') then
-              type_err pos (Msg.p "E0450" "定義の名前 `%s` に `.` は使えません (`.` は完全な名前で名前空間を区切るときだけに使います)" n))
+              type_err pos (Msg.p "E0450" "the definition name `%s` must not contain `.` (`.` only separates namespaces in full names)" n))
           (binds x);
         let bs =
           List.filter_map
@@ -2057,7 +2057,7 @@ let check_sources ?(need_main = true) ?(entry = "main.main") (nss : Desugar.xns 
                          match rest with
                          | q :: _ when (match arr.(q) with _, _, _, None, _, _, _ -> true | _ -> false) ->
                              type_err pos
-                               (Msg.p "E0451" "型注釈 `%s` の直後に `%s` の定義がありません (次の束縛は `%s` です)" (strip_prelude n)
+                               (Msg.p "E0451" "the type annotation `%s` is not immediately followed by a definition of `%s` (the next binding is `%s`)" (strip_prelude n)
                                   (strip_prelude n) (strip_prelude (name_of (k + 1))))
                          | _ -> ()
                        end;
@@ -2071,7 +2071,7 @@ let check_sources ?(need_main = true) ?(entry = "main.main") (nss : Desugar.xns 
         let defined = Hashtbl.create 16 in
         let define name pos =
           if Hashtbl.mem defined name then
-            type_err pos (Msg.p "E0453" "名前空間 `%s` の中で `%s` が2回定義されています" (String.concat "." ns.npath) name);
+            type_err pos (Msg.p "E0453" "in the namespace `%s`, `%s` is defined twice" (String.concat "." ns.npath) name);
           Hashtbl.replace defined name ()
         in
         let out = ref [] in
@@ -2096,7 +2096,7 @@ let check_sources ?(need_main = true) ?(entry = "main.main") (nss : Desugar.xns 
               (match derived_info with
               | Some (info : Desugar.sum_info) ->
                   warn pos
-                    (Msg.p "W0009" "`#derive` の実装は、型 `%s` を定義した名前空間に書いてください (ここでは孤児の実装になり、自動では選ばれません)"
+                    (Msg.p "W0009" "write `#derive` in the namespace that defines the type `%s` (here it becomes an orphan implementation and is not selected automatically)"
                        info.si_full)
               | None -> ());
               match Hashtbl.find_opt ns.ndefs real with
@@ -2141,11 +2141,11 @@ let check_sources ?(need_main = true) ?(entry = "main.main") (nss : Desugar.xns 
                 | Some (a, pos), [] ->
                     if real <> n then Errors.internal_at pos "#prelude declaration";
                     if not (has_vars a) then
-                      type_err pos (Msg.p "E0475" "実装を持つ名前 `%s` の宣言には型変数が必要です (定義の続かない型注釈は宣言になります)" real);
+                      type_err pos (Msg.p "E0475" "the declaration of `%s`, a name with implementations, needs type variables (a type annotation not followed by a definition is a declaration)" real);
                     define real pos;
                     (match outer_entry ns real with
                     | Some (GGroup g) when alpha_eq (base_group g).gscheme.sty a.sty ->
-                        type_err pos (Msg.p "E0476" "実装を持つ名前 `%s` は、同じ型ですでに宣言されています" real)
+                        type_err pos (Msg.p "E0476" "`%s`, a name with implementations, is already declared with the same type" real)
                     | e -> warn_hides_entry real pos e);
                     let g = { gname = full_name ns.npath real; gscheme = a; insts = []; gparent = None; gns = Some ns.npath } in
                     Hashtbl.replace ns.ndefs real (GGroup g);
@@ -2159,7 +2159,7 @@ let check_sources ?(need_main = true) ?(entry = "main.main") (nss : Desugar.xns 
               if real <> n then (
                 match prelude_value real with
                 | Some (GGroup g) -> Some g
-                | _ -> type_err pos (Msg.p "E0477" "`%s` は実装を持つ名前ではありません" real))
+                | _ -> type_err pos (Msg.p "E0477" "`%s` is not a name with implementations" real))
               else
                 match own_decl () with
                 | Some g -> Some g
@@ -2180,10 +2180,10 @@ let check_sources ?(need_main = true) ?(entry = "main.main") (nss : Desugar.xns 
                           | Some itype -> add_instance real g rhs pos itype di
                           | None ->
                               if real <> n then
-                                type_err pos (Msg.p "E0478" "`#derive` の定義が `%s` の実装になりません" real);
+                                type_err pos (Msg.p "E0478" "the definition created by `#derive` is not an implementation of `%s`" real);
                               if own_decl () <> None then
                                 type_err pos
-                                  (Msg.p "E0479" "名前空間 `%s` の中で `%s` が2回定義されています (`%s` の宣言があり、この定義は実装になりません)"
+                                  (Msg.p "E0479" "in the namespace `%s`, `%s` is defined twice (`%s` is declared, and this definition is not an implementation)"
                                      (String.concat "." ns.npath) real real);
                               name_def real ann rhs pos gen)
                         defs
@@ -2202,7 +2202,7 @@ let check_sources ?(need_main = true) ?(entry = "main.main") (nss : Desugar.xns 
                           end
                           else if List.exists (fun (_, _, _, _, c) -> c <> None) cls then
                             type_err (snd (Option.get head))
-                              (Msg.p "E0480" "`%s` の注釈に続く定義の一部だけが実装になります (すべて実装になるか、どれも実装にならないかのどちらかにしてください)" real)
+                              (Msg.p "E0480" "only some of the definitions after the annotation of `%s` are implementations (either all or none of them must be implementations)" real)
                           else List.iter (fun (rhs, pos, gen, _) -> name_def real ann rhs pos gen) defs
                       | _ -> List.iter (fun (rhs, pos, gen, _) -> name_def real ann rhs pos gen) defs)
                 end)
@@ -2285,7 +2285,7 @@ let check_sources ?(need_main = true) ?(entry = "main.main") (nss : Desugar.xns 
     List.iter
       (fun (p, e, t, _) ->
         unify_at e.stype t (A.pos_of p.pl_rhs)
-          (Msg.sprintf "`%s` の再帰的な使い方の型が一致しません (直和型の値を受け取る再帰関数には型注釈が必要です)" p.pl_name))
+          (Printf.sprintf "the types of the recursive uses of `%s` do not match (a recursive function that takes a sum type value needs a type annotation)" p.pl_name))
       results;
     let deferred = solve !pending (fun t -> List.exists (fun v -> v.level > 0) (free_vars t)) None in
     List.iter (fun (_, _, t, _) -> generalize t 0) results;
@@ -2293,7 +2293,7 @@ let check_sources ?(need_main = true) ?(entry = "main.main") (nss : Desugar.xns 
       (fun (g, ct) ->
         if List.exists (fun v -> v.level <> generic) (free_vars ct) then
           type_err (List.hd group).pl_pos
-            (Msg.p "E0468" "`%s` の型 `%s` が決まらず、実装を選べません" g.gname (show_type ct)))
+            (Msg.p "E0468" "`%s`: the type `%s` is ambiguous, so no implementation can be selected" g.gname (show_type ct)))
       deferred;
     let k = List.length deferred in
     List.iter
@@ -2326,7 +2326,7 @@ let check_sources ?(need_main = true) ?(entry = "main.main") (nss : Desugar.xns 
     List.iter
       (fun i ->
         cur_ns := Some i.ii_ns;
-        infer_instance i.ii_inst i.ii_rhs (Msg.sprintf "`%s` の実装の型が一致しません" i.ii_name))
+        infer_instance i.ii_inst i.ii_rhs (Printf.sprintf "the type of the implementation of `%s` does not match" i.ii_name))
       insts;
     set_level 1;
     List.iter finalize_instance (List.rev !user_insts);
@@ -2342,7 +2342,7 @@ let check_sources ?(need_main = true) ?(entry = "main.main") (nss : Desugar.xns 
   List.iter2
     (fun (ns, items) (_, x) ->
       List.iter
-        (fun (n, _, _) -> if is_type_name n then report := (full_name ns.npath n, (Msg.s "型")) :: !report)
+        (fun (n, _, _) -> if is_type_name n then report := (full_name ns.npath n, ("Type")) :: !report)
         (List.filter (fun (n, _, _) -> is_type_name n) (binds x));
       List.iter
         (function
@@ -2350,8 +2350,8 @@ let check_sources ?(need_main = true) ?(entry = "main.main") (nss : Desugar.xns 
               user_defs := (g.name, g.slot, g.gsch, gen) :: !user_defs;
               if g.gsch.cons = [] then printable := g :: !printable;
               report := (g.name, scheme_text g.gsch) :: !report
-          | IInst i -> report := (i.ii_inst.igroup.gname, scheme_text i.ii_inst.ischeme ^ (Msg.s "   ;; 実装")) :: !report
-          | IDecl g -> report := (g.gname, scheme_text g.gscheme ^ (Msg.s "   ;; 宣言")) :: !report
+          | IInst i -> report := (i.ii_inst.igroup.gname, scheme_text i.ii_inst.ischeme ^ ("   ;; implementation")) :: !report
+          | IDecl g -> report := (g.gname, scheme_text g.gscheme ^ ("   ;; declaration")) :: !report
           | _ -> ())
         items)
     ns_items ns_list;
@@ -2374,8 +2374,8 @@ let check_sources ?(need_main = true) ?(entry = "main.main") (nss : Desugar.xns 
           raise
             (Error
                ( Type_err,
-                 (if entry = "main.main" then (Msg.p "E0457" "エントリポイント `main.main` (名前空間 `main` の中の `main`) がありません")
-                  else Msg.p "E0458" "エントリポイント `%s` がありません" entry),
+                 (if entry = "main.main" then (Msg.p "E0457" "the entry point `main.main` (`main` in the namespace `main`) is missing")
+                  else Msg.p "E0458" "the entry point `%s` is missing" entry),
                  None ));
         (None, None, None)
     | Some g ->
@@ -2383,7 +2383,7 @@ let check_sources ?(need_main = true) ?(entry = "main.main") (nss : Desugar.xns 
           raise
             (Error
                ( Type_err,
-                 Msg.p "E0459" "エントリポイント `%s` で型変数が残り、実装を選べません (必要な実装: %s)" entry (cons_text g.gsch),
+                 Msg.p "E0459" "type variables remain in the entry point `%s`, so implementations cannot be selected (required: %s)" entry (cons_text g.gsch),
                  None ));
         let t, _, _ = instantiate 0 g.gsch in
         (* show の実装があれば、その形式で表示する *)

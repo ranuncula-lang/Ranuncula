@@ -20,13 +20,13 @@ let unix_error path = function
   | e -> Other (path ^ ": " ^ Unix.error_message e)
 
 let list_dir path =
-  if Sys.file_exists path && not (Sys.is_directory path) then Error (Other (path ^ (Msg.s ": フォルダではありません")))
+  if Sys.file_exists path && not (Sys.is_directory path) then Error (Other (path ^ (": not a folder")))
   else
     match Sys.readdir path with
     | a -> Ok (Array.to_list a)
     | exception Sys_error _ -> (
         match Unix.opendir path with
-        | d -> Unix.closedir d; Error (Other (path ^ (Msg.s ": 読めません")))
+        | d -> Unix.closedir d; Error (Other (path ^ (": cannot read")))
         | exception Unix.Unix_error (e, _, _) -> Error (unix_error path e))
 
 let read_file path =
@@ -34,7 +34,7 @@ let read_file path =
   | s -> Ok s
   | exception Sys_error _ -> (
       match Unix.close (Unix.openfile path [ Unix.O_RDONLY ] 0) with
-      | () -> Error (Other (path ^ (Msg.s ": 読めません")))
+      | () -> Error (Other (path ^ (": cannot read")))
       | exception Unix.Unix_error (e, _, _) -> Error (unix_error path e))
 
 let write_file path content =
@@ -56,14 +56,14 @@ let current_dir () = Sys.getcwd ()
 let real_path path = match Unix.realpath path with p -> Ok p | exception Unix.Unix_error (e, _, _) -> Error (unix_error path e)
 
 let remove_file path =
-  if Sys.file_exists path && Sys.is_directory path then Error (Other (path ^ (Msg.s ": フォルダです (io.remove-file はファイルだけを消します)")))
+  if Sys.file_exists path && Sys.is_directory path then Error (Other (path ^ (": is a folder (io.remove-file only removes files)")))
   else match Unix.unlink path with () -> Ok () | exception Unix.Unix_error (e, _, _) -> Error (unix_error path e)
 
 let make_dir path =
   match Unix.mkdir path 0o755 with
   | () -> Ok ()
   | exception Unix.Unix_error (Unix.EEXIST, _, _) ->
-      if Sys.is_directory path then Ok () else Error (Other (path ^ (Msg.s ": 同じ名前のファイルがあります")))
+      if Sys.is_directory path then Ok () else Error (Other (path ^ (": a file with the same name exists")))
   | exception Unix.Unix_error (e, _, _) -> Error (unix_error path e)
 
 (* 入出力は一時ファイルを通す *)

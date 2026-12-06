@@ -1,6 +1,6 @@
 (* tests/cases/*.rncl を実行し、先頭行の `;; expect:` / `;; error:` と照合する。
    `;; error:` と `;; warning:` には、番号 (E0402 など。0.27、D65) か、文面に含まれる文字列を書く。
-   文面は `;; lang: ja` の試験だけ日本語、ほかは英語 (標準) *)
+   文面は英語だけ (0.27.1) *)
 open Ranuncula
 
 let starts_with p s = String.length s >= String.length p && String.sub s 0 (String.length p) = p
@@ -15,7 +15,6 @@ let contains sub s =
 let run_case path =
   let read f = In_channel.with_open_bin f In_channel.input_all in
   let text0 = read (if Sys.is_directory path then Filename.concat path "main.rncl" else path) in
-  Msg.lang := (if List.mem ";; lang: ja" (String.split_on_char '\n' text0) then Msg.Ja else Msg.En);
   let sources, text =
     if Sys.is_directory path then
       (* ディレクトリはプロジェクトのフォルダとして読む (仕様「読み込むソース」) *)

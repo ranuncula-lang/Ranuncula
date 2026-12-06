@@ -1,0 +1,10 @@
+;; out: 5.0e-324f
+;; out: 1.0e-323f
+;; out: -0.0f
+;; 0.23 (D61) 仕様「数の変換」: num.to-float は最も近い Float (非正規化数の範囲でも一度だけ丸める)
+#ns(main
+  tiny : ^ 2 -1074 ,
+  main : #io((io.println (show (num.to-float (* tiny (- 3/2 (^ 2 -60))))))
+             (\ _ , #io((io.println (show (num.to-float (* tiny (+ 3/2 (^ 2 -60))))))
+                        (\ _ , io.println (show (num.to-float (- 0 (* tiny 1/4))))))))
+)

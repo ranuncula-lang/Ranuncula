@@ -1,0 +1,5 @@
+;; expect: #list("invalid-utf8" "true" "false")
+;; 0.23 (D64) 仕様「Error」: invalid-utf8 を足した
+#ns(main
+  main : #list((show invalid-utf8) (show (= invalid-utf8 invalid-utf8)) (show (= invalid-utf8 invalid-number)))
+)

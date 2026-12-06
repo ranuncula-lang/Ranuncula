@@ -10,7 +10,7 @@
 open Errors
 open Lexer
 
-type num = NNum of Q.t | NFloat of float
+type num = NNum of Rat.t | NFloat of float
 
 type expr =
   | Var of string * pos

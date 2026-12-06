@@ -80,6 +80,7 @@ mod : \ Float Float , float.mod %1 %2 ,
 = : \ Num Num , num.eq? %1 %2 ,
 = : \ Float Float , float.eq? %1 %2 ,
 = : \ Text Text , text.eq? %1 %2 ,
+= : \ Bytes Bytes , #bytes.eq? %1 %2 ,
 nan : #float.nan ,
 inf : #float.inf ,
 
@@ -88,6 +89,7 @@ show : -> a Text ,
 show : \ Num , num.to-text %1 ,
 show : \ Float , #float.show %1 ,  ;; 有限の値は末尾に f。nan、inf、(~ inf)
 show : \ Text , #text.quote %1 ,
+show : \ Bytes , #bytes.show %1 ,  ;; #bytes(0 255) の形
 
 ;; ---- = と show の自動生成 ----
 #derive(Bool = show) ,
@@ -131,6 +133,7 @@ partial-compare : \ Float Float ,
 partial-compare : \ Text Text , #case((text.lt? %1 %2) (true , some lt) (false , #case((text.eq? %1 %2) (true , some eq) (false , some gt)))) ,
 compare : \ Num Num , #num.compare %1 %2 ,
 compare : \ Text Text , #text.compare %1 %2 ,
+compare : \ Bytes Bytes , #bytes.compare %1 %2 ,  ;; 辞書順 (仕様は partial-compare の実装を挙げていない)
 
 ;; Bool は false < true (定義の順と逆なので手で書く)
 #bool-compare : -> Bool Bool Order ,
@@ -170,7 +173,8 @@ max : \ _ _ ,
              (file-not-found Text)
              (permission-denied Text)
              (io-error Text)
-             (invalid-regex Text)) ,
+             (invalid-regex Text)
+             (invalid-utf8)) ,
 #derive(Error = show) ,
 
 #sum(Run : (run (code Num) (out Text) (err Text))) ,
@@ -492,6 +496,7 @@ display : -> a Text ,
 display : \ Text , %1 ,
 display : \ Num , show %1 ,
 display : \ Float , float.to-text %1 ,  ;; f を付けない
+display : \ Bytes , show %1 ,
 display : \ Bool , show %1 ,
 display : \ Unit , show %1 ,
 display : \ Order , show %1 ,

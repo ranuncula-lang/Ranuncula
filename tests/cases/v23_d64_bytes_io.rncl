@@ -1,0 +1,16 @@
+;; out: ok unit
+;; out: ok #bytes(0 255 10 128)
+;; out: err (io-error "_v23_bytes.tmp: UTF-8 として正しくありません")
+;; out: err (file-not-found "_no_such_dir/x.bin")
+;; out: err (file-not-found "_no_such_dir/x.bin")
+;; out: ok unit
+;; 0.23 (D64) 仕様「Io と入出力」: io.write-bytes と io.read-bytes はそのままのバイト列。失敗の扱いは io.read-file と同じ
+#ns(main
+  path : "_v23_bytes.tmp" ,
+  main : #io((io.write-bytes path #bytes(0 255 10 128)) (\ _ , io.println (show %1))
+             (\ _ , io.read-bytes path) (\ _ , io.println (show %1))
+             (\ _ , io.read-file path) (\ _ , io.println (show %1))
+             (\ _ , io.read-bytes "_no_such_dir/x.bin") (\ _ , io.println (show %1))
+             (\ _ , io.write-bytes "_no_such_dir/x.bin" #bytes()) (\ _ , io.println (show %1))
+             (\ _ , io.remove-file path) (\ _ , io.println (show %1)))
+)

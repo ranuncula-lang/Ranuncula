@@ -1,0 +1,6 @@
+;; expect: #list("true" "false" "lt" "gt" "#list(#bytes() #bytes(1 9) #bytes(2))" "#bytes(1 2)" "some #bytes(1)" "#set(#bytes(1) #bytes(2))")
+;; 0.23 (D64) 仕様「Bytes」: = と show と compare (辞書順)。display は show と同じ
+#ns(main
+  main : #list((show (= #bytes(1 2) #bytes(1 2))) (show (= #bytes(1) #bytes(1 0))) (show (compare #bytes(1) #bytes(1 0))) (show (compare #bytes(2) #bytes(1 9)))
+               (show (list.sort #list(#bytes(2) #bytes(1 9) #bytes()))) (display #bytes(1 2)) (show (some #bytes(1))) (show #set(#bytes(2) #bytes(1))))
+)

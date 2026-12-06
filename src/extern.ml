@@ -5,7 +5,7 @@
 open Runtime
 
 (* 受け渡す値の型。#sum の型は再帰するので、コンストラクタのフィールドの型は後から入れる *)
-type xty = XNum | XFloat | XText | XSum of xsum
+type xty = XNum | XFloat | XText | XBytes | XSum of xsum
 and xsum = { sname : string; mutable sctors : xty list array }
 
 (* ---- 書き出し ---- *)
@@ -61,6 +61,10 @@ let encode (vals : (thunk * xty) list) =
             match force th with
             | VText s -> w_u32 b (String.length s); Buffer.add_string b s
             | _ -> Errors.runtime_err "内部エラー: Text ではありません")
+        | XBytes -> (
+            match force th with
+            | VBytes s -> w_u32 b (String.length s); Buffer.add_string b s
+            | _ -> Errors.runtime_err "内部エラー: Bytes ではありません")
         | XSum s ->
             let k, fields = select s th in
             w_u32 b k;
@@ -116,7 +120,7 @@ let decode (ty : xty) (bytes : string) : value =
         (* 分母が 0 なら合わないものとする。約分していなければ約分する *)
         if Z.sign den = 0 then raise Mismatch;
         let num = if c = '\001' then Z.neg num else num in
-        deliver (if Z.equal den Z.one then VInt num else num_v (Q.make num den))
+        deliver (if Z.equal den Z.one then VInt num else num_v (Rat.make num den))
     | XFloat ->
         need 8;
         let x = ref 0L in
@@ -130,6 +134,12 @@ let decode (ty : xty) (bytes : string) : value =
         pos := !pos + len;
         if not (String.is_valid_utf_8 s) then raise Mismatch;
         deliver (VText s)
+    | XBytes ->
+        let len = u32 () in
+        need len;
+        let s = String.sub bytes !pos len in
+        pos := !pos + len;
+        deliver (VBytes s)
     | XSum s -> (
         let k = u32 () in
         let nc = Array.length s.sctors in

@@ -1,4 +1,4 @@
-;; error: 受け渡せるのは Num、Float、Text と #sum で定義した型の値だけです (`Array Num` は使えません)
+;; error: 受け渡せるのは Num、Bytes、Float、Text と #sum で定義した型の値だけです (`Array Num` は使えません)
 ;; 仕様「宣言」: Array を含む型はエラー
 #ns(main
   #extern(echo (-> (Array Num) Num) "wasm_modules/ext_pure.wasm" "echo") ,

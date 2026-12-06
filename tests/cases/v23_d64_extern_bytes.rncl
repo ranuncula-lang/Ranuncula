@@ -1,0 +1,7 @@
+;; expect: #list("#bytes(0 255 1)" "#bytes()" "some #bytes(7)")
+;; 0.23 (D64) 仕様「受け渡しの形」: Bytes はバイト数 (u32) とそのままのバイト列。受け取ったまま返す関数で往復させる
+#ns(main
+  #extern(echo (-> Bytes Bytes) "wasm_modules/ext_pure.wasm" "echo") ,
+  #extern(echo-m (-> (Maybe Bytes) (Maybe Bytes)) "wasm_modules/ext_pure.wasm" "echo") ,
+  main : #list((show (echo #bytes(0 255 1))) (show (echo #bytes())) (show (echo-m (some #bytes(7)))))
+)

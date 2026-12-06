@@ -71,6 +71,10 @@ export const overrides = {
     stdin: "a\uD800b\nx\uDC00(y\n\uDC00\uD800z\n",
     out: ['some "a\uFFFDb"', 'some "x\uFFFD(y"', '"\uFFFD\uFFFDz\\n"'],
   },
+  // D64: io.read-all-bytes は、JS の文字列で受け取った標準入力を UTF-8 にしたバイト列 (対になっていないサロゲートは U+FFFD の EF BF BD)
+  "v23_d64_read_all_bytes.rncl": { stdin: "a\uD800b\nx\n", out: ["#bytes(97 239 191 189 98 10 120 10)"] },
+  // D64: io.read-bytes と io.write-bytes は、ブラウザ版では io.read-file と同じく err (io-error ...)
+  "v23_d64_bytes_io.rncl": { out: ["_v23_bytes.tmp", "_v23_bytes.tmp", "_v23_bytes.tmp", "_no_such_dir/x.bin", "_no_such_dir/x.bin", "_v23_bytes.tmp"].map(na) },
 
   // 20 万要素のリストを評価のスタックに積む試験。使っているメモリはネイティブ版で約 130MB、ブラウザ版 (wasm の GC オブジェクト) で
   // 120〜200MB あり、既定の上限 256MB に回収前のゴミが加わると「メモリが足りません」になることがある。上限を 1GB にして確かめる

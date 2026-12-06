@@ -1,7 +1,7 @@
 (* 字句解析 (仕様「字句規則」) *)
 open Errors
 
-type tok = Sym of char | Name of string | Num of Q.t | Float of float | Str of string | Eof
+type tok = Sym of char | Name of string | Num of Rat.t | Float of float | Str of string | Eof
 type token = { tok : tok; pos : pos }
 
 let is_space c = c = ' ' || c = '\t' || c = '\n' || c = '\r'

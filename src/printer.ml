@@ -82,6 +82,7 @@ let show_dynamic = function
   | VRat q -> Num.to_text q
   | VFloat f -> Prims.float_show f
   | VText s -> quote s
+  | VBytes b -> "#bytes(" ^ String.concat " " (List.init (String.length b) (fun i -> string_of_int (Char.code b.[i]))) ^ ")"
   | _ -> "<?>"
 
 let t_dummy = TFun (TCon (Checker.d_type, []), TCon (Checker.d_type, []))
@@ -91,7 +92,7 @@ let rec show ?(nested = false) th t =
   | TFun _ -> "<関数>"
   | TCon (d, args) ->
       if d == Checker.d_num || d == Checker.d_float then show_dynamic (force th)
-      else if d == Checker.d_text then show_dynamic (force th)
+      else if d == Checker.d_text || d == Checker.d_bytes then show_dynamic (force th)
       else if d == Checker.d_array then (
         match force th with
         | VArray a -> "#[" ^ String.concat " " (Array.to_list (Array.map (fun x -> show ~nested:true x (List.hd args)) a)) ^ "]"

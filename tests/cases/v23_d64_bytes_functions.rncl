@@ -1,0 +1,8 @@
+;; expect: #list("#bytes(0 255 16)" "3" "some 255" "none" "none" "some #bytes(255 16)" "some #bytes()" "none" "none" "00ff10" "#bytes(1 2 3)" "#list(0 255 16)")
+;; 0.23 (D64) 仕様「Bytes」: length get slice concat to-list to-hex。位置の扱いは text.get と同じ (範囲の外と整数でない位置は none)
+#ns(main
+  b : #bytes(0 255 0x10) ,
+  main : #list((show b) (show (bytes.length b)) (show (bytes.get 1 b)) (show (bytes.get 1/2 b)) (show (bytes.get 3 b))
+               (show (bytes.slice 1 3 b)) (show (bytes.slice 3 3 b)) (show (bytes.slice 2 1 b)) (show (bytes.slice 1/2 2 b))
+               (bytes.to-hex b) (show (bytes.concat #bytes(1) #bytes(2 3))) (show (bytes.to-list b)))
+)

@@ -65,27 +65,23 @@ function wasm_z_deserialize(caml_deserialize_uint_1, s, neg, count) {
 }
 
 //Provides: wasm_z_cdiv
-//Requires: ml_z_div, ml_z_add
+//Requires: wasm_z_normalize
+// Rana: 取り込み元は JS にない ml_z_div と ml_z_add を要求していて、使うとリンクできないので BigInt だけで書き直した
 function wasm_z_cdiv(z1, z2) {
-  if (z1 == 0) return 0;
-  if ((z1 > 0) == (z2 > 0)) /* Multiplication is like a signwise xor */ {
-    if (BigInt(z1) % BigInt(z2) != 0) {
-      return ml_z_add(ml_z_div(z1, z2), 1n);
-    }
-  }
-  return ml_z_div(z1, z2);
+  var a = BigInt(z1), b = BigInt(z2);
+  var q = a / b;
+  if (a % b != 0n && ((a > 0n) == (b > 0n))) q += 1n;
+  return wasm_z_normalize(q);
 }
 
 //Provides: wasm_z_fdiv
-//Requires: ml_z_div, ml_z_sub
+//Requires: wasm_z_normalize
+// Rana: wasm_z_cdiv と同じ理由で書き直した
 function wasm_z_fdiv(z1, z2) {
-  if (z1 == 0) return 0;
-  if ((z1 > 0) != (z2 > 0)) /* Multiplication is like a signwise xor */ {
-    if (BigInt(z1) % BigInt(z2) != 0) {
-      return ml_z_sub(ml_z_div(z1, z2), 1n);
-    }
-  }
-  return ml_z_div(z1, z2);
+  var a = BigInt(z1), b = BigInt(z2);
+  var q = a / b;
+  if (a % b != 0n && ((a > 0n) != (b > 0n))) q -= 1n;
+  return wasm_z_normalize(q);
 }
 
 //Provides: wasm_z_rem const

@@ -90,3 +90,17 @@ comment	;b ;; c
 x ;;; doc
 identifier	x
 doc-comment	;;; doc
+== 分数 1/3、接尾辞 f の Float、#bytes は構文糖 (D61、D64)
+1/3 -22/7 0.1f 1f -2.5e3f #bytes(0 255) Num Bytes
+number	1/3
+number	-22/7
+number	0.1f
+number	1f
+number	-2.5e3f
+sugar	#bytes
+symbol	(
+number	0
+number	255
+symbol	)
+type	Num
+type	Bytes

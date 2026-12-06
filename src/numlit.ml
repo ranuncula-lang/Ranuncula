@@ -9,7 +9,7 @@
    - 末尾の f: 10 進数の整数の形、小数の形、指数表記の Float (16 進数、2 進数、分数には付けられない)
    f のないものは Num (正確な有理数。丸めない) *)
 
-type t = Num of Q.t | Float of float
+type t = Num of Rat.t | Float of float
 
 type error =
   | Bad (* 数値リテラルの形でない *)
@@ -40,11 +40,11 @@ let parse_full s : (t, error) result =
   let n = String.length s in
   let neg = n > 0 && (s.[0] = '~' || s.[0] = '-') in
   let i = if neg then 1 else 0 in
-  let sign_q q = if neg then Q.neg q else q in
+  let sign_q q = if neg then Rat.neg q else q in
   let sign_f f = if neg then -.f else f in
   let prefixed is_d base =
     match group is_d s (i + 2) with
-    | Some (j, ds) when j = n -> Ok (Num (sign_q (Q.of_bigint (Z.of_string_base base ds))))
+    | Some (j, ds) when j = n -> Ok (Num (sign_q (Rat.of_bigint (Z.of_string_base base ds))))
     | _ -> Error Bad
   in
   if n >= i + 2 && s.[i] = '0' && s.[i + 1] = 'x' then prefixed is_hex 16
@@ -57,7 +57,7 @@ let parse_full s : (t, error) result =
         match group is_dec s (j + 1) with
         | Some (k, den) when k = n ->
             let d = Z.of_string den in
-            if Z.sign d = 0 then Error Zero_denominator else Ok (Num (sign_q (Q.make (Z.of_string int_part) d)))
+            if Z.sign d = 0 then Error Zero_denominator else Ok (Num (sign_q (Rat.make (Z.of_string int_part) d)))
         | _ -> Error Bad)
     | Some (j, int_part) -> (
         let frac, j =
@@ -89,11 +89,11 @@ let parse_full s : (t, error) result =
             let mant = Z.of_string (int_part ^ f) in
             let e = match exp with Some e -> Z.of_string e | None -> Z.zero in
             let e = Z.sub e (Z.of_int (String.length f)) in
-            if Z.sign mant = 0 then Ok (Num Q.zero)
+            if Z.sign mant = 0 then Ok (Num Rat.zero)
             else if Z.gt (Z.abs e) (Z.of_int max_exponent) then Error Too_big
             else
               let e = Z.to_int e in
-              Ok (Num (sign_q (if e >= 0 then Q.of_bigint (Z.mul mant (pow10 e)) else Q.make mant (pow10 (-e))))))
+              Ok (Num (sign_q (if e >= 0 then Rat.of_bigint (Z.mul mant (pow10 e)) else Rat.make mant (pow10 (-e))))))
 
 let parse s = match parse_full s with Ok v -> Some v | Error _ -> None
 

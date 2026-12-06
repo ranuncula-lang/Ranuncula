@@ -31,9 +31,10 @@ and hole = { mutable target : code option }
 and value =
   (* Num (正確な有理数。D61): 分母が 1 なら VInt、それ以外は VRat (約分済み、分母は 2 以上) *)
   | VInt of Z.t
-  | VRat of Q.t
+  | VRat of Rat.t
   | VFloat of float
   | VText of string
+  | VBytes of string (* Bytes (D64): 0〜255 のバイトの不変の並び *)
   | VArray of thunk array
   | VClo of int * code * env * thunk list
   | VPrim of prim * thunk list
@@ -149,7 +150,7 @@ let rec is_ready th = match th.st with Done _ -> true | Ind t -> is_ready t | _ 
 let dummy_thunk = ready (VInt Z.zero)
 
 (* Num の値を作る (分母が 1 なら VInt) *)
-let num_v (q : Q.t) = if Z.equal q.den Z.one then VInt q.num else VRat q
+let num_v (q : Rat.t) = if Z.equal q.den Z.one then VInt q.num else VRat q
 
 let delay c env =
   match c with

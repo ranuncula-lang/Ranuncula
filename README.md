@@ -98,10 +98,44 @@ rana fmt --check *.rncl
 
 規則 (`src/fmt.ml`):
 - トークンの間の空白は 1 つにする。`(` の直後と `)` の直前には空白を置かない。改行は元のソースのものを保ち (空行は 1 つまで)、改行した後の字下げは、括弧を開いた行の字下げ + 2。行の先頭の `)` は、括弧を開いた行の字下げに揃える。
-- 並列の要素を持つ構文糖 (`#case` のアーム、`#pipe` `#pipef` `#then` `#io` の段、`#list` `#array` `#set` の要素、`#map` の組、`#new` `#copy` のフィールド、`#sum` のコンストラクタ) は、要素が 2 つ以上なら 1 要素ずつ改行し、2 つ目以降を最初の要素の列に揃える。`#case` の値、`#new` のコンストラクタ、`#copy` の元の値、`#sum` の型の名前は最初の要素と同じ行に置く。
+- 並列の要素を持つ構文糖 (`#case` のアーム、`#pipe` `#pipef` `#then` `#io` の段、`#list` `#array` `#set` `#bytes` の要素、`#map` の組、`#new` `#copy` のフィールド、`#sum` のコンストラクタ) は、要素が 2 つ以上なら 1 要素ずつ改行し、2 つ目以降を最初の要素の列に揃える。`#case` の値、`#new` のコンストラクタ、`#copy` の元の値、`#sum` の型の名前は最初の要素と同じ行に置く。
 - 列の幅は書記素クラスタごとに数え、East_Asian_Width が W か F の文字を含むものを 2 とする (表は `tools/gen_unicode.py` で Unicode 18.0 の `EastAsianWidth.txt` から生成)。
 - コメントはすべて保つ。行末のコメントの前の空白の数も保つ。行末のコメントの後ろは必ず改行する。先頭の BOM と `#!` の行はそのまま。
-- トークンの並びと `#名前(` の形は変えないので、構文木は変わらない。`tests/fmt_test.ml` が、試験のソース、例、プレリュードのすべてで、構文木が変わらないことと、2 回整形しても同じこと (冪等) を確かめる。
+- トークンの並びと `#名前(` の形は変えないので、構文木は変わらない。`tests/fmt_test.ml` が、試験のソース、例、プレリュード、仕様 (`docs/spec.typ`) のコードの例のすべてで、構文木が変わらないことと、2 回整形しても同じこと (冪等) を確かめる。
+
+- 長い行は折り返しません。改行を足すのは、上の並列の要素だけです。行の長さの上限の設定はありません。
+- 設定は `--check` と `--no-break` だけです (字下げの幅は 2 で固定)。
+
+編集器から使うとき (Helix の `formatter` など) は、ファイルの名前を付けずに呼びます。標準入力を整形して標準出力に出します。構文エラーのあるソースは整形せず、標準出力に何も出さず、終了コード 2 で終わります。
+
+制限:
+- 改行は LF にします (CRLF は LF になる)。タブは空白にします。
+- 行末のコメントの後ろの空白は消します。
+- `#bytes` の要素も 1 要素ずつ改行します (`--no-break` を付けると元の改行の位置のまま)。
+
+### rana lsp
+
+```bash
+rana lsp
+```
+
+標準入出力で話す LSP (Language Server Protocol) のサーバーです。JSON-RPC と JSON の読み書きは自前で持ちます (`bin/lsp.ml`、`bin/json.ml`。依存のライブラリを増やさないため)。文面はすべて英語です。
+
+| 機能 | 内容 |
+|---|---|
+| 診断 (`textDocument/publishDiagnostics`) | 開いたときと変えたときに検査し、エラーと警告を出す。`code` は診断の番号 (`E0447` など)、`severity` はエラーが 1、警告が 2、`source` は `rana` |
+| hover | 名前の型と、定義の直前の `;;;` の説明 |
+| 定義への移動 | 名前空間の名前 (別のファイルを含む。`#as` の別名を通す)、式の中の束縛、`#case` のパターンの変数、ラムダの名前付きの引数。初期環境の名前は `null` |
+| 補完 | その位置で見える名前 (式の中の束縛、同じ名前空間の名前、名前空間の名前、初期環境の名前)。`list.` のように `.` で終わると、その名前空間の名前 (`#as` の別名を含む)。初期環境の名前と名前空間の名前には型を付ける |
+| 整形 (`textDocument/formatting`) | `rana fmt` と同じ結果。構文エラーなら `null` |
+
+- 読み込み: 開いたファイルから上のフォルダへ、`proj.rncl` か `main.rncl` のあるフォルダを探します。見つかり、ファイルがそのプロジェクトのファイル (`rana check` が読むファイル) なら、プロジェクトのモードでプロジェクト全体を検査します。そうでなければ、単独のソースのモードでそのファイルだけを検査します。
+- 保存していない変更 (編集器のバッファの内容) を検査に使います。
+- 変更が続く間は検査しません。最後の変更から 0.3 秒、次の入力がなければ検査します (`--delay 秒` で変えられる。hover、定義への移動、補完の前には、待たずに検査する)。
+- 構文エラーで読めないときは、前に検査できたときの情報で hover と補完に答えます。
+- 環境変数 `RANA_LSP_LOG` を設定すると、検査にかかった時間を標準エラー出力に出します。
+
+速さ (1 万行の単独のソース): `rana check` は 0.31 秒。`rana lsp` は 1 回の変更の検査に 0.37〜0.5 秒、hover は 1 ミリ秒、補完は 39 ミリ秒 (2565 個)。
 
 ### rana repl
 
@@ -142,7 +176,71 @@ rana doc --prelude
 
 ### 編集器
 
-tree-sitter の文法と強調表示のクエリは [rei78-4e/tree-sitter-ranuncula](https://github.com/rei78-4e/tree-sitter-ranuncula) にあります (Draft 0.27 の字句規則 (エスケープ `\r` を含む)、`#fmt` の `{名前}`、先頭の `#!` の行、分数と接尾辞 `f` に対応)。
+tree-sitter の文法とクエリ (強調表示、字下げ、テキストオブジェクト、局所的な名前) は [rei78-4e/tree-sitter-ranuncula](https://github.com/rei78-4e/tree-sitter-ranuncula) にあります。`rana` は `PATH` に置いてください。
+
+#### Helix
+
+`~/.config/helix/languages.toml` に次を足します。文法を取ってくる手順とクエリの置き方は、tree-sitter-ranuncula の README にあります。
+
+```toml
+[language-server.rana]
+command = "rana"
+args = ["lsp"]
+
+[[language]]
+name = "ranuncula"
+scope = "source.ranuncula"
+file-types = ["rncl"]
+comment-token = ";;"
+roots = ["proj.rncl", "main.rncl"]
+indent = { tab-width = 2, unit = "  " }
+grammar = "ranuncula"
+language-servers = ["rana"]
+formatter = { command = "rana", args = ["fmt"] }
+
+[[grammar]]
+name = "ranuncula"
+source = { git = "https://github.com/rei78-4e/tree-sitter-ranuncula", rev = "main" }
+```
+
+#### Emacs (eglot)
+
+eglot は Emacs 29 から標準です。`init.el` に次を足します。
+
+```elisp
+(define-derived-mode ranuncula-mode prog-mode "Ranuncula"
+  (setq-local comment-start ";; "))
+(add-to-list 'auto-mode-alist '("\\.rncl\\'" . ranuncula-mode))
+(with-eval-after-load 'eglot
+  (add-to-list 'eglot-server-programs '(ranuncula-mode "rana" "lsp")))
+(add-hook 'ranuncula-mode-hook #'eglot-ensure)
+```
+
+整形は `M-x eglot-format-buffer` です。
+
+#### VS Code
+
+VS Code には、設定だけで任意の LSP のサーバーを使う標準の方法がありません。このリポジトリの `editors/vscode/` に、`rana lsp` を起動するだけの最小の拡張 ([vscode-languageclient](https://code.visualstudio.com/api/language-extensions/language-server-extension-guide) を使う) を置いています。
+
+```bash
+cd editors/vscode
+```
+
+```bash
+npm install
+```
+
+```bash
+npx @vscode/vsce package --allow-missing-repository
+```
+
+```bash
+code --install-extension rana-ranuncula-0.27.2.vsix
+```
+
+`rana` が `PATH` にないときは、設定 `ranuncula.ranaPath` に実行ファイルの場所を書きます。整形は「ドキュメントのフォーマット」です。強調表示はありません (TextMate の文法を持たないため)。
+
+ほかに、汎用の LSP のクライアントの拡張 ([vscode-glspc](https://github.com/llllvvuu/vscode-glspc)、[vscode-lsp-config](https://github.com/pepebecker/vscode-lsp-config)) で、コマンド `rana`、引数 `lsp` を設定して使う方法もあります。
 
 ## ブラウザ版
 
@@ -160,7 +258,7 @@ const r = rana.run(source, { stdin: "", args: [], maxMemoryBytes: 256 * 1024 * 1
 | `check(source)` | `{ diagnostics }` |
 | `test(source)` | `{ results: [{ name, pass, message }], exitCode, diagnostics }` |
 | `tokenize(source)` | `[{ from, to, kind }]`。kind は comment、doc-comment、string、escape、number、type、sugar、positional、wildcard、private、identifier、symbol。負の数のリテラル (`-3`、`~3`) は number、`-x` と `-` は identifier。`#map`、`#set`、`#bytes`、`#fmt` は sugar。分数 (`1/3`) と接尾辞 `f` の `Float` (`0.1f`) は number。`#fmt("...")` の文字列の中の `{` と `}` は sugar、`{{` と `}}` は escape、`{名前}` の名前は名前の kind (identifier、positional など) |
-| `version`、`specVersion` | `"0.27.1"`、`"Draft 0.27"` |
+| `version`、`specVersion` | `"0.27.2"`、`"Draft 0.27"` |
 
 - 診断は `{ severity: "error" | "warning", message, from, to, code }`。`code` は番号 (`E0447` など。0.27、D65 で追加。ほかの項目は変えていない)。`message` は `種類 [番号]: 文面` の形で、文面は英語だけ (0.27.1)。位置はソースの先頭からの UTF-16 のコード単位。位置のない診断 (実行時エラー) は `from` と `to` が 0。
 - ソースは1つだけで、名前は `main.rncl` として扱います (`#project` も読みます)。
@@ -182,7 +280,7 @@ sh browser/build.sh dist
 sh browser/test.sh dist
 ```
 
-出力は `rana.js`、`rana_web.js` (wasm_of_ocaml の読み込み用の JS)、`code-*.wasm` (本体)、`regex.wasm`。Rana のリリースのタグ (`rana-v0.27.1` の形。仕様 D47: Rana の版は仕様の版 0.27 に修正の回数を付けたもの) を push すると、CI (`.github/workflows/browser.yml`) がこれらを作り、試験し、GitHub のリリースに添付します。
+出力は `rana.js`、`rana_web.js` (wasm_of_ocaml の読み込み用の JS)、`code-*.wasm` (本体)、`regex.wasm`。Rana のリリースのタグ (`rana-v0.27.2` の形。仕様 D47: Rana の版は仕様の版 0.27 に修正の回数を付けたもの) を push すると、CI (`.github/workflows/browser.yml`) がこれらを作り、試験し、GitHub のリリースに添付します。
 
 ネイティブ版と同じソースから作り、環境に依存する部分 (`src/platform/`) だけを差し替えます。ブラウザ版の多倍長整数は [ocaml-wasm/zarith_stubs_js](https://github.com/ocaml-wasm/zarith_stubs_js) の `wasm-latest` ブランチ (コミットを固定して `browser/vendor/` に取り込んだもの) で、`int` は 31 ビットです。
 
@@ -220,8 +318,11 @@ sh browser/test.sh dist
 | `src/driver.ml` | 全体の流れ、読み込むソースと `#project`、テストの実行、メモリの上限と GC の設定 |
 | `bin/rana.ml` | コマンドライン (`rana`) |
 | `bin/tools.ml` | 道具のコマンド (`rana fmt`、`rana repl`、`rana doc`) |
+| `bin/lsp.ml`、`bin/json.ml` | `rana lsp` (LSP のサーバー) と、そのための JSON |
+| `editors/vscode/` | `rana lsp` を使う VS Code の最小の拡張 |
 | `tests/run_tests.ml` | `tests/cases/*.rncl` を実行して期待する結果と照合する |
 | `tests/fmt_test.ml` | `rana fmt` の期待する結果 (`tests/fmt/`)、構文木が変わらないこと、冪等 |
+| `tests/lsp_test.ml` | `rana lsp` (初期化、診断、hover、定義への移動、補完、整形) |
 | `tests/cli_test.ml` | コマンドライン (終了コード、`io.args`、`fmt`、`repl`、`doc`) |
 | `tests/random_test.ml` | 乱数の生成器を、公開されている参照の値 (xoshiro256\*\*、SplitMix64) と比べる |
 | `tests/grapheme_test.ml` | Unicode 18.0 の公式の試験データ `tests/unicode/GraphemeBreakTest.txt` の全件で書記素の分割を確かめる |

@@ -59,7 +59,7 @@ let run_tests codes =
 let spec_version = "0.27"
 
 (* Rana の版と、対象とする仕様の版の表示 (ブラウザ版でも公開する) *)
-let version = "0.27.1"
+let version = "0.27.2"
 let spec_label = "Draft 0.27"
 
 let nesting_limit_msg () =

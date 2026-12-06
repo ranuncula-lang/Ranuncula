@@ -1,0 +1,9 @@
+﻿#!/usr/bin/env -S rana run
+;; 0.27.2: single-source mode, fractions, f literals, #bytes, comments, BOM and #!
+x : 1/3 , y : 0.5f , ;; tail comment
+;;; doc comment
+z : #bytes(1
+           2
+           3) ,
+v : 1_000 , u : 0x1F , q : -3/4 , r : 1.5e3f ,
+main : (+ x 1)

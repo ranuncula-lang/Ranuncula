@@ -45,4 +45,13 @@
  (deps
   (source_tree fmt)
   (source_tree cases)
-  (source_tree ../examples)))
+  (source_tree ../examples)
+  ../docs/spec.typ))
+
+(copy_files# ../bin/json.ml)
+
+(test
+ (name lsp_test)
+ (modules lsp_test json)
+ (libraries ranuncula rana_platform_native unix)
+ (deps ../bin/rana.exe))

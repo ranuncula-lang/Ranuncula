@@ -22,13 +22,16 @@ let same_tree sa a sb b =
   in
   eq (Obj.repr a) (Obj.repr b)
 
+(* rana fmt と同じく、単独のソースのモード (#ns で包まない束縛の並び) も読む *)
 let parse internal name text =
   let src = Errors.make_source name text in
-  if internal then (src, Obj.repr (Parser.parse ~internal:true src)) else (src, Obj.repr (Parser.parse_source_full src))
+  if internal then (src, Obj.repr (Parser.parse ~internal:true src)) else (src, Obj.repr (Parser.parse_source_full ~single:true src))
+
+let skipped = ref 0
 
 let check_source ?(internal = false) name text =
   match parse internal name text with
-  | exception Errors.Error _ -> () (* 構文エラーの試験は整形の対象にならない *)
+  | exception Errors.Error _ -> incr skipped (* 構文エラーの試験は整形の対象にならない *)
   | sa, a ->
       List.iter
         (fun break ->
@@ -68,5 +71,17 @@ let () =
   let files = cases @ List.concat_map rncl dirs @ rncl "fmt" @ rncl "../examples" @ rncl "../examples/sample" in
   List.iter (fun f -> check_source f (read f)) (List.sort compare files);
   check_source ~internal:true "prelude.rncl" Prelude_src.text;
+  (* 3. 仕様 (docs/spec.typ) のコードの例。読めない断片 (式の一部など) は数えるだけ *)
+  let spec = String.split_on_char '\n' (read "../docs/spec.typ") in
+  let blocks = ref [] and cur = ref None in
+  List.iter
+    (fun l ->
+      if String.length l >= 3 && String.sub l 0 3 = "```" then
+        match !cur with None -> cur := Some [] | Some ls -> blocks := String.concat "\n" (List.rev ls) :: !blocks; cur := None
+      else match !cur with Some ls -> cur := Some (l :: ls) | None -> ())
+    spec;
+  let before = !skipped in
+  List.iteri (fun i b -> check_source (Printf.sprintf "spec.typ の例 %d" (i + 1)) (b ^ "\n")) (List.rev !blocks);
+  Printf.printf "fmt: 仕様の例 %d 個 (読めない断片 %d 個は対象外)\n" (List.length !blocks) (!skipped - before);
   Printf.printf "fmt: %d/%d passed (ソース %d 個)\n" (!total - !fails) !total (List.length files + 1);
   if !fails > 0 then exit 1

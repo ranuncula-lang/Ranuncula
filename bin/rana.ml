@@ -13,7 +13,8 @@ let usage () =
   ^ "rana [run|check|test] [--max-memory SIZE] [FILE [ARG...] | -e SOURCE [ARG...] | -- ARG...]\n\
     \       rana fmt [--check] [--no-break] [FILE...]\n\
     \       rana repl\n\
-    \       rana doc [--prelude] [--with-private] [FILE...]"
+    \       rana doc [--prelude] [--with-private] [FILE...]\n\
+    \       rana lsp"
 
 (* 終了コード (仕様「Io と入出力」、D49): 検査の段階のエラーは 2、実行時の失敗は 3 *)
 let exit_code_of = function Errors.Runtime -> 3 | _ -> 2
@@ -21,11 +22,12 @@ let exit_code_of = function Errors.Runtime -> 3 | _ -> 2
 let () =
   Driver.setup_memory ();
   let args = List.tl (Array.to_list Sys.argv) in
-  (* 道具のコマンド (仕様の外) *)
+  (* 道具のコマンド (仕様の外): fmt、repl、doc、lsp *)
   (match args with
   | "fmt" :: r -> Tools.fmt r
   | "repl" :: r -> Tools.repl r
   | "doc" :: r -> Tools.doc r
+  | "lsp" :: r -> Lsp.main r
   | _ -> ());
   let mode, args =
     match args with

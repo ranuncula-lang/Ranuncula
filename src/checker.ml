@@ -63,7 +63,7 @@ type frame =
   | FSLam of ty list (* 構文糖の展開で挿入した \ (利用者の %n の数え方に含めない) *)
   | FBind of bind_frame
 
-and bind_frame = { bname : string; mutable mono : ty option; mutable bscheme : scheme option }
+and bind_frame = { bname : string; bpos : pos; mutable mono : ty option; mutable bscheme : scheme option }
 
 type gdef = { name : string; slot : int; gsch : scheme; is_lambda : bool }
 
@@ -143,6 +143,18 @@ let prelude_tenv : tdef SMap.t option ref = ref None
 let user_defs : (string * int * scheme * bool) list ref = ref [] (* 後に定義したものが先頭 *)
 
 let warn pos msg = if not !in_prelude then warnings := (pos, msg) :: !warnings
+
+(* ---- 道具 (rana lsp) のための記録。recording が true のときだけ、利用者のソースについて集める ---- *)
+type ref_target =
+  | TLocal of pos (* 式の中の束縛 (その定義の位置) *)
+  | TGlobal of string (* 名前空間の名前 (完全な名前) *)
+  | TPrelude of string (* 初期環境の名前 *)
+
+let recording = ref false
+let rec_refs : (pos * string * ref_target * ty) list ref = ref [] (* 名前の参照: 位置、書いた名前、指す先、型 *)
+let rec_locals : (pos * string * ty) list ref = ref [] (* 式の中の束縛: 位置、名前、型 *)
+let rec_defs : (string * pos) list ref = ref [] (* 名前空間の名前の定義: 完全な名前、位置 *)
+let record_ref pos name target t = if !recording && not !in_prelude then rec_refs := (pos, name, target, t) :: !rec_refs
 
 (* 名前空間 ns から外側へ (root の手前まで)。見つかった名前空間と値を返す *)
 let rec lookup_chain_ns get ns name =
@@ -710,6 +722,7 @@ and infer_var name pos =
               | None, Some m -> m
               | None, None -> assert false
             in
+            record_ref pos name (TLocal b.bpos) t;
             Some (t, R.Ref (i, 0))
         | _ :: rest -> find_local (i + 1) rest
         | [] -> None
@@ -721,7 +734,14 @@ and infer_var name pos =
           | Some (_, Some (f, q)) when private_violation f q name ->
               let shown = if has_prefix root_prefix name then drop_prefix root_prefix name else name in
               type_err pos (Msg.p "E0445" "`%s` is a private name (it starts with `_`) and cannot be referenced from outside the namespace `%s`" shown (String.concat "." f.npath))
-          | r -> infer_entry ~user:true (Option.map fst r) name pos))
+          | r ->
+              let t, c = infer_entry ~user:true (Option.map fst r) name pos in
+              (if !recording then
+                 let last = match String.rindex_opt name '.' with Some k -> String.sub name (k + 1) (String.length name - k - 1) | None -> name in
+                 match r with
+                 | Some (_, Some (f, _)) -> record_ref pos name (TGlobal (full_name f.npath last)) t
+                 | _ -> record_ref pos name (TPrelude name) t);
+              (t, c)))
 
 (* 構文糖が挿入した名前: 初期環境の定義を引く *)
 and infer_prelude_name name pos = infer_entry (prelude_value name) name pos
@@ -790,8 +810,9 @@ and local_def name rhs body pos ann =
   let outer = !level in
   set_level (outer + 1);
   let mono = match ann with Some a -> a | None -> new_var !level in
-  let fr = { bname = name; mono = Some mono; bscheme = None } in
+  let fr = { bname = name; bpos = pos; mono = Some mono; bscheme = None } in
   scope := FBind fr :: !scope;
+  if !recording && not !in_prelude then rec_locals := (pos, name, mono) :: !rec_locals;
   let t, crhs = infer rhs in
   set_level outer;
   (* 式の中の束縛は一般化しない (仕様「式の中の束縛の型」)。外側の型変数はそのまま共有する *)
@@ -1917,6 +1938,8 @@ let check_sources ?(need_main = true) ?(entry = "main.main") (nss : Desugar.xns 
           (Msg.p "W0005" "the namespace `%s` hides the namespace `%s` of the initial environment (`%s.x` refers to names in this namespace)" x.xname x.xname x.xname))
     nss;
   let binds (x : Desugar.xns) = List.filter_map (function Desugar.XBind (n, r, p) -> Some (n, r, p) | _ -> None) x.xitems in
+  if !recording then
+    List.iter (fun (ns, x) -> List.iter (fun (n, _, p) -> rec_defs := (full_name ns.npath n, p) :: !rec_defs) (binds x)) ns_list;
   (* ---- 型の定義: 先にすべて登録して、互いに参照できるようにする ---- *)
   let sums = ref [] in
   List.iter

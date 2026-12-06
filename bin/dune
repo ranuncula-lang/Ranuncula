@@ -1,4 +1,4 @@
 (executable
  (name rana)
  (public_name rana)
- (libraries ranuncula rana_platform_native))
+ (libraries ranuncula rana_platform_native unix))

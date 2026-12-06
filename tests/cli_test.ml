@@ -75,6 +75,9 @@ let () =
   check "fmt: 標準入力を整形する" ("echo '#ns(main main : #list(1 2))' | " ^ r "fmt") 0 (Some "#ns(main main : #list(1\n                      2))");
   check "fmt: --no-break" ("echo '#ns(main main : #list(1 2))' | " ^ r "fmt --no-break") 0 (Some "#ns(main main : #list(1 2))");
   (* rana repl (道具): 定義を覚えて後で使う、複数の行の入力、:type、Io の実行 *)
+  (* 0.23 (D61、D64、D62): REPL で分数、f の Float、#bytes、debug.trace *)
+  check "repl: Num と Bytes" (Printf.sprintf "printf '%%s\\n' '/ 1 3' '0.5f' '#bytes(1 2)' ':type #bytes()' 'debug.trace \"t\" 1' | %s repl 2>&1 | tail -n +2" (Filename.quote rana)) 0
+    (Some "rana> 1/3\nrana> 0.5f\nrana> #bytes(1 2)\nrana> Bytes\nrana> t\n1\nrana>");
   check "repl" (Printf.sprintf "printf '%%s\\n' 'f : \\ Num ,' '  + %%1 1' 'f 41' ':type f' '#list(1 (f 2)' ' 3)' 'io.println \"hi\"' 'f : \\ Num , * %%1 10' 'f 4' 'g 1' 'io.exit 3' | %s repl 2>&1 | tail -n +2" (Filename.quote rana)) 0
     (Some "rana> ....> ;; f\nrana> 42\nrana> -> Num Num\nrana> ....> #list(1 3 3)\nrana> hi\nrana> ;; f\nrana> 40\nrana> <repl>:4:1: 型エラー: 名前 `g` は定義されていません\n  g 1\n  ^\nrana> [exit 3]\nrana>");
   (* rana doc (道具): ;;; の説明と名前と型を Markdown で出す。プレリュードも *)

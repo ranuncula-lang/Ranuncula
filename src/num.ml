@@ -79,8 +79,14 @@ let to_fixed n (q : Rat.t) =
   (if neg then "-" else "") ^ ip ^ if n > 0 then "." ^ fp else ""
 
 (* 最も近い Float (ちょうど中間なら偶数側)。範囲を超えれば無限大 *)
+let min_normal = Rat.make Z.one (Z.shift_left Z.one 1022)
+
 let to_float (q : Rat.t) =
   if is_int q then Z.to_float q.num
+  else if Rat.compare (Rat.abs q) min_normal < 0 then
+    (* 非正規化数の範囲: 2^-1074 の倍数に一度だけ丸める (53 ビットに丸めてから ldexp すると二重に丸まる) *)
+    let n = round_even (Rat.mul q (Rat.of_bigint (Z.shift_left Z.one 1074))) in
+    Float.copy_sign (Float.ldexp (Z.to_float n) (-1074)) (float_of_int (Rat.sign q))
   else
     (* 分子と分母の桁を揃え、53 ビットより多くの商を整数で求めてから丸める *)
     let neg = Rat.sign q < 0 in

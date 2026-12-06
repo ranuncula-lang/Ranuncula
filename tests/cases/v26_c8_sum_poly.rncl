@@ -1,0 +1,4 @@
+;; out: 6 6.0f "abc"
+;; 0.26 (C-8) 仕様「list.sum」: list.sum は実装を持つ名前なので、多相の関数の中では辞書で受け取れる
+total : \ (List a) , list.sum %1 ,
+main : io.println (text.join " " #list((show (total #list(1 2 3))) (show (total #list(1.0f 2.0f 3.0f))) (show (total #list("a" "b" "c")))))

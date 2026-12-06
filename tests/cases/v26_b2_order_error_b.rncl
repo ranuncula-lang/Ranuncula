@@ -1,0 +1,7 @@
+;; error: どの実装の型を具体化した形にもなっていないので、実装を選べません
+;; 0.26 (B-2) 仕様「実装の選択」: v26_b2_order_error_a と式の順序だけが違う。結果は検査の順序によらない
+#sum(Box : \ Type , (box %1)) ,
+describe : -> a Text ,
+describe : \ (Box Num) , "num box" ,
+f : \ _ , n : #case(%1 (box x , x)) , d : describe %1 , d ,
+main : io.println (f (box 2))

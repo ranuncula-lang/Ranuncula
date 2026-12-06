@@ -1,0 +1,9 @@
+;; out: some (main.k 1 "a")
+;; out: some (main.k 0 "c")
+;; 0.26 (C-7) 仕様「list.maximum」: compare で等しい要素が複数あれば、最初に現れたものを返す
+#sum(K : (k Num Text)) ,
+#derive(K = show) ,
+num-of : \ K , #case(%1 (k n _ , n)) ,
+compare : \ K K , compare (num-of %1) (num-of %2) ,
+main : io.all #list((io.println (show (list.maximum #list((k 0 "x") (k 1 "a") (k 1 "b") (k 0 "y")))))
+                    (io.println (show (list.minimum #list((k 1 "a") (k 0 "c") (k 0 "d"))))))

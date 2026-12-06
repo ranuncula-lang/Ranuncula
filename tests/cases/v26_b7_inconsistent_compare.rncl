@@ -1,0 +1,19 @@
+;; out: #list(20 20 20 20 40 40)
+;; out: true
+;; 0.26 (B-7) 仕様「順序」: compare の実装が食い違っていても (ここでは推移的でない比べ方)、処理系は止まらずに値を返す。
+;; list.sort は元の要素を並べ替えたもの、Map と Set は要素を失わない (どの要素も等しいとは言わない比べ方なので、すべて残る)
+#sum(K : (k Num)) ,
+#derive(K = show) ,
+;; a と b の差の 3 の剰余で決める (推移的でない)。等しいのは同じ数だけ
+compare : \ K K , #case(%1 (k a , #case(%2 (k b , #case((= a b) (true , eq)
+                                                            (false , #case((= (mod (- a b) 3) 1) (true , lt) (false , gt)))))))) ,
+partial-compare : \ K K , some (compare %1 %2) ,
+ks : list.map k (list.range 1 20) ,
+ks2 : list.map k (list.range 21 40) ,
+s : set.from-list ks ,
+m : map.from-list (list.map (\ K , pair %1 0) ks) ,
+main : io.all #list((io.println (show #list((list.length (list.sort ks)) (set.size s) (map.size m)
+                                            (list.length (set.to-list (list.fold set.insert set.empty ks)))
+                                            (set.size (set.union s (set.from-list ks2)))
+                                            (map.size (map.union-with (\ _ _ , %1) m (map.from-list (list.map (\ K , pair %1 0) ks2)))))))
+                    (io.println (show (= (list.sort (list.map (\ K , #case(%1 (k n , n))) (list.sort ks))) (list.range 1 20)))))

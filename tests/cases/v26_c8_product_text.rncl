@@ -1,0 +1,3 @@
+;; error: `list.product` の型 `-> (List Text) Text` に対する実装がありません
+;; 0.26 (C-8) 仕様「list.sum」: list.product の実装は Num と Float だけ
+main : list.product #list("a")

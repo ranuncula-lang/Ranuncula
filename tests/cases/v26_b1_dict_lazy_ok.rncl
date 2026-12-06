@@ -1,0 +1,7 @@
+;; out: #list(0 0 0)
+;; out: #list(0.0f 0.0f)
+;; 0.26 (B-1) 仕様「評価」: cons の形が決まった時点で評価が終わる遅延評価の再帰は、辞書の引数を持つ束縛でも失敗にならない。
+;; zeros は list.sum の実装に型変数のまま依存するので辞書の引数を持ち、辞書ごとに評価する (Num と Float で別々に使える)
+zeros : cons (list.sum #list()) zeros ,
+main : io.all #list((io.println (show (list.take 3 (list.map (\ Num , %1) zeros))))
+                    (io.println (show (list.take 2 (list.map (\ Float , %1) zeros)))))

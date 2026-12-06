@@ -878,7 +878,12 @@ let matching g t =
 let self_code slot k hops =
   if k = 0 then R.Global slot else R.App (R.Global slot, List.init k (fun i -> R.Ref (hops, i)))
 
-let wrap_body k body = if k > 0 then R.Lam (k, body) else R.Enter body
+(* 辞書引数を k 個受け取る本体。関数でない束縛 (値) なら、束縛と辞書の組に評価中の印を付ける (0.26、B-1) *)
+let wrap_body ?slot k body =
+  if k = 0 then R.Enter body
+  else match (body, slot) with
+    | R.Lam _, _ | _, None -> R.Lam (k, body)
+    | _, Some s -> R.Lam (k, R.Guard (s, body))
 
 let rigid_deferable sks t =
   List.exists (fun r -> List.memq r sks) (rigids t) && free_vars t = []
@@ -1004,7 +1009,7 @@ and finalize_instance inst =
     let pairs = List.combine inst.skolems inst.gens in
     inst.ischeme.cons <- List.map (fun (g, t) -> (g, replace_rigids pairs t)) deferred;
     let k = List.length deferred in
-    !codes.(inst.islot) <- Some (wrap_body k inst.ibody);
+    !codes.(inst.islot) <- Some (wrap_body ~slot:inst.islot k inst.ibody);
     List.iter (fun p -> p.hole.target <- Some (self_code inst.islot k p.hops)) inst.self_refs;
     inst.state <- `Done
   end
@@ -1056,7 +1061,7 @@ let process_plain name rhs =
   let k = List.length deferred in
   List.iter (fun p -> p.hole.target <- Some (self_code slot k p.hops)) ent.refs;
   end_def ();
-  !codes.(slot) <- Some (wrap_body k code);
+  !codes.(slot) <- Some (wrap_body ~slot k code);
   let g = { name; slot; gsch = { sty = t; cons = deferred }; is_lambda = is_lam rhs } in
   Hashtbl.replace globals name (GDef g);
   register g rhs
@@ -1681,7 +1686,7 @@ let infer_poly ?(poly_rec = false) name gname (ann : scheme) rhs slot set_entry 
   let k = List.length deferred in
   List.iter (fun p -> p.hole.target <- Some (self_code slot k p.hops)) tn.occ;
   end_def ();
-  !codes.(slot) <- Some (wrap_body k code);
+  !codes.(slot) <- Some (wrap_body ~slot k code);
   let g = { name = gname; slot; gsch = { sty = ann.sty; cons }; is_lambda = is_lam rhs } in
   set_entry (GDef g);
   g
@@ -2293,7 +2298,7 @@ let check_sources ?(need_main = true) ?(entry = "main.main") (nss : Desugar.xns 
     List.iter
       (fun (p, e, t, code) ->
         List.iter (fun ph -> ph.hole.target <- Some (self_code p.pl_slot k ph.hops)) e.refs;
-        !codes.(p.pl_slot) <- Some (wrap_body k code);
+        !codes.(p.pl_slot) <- Some (wrap_body ~slot:p.pl_slot k code);
         let g = { name = full_name p.pl_ns.npath p.pl_name; slot = p.pl_slot; gsch = { sty = t; cons = deferred }; is_lambda = is_lam p.pl_rhs } in
         p.pl_def <- Some g;
         Hashtbl.replace p.pl_ns.ndefs p.pl_name (GDef g))

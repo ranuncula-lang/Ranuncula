@@ -1,0 +1,11 @@
+;; out: num box|num box|2|2
+;; 0.26 (B-2) 仕様「実装の選択」: 実装は、使用を含むトップレベルの定義の型の推論がすべて終わった時点で選ぶ。
+;; 使用 (describe %1、show %1) を検査した時点で型が決まっていなくても、後の式で決まれば選べる。結果は検査の順序によらない
+#sum(Box : \ Type , (box %1)) ,
+describe : -> a Text ,
+describe : \ (Box Num) , "num box" ,
+f1 : \ _ , d : describe %1 , n : #case(%1 (box x , + x 1)) , d ,
+f2 : \ _ , n : #case(%1 (box x , + x 1)) , d : describe %1 , d ,
+g1 : \ _ , x : show %1 , y : + %1 1 , x ,
+g2 : \ _ , y : + %1 1 , x : show %1 , x ,
+main : io.println (text.join "|" #list((f1 (box 2)) (f2 (box 2)) (g1 2) (g2 2)))

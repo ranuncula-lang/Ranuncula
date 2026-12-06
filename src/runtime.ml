@@ -24,6 +24,7 @@ type code =
   | Bind of code * code
   | App of code * code list
   | Hole of hole (* 型による実装の選択の結果が後から入る穴 *)
+  | Guard of int * code (* 辞書引数を持つ関数でない束縛の本体 (0.26、B-1): 束縛と辞書の組に評価中の印を付ける *)
 
 and lit = { v : value; mutable th : thunk option }
 and hole = { mutable target : code option }
@@ -114,6 +115,7 @@ type frame =
   | KUpdate of thunk * code * env (* サンクの値を保存する。失敗したら元に戻すために code と env を持つ *)
   | KApply of thunk list (* 値に残りの引数を適用する *)
   | KPrim of prim * thunk list * int (* 組み込み関数の i 番目の引数を評価中 *)
+  | KGuard of int * thunk array (* 評価中の束縛と辞書の組。値が決まったら印を外す *)
 
 let stk = ref (Array.make 1597 KNone)
 let fib_prev = ref 987
@@ -160,6 +162,13 @@ let delay c env =
   | Lam (n, body) -> ready (VClo (n, body, env, []))
   | _ -> { st = Delayed (c, env) }
 
+(* 評価中の「束縛と辞書の組」(0.26、B-1)。辞書は同じサンク (物理的に同じもの) を同じ辞書とみなす *)
+let guards : (int * thunk array) list ref = ref []
+let same_dicts a b = Array.length a = Array.length b && Array.for_all2 ( == ) a b
+let remove_guard slot vals =
+  let rec rm = function [] -> [] | ((s, v) as g) :: r -> if s = slot && v == vals then r else g :: rm r in
+  guards := rm !guards
+
 let rec ev c env =
   incr steps;
   if !steps land 0xFFFF = 0 then check_memory ();
@@ -182,6 +191,12 @@ let rec ev c env =
       | Global s -> (match !globals.(s).st with Done fv -> app fv ths | _ -> push (KApply ths); ev f env)
       | _ -> push (KApply ths); ev f env)
   | Hole h -> ev (target h) env
+  | Guard (slot, body) ->
+      let vals = match env with Fr (v, _) -> v | Nil -> [||] in
+      if List.exists (fun (s, v) -> s = slot && same_dicts v vals) !guards then loop_err ();
+      guards := (slot, vals) :: !guards;
+      push (KGuard (slot, vals));
+      ev body env
 
 (* サンクを末尾の位置で評価する *)
 and fth th =
@@ -207,6 +222,7 @@ and ret v =
     | KUpdate (t, _, _) -> t.st <- Done v; ret v
     | KApply args -> app v args
     | KPrim (p, args, i) -> primk p args (i + 1)
+    | KGuard (slot, vals) -> remove_guard slot vals; ret v
     | KNone -> Errors.runtime_err "内部エラー: 空の継続"
   end
 
@@ -252,7 +268,10 @@ let run_from f =
   | v -> base := saved; v
   | exception e ->
       for k = !sp - 1 downto !base do
-        (match Array.unsafe_get !stk k with KUpdate (t, c, en) -> t.st <- Delayed (c, en) | _ -> ());
+        (match Array.unsafe_get !stk k with
+         | KUpdate (t, c, en) -> t.st <- Delayed (c, en)
+         | KGuard (slot, vals) -> remove_guard slot vals
+         | _ -> ());
         Array.unsafe_set !stk k KNone
       done;
       sp := !base;
@@ -271,6 +290,7 @@ let eval c env = run_from (fun () -> ev c env)
 
 (* 評価が終わった後のスタックを小さく戻す *)
 let reset_stack () =
+  guards := [];
   stk := Array.make 1597 KNone;
   fib_prev := 987;
   sp := 0;

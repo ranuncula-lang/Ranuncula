@@ -1,4 +1,4 @@
-(* Interpret the Io value of main.main and perform input/output (spec "Io and input/output")
+(* Interpret the Io value of main.main and perform input/output (reference "Io and input/output")
 
    I/O happens in the order joined by io.then, independent of when pure computations are evaluated.
    "What to do next" is pushed onto a list rather than the OCaml stack, so

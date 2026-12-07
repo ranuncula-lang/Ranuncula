@@ -1,5 +1,5 @@
 ;; expect: 1
 ;; no-warning
-;; spec "#project": no warning if spec equals 0.28, the version targeted by the implementation
-#project((spec "0.28")) ,
+;; reference "#project": no warning if spec equals 0.1, Major.Patch of the running Rana
+#project((spec "0.1")) ,
 #ns(main main : 1)

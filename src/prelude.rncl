@@ -1,5 +1,5 @@
-;; Ranuncula v0.28.0 standard prelude (Rana, the reference implementation)
-;; Contents of spec "Built-in types and operations", "Standard types", "show format" and "Tests".
+;; Ranuncula 0.1.0 standard prelude (Rana)
+;; Contents of the reference sections "Built-in types and operations", "Standard types", "show format" and "Tests".
 ;; The prelude is not in a namespace; it sits outside root. It is checked in order as a binding sequence.
 ;; Names of the form #name are internal names used only inside the prelude (users cannot write them).
 
@@ -84,7 +84,7 @@ mod : \ Float Float , float.mod %1 %2 ,
 nan : #float.nan ,
 inf : #float.inf ,
 
-;; ---- show (spec "show format") ----
+;; ---- show (reference "show format") ----
 show : -> a Text ,
 show : \ Num , num.to-text %1 ,
 show : \ Float , #float.show %1 ,  ;; finite values end with f. nan, inf, (~ inf)
@@ -111,7 +111,7 @@ show : \ (List a) , + "#list(" (+ (#show-elems %1) ")") ,
 show : -> a Text ,
 show : \ (Array a) , + "#array(" (+ (#show-elems (array.to-list %1)) ")") ,
 
-;; ---- ordering (spec "Order and comparison") ----
+;; ---- ordering (reference "Order and comparison") ----
 #sum(Order : (lt) (eq) (gt)) ,
 
 partial-compare : -> a a (Maybe Order) ,
@@ -165,7 +165,7 @@ max : \ _ _ ,
   #case((compare %1 %2) (lt , %2)
                         (_ , %1)) ,
 
-;; ---- Unit, Error, Run (spec "Unit", "Error", "Io and input/output") ----
+;; ---- Unit, Error, Run (reference "Unit", "Error", "Io and input/output") ----
 #sum(Unit : (unit)) ,
 #derive(Unit = show <) ,
 
@@ -182,11 +182,11 @@ max : \ _ _ ,
 #sum(Run : (run (code Num) (out Text) (err Text))) ,
 #derive(Run = show) ,
 
-;; ---- Pair (spec "Pair") ----
+;; ---- Pair (reference "Pair") ----
 #sum(Pair : \ Type Type , (pair (fst %1) (snd %2))) ,
 #derive(Pair = show <) ,
 
-;; ---- Map (spec "Map"): the content is a built-in weight-balanced tree (src/coll.ml) ----
+;; ---- Map (reference "Map"): the content is a built-in weight-balanced tree (src/coll.ml) ----
 ;; functions comparing keys pass the compare instance to the built-in (N47: only functions that compare require compare)
 map.from-list : -> (List (Pair k v)) (Map k v) ,
 map.from-list : \ #(xs _) , #map.from-list compare xs ,
@@ -207,7 +207,7 @@ map.has? : \ #(k _) #(m _) , #map.has? compare k m ,
 map.union-with : -> (-> v v v) (Map k v) (Map k v) (Map k v) ,
 map.union-with : \ #(f _) #(a _) #(b _) , #map.union-with compare f a b ,
 
-;; = and show (spec "show format": #map((key value) ...))
+;; = and show (reference "show format": #map((key value) ...))
 = : -> a a Bool ,
 = : \ (Map k v) (Map k v) , = (map.to-list %1) (map.to-list %2) ,
 #show-map-elems : -> (List (Pair k v)) Text ,
@@ -218,7 +218,7 @@ map.union-with : \ #(f _) #(a _) #(b _) , #map.union-with compare f a b ,
 show : -> a Text ,
 show : \ (Map k v) , + "#map(" (+ (#show-map-elems (map.to-list %1)) ")") ,
 
-;; ---- Set (spec "Set"): the same built-in tree as Map. Functions comparing elements pass compare ----
+;; ---- Set (reference "Set"): the same built-in tree as Map. Functions comparing elements pass compare ----
 set.from-list : -> (List a) (Set a) ,
 set.from-list : \ #(xs _) , #set.from-list compare xs ,
 set.insert : -> a (Set a) (Set a) ,
@@ -238,13 +238,13 @@ set.subset? : \ #(a _) #(b _) , #set.subset? compare a b ,
 set.filter : -> (-> a Bool) (Set a) (Set a) ,
 set.filter : \ #(p _) #(s _) , #set.filter compare p s ,
 
-;; = and show (spec "show format": #set(1 2 3))
+;; = and show (reference "show format": #set(1 2 3))
 = : -> a a Bool ,
 = : \ (Set a) (Set a) , = (set.to-list %1) (set.to-list %2) ,
 show : -> a Text ,
 show : \ (Set a) , + "#set(" (+ (#show-elems (set.to-list %1)) ")") ,
 
-;; ---- Regex (spec "Regular expressions"): = compares the pattern strings, show gives the form #re("...") ----
+;; ---- Regex (reference "Regular expressions"): = compares the pattern strings, show gives the form #re("...") ----
 = : -> a a Bool ,
 = : \ Regex Regex , text.eq? (#regex.pattern %1) (#regex.pattern %2) ,
 show : -> a Text ,
@@ -254,7 +254,7 @@ show : \ Regex , + "#re(" (+ (#text.quote (#regex.pattern %1)) ")") ,
 list.sort : -> (List a) (List a) ,
 list.sort : \ _ , list.sort-by compare %1 ,
 
-;; ---- list.* (spec "List" D46) ----
+;; ---- list.* (reference "List" D46) ----
 ;; functions returning new lists build them lazily (so they combine with the infinite lists of list.iterate).
 ;; functions that look at every element (length, reverse, fold, sum, ...) evaluate intermediate values with strict
 ;; and loop in tail position, so they run in constant memory even on long lists
@@ -269,7 +269,7 @@ list.range-by : \ #(step Num) #(a Num) #(b Num) ,
 #list-indices : \ #(i Num) #(xs _) , #case(xs (nil , nil) (cons _ r , cons i (#list-indices (num.add i 1) r))) ,
 list.indices : -> (List a) (List Num) ,
 list.indices : \ #(xs _) , #list-indices 0 xs ,
-;; counts and sizes are truncated to integers (spec "Rules of arithmetic")
+;; counts and sizes are truncated to integers (reference "Rules of arithmetic")
 #list-repeat : -> Num a (List a) ,
 #list-repeat : \ #(n Num) #(x _) , #case((num.gt? n 0) (true , cons x (#list-repeat (num.sub n 1) x)) (false , nil)) ,
 list.repeat : -> Num a (List a) ,
@@ -490,7 +490,7 @@ math.tan : -> a Float ,
 math.tan : \ Num , #math.tan (num.to-float %1) ,
 math.tan : \ Float , #math.tan %1 ,
 
-;; ---- display (spec "display"): Text as is, everything else the same as show ----
+;; ---- display (reference "display"): Text as is, everything else the same as show ----
 display : -> a Text ,
 display : \ Text , %1 ,
 display : \ Num , show %1 ,

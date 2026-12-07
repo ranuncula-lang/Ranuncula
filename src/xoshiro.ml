@@ -1,5 +1,5 @@
-(* Random number generator (spec "Random numbers"): xoshiro256** and SplitMix64, which builds the state from a seed.
-   Computed exactly as the spec describes so that every implementation produces the same sequence from the same seed.
+(* Random number generator (reference "Random numbers"): xoshiro256** and SplitMix64, which builds the state from a seed.
+   Computed exactly as the reference describes so that every implementation produces the same sequence from the same seed.
    The state is four 64-bit values. As a Seed value it is held as a 32-byte string *)
 
 type state = int64 array (* length 4 *)
@@ -41,7 +41,7 @@ let next (s : state) : int64 * state =
   (result, s)
 
 
-(* random.int lo hi: the procedure in spec "Random numbers" (concatenate k 64-bit values, with rejection) *)
+(* random.int lo hi: the procedure in reference "Random numbers" (concatenate k 64-bit values, with rejection) *)
 let int lo hi s =
   let lo, hi = if Z.gt lo hi then (hi, lo) else (lo, hi) in
   let n = Z.succ (Z.sub hi lo) in

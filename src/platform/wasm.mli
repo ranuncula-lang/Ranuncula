@@ -1,4 +1,4 @@
-(** Load wasm extension modules and call functions (spec "Extensions").
+(** Load wasm extension modules and call functions (reference "Extensions").
     Natively runs on wasmtime; in the browser build on the JS WebAssembly API. *)
 
 type t
@@ -14,7 +14,7 @@ val exports : t -> string list
 
 type outcome = Done of string | Trap of string | Exit of int
 
-(** Call a function. Arguments and result are bytes in the form of spec "Passing format". io marks a call of a function declared with Io (0.26, C-2):
+(** Call a function. Arguments and result are bytes in the form of reference "Passing format". io marks a call of a function declared with Io (0.26, C-2):
     functions declared with Io keep using one instance per module; functions without Io use a new instance on every call *)
 val call : t -> io:bool -> string -> string -> outcome
 

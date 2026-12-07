@@ -17,7 +17,7 @@ let run_case path =
   let text0 = read (if Sys.is_directory path then Filename.concat path "main.rncl" else path) in
   let sources, text =
     if Sys.is_directory path then
-      (* a directory is read as a project folder (spec "Sources to read") *)
+      (* a directory is read as a project folder (reference "Sources to read") *)
       let srcs = try Driver.project_sources path with Errors.Error (k, m, p) -> [ ("#error", m.code ^ "\n" ^ Errors.render k m p) ] in
       (srcs, text0)
     else

@@ -1,5 +1,5 @@
-//! Standard extension of Ranuncula: regular expressions (spec "Regular expressions", "Standard extensions").
-//! A wasm32 module without imports, exchanging values in the form of spec "Passing format".
+//! Standard extension of Ranuncula: regular expressions (reference "Regular expressions", "Standard extensions").
+//! A wasm32 module without imports, exchanging values in the form of reference "Passing format".
 //!
 //! Functions (types written on the Ranuncula side; Regex is passed as the Text of an already validated pattern):
 //!   compile  : -> Text (Result Unit Text)              ok unit if valid, err description otherwise
@@ -13,7 +13,7 @@
 
 use regex::Regex;
 
-/// version of the passing format (spec "Extensions" D55). Rana does not load modules where this is not 2 (version 2 since 0.23)
+/// version of the passing format (reference "Extensions" D55). Rana does not load modules where this is not 2 (version 2 since 0.23)
 #[no_mangle]
 pub extern "C" fn ranuncula_abi_version() -> i32 {
     2

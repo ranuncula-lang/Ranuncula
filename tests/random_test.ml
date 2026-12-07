@@ -1,4 +1,4 @@
-(* Compare the random number generator with published reference values (spec "Random numbers")
+(* Compare the random number generator with published reference values (reference "Random numbers")
 
    - xoshiro256**: from state {1, 2, 3, 4}, the first 10 values output by the reference implementation
      (https://prng.di.unimi.it/xoshiro256starstar.c)

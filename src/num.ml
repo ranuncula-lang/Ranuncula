@@ -1,4 +1,4 @@
-(* Arithmetic on Num (exact rationals; spec "Rules of arithmetic", D61). The value is held in Runtime as either
+(* Arithmetic on Num (exact rationals; reference "Rules of arithmetic", D61). The value is held in Runtime as either
    VInt (denominator 1; Z.t) or VRat (denominator 2 or more; Rat.t, reduced).
    Integer-only computations stay in Z (the fast integer path); Rat (src/rat.ml) is used only when either side is a fraction.
    This module only has pure functions that do not know the value representation *)
@@ -55,7 +55,7 @@ let decimal_digits (d : Z.t) =
   let d, fives = strip d 5 0 in
   if Z.equal d Z.one then Some (max twos fives) else None
 
-(* show form (spec "show format"): integer, exact decimal, or fraction. Negative numbers start with - *)
+(* show form (reference "show format"): integer, exact decimal, or fraction. Negative numbers start with - *)
 let to_text (q : Rat.t) =
   if is_int q then Z.to_string q.num
   else

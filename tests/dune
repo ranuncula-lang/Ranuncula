@@ -46,7 +46,7 @@
   (source_tree fmt)
   (source_tree cases)
   (source_tree ../examples)
-  ../docs/spec.typ))
+  ../docs/reference.typ))
 
 (copy_files# ../bin/json.ml)
 

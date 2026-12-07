@@ -1,5 +1,5 @@
 ;; expect: 1
 ;; warning: W0010
-;; spec "#project": before 1.0, a difference only in Patch also warns
-#project((spec "0.20")) ,
+;; reference "#project": before 1.0, a difference only in Patch also warns
+#project((spec "0.2")) ,
 #ns(main main : 1)

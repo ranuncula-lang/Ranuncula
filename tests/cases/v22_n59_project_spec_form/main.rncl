@@ -1,5 +1,5 @@
 ;; expect: 1
 ;; warning: W0010
-;; N59: values not of the form Major.Patch (such as Rana's version form 0.28.0) also warn as a different version. The warning includes a hint on how to write it
-#project((spec "0.28.0")) ,
+;; N59: values not of the form Major.Patch (such as the three-number form 0.1.0) also warn as a different version. The warning includes a hint on how to write it
+#project((spec "0.1.0")) ,
 #ns(main main : 1)

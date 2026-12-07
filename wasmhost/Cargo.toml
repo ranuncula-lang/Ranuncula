@@ -1,6 +1,6 @@
 [package]
 name = "rana-wasm"
-version = "0.28.0"
+version = "0.1.0"
 edition = "2021"
 description = "Part of Rana that runs wasm extensions (wraps wasmtime and exposes it as C functions)"
 publish = false

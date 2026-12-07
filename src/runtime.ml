@@ -6,9 +6,9 @@
 
    The evaluator pushes "what to do next" (continuation frames) onto its own array instead of the OCaml stack.
    When the array is full, it is copied into an array of the next Fibonacci size.
-   So the depth of non-tail recursion is limited only by available memory (spec "Recursion depth").
+   So the depth of non-tail recursion is limited only by available memory (reference "Recursion depth").
 
-   Tail positions (spec "Tail position"):
+   Tail positions (reference "Tail position"):
    - Function application moves to evaluating the body without pushing a frame.
    - Evaluating a thunk pushes an update frame that stores the value afterwards. If the frame just below
      is an update frame, the new thunk becomes a forward (Ind) to that thunk instead of pushing.
@@ -48,7 +48,7 @@ and value =
 (* node of a weight-balanced tree: size, key (evaluated to weak head normal form), value, left, right *)
 and tree = Tip | Bin of int * thunk * thunk * tree * tree
 
-(* Description of I/O (spec "Io and input/output"). Io_exec performs it.
+(* Description of I/O (reference "Io and input/output"). Io_exec performs it.
    IoAct holds "what to do" as an action, so new kinds of operations (such as calling external functions)
    can be added in the same form as the built-in I/O *)
 and io =
@@ -81,7 +81,7 @@ let rec split n l = if n = 0 then ([], l) else match l with x :: r -> let a, b =
 let not_fn () = Errors.runtime_err (Msg.p "R0005" "tried to apply arguments to a value that is not a function")
 let loop_err () = Errors.runtime_err (Msg.p "R0004" "the value requires its own result to be computed (infinite loop)")
 
-(* ---- memory limit (spec "Recursion depth": a limit the user can change; 0 means no limit) ---- *)
+(* ---- memory limit (reference "Recursion depth": a limit the user can change; 0 means no limit) ---- *)
 let max_memory = ref 0
 
 (* the limit in KB (so the 31-bit-int browser build can represent limits over 1GB). 0 uses max_memory (bytes) *)

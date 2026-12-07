@@ -43,7 +43,7 @@ let tokenize t =
     if Lexer.is_space c then incr i
     else if Lexer.unicode_space_at t !i <> None then i := !i + Uchar.utf_decode_length (String.get_utf_8_uchar t !i)
     else if c = ';' then begin
-      (* a comment starting with `;;;` is a doc-comment (picked up by rana doc; a tool convention that does not affect the spec's meaning) *)
+      (* a comment starting with `;;;` is a doc-comment (picked up by rana doc; a tool convention that does not affect the meaning defined by the reference) *)
       let e = comment_end t !i in
       push !i e (if !i + 2 < n && t.[!i + 1] = ';' && t.[!i + 2] = ';' then "doc-comment" else "comment");
       i := e

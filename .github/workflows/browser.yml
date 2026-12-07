@@ -1,11 +1,12 @@
 # Build the browser version (wasm_of_ocaml) and test it with Node.js.
-# When a Rana release tag (of the form rana-v0.28.0; spec D47) is pushed, attach the outputs to the GitHub release.
+# When a release tag (of the form v0.1.0; reference "Versioning") is pushed, attach the outputs to the GitHub release.
+# Tags of the Draft period (draft/rana-v0.22.0 etc.) do not match v* and do not trigger a release.
 name: browser
 
 on:
   push:
     branches: ["**"]
-    tags: ["rana-v*"]
+    tags: ["v*"]
   workflow_dispatch:
 
 permissions:
@@ -53,7 +54,7 @@ jobs:
           path: dist/
 
       - name: Attach to release
-        if: startsWith(github.ref, 'refs/tags/rana-v')
+        if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           files: |

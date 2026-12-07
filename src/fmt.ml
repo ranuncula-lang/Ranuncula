@@ -1,4 +1,4 @@
-(* rana fmt: source formatter (a tool; it does not affect the meaning defined by the spec)
+(* rana fmt: source formatter (a tool; it does not affect the meaning defined by the reference)
 
    Rules:
    - One space between tokens. No space right after `(` or right before `)`.

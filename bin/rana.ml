@@ -3,7 +3,7 @@
      rana [run|check|test] [--max-memory SIZE] [FILE [ARG...] | -e SOURCE [ARG...] | -- ARG...]
 
    With FILE, only that file is read (its #project is ignored with a warning; N56), and the file's folder is the project folder.
-   Without it, the current folder is read as the project folder (spec "Sources to read").
+   Without it, the current folder is read as the project folder (reference "Sources to read").
    Everything after FILE (or -e SOURCE, or --) is passed to the program as arguments seen by io.args.
    SIZE has the form 512M or 2G (0 means no limit). It can also be set with the environment variable RANA_MAX_MEMORY *)
 open Ranuncula
@@ -17,15 +17,15 @@ let usage () =
     \       rana lsp\n\
     \       rana --version"
 
-(* exit codes (spec "Io and input/output", D49): 2 for errors of the check stage, 3 for runtime failures *)
+(* exit codes (reference "Io and input/output", D49): 2 for errors of the check stage, 3 for runtime failures *)
 let exit_code_of = function Errors.Runtime -> 3 | _ -> 2
 
 let () =
   Driver.setup_memory ();
   let args = List.tl (Array.to_list Sys.argv) in
-  (* tool commands (outside the spec): fmt, repl, doc, lsp *)
+  (* tool commands (outside the reference): fmt, repl, doc, lsp *)
   (match args with
-  | [ "--version" ] -> print_endline (Printf.sprintf "rana %s (%s)" Driver.version Driver.spec_label); exit 0
+  | [ "--version" ] -> print_endline (Printf.sprintf "rana %s (%s)" Driver.version Driver.language_label); exit 0
   | "fmt" :: r -> Tools.fmt r
   | "repl" :: r -> Tools.repl r
   | "doc" :: r -> Tools.doc r
@@ -65,7 +65,7 @@ let () =
       | `Source e -> [ ("<-e>", e) ]
       | `Dir -> Driver.current_dir_sources ()
       | `File f -> (
-          (* the project folder is the folder of the given file (the base for #extern paths; spec "Sources to read") *)
+          (* the project folder is the folder of the given file (the base for #extern paths; reference "Sources to read") *)
           Extern.base_dir := Filename.dirname f;
           match In_channel.with_open_bin f In_channel.input_all with
           | s -> [ (f, s) ]

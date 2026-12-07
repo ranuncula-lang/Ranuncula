@@ -13,7 +13,7 @@ const check = (name, ok, got) => {
   console.log(`${ok ? "ok  " : "FAIL"} ${name}${ok ? "" : ` (${JSON.stringify(got)})`}`);
 };
 const keys = (d) => Object.keys(d).sort().join(",");
-check("version and specVersion", rana.version === "0.28.0" && rana.specVersion === "Draft 0.28", [rana.version, rana.specVersion]);
+check("version and languageVersion", rana.version === "0.1.0" && rana.languageVersion === "Ranuncula 0.1 Beta" && rana.specVersion === undefined, [rana.version, rana.languageVersion]);
 const bad = "not : \\ Bool , %1 ,\nmain : nothing";
 
 let r = rana.run(bad);

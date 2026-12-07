@@ -1,4 +1,4 @@
-(* Built-ins of Map and Set (spec "Map", "Set")
+(* Built-ins of Map and Set (reference "Map", "Set")
 
    The content is a weight-balanced tree (Adams' method; delta 3, ratio 2) held in OCaml (Runtime.tree).
    Keys are compared by calling, through the evaluator, the `compare` implementation (a Ranuncula function) passed by the prelude wrapper.
@@ -237,7 +237,7 @@ let table : (string * (string * int * (thunk list -> value) * int list)) list =
         (fun l -> let c = arg l 0 and a = tree (arg l 1) and b = tree (arg l 2) in
           boolean (size a <= size b && List.for_all (fun (k, _) -> find c k b <> None) (to_list a))),
         [] ) );
-    (* compare is not used, but the spec requires it (D42), so it is received from the prelude *)
+    (* compare is not used, but the reference requires it (D42), so it is received from the prelude *)
     ( "#set.filter",
       ( "-> (-> a a Order) (-> a Bool) (Set a) (Set a)", 3,
         (fun l -> let p = force (arg l 1) in

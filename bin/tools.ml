@@ -1,4 +1,4 @@
-(* tool commands (outside the spec): rana fmt, rana repl, rana doc *)
+(* tool commands (outside the reference): rana fmt, rana repl, rana doc *)
 open Ranuncula
 
 let read_file f = In_channel.with_open_bin f In_channel.input_all
@@ -124,7 +124,7 @@ let repl _args =
           | Ok out -> if not !Driver.io_ran then print_endline out else flush stdout
           | Error e -> prerr_endline e)
   in
-  print_endline (Printf.sprintf ";; Rana %s (%s) REPL. :help for help, :quit to exit" Driver.version Driver.spec_label);
+  print_endline (Printf.sprintf ";; Rana %s (%s) REPL. :help for help, :quit to exit" Driver.version Driver.language_label);
   let rec loop buf =
     print_string (if buf = "" then "rana> " else "....> ");
     flush stdout;

@@ -1,0 +1,16 @@
+;; expect: #list("true" "false" "42" "circle" "7")
+;; D67: inside a namespace, `,` only separates bindings; the bindings directly inside form one recursive group,
+;; so a definition can refer to definitions written after it, including mutual recursion, types and other namespaces
+#ns(main
+  main : #list((show (even? 10)) (show (odd? 10)) (show (f 2)) (name (circle 1)) (show later.seven)) ,
+  even? : \ Num , #case((= %1 0) (true , true) (false , odd? (- %1 1))) ,
+  odd? : \ Num , #case((= %1 0) (true , false) (false , even? (- %1 1))) ,
+  f : -> Num Num ,
+  f : \ Num , * %1 k ,
+  k : 21 ,
+  name : \ Shape , #case(%1 (circle _ , "circle") (square _ , "square")) ,
+  #sum(Shape : (circle Num) (square Num))
+) ,
+#ns(later
+  seven : 7
+)

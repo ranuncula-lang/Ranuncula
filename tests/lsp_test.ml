@@ -32,25 +32,29 @@ let main_src =
 let geo_src = "#ns(geo\n  ;;; a square\n  sq : \\ Num , %1 ,\n  ;;; area of a square\n  area : \\ Num , * %1 %1\n)\n"
 
 (* ---- sending and receiving ---- *)
-let to_srv, from_srv =
+(* a server process; start_server starts a new session (the tests use several, one per position encoding) *)
+let to_srv = ref stdout and from_srv = ref stdin
+
+let start_server () =
   let r1, w1 = Unix.pipe () and r2, w2 = Unix.pipe () in
   let _ = Unix.create_process rana [| rana; "lsp"; "--delay"; "0" |] r1 w2 Unix.stderr in
   Unix.close r1; Unix.close w2;
-  (Unix.out_channel_of_descr w1, Unix.in_channel_of_descr r2)
+  to_srv := Unix.out_channel_of_descr w1;
+  from_srv := Unix.in_channel_of_descr r2
 
 let send v =
   let body = Json.to_string v in
-  output_string to_srv (Printf.sprintf "Content-Length: %d\r\n\r\n%s" (String.length body) body);
-  flush to_srv
+  output_string !to_srv (Printf.sprintf "Content-Length: %d\r\n\r\n%s" (String.length body) body);
+  flush !to_srv
 
 let recv () =
   let rec headers len =
-    let l = String.trim (input_line from_srv) in
+    let l = String.trim (input_line !from_srv) in
     if l = "" then len
     else match String.split_on_char ':' l with [ k; v ] when String.lowercase_ascii k = "content-length" -> headers (int_of_string (String.trim v)) | _ -> headers len
   in
   let n = headers 0 in
-  Json.parse (really_input_string from_srv n)
+  Json.parse (really_input_string !from_srv n)
 
 let notes : Json.t list ref = ref []
 
@@ -83,7 +87,64 @@ let contains s sub = let n = String.length sub in let rec go i = i + n <= String
 let def_at m = (str (Json.path m [ "result"; "uri" ]), Json.to_int_opt (Json.path m [ "result"; "range"; "start"; "line" ]), Json.to_int_opt (Json.path m [ "result"; "range"; "start"; "character" ]))
 let labels m = match Json.path m [ "result"; "items" ] with Json.List l -> List.map (fun i -> (str (Json.member "label" i), str (Json.member "detail" i))) l | _ -> []
 
+(* ---- positions in lines with emoji, full-width characters and characters outside the BMP ---- *)
+
+(* line 0 a comment, line 1-3 definitions, line 4 main. 😀 and 𝒳 are outside the BMP (4 bytes, 2 UTF-16 units), 全 and 角 are full-width (3 bytes, 1 unit) *)
+let uni_src body = ";; 😀 全角 𝒳\na😀 : 1 ,\n全角 : \"😀𝒳\" ,\nf : \\ Num , 全 : %1 , 𝒳 : 全 , + 𝒳 a😀 ,\nmain : + (f (text.length 全角)) " ^ body ^ "\n"
+
+(* a new session that offers offered as positionEncodings; c (utf-8 column, utf-16 column) picks the column for the negotiated encoding *)
+let unicode_session ~id offered =
+  start_server ();
+  let enc = if List.mem "utf-8" offered then "utf-8" else "utf-16" in
+  let c (b8, b16) = if enc = "utf-8" then b8 else b16 in
+  let name s = Printf.sprintf "%s (%s)" s enc in
+  let caps = Json.Assoc [ ("general", Json.Assoc [ ("positionEncodings", Json.List (List.map (fun e -> Json.String e) offered)) ]) ] in
+  let r = request id "initialize" (Json.Assoc [ ("capabilities", caps) ]) in
+  report (name "initialize: positionEncoding") (Json.path r [ "result"; "capabilities"; "positionEncoding" ] = Json.String enc) (Json.to_string r);
+  notify "initialized" (Json.Assoc []);
+  let u = uri (write (Printf.sprintf "uni_%s/u.rncl" enc) (uni_src "0")) in
+  open_doc u (uni_src "0");
+  report (name "unicode: no diagnostics") (diagnostics_for u = []) "";
+  (* hover on a😀 in line 3 (after 全, 𝒳 and %1) *)
+  let h = hover_text (request (id + 1) "textDocument/hover" (at u 3 (c (43, 35)))) in
+  report (name "unicode: hover after non-ASCII characters") (contains h "a😀 : Num") h;
+  (* the use of 𝒳 in line 3 goes to its binding in the same line *)
+  let rd = def_at (request (id + 2) "textDocument/definition" (at u 3 (c (38, 32)))) in
+  report (name "unicode: definition in the same line") (rd = (u, Some 3, Some (c (23, 21)))) "";
+  let rd = def_at (request (id + 3) "textDocument/definition" (at u 4 25)) in
+  report (name "unicode: definition of a full-width name") (rd = (u, Some 2, Some 0)) "";
+  (* diagnostic: nothing in line 4 *)
+  change u 2 (uni_src "nothing");
+  let d = diagnostics_for u in
+  let range_is d (l1, c1) (l2, c2) =
+    Json.path d [ "range"; "start" ] = Json.Assoc [ ("line", Json.Int l1); ("character", Json.Int c1) ]
+    && Json.path d [ "range"; "end" ] = Json.Assoc [ ("line", Json.Int l2); ("character", Json.Int c2) ]
+  in
+  report (name "unicode: diagnostic range") (List.exists (fun d -> range_is d (4, c (34, 30)) (4, c (41, 37))) d) (Json.to_string (Json.List d));
+  (* completion: the cursor right after a😀 at the end of the line; the edit replaces a😀 *)
+  let typing = String.concat "\n" (List.filteri (fun i _ -> i < 4) (String.split_on_char '\n' (uni_src ""))) ^ "\nmain : + (text.length 全角) a😀" in
+  change u 3 typing;
+  let m = request (id + 4) "textDocument/completion" (at u 4 (c (35, 29))) in
+  let items = match Json.path m [ "result"; "items" ] with Json.List l -> l | _ -> [] in
+  let it = List.find_opt (fun i -> str (Json.member "label" i) = "a😀") items in
+  report (name "unicode: completion and its edit range")
+    (match it with Some i -> range_is (Json.member "textEdit" i) (4, c (30, 26)) (4, c (35, 29)) | None -> false)
+    (Json.to_string m);
+  (* formatting: the edit covers the whole document; the last line has no line break *)
+  let ugly = "main  :  (text.length  \"全角😀\")" in
+  change u 4 ugly;
+  let r = request (id + 5) "textDocument/formatting" (Json.Assoc [ ("textDocument", doc u) ]) in
+  report (name "unicode: formatting range and text")
+    (match result r with
+    | Json.List [ e ] -> range_is e (0, 0) (0, c (36, 30)) && str (Json.member "newText" e) = "main : (text.length \"全角😀\")\n"
+    | _ -> false)
+    (Json.to_string r);
+  ignore (request (id + 6) "shutdown" Json.Null);
+  notify "exit" Json.Null;
+  ignore (Unix.wait ())
+
 let () =
+  start_server ();
   let main_p = write "proj/main.rncl" main_src and geo_p = write "proj/geo.rncl" geo_src in
   let single_p = write "single/a.rncl" "x : 1 ,\nmain : + x 1\n" in
   let mu = uri main_p and gu = uri geo_p and su = uri single_p in
@@ -93,6 +154,7 @@ let () =
   report "initialize: has hover, definition, completion and formatting"
     (List.for_all (fun k -> Json.member k caps <> Json.Null) [ "hoverProvider"; "definitionProvider"; "completionProvider"; "documentFormattingProvider" ])
     (Json.to_string r);
+  report "initialize: positionEncoding is utf-16 when the client offers none" (Json.path caps [ "positionEncoding" ] = Json.String "utf-16") (Json.to_string r);
   report "initialize: serverInfo name" (Json.path r [ "result"; "serverInfo"; "name" ] = Json.String "rana") (Json.to_string r);
   notify "initialized" (Json.Assoc []);
   (* diagnostics: opening a project file checks every file of the project *)
@@ -160,11 +222,29 @@ let () =
     (match edits with [ e ] -> str (Json.member "newText" e) = "x : 1 ,\nmain : (+ x 1)\n" | _ -> false)
     (Json.to_string r);
   report "formatting: null on a syntax error" (change su 3 "main : (1"; result (request 16 "textDocument/formatting" (Json.Assoc [ ("textDocument", doc su) ])) = Json.Null) "";
+  (* project detection: a folder with main.rncl (without #project) is a project of the .rncl files directly in it.
+     A file not among the files the project loads is checked alone in single-source mode *)
+  let sub = uri (write "proj/sub/x.rncl" "main : + y 1 ,\ny : 2\n") in
+  open_doc sub "main : + y 1 ,\ny : 2\n";
+  report "project: a file in a subfolder is not loaded by the project, so it is a single source" (diagnostics_for sub = []) "";
+  let h = hover_text (request 30 "textDocument/hover" (at sub 0 9)) in
+  report "project: hover in that single source" (contains h "main.y : Num") h;
+  let pa = write "proj2/a.rncl" "#ns(main\n  main : 1\n)\n" in
+  let _ = write "proj2/proj.rncl" "#project((sources \"a.rncl\"))\n" in
+  let pb = write "proj2/b.rncl" "main : + z 1 ,\nz : 2\n" in
+  open_doc (uri pb) "main : + z 1 ,\nz : 2\n";
+  report "project: a file not listed in #project sources is a single source" (diagnostics_for (uri pb) = []) "";
+  open_doc (uri pa) "#ns(main\n  main : 1\n)\n";
+  report "project: a listed file is checked in project mode (single-source bindings there are an error)"
+    (diagnostics_for (uri pa) = [] && (change (uri pa) 2 "main : 1\n"; diagnostics_for (uri pa) <> []))
+    "";
   (* unknown requests are errors; exit *)
   report "unknown request gives -32601" (Json.path (request 17 "foo/bar" Json.Null) [ "error"; "code" ] = Json.Int (-32601)) "";
   report "shutdown" (result (request 18 "shutdown" Json.Null) = Json.Null) "";
   notify "exit" Json.Null;
   let _, st = Unix.wait () in
   report "exit gives exit code 0" (st = Unix.WEXITED 0) "";
+  unicode_session ~id:100 [ "utf-8"; "utf-16" ];
+  unicode_session ~id:200 [ "utf-16" ];
   Printf.printf "lsp: %d/%d passed\n" (!total - !fails) !total;
   if !fails > 0 then exit 1

@@ -1,5 +1,5 @@
 # Build the browser version (wasm_of_ocaml) and test it with Node.js.
-# When a Rana release tag (of the form rana-v0.27.2; spec D47) is pushed, attach the outputs to the GitHub release.
+# When a Rana release tag (of the form rana-v0.28.0; spec D47) is pushed, attach the outputs to the GitHub release.
 name: browser
 
 on:

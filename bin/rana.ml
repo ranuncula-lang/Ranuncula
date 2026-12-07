@@ -14,7 +14,8 @@ let usage () =
     \       rana fmt [--check] [--no-break] [FILE...]\n\
     \       rana repl\n\
     \       rana doc [--prelude] [--with-private] [FILE...]\n\
-    \       rana lsp"
+    \       rana lsp\n\
+    \       rana --version"
 
 (* exit codes (spec "Io and input/output", D49): 2 for errors of the check stage, 3 for runtime failures *)
 let exit_code_of = function Errors.Runtime -> 3 | _ -> 2
@@ -24,6 +25,7 @@ let () =
   let args = List.tl (Array.to_list Sys.argv) in
   (* tool commands (outside the spec): fmt, repl, doc, lsp *)
   (match args with
+  | [ "--version" ] -> print_endline (Printf.sprintf "rana %s (%s)" Driver.version Driver.spec_label); exit 0
   | "fmt" :: r -> Tools.fmt r
   | "repl" :: r -> Tools.repl r
   | "doc" :: r -> Tools.doc r

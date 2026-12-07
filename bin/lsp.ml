@@ -5,7 +5,7 @@
      every source of the project is checked. Otherwise single-source mode.
    - Open documents use their unsaved content.
    - No checking while input keeps coming (check when no input arrives for delay seconds after the last change).
-   Positions are UTF-16 code units (the LSP default). All strings are English (as in Rana itself) *)
+   Positions are UTF-8 code units if the client offers utf-8 in positionEncodings, otherwise UTF-16 code units (the LSP default). All strings are English (as in Rana itself) *)
 open Ranuncula
 
 (* ---- sending and receiving (Content-Length framing) ---- *)
@@ -92,7 +92,14 @@ let normalize p =
   let parts = List.fold_left (fun acc s -> match s with "" | "." -> acc | ".." -> (match acc with _ :: r -> r | [] -> []) | s -> s :: acc) [] (String.split_on_char '/' p) in
   "/" ^ String.concat "/" (List.rev parts)
 
-(* ---- positions (byte offsets, and lines with UTF-16 columns) ---- *)
+(* ---- positions (byte offsets, and lines with columns in the negotiated encoding) ---- *)
+
+(* the position encoding negotiated at initialize: true for utf-8 (columns count bytes), false for utf-16 (the LSP default) *)
+let utf8 = ref false
+
+(* width of the character starting at byte i, in the negotiated column unit *)
+let col_width u len = if !utf8 then len else if u >= 0x10000 then 2 else 1
+
 let position_of text off =
   let off = max 0 (min off (String.length text)) in
   let line = ref 0 and start = ref 0 in
@@ -100,9 +107,9 @@ let position_of text off =
   let col = ref 0 and i = ref !start in
   while !i < off do
     let d = String.get_utf_8_uchar text !i in
-    let u = Uchar.to_int (Uchar.utf_decode_uchar d) in
-    col := !col + (if u >= 0x10000 then 2 else 1);
-    i := !i + max 1 (Uchar.utf_decode_length d)
+    let u = Uchar.to_int (Uchar.utf_decode_uchar d) and len = max 1 (Uchar.utf_decode_length d) in
+    col := !col + col_width u len;
+    i := !i + len
   done;
   Json.Assoc [ ("line", Json.Int !line); ("character", Json.Int !col) ]
 
@@ -116,9 +123,9 @@ let offset_of text line character =
   let col = ref 0 in
   while !col < character && !i < n && text.[!i] <> '\n' do
     let d = String.get_utf_8_uchar text !i in
-    let u = Uchar.to_int (Uchar.utf_decode_uchar d) in
-    col := !col + (if u >= 0x10000 then 2 else 1);
-    i := !i + max 1 (Uchar.utf_decode_length d)
+    let u = Uchar.to_int (Uchar.utf_decode_uchar d) and len = max 1 (Uchar.utf_decode_length d) in
+    col := !col + col_width u len;
+    i := !i + len
   done;
   !i
 
@@ -511,7 +518,7 @@ let capabilities () =
       ( "capabilities",
         Json.Assoc
           [
-            ("positionEncoding", Json.String "utf-16");
+            ("positionEncoding", Json.String (if !utf8 then "utf-8" else "utf-16"));
             ("textDocumentSync", Json.Assoc [ ("openClose", Json.Bool true); ("change", Json.Int 1); ("save", Json.Bool true) ]);
             ("hoverProvider", Json.Bool true);
             ("definitionProvider", Json.Bool true);
@@ -526,7 +533,11 @@ let handle msg =
   let params = Json.member "params" msg in
   let is_request = id <> Json.Null in
   match meth with
-  | "initialize" -> respond id (capabilities ())
+  | "initialize" ->
+      (* positionEncoding: utf-8 if the client offers it, otherwise utf-16 (the LSP default) *)
+      let offered = match Json.path params [ "capabilities"; "general"; "positionEncodings" ] with Json.List l -> List.filter_map Json.to_string_opt l | _ -> [] in
+      utf8 := List.mem "utf-8" offered;
+      respond id (capabilities ())
   | "initialized" -> ()
   | "shutdown" -> shutdown := true; respond id Json.Null
   | "exit" -> exit (if !shutdown then 0 else 1)

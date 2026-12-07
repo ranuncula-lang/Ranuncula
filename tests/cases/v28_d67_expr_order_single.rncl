@@ -1,0 +1,3 @@
+;; error: E0447
+;; D67: the same order rule holds for expressions in single-source mode
+main : (a : b , b : 1 , a)

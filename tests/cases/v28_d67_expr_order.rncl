@@ -1,0 +1,6 @@
+;; error: E0447
+;; D67: inside an expression, `,` stacks the context in order: the left binding is visible only to the right,
+;; so `a` cannot refer to `b`, which is bound after it
+#ns(main
+  main : (a : b , b : 1 , a)
+)

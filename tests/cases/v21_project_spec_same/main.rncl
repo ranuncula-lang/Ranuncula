@@ -1,5 +1,5 @@
 ;; expect: 1
 ;; no-warning
-;; spec "#project": no warning if spec equals 0.27, the version targeted by the implementation
-#project((spec "0.27")) ,
+;; spec "#project": no warning if spec equals 0.28, the version targeted by the implementation
+#project((spec "0.28")) ,
 #ns(main main : 1)

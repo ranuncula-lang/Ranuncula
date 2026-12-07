@@ -1,4 +1,4 @@
-;; Ranuncula v0.27.2 standard prelude (Rana, the reference implementation)
+;; Ranuncula v0.28.0 standard prelude (Rana, the reference implementation)
 ;; Contents of spec "Built-in types and operations", "Standard types", "show format" and "Tests".
 ;; The prelude is not in a namespace; it sits outside root. It is checked in order as a binding sequence.
 ;; Names of the form #name are internal names used only inside the prelude (users cannot write them).

@@ -7,6 +7,7 @@
    - Sugars with parallel elements (#case arms, #pipe #pipef #then #io stages, #list #array #set elements,
      #map pairs, #new #copy fields, #sum constructors) put one element per line when there are 2 or more,
      and align the 2nd and later elements with the column of the first. With break = false no line breaks are added (only aligned at the original breaks).
+     The elements of #bytes never get added line breaks: the original breaks are kept and aligned as with break = false.
    - Column widths are counted per grapheme cluster; a cluster containing an East_Asian_Width W or F character counts as 2.
    - All comments are kept, including the number of spaces before a trailing comment. A leading BOM and `#!` line are kept as is.
    The token sequence and the `#name(` form of sugars are unchanged, so the syntax tree does not change. *)
@@ -151,7 +152,8 @@ let format ?(break = true) text =
         (match head_count prefix items with
         | Some h ->
             let n_el = List.length (List.filter (fun it -> not (is_comment it)) items) - h in
-            let brk = break && n_el >= 2 in
+            (* #bytes elements keep their original line breaks (0.28); no breaks are added *)
+            let brk = break && n_el >= 2 && prefix <> "#bytes" in
             let seen = ref 0 and ec = ref (-1) and first = ref true in
             List.iter
               (fun it ->

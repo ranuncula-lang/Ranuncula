@@ -56,11 +56,11 @@ let run_tests codes =
   String.concat "\n" (lines @ [ Printf.sprintf ";; tests: %d, passed: %d" (List.length lines) passed ])
 
 (* the spec version this implementation targets *)
-let spec_version = "0.27"
+let spec_version = "0.28"
 
 (* Rana's version and the targeted spec version, for display (also exposed by the browser build) *)
-let version = "0.27.2"
-let spec_label = "Draft 0.27"
+let version = "0.28.0"
+let spec_label = "Draft 0.28"
 
 let nesting_limit_msg () =
   (Msg.p "E0601" "implementation limit: the expression is nested too deeply to check (split deeply nested parentheses, long #pipe / #pipef / #then / #io chains, or #case with many arms)")

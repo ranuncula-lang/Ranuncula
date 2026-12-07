@@ -1,6 +1,6 @@
 # Rana
 
-The standard implementation, Rana, of the language Ranuncula. It follows the language specification Draft 0.27 (`docs/spec.typ`). The command is `rana` and source files use the extension `.rncl`.
+The standard implementation, Rana, of the language Ranuncula. It follows the language specification Draft 0.28 (`docs/spec.typ`). The command is `rana` and source files use the extension `.rncl`.
 
 ## Usage
 
@@ -98,7 +98,8 @@ rana fmt --check *.rncl
 
 Rules (`src/fmt.ml`):
 - One space between tokens. No space right after `(` or right before `)`. Line breaks of the original source are kept (at most one blank line); the indent after a line break is the indent of the line that opened the bracket + 2. A `)` at the start of a line is aligned with the indent of the line that opened the bracket.
-- Sugars with parallel elements (`#case` arms, the stages of `#pipe` `#pipef` `#then` `#io`, the elements of `#list` `#array` `#set` `#bytes`, the pairs of `#map`, the fields of `#new` `#copy`, the constructors of `#sum`) put one element per line when there are 2 or more elements, aligning the second and later elements with the column of the first. The value of `#case`, the constructor of `#new`, the original value of `#copy` and the type name of `#sum` stay on the same line as the first element.
+- Sugars with parallel elements (`#case` arms, the stages of `#pipe` `#pipef` `#then` `#io`, the elements of `#list` `#array` `#set`, the pairs of `#map`, the fields of `#new` `#copy`, the constructors of `#sum`) put one element per line when there are 2 or more elements, aligning the second and later elements with the column of the first. The value of `#case`, the constructor of `#new`, the original value of `#copy` and the type name of `#sum` stay on the same line as the first element.
+- The elements of `#bytes` keep their original line breaks; no breaks are added (0.28). Lines broken in the original are aligned with the column of the first element.
 - Column widths are counted per grapheme cluster; a cluster containing a character whose East_Asian_Width is W or F counts as 2 (the table is generated from Unicode 18.0 `EastAsianWidth.txt` by `tools/gen_unicode.py`).
 - All comments are kept, including the number of spaces before an end-of-line comment. An end-of-line comment is always followed by a line break. A leading BOM and a `#!` line are kept as they are.
 - The token sequence and the `#name(` forms are not changed, so the syntax tree does not change. `tests/fmt_test.ml` checks, for all test sources, examples, the prelude and the code examples in the spec (`docs/spec.typ`), that the syntax tree does not change and that formatting twice gives the same result (idempotence).
@@ -111,7 +112,6 @@ From an editor (such as Helix's `formatter`), call it without a file name. It fo
 Limitations:
 - Line endings become LF (CRLF becomes LF). Tabs become spaces.
 - Spaces after an end-of-line comment are removed.
-- The elements of `#bytes` are also put one per line (with `--no-break`, the original line breaks are kept).
 
 ### rana lsp
 
@@ -129,7 +129,8 @@ An LSP (Language Server Protocol) server over standard input and output. JSON-RP
 | Completion | Names visible at the position (bindings inside expressions, names in the same namespace, namespace names, names in the initial environment). After a trailing `.`, as in `list.`, the names in that namespace (including `#as` aliases). Names in the initial environment and namespace names carry their types |
 | Formatting (`textDocument/formatting`) | The same result as `rana fmt`. `null` on a syntax error |
 
-- Loading: from the opened file, searches upward for a folder that contains `proj.rncl` or `main.rncl`. If one is found and the file belongs to that project (a file `rana check` would read), the whole project is checked in project mode. Otherwise only that file is checked in single-source mode.
+- Positions: at `initialize`, if the client lists `utf-8` in `capabilities.general.positionEncodings`, columns are UTF-8 bytes; otherwise they are UTF-16 code units (the LSP default). The chosen encoding is returned as `positionEncoding`.
+- Loading: from the opened file, searches upward for the nearest folder that contains `proj.rncl` or `main.rncl`; such a folder is a project even if neither file has `#project` (then the project loads the `.rncl` files directly in the folder, as `rana check` does). If the file is one of the files the project loads, the whole project is checked in project mode. Otherwise (for example a file in a subfolder, or a file not listed in `#project` `sources`) only that file is checked in single-source mode. A folder with neither `proj.rncl` nor `main.rncl` is not treated as a project, even though `rana check` run there would read all of its `.rncl` files.
 - Unsaved changes (the editor buffer contents) are used for checking.
 - While changes keep coming, nothing is checked. A check runs 0.3 seconds after the last change if no further input arrives (changeable with `--delay seconds`; before hover, go to definition and completion, it checks without waiting).
 - When a syntax error prevents reading, hover and completion are answered from the last successful check.
@@ -236,7 +237,7 @@ npx @vscode/vsce package --allow-missing-repository
 ```
 
 ```bash
-code --install-extension rana-ranuncula-0.27.2.vsix
+code --install-extension rana-ranuncula-0.28.0.vsix
 ```
 
 If `rana` is not on your `PATH`, set `ranuncula.ranaPath` to the location of the executable. Format with "Format Document". There is no highlighting (the extension has no TextMate grammar).
@@ -259,7 +260,7 @@ const r = rana.run(source, { stdin: "", args: [], maxMemoryBytes: 256 * 1024 * 1
 | `check(source)` | `{ diagnostics }` |
 | `test(source)` | `{ results: [{ name, pass, message }], exitCode, diagnostics }` |
 | `tokenize(source)` | `[{ from, to, kind }]`. kind is one of comment, doc-comment, string, escape, number, type, sugar, positional, wildcard, private, identifier, symbol. Negative number literals (`-3`, `~3`) are number; `-x` and `-` are identifier. `#map`, `#set`, `#bytes` and `#fmt` are sugar. Fractions (`1/3`) and `Float` with the suffix `f` (`0.1f`) are number. Inside the string of `#fmt("...")`, `{` and `}` are sugar, `{{` and `}}` are escape, and the name in `{name}` has the kind of a name (identifier, positional, etc.) |
-| `version`, `specVersion` | `"0.27.2"`, `"Draft 0.27"` |
+| `version`, `specVersion` | `"0.28.0"`, `"Draft 0.28"` |
 
 - A diagnostic is `{ severity: "error" | "warning", message, from, to, code }`. `code` is the diagnostic code (`E0447` etc.; added in 0.27, D65; the other fields are unchanged). `message` has the form `kind [code]: text` and the text is English only (0.27.1). Positions are UTF-16 code units from the start of the source. Diagnostics without a position (runtime errors) have `from` and `to` set to 0.
 - There is only one source, treated as `main.rncl` (`#project` is read too).
@@ -281,7 +282,7 @@ sh browser/build.sh dist
 sh browser/test.sh dist
 ```
 
-The outputs are `rana.js`, `rana_web.js` (the wasm_of_ocaml loader JS), `code-*.wasm` (the main module) and `regex.wasm`. When a Rana release tag (of the form `rana-v0.27.2`; spec D47: a Rana version is the spec version 0.27 plus a revision count) is pushed, CI (`.github/workflows/browser.yml`) builds and tests them and attaches them to the GitHub release.
+The outputs are `rana.js`, `rana_web.js` (the wasm_of_ocaml loader JS), `code-*.wasm` (the main module) and `regex.wasm`. When a Rana release tag (of the form `rana-v0.28.0`; spec D47: a Rana version is the spec version 0.28 plus a revision count) is pushed, CI (`.github/workflows/browser.yml`) builds and tests them and attaches them to the GitHub release.
 
 It is built from the same sources as the native version; only the environment-dependent part (`src/platform/`) is swapped. The browser version's arbitrary-precision integers come from the `wasm-latest` branch of [ocaml-wasm/zarith_stubs_js](https://github.com/ocaml-wasm/zarith_stubs_js) (imported into `browser/vendor/` at a pinned commit), and `int` is 31 bits.
 

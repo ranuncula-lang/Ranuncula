@@ -11,9 +11,7 @@
   m : #map(("あい" 1)
            ("b" 2)) ,
   st : #set(1
-            2) , by : #bytes(0
-                             255
-                             1/1) , q : + 1/3 0.5f , a : #array() , one : #list(1) ,
+            2) , by : #bytes(0 255 1/1) , q : + 1/3 0.5f , a : #array() , one : #list(1) ,
   u : #new(user (name "x")
                 (age 20)) ,
   v : #copy(u (age 21)

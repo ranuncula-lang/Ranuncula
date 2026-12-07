@@ -41,7 +41,7 @@ let r args = Printf.sprintf "%s %s" (Filename.quote rana) args
 
 let () =
   (* exit codes: 0 for success, 2 for errors of the check stage, 3 for runtime failures, n for io.exit n (1 outside 0-255) *)
-  check "--version" (r "--version") 0 (Some "rana 0.28.0 (Draft 0.28)");
+  check "--version" (r "--version") 0 (Some "rana 0.1.0 (Ranuncula 0.1 Beta)");
   check "normal exit" (r ("-e " ^ src "#ns(main main : 1)")) 0 (Some "1");
   check "syntax error is 2" (r ("-e " ^ src "#ns(main main : (1)")) 2 None;
   check "type error is 2" (r ("-e " ^ src "#ns(main main : + 1 \"a\")")) 2 None;

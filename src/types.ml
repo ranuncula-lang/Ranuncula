@@ -104,7 +104,7 @@ let rec unify_flow expected actual =
   | TCon (d1, x), TCon (d2, y) when d1 == d2 -> List.iter2 unify_flow x y
   | e, a -> unify e a
 
-(* Match an annotation (expected) against the type of a definition (actual) (spec "Checking value definitions").
+(* Match an annotation (expected) against the type of a definition (actual) (reference "Checking value definitions").
    At positions of the annotation that are checked against a sum type (top level, return value, inside type arguments),
    the return type r of the unfolded sum type becomes a rigid type variable. Argument positions are the using side, so unify_flow is used. *)
 let rec unify_check expected actual =

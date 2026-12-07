@@ -3,7 +3,7 @@
 //   import rana from "./rana.js";
 //   const r = rana.run(source, { stdin: "", args: [], maxMemoryBytes: 256 * 1024 * 1024 });
 //
-// The default export has run, check, test, tokenize, version and specVersion.
+// The default export has run, check, test, tokenize, version and languageVersion.
 // Diagnostics are { severity, message, from, to, code } (code is a code such as E0402).
 // Put rana_web.js, code-*.wasm and regex.wasm in the same place. Meant to be used inside a Worker
 // (extension wasm is loaded with the synchronous WebAssembly.Module). Also works on Node.js 22 or later.
@@ -47,8 +47,8 @@ api.provide("#stdext/regex", regex);
 // outside the contract: used by the tests (browser/test) to supply bytes instead of #extern module files
 export const __testing = { provide: (path, bytes) => api.provide(path, bytes) };
 
-// unpaired surrogates in args and stdin are each replaced with one U+FFFD (spec "Io and input/output", N44).
-// unpaired surrogates in the source are not replaced; Rana reports an error (spec "Source encoding", N43).
+// unpaired surrogates in args and stdin are each replaced with one U+FFFD (reference "Io and input/output", N44).
+// unpaired surrogates in the source are not replaced; Rana reports an error (reference "Source encoding", N43).
 // only tokenize (highlighting) replaces them first so it does not stop (positions do not change)
 const wf = (s) => {
   s = String(s ?? "");
@@ -84,5 +84,5 @@ export default {
     guard(() => api.test(String(source ?? "")), () => ({ results: [], exitCode: 2, diagnostics: limit() })),
   tokenize: (source) => api.tokenize(wf(source)),
   version: api.version,
-  specVersion: api.specVersion,
+  languageVersion: api.languageVersion,
 };

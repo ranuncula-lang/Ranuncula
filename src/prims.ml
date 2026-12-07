@@ -38,7 +38,7 @@ let unit_v = ctor_v 1 0 []
 (* Order values (take arms in the order lt eq gt) *)
 let order_v k = ctor_v 3 k []
 
-(* Error values (in the constructor order of spec "Error") *)
+(* Error values (in the constructor order of reference "Error") *)
 let invalid_number_e = ctor_v 8 0 []
 let out_of_range_e = ctor_v 8 1 []
 let division_by_zero_e = ctor_v 8 2 []
@@ -52,7 +52,7 @@ let err_e e = err_v (ready e)
 (* Run values *)
 let run_v code out err = ctor_v 1 0 [ ready (VInt (Z.of_int code)); ready (VText out); ready (VText err) ]
 
-(* IEEE 754 totalOrder (spec "float.total-compare") *)
+(* IEEE 754 totalOrder (reference "float.total-compare") *)
 let total_key x = let k = Int64.bits_of_float x in if Int64.compare k 0L < 0 then Int64.logxor k Int64.max_int else k
 
 (* round to the nearest integer, ties to even (roundTiesToEven) *)
@@ -124,7 +124,7 @@ let num_pow a e =
 
 let num_text th = match force th with VInt i -> Z.to_string i | VRat q -> Num.to_text q | _ -> "?"
 
-(* finite values exactly, nan and infinity give 0 (spec "Rules of arithmetic") *)
+(* finite values exactly, nan and infinity give 0 (reference "Rules of arithmetic") *)
 let float_to_num x = num_v (Num.of_float x)
 
 (* ---- Float ---- *)
@@ -133,12 +133,12 @@ let float_div a b =
     if a = 0.0 || Float.is_nan a then Float.nan else Float.copy_sign Float.infinity a *. Float.copy_sign 1.0 b
   else a /. b
 
-(* spec "Rules of arithmetic": compute a - |b| * floor(a / |b|) step by step with IEEE 754 operations *)
+(* reference "Rules of arithmetic": compute a - |b| * floor(a / |b|) step by step with IEEE 754 operations *)
 let float_mod a b =
   let m = Float.abs b in
   a -. (m *. Float.floor (a /. m))
 
-(* Write a finite non-negative value with the fewest digits that round-trip (spec "show format").
+(* Write a finite non-negative value with the fewest digits that round-trip (reference "show format").
    1e21 or more, or less than 1e-7 (except 0), uses exponent notation (the mantissa includes a decimal point); otherwise decimal form *)
 let float_repr x =
   if x = 0.0 then "0.0"
@@ -224,7 +224,7 @@ let float_text x =
   else if Float.sign_bit x then "-" ^ float_repr (Float.neg x)
   else float_repr x
 
-(* show for Float (spec "show format"): finite values end with f. nan, inf, (~ inf) *)
+(* show for Float (reference "show format"): finite values end with f. nan, inf, (~ inf) *)
 let float_show x = if x = Float.neg_infinity then "(~ inf)" else if Float.is_finite x then float_text x ^ "f" else float_text x
 
 let _utf8_length s =
@@ -264,7 +264,7 @@ let list_items th =
 
 let invalid_number () = err_e invalid_number_e
 
-(* spec "text.to-num": the same form as a numeric literal without f (no surrounding whitespace accepted).
+(* reference "text.to-num": the same form as a numeric literal without f (no surrounding whitespace accepted).
    Forms whose exponent is too large give err out-of-range (0.26, A-8; absolute values up to 10000 are always ok) *)
 let text_to_num th =
   match Numlit.parse_full (txt th) with
@@ -272,8 +272,8 @@ let text_to_num th =
   | Error Numlit.Too_big -> err_e out_of_range_e
   | _ -> invalid_number ()
 
-(* helpers for the show format (spec "show format") *)
-(* show form of Text (spec "show format", 0.26 C-3): quotes, backslashes, line feeds, tabs and carriage returns are escaped. Other control characters and
+(* helpers for the show format (reference "show format") *)
+(* show form of Text (reference "show format", 0.26 C-3): quotes, backslashes, line feeds, tabs and carriage returns are escaped. Other control characters and
    invisible characters (except U+0020) become \u{uppercase hex}. Parts of emoji sequences (U+200D, U+FE0F, tag characters) are kept *)
 let quote_text s =
   let b = Buffer.create (String.length s + 2) in
@@ -299,7 +299,7 @@ let quote_text s =
   Buffer.add_char b '"';
   Buffer.contents b
 
-(* Bracket rule of spec "show format" (0.26, C-4): read the result of show with the lexical and grammar rules; if it reads as
+(* Bracket rule of reference "show format" (0.26, C-4): read the result of show with the lexical and grammar rules; if it reads as
    one atom, it is not bracketed (an empty string too). Everything else (an application of 2 or more atoms, anything containing `,`,
    anything syntactically invalid) is bracketed *)
 let is_one_atom s =
@@ -338,7 +338,7 @@ let is_one_atom s =
 
 let show_field s = if s = "" || is_one_atom s then s else "(" ^ s ^ ")"
 
-(* ---- input/output (spec "Io and input/output") ----
+(* ---- input/output (reference "Io and input/output") ----
    I/O functions only return an Io value holding the operation (action); they cause nothing.
    Io_exec performs it by interpreting the value of main.main. *)
 exception Exit_code of int
@@ -393,7 +393,7 @@ let pair_v a b = ctor_v 1 0 [ a; b ]
 let seed_v s = VText (Xoshiro.to_bytes s)
 let seed th = Xoshiro.of_bytes (txt th)
 
-(* exit code: values outside 0 to 255 (including negatives) give 1 (spec "io.exit", "Extensions"). Non-integers also give 1 (not truncated; 0.26, A-5) *)
+(* exit code: values outside 0 to 255 (including negatives) give 1 (reference "io.exit", "Extensions"). Non-integers also give 1 (not truncated; 0.26, A-5) *)
 let exit_code c = if Z.geq c Z.zero && Z.leq c (Z.of_int 255) then Z.to_int c else 1
 
 (* a function that takes its argument unevaluated and returns an Io value holding the operation *)
@@ -527,7 +527,7 @@ let table : (string * (string * int * (thunk list -> value))) list =
     ("num.add", ("-> Num Num Num", 2, bin num_add));
     ("num.sub", ("-> Num Num Num", 2, bin num_sub));
     ("num.mul", ("-> Num Num Num", 2, bin num_mul));
-    (* spec "Rules of arithmetic": / and num.div are exact division, num.quot is the Euclidean quotient (0.26, B-8), mod the remainder. Division by 0 gives 0 *)
+    (* reference "Rules of arithmetic": / and num.div are exact division, num.quot is the Euclidean quotient (0.26, B-8), mod the remainder. Division by 0 gives 0 *)
     ("#num.divide", ("-> Num Num Num", 2, bin num_div));
     ("num.div", ("-> Num Num Num", 2, bin num_div));
     ("num.quot", ("-> Num Num Num", 2, bin (fun a b -> fst (num_ediv a b))));
@@ -627,7 +627,7 @@ let table : (string * (string * int * (thunk list -> value))) list =
             else if Z.gt (Z.mul n (Z.of_int (String.length s))) (Z.of_int (Sys.max_string_length / 2)) then Runtime.out_of_memory ()
             else VText (Textfns.repeat (Z.to_int n) s)) ) );
     ("text.reverse", ("-> Text Text", 1, fun l -> VText (Textfns.reverse (txt (arg l 0)))));
-    (* paths (spec "Paths", D51): pure functions treating paths as strings *)
+    (* paths (reference "Paths", D51): pure functions treating paths as strings *)
     ("path.join", ("-> Text Text Text", 2, bin (fun a b -> VText (Pathfns.join (txt a) (txt b)))));
     ("path.join-all", ("-> (List Text) Text", 1, fun l -> VText (Pathfns.join_all (List.map txt (list_items (arg l 0))))));
     ("path.split", ("-> Text (List Text)", 1, fun l -> texts (Pathfns.split (txt (arg l 0)))));
@@ -710,7 +710,7 @@ let table : (string * (string * int * (thunk list -> value))) list =
           let v, s = Xoshiro.float (seed (arg l 0)) in
           pair_v (ready (VFloat v)) (ready (seed_v s)) ) );
     ("array.length", ("-> (Array a) Num", 1, fun l -> VInt (Z.of_int (Array.length (arr (arg l 0))))));
-    (* ---- Bytes (spec "Bytes", D64) ---- *)
+    (* ---- Bytes (reference "Bytes", D64) ---- *)
     ("bytes.length", ("-> Bytes Num", 1, fun l -> VInt (Z.of_int (String.length (byt (arg l 0))))));
     ( "bytes.get",
       ( "-> Num Bytes (Maybe Num)", 2,
@@ -759,7 +759,7 @@ let table : (string * (string * int * (thunk list -> value))) list =
     ( "#bytes.show",
       ( "-> Bytes Text", 1,
         fun l -> let b = byt (arg l 0) in VText ("#bytes(" ^ String.concat " " (List.init (String.length b) (fun i -> string_of_int (Char.code b.[i]))) ^ ")") ) );
-    (* debugging (spec "Debugging", D62): when evaluated, write msg to standard error and return x *)
+    (* debugging (reference "Debugging", D62): when evaluated, write msg to standard error and return x *)
     ("debug.trace", ("-> Text a a", 2, fun l -> !err_fn (txt (arg l 0) ^ "\n"); VTail (arg l 1)));
   ]
 

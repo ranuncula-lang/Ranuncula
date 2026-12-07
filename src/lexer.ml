@@ -1,4 +1,4 @@
-(* lexical analysis (spec "Lexical rules") *)
+(* lexical analysis (reference "Lexical rules") *)
 open Errors
 
 type tok = Sym of char | Name of string | Num of Rat.t | Float of float | Str of string | Eof
@@ -24,7 +24,7 @@ let is_delim t i =
   is_space c || is_sym c || c = '"' || c = ';'
   || unicode_space_at t i <> None
 
-(* ---- invisible characters (spec "Invisible characters") ---- *)
+(* ---- invisible characters (reference "Invisible characters") ---- *)
 let is_invisible cp = Grapheme.in_ranges Unicode_data.invisible cp
 let is_tag cp = cp >= 0xE0020 && cp <= 0xE007E
 
@@ -64,7 +64,7 @@ let check_invisible src a b =
   | Some (off, cp) -> syntax_err { src; off } (Msg.p "E0101" "the invisible character U+%04X cannot be used in an identifier" cp)
   | None -> ()
 
-(* length of a BOM (EF BB BF) at the start of the source (spec "Source encoding", N45). Positions count the BOM *)
+(* length of a BOM (EF BB BF) at the start of the source (reference "Source encoding", N45). Positions count the BOM *)
 let bom_length t = if String.length t >= 3 && String.sub t 0 3 = "\xEF\xBB\xBF" then 3 else 0
 
 (* A `#!` line at the start of the source (after the BOM) is a comment (D50). The position to start reading and the end of that line *)
@@ -112,13 +112,13 @@ let read_string src start =
   in
   go (start + 1)
 
-(* comments (spec "Comments", D60): from `;` outside a string to the end of the line. The line break is not included *)
+(* comments (reference "Comments", D60): from `;` outside a string to the end of the line. The line break is not included *)
 let skip_comment src i =
   let t = src.text in
   match String.index_from_opt t i '\n' with Some k -> k | None -> String.length t
 
 (* internal: for the prelude. If `#` is immediately followed by a name and then not by `(`, the internal name `#name` is one identifier *)
-(* position of the first byte that is not valid UTF-8 (spec "Source encoding") *)
+(* position of the first byte that is not valid UTF-8 (reference "Source encoding") *)
 let first_invalid_utf8 t =
   let n = String.length t in
   let rec go i =

@@ -1,4 +1,4 @@
-(* rana lsp: a Language Server Protocol server over standard input/output (a tool; outside the spec)
+(* rana lsp: a Language Server Protocol server over standard input/output (a tool; outside the reference)
 
    Features: diagnostics (the code is the diagnostic's code), hover (type and ;;; docs), go to definition, completion, formatting (same as rana fmt).
    - If the opened file is among the sources read by the project of a nearby folder (from the file's folder upward, the first folder with proj.rncl or main.rncl),

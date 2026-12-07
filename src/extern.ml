@@ -1,6 +1,6 @@
-(* Passing values to wasm extensions (spec "Extensions") and the functions of the standard extension (regular expressions)
+(* Passing values to wasm extensions (reference "Extensions") and the functions of the standard extension (regular expressions)
 
-   Values are exchanged with modules as byte sequences in the form of spec "Passing format".
+   Values are exchanged with modules as byte sequences in the form of reference "Passing format".
    Writing and reading use their own stack so that long lists do not use the OCaml stack. *)
 open Runtime
 
@@ -177,7 +177,7 @@ let extern_value (m : Wasm.t) what fname (arg_tys : xty list) (ret : xty) ~io =
 let base_dir = ref "."
 let modules : (string, Wasm.t) Hashtbl.t = Hashtbl.create 4
 
-(* version of the passing format (spec "Extensions" D55). Rana knows only version 1 *)
+(* version of the passing format (reference "Extensions" D55). Rana knows only version 1 *)
 let abi_supported = 2
 
 let check_abi shown m =
@@ -208,7 +208,7 @@ let load_module ?(shown = "") path =
               Hashtbl.replace modules path m; Ok m)
           | Error e -> Error (Msg.p "E0705" "cannot load the module file `%s` as wasm: %s" shown e)))
 
-(* ---- standard extension: regular expressions (spec "Regular expressions") ---- *)
+(* ---- standard extension: regular expressions (reference "Regular expressions") ---- *)
 let regex_module =
   lazy
     (match Wasm.load (Sysio.stdext_regex ()) with

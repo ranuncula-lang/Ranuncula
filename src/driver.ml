@@ -55,12 +55,14 @@ let run_tests codes =
   let passed = List.length (List.filter (fun l -> String.length l >= 2 && String.sub l 0 2 = "ok") lines) in
   String.concat "\n" (lines @ [ Printf.sprintf ";; tests: %d, passed: %d" (List.length lines) passed ])
 
-(* the spec version this implementation targets *)
-let spec_version = "0.28"
+(* the version shared by Ranuncula and Rana (Major.Patch.Fix; reference "Versioning") *)
+let version = "0.1.0"
 
-(* Rana's version and the targeted spec version, for display (also exposed by the browser build) *)
-let version = "0.28.0"
-let spec_label = "Draft 0.28"
+(* Major.Patch of the running Rana; the #project spec item is compared with it *)
+let version_mp = match String.split_on_char '.' version with a :: b :: _ -> a ^ "." ^ b | _ -> version
+
+(* label of the language version, for display (rana --version, REPL, browser build) *)
+let language_label = "Ranuncula " ^ version_mp ^ " Beta"
 
 let nesting_limit_msg () =
   (Msg.p "E0601" "implementation limit: the expression is nested too deeply to check (split deeply nested parentheses, long #pipe / #pipef / #then / #io chains, or #case with many arms)")
@@ -68,7 +70,7 @@ let nesting_limit_msg () =
 (* whether what ran was an Io main.main (then the value is not printed) *)
 let io_ran = ref false
 
-(* read the #project entries (spec "#project") *)
+(* read the #project entries (reference "#project") *)
 let project_entry (p : Parser.project) =
   List.find_map (fun (n, v, _) -> match (n, v) with "entry", Parser.PText e -> Some e | _ -> None) p.pitems
 
@@ -77,22 +79,23 @@ let project_warnings (p : Parser.project) =
     (fun (n, v, pos) ->
       match (n, v) with
       | "spec", Parser.PText v ->
-          (* spec versions are Major.Patch (D47). Before 1.0 both Major and Patch are compared; from 1.0 only Major *)
+          (* the spec item is Major.Patch of a Ranuncula version, compared with the running Rana's Major.Patch.
+             Before 1.0 both Major and Patch are compared; from 1.0 only Major *)
           let parse s = match String.split_on_char '.' s with [ a; b ] -> (match (int_of_string_opt a, int_of_string_opt b) with Some a, Some b when a >= 0 && b >= 0 -> Some (a, b) | _ -> None) | _ -> None in
           let differs =
-            match (parse v, parse spec_version) with
+            match (parse v, parse version_mp) with
             | Some (vm, vp), Some (sm, sp) -> if sm >= 1 then vm <> sm else (vm, vp) <> (sm, sp)
             | _ -> true
           in
           if differs then
             (* a value not of the form Major.Patch gets a hint about how to write it (N59) *)
-            let hint = if parse v = None then Printf.sprintf " (write the spec version as \"%s\")" spec_version else "" in
-            Some (pos, Msg.p "W0010" "the `#project` spec \"%s\" differs from the spec version %s that Rana implements%s" v spec_version hint)
+            let hint = if parse v = None then Printf.sprintf " (write the version as \"%s\")" version_mp else "" in
+            Some (pos, Msg.p "W0010" "the `#project` spec \"%s\" differs from the version %s of the running Rana%s" v version_mp hint)
           else None
       | _ -> None)
     p.pitems
 
-(* sources: list of (file name, content). Each source consists only of #ns and #project (spec "Sources and root").
+(* sources: list of (file name, content). Each source consists only of #ns and #project (reference "Sources and root").
    project_files: names of files whose #project is read. #project in other sources is ignored with a warning *)
 let ignored_project_msg () = (Msg.p "W0011" "the `#project` in this source is ignored (write `#project` in proj.rncl or main.rncl)")
 
@@ -153,12 +156,12 @@ let run_sources ?(mode = Run) ?(project_files = [ "proj.rncl"; "main.rncl" ]) ?(
       try
         match (result.show_code, result.main_code, result.main_ty) with
         | _, Some code, Some _ when is_io ->
-            (* if main.main has type Io, perform its I/O (spec "Entry point") *)
+            (* if main.main has type Io, perform its I/O (reference "Entry point") *)
             io_ran := true;
             ignore (Io_exec.run { Runtime.st = Runtime.Delayed (code, Runtime.Nil) });
             ""
         | Some code, _, _ -> (
-            (* types with a show instance are printed in the same format as show (spec "Printing values") *)
+            (* types with a show instance are printed in the same format as show (reference "Printing values") *)
             match Runtime.force { Runtime.st = Runtime.Delayed (code, Runtime.Nil) } with
             | Runtime.VText s -> s
             | _ -> "<?>")
@@ -170,7 +173,7 @@ let run_sources ?(mode = Run) ?(project_files = [ "proj.rncl"; "main.rncl" ]) ?(
 
 let run_source ?mode name text = run_sources ?mode ~single:true [ (name, text) ]
 
-(* ---- sources to read (spec "Sources to read") ---- *)
+(* ---- sources to read (reference "Sources to read") ---- *)
 let read_file f = In_channel.with_open_bin f In_channel.input_all
 let is_rncl f = Filename.check_suffix f ".rncl"
 let hidden f = f <> "" && f.[0] = '_'
@@ -243,7 +246,7 @@ let project_sources dir =
 
 let current_dir_sources () = project_sources "."
 
-(* memory limit (spec "Recursion depth"). Default is half of physical memory. Change with RANA_MAX_MEMORY or --max-memory *)
+(* memory limit (reference "Recursion depth"). Default is half of physical memory. Change with RANA_MAX_MEMORY or --max-memory *)
 let parse_size s =
   let s = String.trim s in
   let n = String.length s in

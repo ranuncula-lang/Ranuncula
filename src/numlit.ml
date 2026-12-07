@@ -1,4 +1,4 @@
-(* Forms of numeric literals (spec "Numeric literals", D61). Shared by the lexer and text.to-num
+(* Forms of numeric literals (reference "Numeric literals", D61). Shared by the lexer and text.to-num
 
    - Decimal: a digit sequence. Decimal-point form: digits . digits
    - Exponent notation: a decimal integer or decimal-point form followed by e, an optional -, and digits

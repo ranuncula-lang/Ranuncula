@@ -3,7 +3,7 @@
    Uses the synchronous WebAssembly.Module and WebAssembly.Instance (no size limit inside a Worker).
    Modules with imports (WASI etc.) are rejected at load time.
    Modules without imports get a new instance on every call, as natively,
-   and _initialize is called if present (spec "Extensions").
+   and _initialize is called if present (reference "Extensions").
    Positions and lengths are computed on the JS side to avoid 31-bit ints. *)
 open Js_of_ocaml
 

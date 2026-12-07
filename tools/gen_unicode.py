@@ -1,5 +1,5 @@
 """Generate the Unicode 18.0 data (src/unicode_data.ml).
-Used for grapheme cluster boundaries (spec "Grapheme clusters") and the invisible characters of the lexical rules (spec "Invisible characters").
+Used for grapheme cluster boundaries (reference "Grapheme clusters") and the invisible characters of the lexical rules (reference "Invisible characters").
 
 Input: the extracted directory (package/) of the npm package @unicode/unicode-18.0.0.
 
@@ -25,7 +25,7 @@ INCB = ["Consonant", "Extend", "Linker"]
 PROPS = (["Grapheme_Cluster_Break/" + p for p in GCB]
          + ["Indic_Conjunct_Break/" + p for p in INCB]
          + ["Binary_Property/Extended_Pictographic", "Binary_Property/Emoji"])
-# invisible characters: union of general categories Cc Cf Zs Zl Zp and Default_Ignorable_Code_Point (spec "Invisible characters")
+# invisible characters: union of general categories Cc Cf Zs Zl Zp and Default_Ignorable_Code_Point (reference "Invisible characters")
 INVISIBLE = ["General_Category/Control", "General_Category/Format", "General_Category/Space_Separator",
              "General_Category/Line_Separator", "General_Category/Paragraph_Separator",
              "Binary_Property/Default_Ignorable_Code_Point"]

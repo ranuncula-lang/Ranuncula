@@ -19,7 +19,7 @@ let d_io = { dname = "Io"; arity = 1; is_sum = false; ctors = []; cnames = []; d
 let d_regex = { dname = "Regex"; arity = 0; is_sum = false; ctors = []; cnames = []; dns = None }
 let d_bytes = { dname = "Bytes"; arity = 0; is_sum = false; ctors = []; cnames = []; dns = None }
 let d_seed = { dname = "Seed"; arity = 0; is_sum = false; ctors = []; cnames = []; dns = None }
-(* Map and Set are built-in types (the content is Coll's tree; the spec does not expose its form) *)
+(* Map and Set are built-in types (the content is Coll's tree; the reference does not expose its form) *)
 let d_map = { dname = "Map"; arity = 2; is_sum = false; ctors = []; cnames = []; dns = None }
 let d_set = { dname = "Set"; arity = 1; is_sum = false; ctors = []; cnames = []; dns = None }
 let max_depth = 64
@@ -82,7 +82,7 @@ module SMap = Map.Make (String)
 
 type varmap = { vlevel : int; mutable vars : (string * ty) list; mutable order : ty list }
 
-(* namespaces (spec "Namespaces"). root has npath = [] *)
+(* namespaces (reference "Namespaces"). root has npath = [] *)
 type nsenv = {
   npath : string list;
   nparent : nsenv option;
@@ -127,12 +127,12 @@ let ncodes = ref 0
 let printable : gdef list ref = ref [] (* for display: top-level definitions without dictionary arguments. Later definitions first *)
 let report : (string * string) list ref = ref [] (* for the check command *)
 let in_prelude = ref true
-let warnings : (pos * Msg.t) list ref = ref [] (* warnings (spec "Diagnostics") *)
+let warnings : (pos * Msg.t) list ref = ref [] (* warnings (reference "Diagnostics") *)
 
-(* type variable names within one top-level definition (spec "Scope of type variables"). Annotation type variables go here too *)
+(* type variable names within one top-level definition (reference "Scope of type variables"). Annotation type variables go here too *)
 let def_vm = ref { vlevel = 1; vars = []; order = [] }
 
-(* prelude definitions. Names inserted by sugars look these up (spec "Expansion stages") *)
+(* prelude definitions. Names inserted by sugars look these up (reference "Expansion stages") *)
 let prelude_globals : (string, entry) Hashtbl.t option ref = ref None
 let prelude_prefix = "#prelude."
 
@@ -177,15 +177,15 @@ let descend get start segs =
   in
   go start segs
 
-(* Look up a name (spec "Name lookup"). Bindings inside expressions are looked up first by the caller.
+(* Look up a name (reference "Name lookup"). Bindings inside expressions are looked up first by the caller.
    A name containing . is looked up from the current namespace outward, walking the namespaces inside (including full names from root).
    A name starting with #root. is walked from root. Returns the namespace found, the value, and whether a dotted name was used *)
-(* look up the first part of a dotted name as a namespace name from the current namespace outward (to root) (spec "Name lookup") *)
+(* look up the first part of a dotted name as a namespace name from the current namespace outward (to root) (reference "Name lookup") *)
 let rec ns_owner (cur : nsenv) first =
   if Hashtbl.mem cur.nchildren first then Some cur
   else match cur.nparent with Some p -> ns_owner p first | None -> None
 
-(* deprecated names (spec "#deprecated"): (namespace path, name) -> description *)
+(* deprecated names (reference "#deprecated"): (namespace path, name) -> description *)
 let deprecated : (string list * string, string) Hashtbl.t = Hashtbl.create 8
 
 (* warn if a deprecated name is referenced from outside its namespace *)
@@ -214,13 +214,13 @@ and lookup_name_raw get (cur : nsenv) name =
     | Some (ns, e) when ns != !root -> Some (ns, e, false)
     | _ -> None
 
-(* whether a private name (starting with _) is referenced from outside its namespace (spec "Private names") *)
+(* whether a private name (starting with _) is referenced from outside its namespace (reference "Private names") *)
 let private_violation (found : nsenv) qualified name =
   let last = match String.rindex_opt name '.' with Some k -> String.sub name (k + 1) (String.length name - k - 1) | None -> name in
   qualified && last <> "" && last.[0] = '_'
   && match !cur_ns with Some cur -> not (is_prefix found.npath cur.npath) | None -> false
 
-(* namespaces of the initial environment (spec "Namespaces of the initial environment") *)
+(* namespaces of the initial environment (reference "Namespaces of the initial environment") *)
 let initial_namespaces = Desugar.initial_namespaces
 
 let prelude_value name =
@@ -252,7 +252,7 @@ let rec all_insts g =
   | Some p ->
       g.insts @ List.filter (fun i -> not (List.exists (fun o -> alpha_eq o.ischeme.sty i.ischeme.sty) g.insts)) (all_insts p)
 
-(* warning when a name with instances is hidden by a new binding that does not inherit the group (spec "Type-directed instance selection") *)
+(* warning when a name with instances is hidden by a new binding that does not inherit the group (reference "Type-directed instance selection") *)
 let warn_hides_entry name pos = function
   | Some (GGroup g) when all_insts g <> [] ->
       warn pos
@@ -278,7 +278,7 @@ let is_type_name n =
 let is_annotation name rhs =
   (not (is_type_name name)) && match A.first_name rhs with Some h -> is_type_name h | None -> false
 
-(* `%` followed only by digits starting with 0 (`%0`, `%01`) is an error (spec "Positional references") *)
+(* `%` followed only by digits starting with 0 (`%0`, `%01`) is an error (reference "Positional references") *)
 let pct_invalid n =
   let l = String.length n in
   l > 1 && n.[0] = '%' && String.for_all (fun c -> c >= '0' && c <= '9') (String.sub n 1 (l - 1)) && n.[1] = '0'
@@ -393,7 +393,7 @@ let rec resolve_type name pos : tdef option =
           | Some (_, TAlias a, _) -> Some (force_alias name a pos)
           | None -> if has_prefix root_prefix name then None else SMap.find_opt name !tenv))
 
-(* expand aliases. Aliases containing each other are an error (spec "Type definitions") *)
+(* expand aliases. Aliases containing each other are an error (reference "Type definitions") *)
 and force_alias name a pos =
   match a.astate with
   | `Done d -> d
@@ -455,7 +455,7 @@ let rec conv_type ?nparams (vm : varmap option) e =
 
 let () = conv_type_ref := fun n body -> conv_type ~nparams:n None body
 
-(* ---- #extern (spec "Extensions") ---- *)
+(* ---- #extern (reference "Extensions") ---- *)
 let extern_cache : (int, ty * R.code) Hashtbl.t = Hashtbl.create 4
 let reset_externs () = Coll.init (); Hashtbl.reset extern_cache; Hashtbl.reset Extern.modules
 
@@ -520,7 +520,7 @@ let annotation_scheme e =
   let t = conv_type (Some vm) e in
   { sty = t; cons = [] }
 
-(* type names of the language core (spec "Types", 0.26 A-4): defining them in any namespace is an error *)
+(* type names of the language core (reference "Types", 0.26 A-4): defining them in any namespace is an error *)
 let reserved_types = [ "Type"; "Num"; "Float"; "Text"; "Bytes"; "Array"; "Io"; "->"; "Sum"; "Fields" ]
 
 (* warn for definitions hiding prelude and standard library names (0.26 A-4). Adding an instance to a name with instances (show etc.)
@@ -593,7 +593,7 @@ let prim_type name sig_ =
   t
 
 (* ---- inference ---- *)
-(* application. If the head's type is unknown, defer deciding between case analysis and a function call (spec "Value representation") *)
+(* application. If the head's type is unknown, defer deciding between case analysis and a function call (reference "Value representation") *)
 type app = { mutable head : ty; mutable args : (ty * pos) list; result : ty; alevel : int; apos : pos }
 
 let pending_apps : app list ref = ref []
@@ -651,7 +651,7 @@ let rec infer e =
   | A.Num (A.NFloat f, _) -> (TCon (d_float, []), R.lit (R.VFloat f))
   | A.Str (s, _) -> (TCon (d_text, []), R.lit (R.VText s))
   | A.App (f, args, _) ->
-      (* spec "Rules of arithmetic": warn when a non-integer number literal is the exponent of ^ (the exponent is truncated) *)
+      (* reference "Rules of arithmetic": warn when a non-integer number literal is the exponent of ^ (the exponent is truncated) *)
       (match (f, args) with
       | A.Var ("^", fp), [ _; A.Num (A.NNum q, qp) ]
         when (not (Num.is_int q)) && (not (locally_bound "^"))
@@ -815,7 +815,7 @@ and local_def name rhs body pos ann =
   if !recording && not !in_prelude then rec_locals := (pos, name, mono) :: !rec_locals;
   let t, crhs = infer rhs in
   set_level outer;
-  (* bindings inside expressions are not generalized (spec "Types of bindings in expressions"). Outer type variables are shared as is *)
+  (* bindings inside expressions are not generalized (reference "Types of bindings in expressions"). Outer type variables are shared as is *)
   (match ann with
   | Some _ ->
       check_at mono t (A.pos_of rhs) (Printf.sprintf "the type of the definition of `%s` does not match its annotation" name)
@@ -929,7 +929,7 @@ let rec commit p inst owner =
       (fun g sk ->
         match List.assq_opt g mapping with
         | Some v when (match prune v with TRigid r -> r != sk | _ -> true) ->
-            type_err p.ppos (Msg.p "E0461" "inside an implementation of `%s`, it cannot call itself at a different type (polymorphic recursion; see the spec section on polymorphic recursion)" gname)
+            type_err p.ppos (Msg.p "E0461" "inside an implementation of `%s`, it cannot call itself at a different type (polymorphic recursion; see the reference section on polymorphic recursion)" gname)
         | _ -> ())
       inst.gens inst.skolems;
     inst.self_refs <- p :: inst.self_refs;
@@ -967,7 +967,7 @@ and self_match o t =
   rollback m;
   ok
 
-(* Resolve constraints (spec "Type-directed instance selection").
+(* Resolve constraints (reference "Type-directed instance selection").
    If the type is concrete, choose an instance; if type variables remain, turn it into a dictionary argument. Returns the list [(group, ty)] *)
 and solve phs deferable owner =
   let deferred = ref [] in
@@ -994,7 +994,7 @@ and solve phs deferable owner =
           r
         in
         if var_headed then begin
-          (* even a use received through a dictionary is an error if the required type unifies with no instance type (spec "Instance selection") *)
+          (* even a use received through a dictionary is an error if the required type unifies with no instance type (reference "Instance selection") *)
           if not (unifiable_any g t) then
             type_err p.ppos (Msg.p "E0463" "no implementation of `%s` matches the type `%s` (it matches none of the implementation types)" g.gname (ty ()));
           if deferable t then begin
@@ -1092,7 +1092,7 @@ let strip_prelude name =
   let pl = String.length prelude_prefix in
   if String.length name > pl && String.sub name 0 pl = prelude_prefix then String.sub name pl (String.length name - pl)
   else name
-(* ==== sugars of the name resolution stage: #case, destructuring bindings, #new, #copy (spec "Expansion stages") ==== *)
+(* ==== sugars of the name resolution stage: #case, destructuring bindings, #new, #copy (reference "Expansion stages") ==== *)
 
 (* constructor information (from #sum definitions; no type checking needed) *)
 type ctor_info = {
@@ -1188,7 +1188,7 @@ and conv_ctor_pat locals n p args =
   | Some c -> (
       match (args, c.c_fields) with
       | A.App (A.Var (f0, _), _, _) :: _, Some fs when List.mem f0 fs ->
-          (* named field patterns (spec "Named field patterns") *)
+          (* named field patterns (reference "Named field patterns") *)
           let given =
             List.map
               (function
@@ -1304,7 +1304,7 @@ let head_ctors pos rows =
 let all_ctors_of (c : ctor_info) =
   List.filter_map (fun (n, _, _) -> Hashtbl.find_opt ctor_tbl n) c.c_type.si_ctors
 
-(* whether row q matches a value that no row in rows matches (spec "Missing and unreachable arms") *)
+(* whether row q matches a value that no row in rows matches (reference "Missing and unreachable arms") *)
 let rec useful pos rows q =
   match q with
   | [] -> rows = []
@@ -1559,7 +1559,7 @@ and expand_copy locals items p =
           A.App (A.Var (x, p), arms, p))
         p
   | _ -> type_err p (Msg.p "E0519" "write `#copy` as `#copy(constructor value (field expression)...)`")
-(* ==== telling declarations from instances (spec "Declarations and instances"): decided only by written types ==== *)
+(* ==== telling declarations from instances (reference "Declarations and instances"): decided only by written types ==== *)
 
 (* list of (generalized) type variables (no duplicates, in order of appearance) *)
 let gen_vars t =
@@ -1661,7 +1661,7 @@ let new_instance group itype slot derived =
   { igroup = group; iderived = derived; islot = slot; ischeme = { sty = itype; cons = [] }; skolems = [];
     gens = gen_vars itype; ipending = []; ibody = R.lit (R.VInt Z.zero); state = `Done; self_refs = [] }
 
-(* check an instance body. The instance type's variables are fixed (rigid) throughout the body (spec "Scope of type variables") *)
+(* check an instance body. The instance type's variables are fixed (rigid) throughout the body (reference "Scope of type variables") *)
 let infer_instance inst rhs what =
   begin_def ();
   let rig = List.map (fun g -> (g, new_rigid (Option.value g.hint ~default:"a"))) inst.gens in
@@ -1713,12 +1713,12 @@ let infer_poly ?(poly_rec = false) name gname (ann : scheme) rhs slot set_entry 
   set_entry (GDef g);
   g
 
-(* overlapping instances (spec "Coherence") *)
+(* overlapping instances (reference "Coherence") *)
 let overlap_check name target itype pos =
   List.iter
     (fun o ->
       if alpha_eq o.ischeme.sty itype then
-        type_err pos (Msg.p "E0469" "`%s` has two implementations for the type `%s` (see the spec section on coherence)" name (show_type itype));
+        type_err pos (Msg.p "E0469" "`%s` has two implementations for the type `%s` (see the reference section on coherence)" name (show_type itype));
       let m = mark () in
       let overlap =
         try
@@ -1730,7 +1730,7 @@ let overlap_check name target itype pos =
       rollback m;
       if overlap then
         type_err pos
-          (Msg.p "E0470" "`%s`: the implementation `%s` overlaps with the implementation `%s` (see the spec section on coherence)" name (show_type itype)
+          (Msg.p "E0470" "`%s`: the implementation `%s` overlaps with the implementation `%s` (see the reference section on coherence)" name (show_type itype)
              (show_type o.ischeme.sty)))
     target
 
@@ -1822,7 +1822,7 @@ let check_prelude prelude =
   user_defs := [];
   report := []
 
-(* ==== user programs: namespaces (spec "Bindings and scope", "Namespaces", "Programs") ==== *)
+(* ==== user programs: namespaces (reference "Bindings and scope", "Namespaces", "Programs") ==== *)
 
 type plain = {
   pl_name : string;
@@ -2057,7 +2057,7 @@ let check_sources ?(need_main = true) ?(entry = "main.main") (nss : Desugar.xns 
         let first_off n = let _, _, (p : pos), _, _, _, _ = arr.(List.hd (Hashtbl.find idx n)) in p.off in
         let names = Hashtbl.fold (fun n _ acc -> (first_off n, n) :: acc) idx [] in
         let names = List.map snd (List.sort compare names) in
-        (* an annotation applies to the definitions of the same name right after it (spec "Definitions and type annotations").
+        (* an annotation applies to the definitions of the same name right after it (reference "Definitions and type annotations").
            an annotation not followed by definitions is a declaration only if the next binding of the same name is an annotation, or there is none *)
         let segments n =
           let consumed = Hashtbl.create 8 in
@@ -2237,7 +2237,7 @@ let check_sources ?(need_main = true) ?(entry = "main.main") (nss : Desugar.xns 
   let all_items = List.concat_map snd ns_items in
   let plains = List.filter_map (function IPlain p -> Some p | _ -> None) all_items in
   let polys = List.filter_map (function IPoly p -> Some p | _ -> None) all_items in
-  (* compare of #derive(T <): kept only if every concrete field type has a compare instance (spec "#derive") *)
+  (* compare of #derive(T <): kept only if every concrete field type has a compare instance (reference "#derive") *)
   (match prelude_value "compare" with
   | Some (GGroup cg) ->
       let field_ok ft =

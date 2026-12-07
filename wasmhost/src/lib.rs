@@ -1,11 +1,11 @@
-//! The part of Rana that runs wasm extensions (spec "Extensions").
+//! The part of Rana that runs wasm extensions (reference "Extensions").
 //! Wraps wasmtime and exposes functions called from OCaml's C stubs.
 //!
 //! - Functions of modules without imports are called on a newly created instance every time
 //!   (the module's state goes back to the state right after loading).
 //! - For functions of modules with imports, one instance with the WASI 0.1 (preview1) imports
 //!   is created and kept for the whole run of the program.
-//! - Values are passed as in spec "Passing format": the argument bytes are written to memory obtained with alloc,
+//! - Values are passed as in reference "Passing format": the argument bytes are written to memory obtained with alloc,
 //!   and the function is called as (i32 offset, i32 length) -> i32. The 8 bytes at the returned offset are the result's offset and length.
 
 use std::sync::OnceLock;
@@ -170,7 +170,7 @@ fn call(h: &mut Host, fname: &str, args: &[u8], io: bool) -> Result<Vec<u8>, Fai
         if h.io.is_none() {
             let mut linker: Linker<WasiP1Ctx> = Linker::new(engine());
             p1::add_to_linker_sync(&mut linker, |t| t).map_err(fail)?;
-            // wasmtime's proc_exit traps for 126 or more, but the spec treats it as an exit code
+            // wasmtime's proc_exit traps for 126 or more, but the reference treats it as an exit code
             // (values outside 0-255 become 1 on the implementation side). Pass the u32 value as is as an i32
             linker.allow_shadowing(true);
             linker
@@ -187,7 +187,7 @@ fn call(h: &mut Host, fname: &str, args: &[u8], io: bool) -> Result<Vec<u8>, Fai
             b.preopened_dir(".", ".", FsPerms::ReadWrite).map_err(fail)?;
             let mut store = Store::new(engine(), b.build_p1());
             let inst = linker.instantiate(&mut store, &h.module).map_err(fail)?;
-            // call _initialize once when the instance is created (spec "Extensions")
+            // call _initialize once when the instance is created (reference "Extensions")
             initialize(&mut store, &inst)?;
             h.io = Some((store, inst));
         }
@@ -197,7 +197,7 @@ fn call(h: &mut Host, fname: &str, args: &[u8], io: bool) -> Result<Vec<u8>, Fai
     }
 }
 
-/// Read the version of the passing format (ranuncula_abi_version : () -> i32, spec "Extensions" D55).
+/// Read the version of the passing format (ranuncula_abi_version : () -> i32, reference "Extensions" D55).
 /// 0: success (version holds it), 1: not exported or wrong type, 2: could not be called (err holds a description).
 /// Creates an instance only to read the version (_initialize is not called; imports are filled with functions that trap when called)
 #[no_mangle]

@@ -1,4 +1,4 @@
-(* parsing (spec "Grammar")
+(* parsing (reference "Grammar")
 
      expr    = binding , expr | apply
      binding = \ type... | name : expr
@@ -448,7 +448,7 @@ let parse_tokens toks =
     ignore (next ());
     { pitems = List.rev !items; ppos = t.pos }
   in
-  (* source: #ns(...) and #project(...) separated by , (spec "Grammar") *)
+  (* source: #ns(...) and #project(...) separated by , (reference "Grammar") *)
   let source ~single () =
     let binding_start =
       match ((peek 0).tok, bsugar_at 0) with

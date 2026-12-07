@@ -1,4 +1,4 @@
-(* Sugar expansion (spec "Syntactic sugar")
+(* Sugar expansion (reference "Syntactic sugar")
 
    Syntax stage: right after parsing, rewrite the syntax tree into plain syntax.
    #list #array #pipe #pipef #then #( ) #ns #sum #derive and replacing #as aliases are done here.
@@ -11,7 +11,7 @@ open Parser
 let starts_lower n = n <> "" && n.[0] >= 'a' && n.[0] <= 'z'
 let starts_upper n = n <> "" && n.[0] >= 'A' && n.[0] <= 'Z'
 
-(* Names inserted by expansion point to the initial environment, unaffected by user bindings (spec "Expansion stages").
+(* Names inserted by expansion point to the initial environment, unaffected by user bindings (reference "Expansion stages").
    `#` is not part of identifiers, so users cannot define these names *)
 let prelude name pos = Var ("#prelude." ^ name, pos)
 
@@ -81,7 +81,7 @@ let apply_alias al name =
       match List.assoc_opt first al with Some repl -> repl ^ String.sub name k (String.length name - k) | None -> name)
   | _ -> name
 
-(* ---- #map (spec "#map: map literals"): map.from-list #list((pair k v)...) ---- *)
+(* ---- #map (reference "#map: map literals"): map.from-list #list((pair k v)...) ---- *)
 let num_text = function NNum q -> Rat.to_string q | NFloat f -> Printf.sprintf "%h" f
 
 (* key for detecting literals of the same value, and its display (1 and 0x1, "a" and "\u{61}" are the same) *)
@@ -113,7 +113,7 @@ let expand_map ex items p =
   in
   App (prelude "map.from-list" p, [ list_of p pairs ], p)
 
-(* ---- #set (spec "#set: set literals"): set.from-list #list(e...) ---- *)
+(* ---- #set (reference "#set: set literals"): set.from-list #list(e...) ---- *)
 let expand_set ex items p =
   let seen = Hashtbl.create 8 in
   List.iter
@@ -127,7 +127,7 @@ let expand_set ex items p =
     items;
   App (prelude "set.from-list" p, [ list_of p (List.map (fun (x, _) -> ex x) items) ], p)
 
-(* ---- #fmt (spec "#fmt: string interpolation") ----
+(* ---- #fmt (reference "#fmt: string interpolation") ----
    `{` and `}` are judged by the characters written in the source (the escape \u{7B} is an ordinary character), so
    the string literal is re-read from the source. Errors are reported at positions inside the string *)
 type fmt_part = FText of string * pos | FName of string * pos
@@ -228,7 +228,7 @@ let rec expand ?(al = []) e =
   | Destr (pat, rhs, body, p) -> Destr (List.map ex pat, ex rhs, ex body, p)
   | Sugar (None, _, p) -> syntax_err p (Msg.p "E0319" "an unnamed `#( ... )` cannot be used here (it is only for named arguments after `\\`)")
   | Sugar (Some ("pipe" | "pipef" as name), items, p) -> (
-      (* the kind of a stage is decided by its form before expansion (spec "#pipe and #pipef") *)
+      (* the kind of a stage is decided by its form before expansion (reference "#pipe and #pipef") *)
       let first = name = "pipef" in
       let stage prev (st, inserting) =
         match st with
@@ -242,17 +242,17 @@ let rec expand ?(al = []) e =
       | [] -> syntax_err p (Msg.p "E0320" "`#%s` needs an initial value" name)
       | (init, _) :: stages -> List.fold_left stage (ex init) stages)
   | Sugar (Some "then", items, p) -> (
-      (* spec "#then": join the stages from the left with result.then *)
+      (* reference "#then": join the stages from the left with result.then *)
       match List.map (fun (x, _) -> ex x) items with
       | [] -> syntax_err p (Msg.p "E0321" "`#then` needs a first value")
       | r :: stages -> List.fold_left (fun acc st -> App (prelude "result.then" (pos_of st), [ acc; st ], pos_of st)) r stages)
   | Sugar (Some "io", items, p) -> (
-      (* spec "#io": join the stages from the left with io.then *)
+      (* reference "#io": join the stages from the left with io.then *)
       match List.map (fun (x, _) -> ex x) items with
       | [] -> syntax_err p (Msg.p "E0322" "`#io` needs a first value")
       | r :: stages -> List.fold_left (fun acc st -> App (prelude "io.then" (pos_of st), [ acc; st ], pos_of st)) r stages)
   | Sugar (Some "re", items, p) -> (
-      (* spec "#re": checked at the syntax stage with the standard extension's compile *)
+      (* reference "#re": checked at the syntax stage with the standard extension's compile *)
       match items with
       | [ (Str (pat, sp), _) ] -> (
           match Extern.regex_error pat with
@@ -262,7 +262,7 @@ let rec expand ?(al = []) e =
   | Sugar (Some "map", items, p) -> expand_map ex items p
   | Sugar (Some "set", items, p) -> expand_set ex items p
   | Sugar (Some "bytes", items, p) ->
-      (* spec "#bytes" (D64): elements are integer literals from 0 to 255. Expands to bytes.of-list #list(n...) *)
+      (* reference "#bytes" (D64): elements are integer literals from 0 to 255. Expands to bytes.of-list #list(n...) *)
       List.iter
         (fun (e, _) ->
           match e with
@@ -413,7 +413,7 @@ let rec same_ast a b =
   | App (f, xs, _), App (g, ys, _) -> same_ast f g && List.length xs = List.length ys && List.for_all2 same_ast xs ys
   | _ -> false
 
-(* Expansion of #sum (spec "#sum: defining sum types").
+(* Expansion of #sum (reference "#sum: defining sum types").
    Returns the list of bindings (name, right side, position) and the namespaces for accessors (constructor name, bindings) *)
 let expand_sum ~path (d : sum_def) p =
   check_sum d p;
@@ -518,7 +518,7 @@ let lookup_sum ~path (name, pos) =
   | Some i -> i
   | None -> syntax_err pos (Msg.p "E0341" "the type `%s` in `#derive` is not defined with `#sum`" name)
 
-(* Expansion of #derive (spec "#derive: deriving instances"). Returns instances added to the prelude's = and show *)
+(* Expansion of #derive (reference "#derive: deriving instances"). Returns instances added to the prelude's = and show *)
 let expand_derive ~al ~path (d : derive_def) p =
   let info = lookup_sum ~path (apply_alias al d.dtype, d.dtype_pos) in
   let v n = prelude n p in
@@ -632,7 +632,7 @@ let expand_derive ~al ~path (d : derive_def) p =
         derived_compare := cdef :: !derived_compare;
         pc @ c
     | "display" ->
-        (* return the same string as show (spec "display"; requires a show instance) *)
+        (* return the same string as show (reference "display"; requires a show instance) *)
         let ann = App (Var ("->", p), [ Var ("a", p); Var ("Text", p) ], p) in
         let def = Lam ([ self_ty () ], app (v "show") [ pct 1 p ], p) in
         derived := (def, info) :: !derived;

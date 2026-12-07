@@ -1,0 +1,5 @@
+;; expect: 1
+;; warning: differs from the version 0.1 of the running Rana
+;; reference "#project": the Draft-period version 0.28 differs from 0.1 and warns (Draft versions are counted separately)
+#project((spec "0.28")) ,
+#ns(main main : 1)

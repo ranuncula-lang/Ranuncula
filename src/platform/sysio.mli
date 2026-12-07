@@ -1,4 +1,4 @@
-(** Environment-dependent parts of I/O (spec "Io and input/output").
+(** Environment-dependent parts of I/O (reference "Io and input/output").
     Standard input/output is replaced through Prims' out_fn etc., so it is not here. *)
 
 type error =

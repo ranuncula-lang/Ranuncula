@@ -1,4 +1,4 @@
-(* Bodies of the text.* built-ins (strings in spec "List of built-in functions", D46)
+(* Bodies of the text.* built-ins (strings in reference "List of built-in functions", D46)
 
    Positions and lengths are counted in graphemes. Functions that search strings (starts-with?, ends-with?, contains?, index-of,
    replace, split) count a match only if both ends are on grapheme boundaries (N51).

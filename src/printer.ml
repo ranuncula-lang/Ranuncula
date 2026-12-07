@@ -1,7 +1,7 @@
 (* Print the value of the last expression based on its type
 
    Sum-type values are functions (Scott encoding), so the content is extracted by passing, as arms,
-   functions that record "which case was chosen". Constructor names do not appear in Sum per the spec, so
+   functions that record "which case was chosen". Constructor names do not appear in Sum per the reference, so
    top-level lambda definitions are tried, and a definition that builds each case as is gives its name. *)
 open Types
 open Runtime

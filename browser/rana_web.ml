@@ -2,7 +2,7 @@
 
    Compiled to wasm with wasm_of_ocaml and loaded from rana.js (an ES module). When initialization finishes,
    an object with the following functions is passed to globalThis.__rana_on_ready:
-   run, check, test, tokenize, provide (used by rana.js to supply the standard regex extension), version, specVersion,
+   run, check, test, tokenize, provide (used by rana.js to supply the standard regex extension), version, languageVersion,
    nestingLimit (used by rana.js for the diagnostic when nesting is too deep).
    Positions are UTF-16 code units from the start of the source.
    Diagnostics have severity, message, from, to and the code (0.27, D65; texts are English only) *)
@@ -81,7 +81,7 @@ let js_lone_surrogate : Js.Unsafe.any =
   return -1;
 })|}
 
-(* receive the source. Unpaired surrogates are an error (spec "Source encoding", N43) *)
+(* receive the source. Unpaired surrogates are an error (reference "Source encoding", N43) *)
 let source_text source =
   let i = int_of_float (Js.float_of_number (Js.Unsafe.fun_call js_lone_surrogate [| Js.Unsafe.inject source |])) in
   if i < 0 then Ok (Js.to_string source)
@@ -210,7 +210,7 @@ let () =
         ("tokenize", Js.Unsafe.inject (Js.wrap_callback tokenize));
         ("provide", Js.Unsafe.inject (Js.wrap_callback provide));
         ("version", js_str Driver.version);
-        ("specVersion", js_str Driver.spec_label);
+        ("languageVersion", js_str Driver.language_label);
         ("nestingLimit", Js.Unsafe.inject (Js.wrap_callback nesting_limit));
       |]
   in

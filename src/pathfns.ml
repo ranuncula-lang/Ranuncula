@@ -1,4 +1,4 @@
-(* Bodies of path.* (spec "Paths", D51). Pure functions that treat paths as strings; they do not look at the file system.
+(* Bodies of path.* (reference "Paths", D51). Pure functions that treat paths as strings; they do not look at the file system.
    The separator is `/`; a path starting with `/` is absolute. Parts are the non-empty strings between separators.
    `.` parts are treated as absent; `..` is kept, not cancelled (N61) *)
 
@@ -65,7 +65,7 @@ let relative_to base p =
 
 let under base p = relative_to base p <> None
 
-(* ---- io.glob (spec "Io and input/output") ----
+(* ---- io.glob (reference "Io and input/output") ----
    `*` matches any sequence of characters without a separator; `**` between separators or at the start matches zero or more folders;
    a trailing `**` matches zero or more parts (files included; N64).
    `*` and `**` do not match names starting with `.`. Such names match only when the pattern part starts with `.` (N63).

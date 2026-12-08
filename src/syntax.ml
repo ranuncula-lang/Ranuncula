@@ -1,0 +1,782 @@
+(* Surface syntax of Ranuncula 0.2 and its parser
+
+   The parser works on the token list of Lexer. Newline tokens separate bindings directly inside a file, ns { }, { } and do { }.
+   The right side of a binding is classified as a type annotation or a value by the rules of "Classifying the right side" (A13-2);
+   for rule 4 the parser needs the set of defined type names, which a pre-pass collects from all sources (type_names). *)
+open Errors
+open Lexer
+
+type num = NNum of Rat.t | NFloat of float
+
+type ty =
+  | TName of string * pos (* uppercase name, possibly a full name *)
+  | TVar of string * pos (* lowercase type variable, or a hole _a *)
+  | TApp of ty * ty list * pos
+  | TArrow of ty * ty * pos
+
+type pat =
+  | PWild of pos
+  | PVar of string * pos
+  | PNum of num * pos
+  | PStr of string * pos
+  | PCon of string * pos * parg list
+  | PList of pat list * (string * pos) option * pat list * pos (* front, `..rest`, back *)
+
+and parg = APat of pat | AField of string * pos * pat option
+
+type expr =
+  | EVar of string * pos
+  | ENum of num * pos
+  | EStr of string * pos
+  | EInterp of ipart list * pos
+  | EApp of expr * expr list * pos
+  | ELam of param list * expr * pos
+  | EBlock of item list * expr * pos
+  | ECase of expr * arm list * pos
+  | EDo of stmt list * pos
+  | EList of expr list * pos
+  | EMap of expr list * pos
+  | ERecord of string * pos * (string * pos * expr) list * pos
+  | ECopy of string * pos * expr * (string * pos * expr) list * pos
+  | ERe of string * pos * pos
+  | EAt of expr * ty * pos (* use-site type for a hole: parse @Num *)
+  | EExtern of string * string * pos
+  | EParen of expr * pos
+
+and ipart = IText of string | ICode of item list * expr * pos
+and param = QName of string * pos | QWild of pos | QTyped of string * pos * ty | QPat of pat
+and arm = { apats : pat list; guard : expr option; abody : expr; apos : pos }
+
+and stmt =
+  | SBind of string * pos * expr (* x <- e *)
+  | SLet of string * pos * expr (* x: e *)
+  | SDestr of pat * expr * pos
+  | SExpr of expr
+
+and item =
+  | IValue of string * pos * expr * deprec
+  | IAnn of string * pos * ty * (string * pos * (string * pos) list) list * deprec (* type, where-constraints *)
+  | IImpl of string * pos * ty * expr
+  | IDestr of pat * expr * pos
+  | IType of tdef
+  | IAlias of string * pos * (string * pos) list * ty * deprec
+  | INs of string * pos * item list
+  | INsAlias of string * pos * string * pos
+  | IProject of (string * pos * string * pos) list * pos (* key, value text *)
+  | IExpr of expr
+
+and deprec = (string * pos) option
+
+and tdef = {
+  tname : string;
+  tpos : pos;
+  tparams : (string * pos) list;
+  tctors : ctor list;
+  tderive : (string * pos) list;
+  tdep : deprec;
+}
+
+and ctor = { cname : string; cpos : pos; cfields : field list }
+and field = FPos of ty | FNamed of string * pos * ty
+
+let pos_of = function
+  | EVar (_, p) | ENum (_, p) | EStr (_, p) | EInterp (_, p) | EApp (_, _, p) | ELam (_, _, p) | EBlock (_, _, p) | ECase (_, _, p)
+  | EDo (_, p) | EList (_, p) | EMap (_, p) | ERecord (_, _, _, p) | ECopy (_, _, _, _, p) | ERe (_, _, p) | EAt (_, _, p)
+  | EExtern (_, _, p) | EParen (_, p) ->
+      p
+
+let item_pos = function
+  | IValue (_, p, _, _) | IAnn (_, p, _, _, _) | IImpl (_, p, _, _) | IDestr (_, _, p) | INs (_, p, _) | INsAlias (_, p, _, _) | IProject (_, p) | IAlias (_, p, _, _, _) -> p
+  | IType t -> t.tpos
+  | IExpr e -> pos_of e
+
+let ty_pos = function TName (_, p) | TVar (_, p) | TApp (_, _, p) | TArrow (_, _, p) -> p
+
+let pat_pos = function PWild p | PVar (_, p) | PNum (_, p) | PStr (_, p) | PCon (_, p, _) | PList (_, _, _, p) -> p
+
+let is_upper_name n =
+  let last = match String.rindex_opt n '.' with Some k -> String.sub n (k + 1) (String.length n - k - 1) | None -> n in
+  last <> "" && last.[0] >= 'A' && last.[0] <= 'Z'
+
+let is_lower_start n = n <> "" && ((n.[0] >= 'a' && n.[0] <= 'z') || n.[0] = '_')
+
+(* type names of the language core, the built-ins and the prelude (classification rule 4) *)
+let builtin_types =
+  [ "Num"; "Float"; "Text"; "Bytes"; "Array"; "Io"; "Regex"; "Seed"; "Map"; "Set"; "Type"; "Bool"; "Maybe"; "Result"; "List"; "Order";
+    "Unit"; "Error"; "Run"; "Pair"; "Test" ]
+
+(* short names of the types defined in the program (filled by collect_types before parsing) *)
+let type_names : (string, unit) Hashtbl.t = Hashtbl.create 32
+
+let collect_types toks =
+  let rec go = function
+    | { tok = Kw ("type" | "alias"); _ } :: { tok = Name n; _ } :: rest -> Hashtbl.replace type_names n (); go rest
+    | { tok = Interp parts; _ } :: rest ->
+        List.iter (function PCode (ts, _) -> go ts | PText _ -> ()) parts;
+        go rest
+    | _ :: rest -> go rest
+    | [] -> ()
+  in
+  go toks
+
+let reset_types () = Hashtbl.reset type_names; List.iter (fun n -> Hashtbl.replace type_names n ()) builtin_types
+
+let is_type_head n =
+  is_upper_name n
+  && (let last = match String.rindex_opt n '.' with Some k -> String.sub n (k + 1) (String.length n - k - 1) | None -> n in
+      Hashtbl.mem type_names last)
+
+(* ---- parser state ---- *)
+type st = { toks : token array; mutable i : int; internal : bool; mutable nest : int (* depth of unparenthesized case arms *) }
+
+let peek s = s.toks.(s.i)
+let peek_at s k = if s.i + k < Array.length s.toks then s.toks.(s.i + k) else s.toks.(Array.length s.toks - 1)
+let advance s = if s.i < Array.length s.toks - 1 then s.i <- s.i + 1
+let next s = let t = peek s in advance s; t
+
+let expected s what =
+  let t = peek s in
+  syntax_err t.pos (Msg.p "E0201" "expected %s, but found `%s`" what (tok_text t.tok))
+
+let expect_sym s c what = match (peek s).tok with Sym x when x = c -> next s | _ -> expected s what
+
+let skip_newlines s = while (peek s).tok = Newline do advance s done
+
+(* index of the token closing the bracket opened at index k *)
+let matching s k =
+  let n = Array.length s.toks in
+  let rec go j depth =
+    if j >= n then None
+    else
+      match s.toks.(j).tok with
+      | Sym ("(" | "[" | "{" | "%{" | "#record(" | "#copy(" | "#re(") -> go (j + 1) (depth + 1)
+      | Sym (")" | "]" | "}") -> if depth = 1 then Some j else go (j + 1) (depth - 1)
+      | Eof -> None
+      | _ -> go (j + 1) depth
+  in
+  go k 0
+
+(* end (exclusive) of the right side starting at index k: the first line break, closing bracket or end at depth 0 *)
+let rhs_end s k =
+  let n = Array.length s.toks in
+  let rec go j depth =
+    if j >= n then j
+    else
+      match s.toks.(j).tok with
+      | Sym ("(" | "[" | "{" | "%{" | "#record(" | "#copy(" | "#re(") -> go (j + 1) (depth + 1)
+      | Sym (")" | "]" | "}") -> if depth = 0 then j else go (j + 1) (depth - 1)
+      | Newline | Eof when depth = 0 -> j
+      | Kw "deprecated" when depth = 0 -> j
+      | _ -> go (j + 1) depth
+  in
+  go k 0
+
+let with_nest s n f = let saved = s.nest in s.nest <- n; let r = (try f () with e -> s.nest <- saved; raise e) in s.nest <- saved; r
+
+(* ---- types ---- *)
+let rec parse_type s =
+  let l = parse_tapp s in
+  match (peek s).tok with
+  | Sym "->" -> let p = (next s).pos in TArrow (l, parse_type s, p)
+  | _ -> l
+
+and parse_tapp s =
+  let head = parse_tatom s in
+  let args = ref [] in
+  while tatom_start s do args := parse_tatom s :: !args done;
+  if !args = [] then head else TApp (head, List.rev !args, ty_pos head)
+
+and tatom_start s = match (peek s).tok with Name n -> n <> "|>" && n <> ">>" | Sym "(" -> true | _ -> false
+
+and parse_tatom s =
+  let t = peek s in
+  match t.tok with
+  | Name n when is_upper_name n -> advance s; TName (n, t.pos)
+  | Name n when is_lower_start n -> advance s; TVar (n, t.pos)
+  | Sym "(" ->
+      advance s;
+      let ty = with_nest s 0 (fun () -> parse_type s) in
+      ignore (expect_sym s ")" "`)`");
+      ty
+  | Num _ | Float _ | Str _ | Interp _ ->
+      syntax_err t.pos
+        (Msg.p "E0202" "a literal cannot appear in a type (if this is a value, wrap the whole right side in parentheses, like `p: (Point 0 0)`)")
+  | _ -> expected s "a type"
+
+(* ---- patterns ---- *)
+let rec parse_pat s =
+  let t = peek s in
+  match t.tok with
+  | Name n when is_upper_name n ->
+      advance s;
+      let args = ref [] in
+      while pat_start s do args := parse_parg s :: !args done;
+      PCon (n, t.pos, List.rev !args)
+  | _ -> parse_patom s
+
+and pat_start s = match (peek s).tok with Name n -> n <> "|>" && n <> ">>" | Num _ | Float _ | Str _ | Sym ("(" | "[") -> true | _ -> false
+
+and parse_parg s =
+  match ((peek s).tok, (peek_at s 1).tok) with
+  | Sym "(", Name f when is_lower_start f && f <> "_" ->
+      let p = (peek_at s 1).pos in
+      advance s; advance s;
+      let sub = if (peek s).tok = Sym ")" then None else Some (parse_pat s) in
+      ignore (expect_sym s ")" "`)`");
+      AField (f, p, sub)
+  | _ -> APat (parse_patom s)
+
+and parse_patom s =
+  let t = peek s in
+  match t.tok with
+  | Name "_" -> advance s; PWild t.pos
+  | Name n when is_upper_name n -> advance s; PCon (n, t.pos, [])
+  | Name n when is_lower_start n ->
+      advance s;
+      if String.contains n '.' then syntax_err t.pos (Msg.p "E0203" "`%s` in a pattern must not contain `.`" n);
+      PVar (n, t.pos)
+  | Num q -> advance s; PNum (NNum q, t.pos)
+  | Float f -> advance s; PNum (NFloat f, t.pos)
+  | Str x -> advance s; PStr (x, t.pos)
+  | Interp _ -> syntax_err t.pos (Msg.p "E0204" "a string with `{ }` cannot be a pattern")
+  | Sym "(" ->
+      advance s;
+      let p = parse_pat s in
+      ignore (expect_sym s ")" "`)`");
+      p
+  | Sym "[" ->
+      advance s;
+      let front = ref [] and rest = ref None and back = ref [] in
+      let rec go () =
+        match (peek s).tok with
+        | Sym "]" -> advance s
+        | Sym ".." ->
+            let dp = (next s).pos in
+            if !rest <> None then syntax_err dp (Msg.p "E0205" "a list pattern can contain `..` only once");
+            (match (peek s).tok with
+            | Name n when is_lower_start n -> let r = next s in rest := Some (n, r.pos)
+            | _ -> syntax_err dp (Msg.p "E0206" "write a name or `_` after `..`"));
+            go ()
+        | _ ->
+            let p = parse_patom s in
+            if !rest = None then front := p :: !front else back := p :: !back;
+            go ()
+      in
+      go ();
+      PList (List.rev !front, !rest, List.rev !back, t.pos)
+  | Name n -> syntax_err t.pos (Msg.p "E0207" "`%s` cannot be used in a pattern" n)
+  | _ -> expected s "a pattern"
+
+(* ---- expressions ---- *)
+let prefix_start s = match (peek s).tok with Sym "\\" | Kw ("case" | "do" | "extern") -> true | _ -> false
+
+let atom_start s =
+  match (peek s).tok with
+  | Name n -> n <> "|>" && n <> ">>"
+  | Num _ | Float _ | Str _ | Interp _ -> true
+  | Sym ("(" | "[" | "{" | "%{" | "#record(" | "#copy(" | "#re(") -> true
+  | _ -> false
+
+let rec parse_expr s = parse_pipe s
+
+and parse_pipe s =
+  let l = ref (parse_comp s) in
+  let rec loop () =
+    match (peek s).tok with
+    | Name "|>" ->
+        let t = next s in
+        let r = parse_comp s in
+        l := EApp (EVar ("|>", t.pos), [ !l; r ], t.pos);
+        loop ()
+    | _ -> ()
+  in
+  loop ();
+  !l
+
+and parse_comp s =
+  let l = ref (parse_app s) in
+  let rec loop () =
+    match (peek s).tok with
+    | Name ">>" ->
+        let t = next s in
+        let r = parse_app s in
+        l := EApp (EVar (">>", t.pos), [ !l; r ], t.pos);
+        loop ()
+    | _ -> ()
+  in
+  loop ();
+  !l
+
+and parse_app s =
+  if prefix_start s then parse_prefix s
+  else begin
+    let head =
+      match (peek s).tok with
+      | Name ("|>" | ">>" as n) -> let t = next s in EVar (n, t.pos)
+      | _ -> if atom_start s then parse_atom s else expected s "an expression"
+    in
+    let head = ref head and args = ref [] in
+    let rec loop () =
+      if atom_start s then (args := parse_atom s :: !args; loop ())
+      else
+        match (peek s).tok with
+        | Sym "@" ->
+            let at = next s in
+            let ty = parse_tatom s in
+            (match !args with
+            | a :: rest -> args := EAt (a, ty, at.pos) :: rest
+            | [] -> head := EAt (!head, ty, at.pos));
+            loop ()
+        | _ -> if prefix_start s then args := parse_prefix s :: !args
+    in
+    loop ();
+    if !args = [] then !head else EApp (!head, List.rev !args, pos_of !head)
+  end
+
+and parse_prefix s =
+  let t = peek s in
+  match t.tok with
+  | Sym "\\" ->
+      advance s;
+      let params = ref [] in
+      let rec go () =
+        match (peek s).tok with
+        | Sym "->" -> advance s
+        | Name "_" -> let p = next s in params := QWild p.pos :: !params; go ()
+        | Name n when is_lower_start n && not (String.contains n '.') -> let p = next s in params := QName (n, p.pos) :: !params; go ()
+        | Sym "(" -> (
+            match ((peek_at s 1).tok, (peek_at s 2).tok) with
+            | Name n, tok2 when is_lower_start n && tok2 <> Sym ")" && not (String.contains n '.') ->
+                advance s;
+                let np = (next s).pos in
+                let ty = with_nest s 0 (fun () -> parse_type s) in
+                ignore (expect_sym s ")" "`)`");
+                params := (if n = "_" then QTyped ("_", np, ty) else QTyped (n, np, ty)) :: !params;
+                go ()
+            | _ ->
+                let p = with_nest s 0 (fun () -> parse_patom s) in
+                params := QPat p :: !params;
+                go ())
+        | Name n when is_upper_name n ->
+            syntax_err (peek s).pos (Msg.p "E0208" "a lambda parameter cannot be the constructor `%s` (destructure with `\\(%s ...)`)" n n)
+        | _ -> expected s "a parameter or `->`"
+      in
+      go ();
+      if !params = [] then syntax_err t.pos (Msg.p "E0209" "a lambda needs at least one parameter");
+      let body = parse_expr s in
+      ELam (List.rev !params, body, t.pos)
+  | Kw "case" ->
+      advance s;
+      let scrut = with_nest s 0 (fun () -> parse_expr s) in
+      let my_nest = s.nest in
+      let arms = ref [] in
+      let rec go () =
+        let tk = peek s in
+        match tk.tok with
+        | Sym "|" when my_nest = 0 || not tk.line_start ->
+            advance s;
+            let pats = ref [ parse_pat s ] in
+            while (peek s).tok = Sym "|" do advance s; pats := parse_pat s :: !pats done;
+            let guard = match (peek s).tok with Kw "if" -> advance s; Some (with_nest s 0 (fun () -> parse_expr s)) | _ -> None in
+            ignore (expect_sym s "->" "`->` after the pattern");
+            let body = with_nest s (my_nest + 1) (fun () -> parse_expr s) in
+            arms := { apats = List.rev !pats; guard; abody = body; apos = tk.pos } :: !arms;
+            go ()
+        | _ -> ()
+      in
+      go ();
+      if !arms = [] then syntax_err t.pos (Msg.p "E0210" "`case` needs at least one arm `| pattern -> expression`");
+      ECase (scrut, List.rev !arms, t.pos)
+  | Kw "do" ->
+      advance s;
+      ignore (expect_sym s "{" "`{` after `do`");
+      let stmts = with_nest s 0 (fun () -> parse_lines s (fun () -> parse_stmt s)) in
+      if stmts = [] then syntax_err t.pos (Msg.p "E0211" "`do { }` is empty");
+      EDo (stmts, t.pos)
+  | Kw "extern" -> (
+      advance s;
+      match ((next s).tok, (next s).tok) with
+      | Str file, Str fn -> EExtern (file, fn, t.pos)
+      | _ -> syntax_err t.pos (Msg.p "E0212" "write `extern \"module.wasm\" \"function\"`"))
+  | _ -> expected s "an expression"
+
+(* lines of a { } or do { } until the closing `}` (consumed) *)
+and parse_lines : 'a. st -> (unit -> 'a) -> 'a list =
+ fun s one ->
+  let out = ref [] in
+  let rec go () =
+    skip_newlines s;
+    match (peek s).tok with
+    | Sym "}" -> advance s
+    | Eof -> expected s "`}`"
+    | _ ->
+        out := one () :: !out;
+        (match (peek s).tok with Newline | Sym "}" -> () | _ -> expected s "a line break or `}`");
+        go ()
+  in
+  go ();
+  List.rev !out
+
+and parse_stmt s =
+  match ((peek s).tok, (peek_at s 1).tok) with
+  | Name n, Sym "<-" when is_lower_start n ->
+      let t = next s in
+      advance s;
+      SBind (n, t.pos, parse_expr s)
+  | Name n, Sym ":" when is_lower_start n ->
+      let t = next s in
+      advance s;
+      SLet (n, t.pos, parse_expr s)
+  | Sym "(", _ when destr_ahead s ->
+      let t = peek s in
+      let p = parse_patom s in
+      ignore (expect_sym s ":" "`:`");
+      SDestr (p, parse_expr s, t.pos)
+  | _ -> SExpr (parse_expr s)
+
+and destr_ahead s = match matching s s.i with Some j -> j + 1 < Array.length s.toks && s.toks.(j + 1).tok = Sym ":" | None -> false
+
+and parse_atom s =
+  let t = peek s in
+  match t.tok with
+  | Name n -> advance s; EVar (n, t.pos)
+  | Num q -> advance s; ENum (NNum q, t.pos)
+  | Float f -> advance s; ENum (NFloat f, t.pos)
+  | Str x -> advance s; EStr (x, t.pos)
+  | Interp parts ->
+      advance s;
+      EInterp
+        (List.map
+           (function
+             | PText x -> IText x
+             | PCode (toks, off) ->
+                 let sub = { toks = Array.of_list toks; i = 0; internal = s.internal; nest = 0 } in
+                 let p = { t.pos with off } in
+                 let items, last = parse_block_body sub (fun () -> (peek sub).tok = Eof) p in
+                 ICode (items, last, p))
+           parts,
+         t.pos)
+  | Sym "(" ->
+      advance s;
+      if (peek s).tok = Sym ")" then syntax_err t.pos (Msg.p "E0213" "`()` is not a value (the unit value is `Unit`)");
+      let e = with_nest s 0 (fun () -> parse_expr s) in
+      ignore (expect_sym s ")" "`)`");
+      EParen (e, t.pos)
+  | Sym "[" ->
+      advance s;
+      let items = with_nest s 0 (fun () -> elems s "]") in
+      EList (items, t.pos)
+  | Sym "%{" ->
+      advance s;
+      let items = with_nest s 0 (fun () -> elems s "}") in
+      EMap (items, t.pos)
+  | Sym "{" ->
+      advance s;
+      with_nest s 0 (fun () ->
+          let items, last = parse_block_body s (fun () -> false) t.pos in
+          if items = [] then (match last with EParen _ -> last | e -> EParen (e, t.pos)) else EBlock (items, last, t.pos))
+  | Sym "#record(" ->
+      advance s;
+      with_nest s 0 (fun () ->
+          let c = ctor_name s "#record(" in
+          let fields = field_list s in
+          ERecord (fst c, snd c, fields, t.pos))
+  | Sym "#copy(" ->
+      advance s;
+      with_nest s 0 (fun () ->
+          let c = ctor_name s "#copy(" in
+          if not (atom_start s) then expected s "the value to copy";
+          let v = parse_atom s in
+          let fields = field_list s in
+          ECopy (fst c, snd c, v, fields, t.pos))
+  | Sym "#re(" -> (
+      advance s;
+      match (next s) with
+      | { tok = Str x; pos; _ } -> ignore (expect_sym s ")" "`)`"); ERe (x, pos, t.pos)
+      | _ -> syntax_err t.pos (Msg.p "E0214" "`#re( )` takes exactly one string literal without `{ }`"))
+  | _ -> expected s "an expression"
+
+and elems s close =
+  let out = ref [] in
+  let rec go () =
+    match (peek s).tok with
+    | Sym c when c = close -> advance s
+    | _ ->
+        if prefix_start s then out := parse_prefix s :: !out
+        else if atom_start s then out := parse_atom s :: !out
+        else expected s (Printf.sprintf "an element or `%s`" close);
+        go ()
+  in
+  go ();
+  List.rev !out
+
+and ctor_name s what =
+  match peek s with
+  | { tok = Name n; pos; _ } when is_upper_name n -> advance s; (n, pos)
+  | t -> syntax_err t.pos (Msg.p "E0215" "`%s` must start with a constructor name" what)
+
+and field_list s =
+  let out = ref [] in
+  let rec go () =
+    match (peek s).tok with
+    | Sym ")" -> advance s
+    | Sym "(" -> (
+        advance s;
+        match peek s with
+        | { tok = Name f; pos; _ } when is_lower_start f ->
+            advance s;
+            let e = parse_expr s in
+            ignore (expect_sym s ")" "`)`");
+            out := (f, pos, e) :: !out;
+            go ()
+        | t -> syntax_err t.pos (Msg.p "E0216" "write a field as `(name expression)`"))
+    | _ -> expected s "`(field expression)` or `)`"
+  in
+  go ();
+  List.rev !out
+
+(* bindings and the last expression of a { } (the `}` is consumed unless at_end says the end is reached) *)
+and parse_block_body s at_end p =
+  let lines = ref [] in
+  let rec go () =
+    skip_newlines s;
+    if at_end () then ()
+    else
+      match (peek s).tok with
+      | Sym "}" -> advance s
+      | Eof -> expected s "`}`"
+      | _ ->
+          lines := parse_item s ~block:true :: !lines;
+          (match (peek s).tok with Newline | Sym "}" -> () | Eof when at_end () -> () | _ -> expected s "a line break or `}`");
+          go ()
+  in
+  go ();
+  match !lines with
+  | [] -> syntax_err p (Msg.p "E0217" "`{ }` is empty (it needs an expression on its last line)")
+  | IExpr e :: rest -> (List.rev rest, e)
+  | _ :: _ -> syntax_err p (Msg.p "E0218" "the last line of `{ }` must be an expression, not a binding")
+
+(* ---- bindings ---- *)
+and deprecation s =
+  match (peek s).tok with
+  | Kw "deprecated" -> (
+      let t = next s in
+      match (next s).tok with Str d -> Some (d, t.pos) | _ -> syntax_err t.pos (Msg.p "E0219" "write `deprecated \"description\"`"))
+  | _ -> None
+
+and classify s k =
+  (* k: index of the first token of the right side *)
+  let e = rhs_end s k in
+  if e = k then syntax_err s.toks.(k).pos (Msg.p "E0220" "the right side of the binding is empty");
+  match s.toks.(k).tok with
+  | Sym "\\" | Kw ("case" | "do" | "extern") | Sym "{" -> `Value
+  | Sym "(" when matching s k = Some (e - 1) -> `Value
+  | _ ->
+      let rec arrow j depth =
+        if j >= e then false
+        else
+          match s.toks.(j).tok with
+          | Sym ("(" | "[" | "{" | "%{" | "#record(" | "#copy(" | "#re(") -> arrow (j + 1) (depth + 1)
+          | Sym (")" | "]" | "}") -> arrow (j + 1) (depth - 1)
+          | (Sym "->" | Kw "where") when depth = 0 -> true
+          | _ -> arrow (j + 1) depth
+      in
+      if arrow k 0 then `Ann
+      else match s.toks.(k).tok with Name n when is_type_head n -> `Ann | _ -> `Value
+
+and binding_name s (t : token) n =
+  if is_upper_name n && not (String.contains n '.' && s.internal) then
+    syntax_err t.pos (Msg.p "E0221" "`%s`: a binding name must not start with an uppercase letter (types are defined with `type`)" n);
+  if String.contains n '.' && not s.internal then
+    syntax_err t.pos (Msg.p "E0222" "the binding name `%s` must not contain `.`" n)
+
+and parse_where s =
+  let out = ref [] in
+  while (peek s).tok = Kw "where" do
+    advance s;
+    let rec clause () =
+      match ((peek s).tok, (peek_at s 1).tok) with
+      | Name v, Kw "has" when is_lower_start v ->
+          let vt = next s in
+          advance s;
+          let names = ref [] in
+          let rec names_loop () =
+            match ((peek s).tok, (peek_at s 1).tok) with
+            | Name _, Kw "has" -> ()
+            | Name n, _ -> let nt = next s in names := (n, nt.pos) :: !names; names_loop ()
+            | _ -> ()
+          in
+          names_loop ();
+          if !names = [] then syntax_err vt.pos (Msg.p "E0223" "write the names after `has`");
+          out := (v, vt.pos, List.rev !names) :: !out;
+          clause ()
+      | _ -> ()
+    in
+    let before = List.length !out in
+    clause ();
+    if List.length !out = before then expected s "`type-variable has name...` after `where`"
+  done;
+  List.rev !out
+
+and parse_item ?(block = false) s =
+  let t = peek s in
+  match (t.tok, (peek_at s 1).tok) with
+  | Kw "ns", _ -> (
+      advance s;
+      let nt = peek s in
+      let name = match nt.tok with Name n when is_upper_name n && not (String.contains n '.') -> advance s; n | _ -> syntax_err nt.pos (Msg.p "E0224" "a namespace name starts with an uppercase letter and has no `.`") in
+      match (peek s).tok with
+      | Sym ":" -> (
+          advance s;
+          match peek s with
+          | { tok = Name target; pos; _ } when is_upper_name target -> advance s; INsAlias (name, nt.pos, target, pos)
+          | t2 -> syntax_err t2.pos (Msg.p "E0225" "the right side of a namespace alias is the full name of a namespace"))
+      | Sym "{" ->
+          advance s;
+          let items = with_nest s 0 (fun () -> parse_lines s (fun () -> parse_item s)) in
+          INs (name, nt.pos, items)
+      | _ -> expected s "`{` or `:` after the namespace name")
+  | Kw "project", _ ->
+      advance s;
+      ignore (expect_sym s "{" "`{` after `project`");
+      let entries =
+        parse_lines s (fun () ->
+            match ((peek s).tok, (peek_at s 1).tok) with
+            | Name key, Sym ":" ->
+                let kt = next s in
+                advance s;
+                let vt = next s in
+                let text = String.sub vt.pos.src.text vt.pos.off (vt.stop - vt.pos.off) in
+                (match vt.tok with Name _ | Num _ | Float _ -> () | _ -> syntax_err vt.pos (Msg.p "E0226" "invalid value in `project { }`"));
+                (key, kt.pos, text, vt.pos)
+            | _ -> expected s "`key: value` in `project { }`")
+      in
+      IProject (entries, t.pos)
+  | Kw "type", _ -> IType (parse_typedef s)
+  | Kw "alias", _ ->
+      advance s;
+      let nt = next s in
+      let name = match nt.tok with Name n when is_upper_name n -> n | _ -> syntax_err nt.pos (Msg.p "E0227" "a type name starts with an uppercase letter") in
+      let params = ref [] in
+      while (match (peek s).tok with Name v -> is_lower_start v | _ -> false) do
+        let v = next s in
+        params := ((match v.tok with Name v -> v | _ -> ""), v.pos) :: !params
+      done;
+      ignore (expect_sym s ":" "`:`");
+      let ty = parse_type s in
+      IAlias (name, nt.pos, List.rev !params, ty, deprecation s)
+  | Name n, Sym "@" ->
+      advance s;
+      binding_name s t n;
+      advance s;
+      let ty = parse_tatom s in
+      ignore (expect_sym s ":" "`:` after the implementation's type");
+      IImpl (n, t.pos, ty, parse_expr s)
+  | Name n, Sym ":" -> (
+      advance s;
+      binding_name s t n;
+      advance s;
+      match classify s s.i with
+      | `Ann ->
+          let ty = parse_type s in
+          let cons = parse_where s in
+          IAnn (n, t.pos, ty, cons, deprecation s)
+      | `Value ->
+          let e = parse_expr s in
+          IValue (n, t.pos, e, deprecation s))
+  | Sym "(", _ when destr_ahead s ->
+      let p = parse_patom s in
+      ignore (expect_sym s ":" "`:`");
+      IDestr (p, parse_expr s, t.pos)
+  | _ ->
+      if not block then
+        (match t.tok with
+        | Name n when is_upper_name n -> syntax_err t.pos (Msg.p "E0228" "expected a binding; `%s` starts with an uppercase letter (types are defined with `type`)" n)
+        | _ -> syntax_err t.pos (Msg.p "E0229" "expected a binding `name: value` (an expression cannot stand alone here)"));
+      IExpr (parse_expr s)
+
+and parse_typedef s =
+  advance s;
+  let nt = next s in
+  let name =
+    match nt.tok with
+    | Name n when is_upper_name n && not (String.contains n '.') -> n
+    | _ -> syntax_err nt.pos (Msg.p "E0227" "a type name starts with an uppercase letter")
+  in
+  let params = ref [] in
+  while (match (peek s).tok with Name v -> is_lower_start v | _ -> false) do
+    let v = next s in
+    params := ((match v.tok with Name v -> v | _ -> ""), v.pos) :: !params
+  done;
+  ignore (expect_sym s ":" "`:` after the type name");
+  if (peek s).tok = Sym "|" then advance s;
+  let ctor () =
+    let ct = next s in
+    match ct.tok with
+    | Name c when is_upper_name c && not (String.contains c '.') ->
+        let fields = ref [] in
+        let rec go () =
+          match ((peek s).tok, (peek_at s 1).tok) with
+          | Sym "(", Name f when is_lower_start f && (peek_at s 2).tok <> Sym ")" && (match (peek_at s 2).tok with Sym "->" -> false | _ -> true) ->
+              advance s;
+              let ft = next s in
+              let ty = parse_type s in
+              ignore (expect_sym s ")" "`)`");
+              fields := FNamed (f, ft.pos, ty) :: !fields;
+              go ()
+          | _ -> if tatom_start s then (fields := FPos (parse_tatom s) :: !fields; go ())
+        in
+        go ();
+        { cname = c; cpos = ct.pos; cfields = List.rev !fields }
+    | _ -> syntax_err ct.pos (Msg.p "E0230" "a constructor name starts with an uppercase letter")
+  in
+  let ctors = ref [ ctor () ] in
+  while (peek s).tok = Sym "|" do advance s; ctors := ctor () :: !ctors done;
+  let derive = ref [] and dep = ref None in
+  let rec tail () =
+    match (peek s).tok with
+    | Kw "derive" ->
+        let dt = next s in
+        let before = List.length !derive in
+        while (match (peek s).tok with Name _ -> true | _ -> false) do
+          let x = next s in
+          derive := ((match x.tok with Name n -> n | _ -> ""), x.pos) :: !derive
+        done;
+        if List.length !derive = before then syntax_err dt.pos (Msg.p "E0231" "write the names to derive after `derive`");
+        tail ()
+    | Kw "deprecated" ->
+        if !dep <> None then syntax_err (peek s).pos (Msg.p "E0232" "`deprecated` is written twice");
+        dep := deprecation s;
+        tail ()
+    | _ -> ()
+  in
+  tail ();
+  { tname = name; tpos = nt.pos; tparams = List.rev !params; tctors = List.rev !ctors; tderive = List.rev !derive; tdep = !dep }
+
+(* a whole source: bindings separated by line breaks *)
+let parse_source ?(internal = false) toks =
+  let s = { toks = Array.of_list toks; i = 0; internal; nest = 0 } in
+  let items = ref [] in
+  let rec go () =
+    skip_newlines s;
+    match (peek s).tok with
+    | Eof -> ()
+    | _ ->
+        items := parse_item s :: !items;
+        (match (peek s).tok with
+        | Newline | Eof -> ()
+        | Sym "}" -> syntax_err (peek s).pos (Msg.p "E0233" "this `}` has no matching `{`")
+        | _ -> expected s "a line break");
+        go ()
+  in
+  go ();
+  List.rev !items
+
+let parse ?(internal = false) src = parse_source ~internal (tokenize ~internal src)
+
+(* a type alone (built-in signatures) *)
+let parse_type_text src =
+  let s = { toks = Array.of_list (tokenize ~internal:true src); i = 0; internal = true; nest = 0 } in
+  let ty = parse_type s in
+  if (peek s).tok <> Eof then expected s "the end of the type";
+  ty

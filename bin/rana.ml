@@ -75,8 +75,8 @@ let () =
     match target with
     | `Dir -> Driver.run_sources ~mode sources
     (* when a file is given, read only that file and ignore its #project with a warning (N56) *)
-    | `File _ -> Driver.run_sources ~mode ~project_files:[] ~ignored_msg:Driver.file_project_msg ~single:true sources
-    | `Source _ -> Driver.run_sources ~mode ~project_files:[] ~ignored_msg:Driver.file_project_msg ~single:true sources
+    | `File _ -> Driver.run_sources ~mode ~single:true sources
+    | `Source _ -> Driver.run_sources ~mode ~single:true sources
   with
   | out ->
       show_warnings ();

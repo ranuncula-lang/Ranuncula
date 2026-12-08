@@ -52,7 +52,7 @@ let err_e e = err_v (ready e)
 (* Run values *)
 let run_v code out err = ctor_v 1 0 [ ready (VInt (Z.of_int code)); ready (VText out); ready (VText err) ]
 
-(* IEEE 754 totalOrder (reference "float.total-compare") *)
+(* IEEE 754 totalOrder (reference "Float.total-compare") *)
 let total_key x = let k = Int64.bits_of_float x in if Int64.compare k 0L < 0 then Int64.logxor k Int64.max_int else k
 
 (* round to the nearest integer, ties to even (roundTiesToEven) *)
@@ -224,8 +224,8 @@ let float_text x =
   else if Float.sign_bit x then "-" ^ float_repr (Float.neg x)
   else float_repr x
 
-(* show for Float (reference "show format"): finite values end with f. nan, inf, (~ inf) *)
-let float_show x = if x = Float.neg_infinity then "(~ inf)" else if Float.is_finite x then float_text x ^ "f" else float_text x
+(* show for Float (reference "show format"): finite values end with f. nan, inf, -inf *)
+let float_show x = if x = Float.neg_infinity then "-inf" else if Float.is_finite x then float_text x ^ "f" else float_text x
 
 let _utf8_length s =
   let n = ref 0 in
@@ -264,7 +264,7 @@ let list_items th =
 
 let invalid_number () = err_e invalid_number_e
 
-(* reference "text.to-num": the same form as a numeric literal without f (no surrounding whitespace accepted).
+(* reference "Text.to-num": the same form as a numeric literal without f (no surrounding whitespace accepted).
    Forms whose exponent is too large give err out-of-range (0.26, A-8; absolute values up to 10000 are always ok) *)
 let text_to_num th =
   match Numlit.parse_full (txt th) with
@@ -287,6 +287,7 @@ let quote_text s =
     (match cp with
     | 0x22 -> Buffer.add_string b "\\\""
     | 0x5C -> Buffer.add_string b "\\\\"
+    | 0x7B -> Buffer.add_string b "\\{"
     | 0x0A -> Buffer.add_string b "\\n"
     | 0x09 -> Buffer.add_string b "\\t"
     | 0x0D -> Buffer.add_string b "\\r"
@@ -307,34 +308,22 @@ let is_one_atom s =
   let src = Errors.make_source "show" s in
   match (try Some (Array.of_list (tokenize src)) with _ -> None) with
   | None -> false
-  | Some toks ->
+  | Some toks -> (
       let n = Array.length toks in
-      (* the last is Eof. The position after the end of the bracket pair starting at position k *)
-      let close_from k =
-        let depth = ref 0 and j = ref k and fin = ref None in
-        while !fin = None && !j < n do
-          (match toks.(!j).tok with
-          | Sym '(' -> incr depth
-          | Sym ')' -> decr depth; if !depth = 0 then fin := Some (!j + 1)
-          | Eof -> fin := Some (-1)
-          | _ -> ());
-          incr j
-        done;
-        match !fin with Some e when e > 0 -> e | _ -> -1
-      in
-      let ends_at e = e > 0 && e = n - 1 && toks.(e).tok = Eof in
-      let shape_ok =
-        match toks.(0).tok with
-        | Name _ | Num _ | Float _ | Str _ -> n = 2
-        | Sym '(' -> ends_at (close_from 0)
-        | Sym '#' -> (
-            n >= 4
-            && match (toks.(1).tok, toks.(2).tok) with
-               | Name _, Sym '(' -> ends_at (close_from 2)
-               | _ -> false)
-        | _ -> false
-      in
-      shape_ok && (try ignore (Parser.parse src); true with _ -> false)
+      match toks.(0).tok with
+      | Name _ | Num _ | Float _ | Str _ | Interp _ -> n = 2
+      | Sym ("(" | "[" | "%{" | "#record(" | "#copy(" | "#re(") ->
+          (* one bracket pair that spans the whole text *)
+          let depth = ref 0 and close = ref (-1) in
+          Array.iteri
+            (fun j t ->
+              match t.tok with
+              | Sym ("(" | "[" | "{" | "%{" | "#record(" | "#copy(" | "#re(") -> incr depth
+              | Sym (")" | "]" | "}") -> decr depth; if !depth = 0 && !close < 0 then close := j
+              | _ -> ())
+            toks;
+          !close = n - 2
+      | _ -> false)
 
 let show_field s = if s = "" || is_one_atom s then s else "(" ^ s ^ ")"
 
@@ -393,7 +382,7 @@ let pair_v a b = ctor_v 1 0 [ a; b ]
 let seed_v s = VText (Xoshiro.to_bytes s)
 let seed th = Xoshiro.of_bytes (txt th)
 
-(* exit code: values outside 0 to 255 (including negatives) give 1 (reference "io.exit", "Extensions"). Non-integers also give 1 (not truncated; 0.26, A-5) *)
+(* exit code: values outside 0 to 255 (including negatives) give 1 (reference "Io.exit", "Extensions"). Non-integers also give 1 (not truncated; 0.26, A-5) *)
 let exit_code c = if Z.geq c Z.zero && Z.leq c (Z.of_int 255) then Z.to_int c else 1
 
 (* a function that takes its argument unevaluated and returns an Io value holding the operation *)
@@ -448,58 +437,58 @@ let run_program prog args input =
 
 let io_table : (string * (string * (int * (thunk list -> value)))) list =
   [
-    ("io.print", ("-> Text (Io Unit)", action "io.print" 1 (fun l -> !out_fn (txt (arg l 0)); unit_v)));
-    ("io.println", ("-> Text (Io Unit)", action "io.println" 1 (fun l -> !out_fn (txt (arg l 0) ^ "\n"); unit_v)));
-    ("io.eprint", ("-> Text (Io Unit)", action "io.eprint" 1 (fun l -> !err_fn (txt (arg l 0) ^ "\n"); unit_v)));
-    ( "io.read-line",
-      ("Io (Maybe Text)", action "io.read-line" 0 (fun _ -> match !read_line_fn () with Some s -> some_v (ready (VText (utf8_lossy (strip_cr s)))) | None -> none_v)) );
+    ("Io.print", ("Text -> Io Unit", action "Io.print" 1 (fun l -> !out_fn (txt (arg l 0)); unit_v)));
+    ("Io.println", ("Text -> Io Unit", action "Io.println" 1 (fun l -> !out_fn (txt (arg l 0) ^ "\n"); unit_v)));
+    ("Io.eprint", ("Text -> Io Unit", action "Io.eprint" 1 (fun l -> !err_fn (txt (arg l 0) ^ "\n"); unit_v)));
+    ( "Io.read-line",
+      ("Io (Maybe Text)", action "Io.read-line" 0 (fun _ -> match !read_line_fn () with Some s -> some_v (ready (VText (utf8_lossy (strip_cr s)))) | None -> none_v)) );
     (* if standard input is not valid UTF-8, invalid parts become U+FFFD (N44, 0.18.0) *)
-    ("io.read-all", ("Io Text", action "io.read-all" 0 (fun _ -> VText (utf8_lossy (!read_all_fn ())))));
-    ("io.read-file", ("-> Text (Io (Result Text Error))", action "io.read-file" 1 (fun l -> read_file (txt (arg l 0)))));
+    ("Io.read-all", ("Io Text", action "Io.read-all" 0 (fun _ -> VText (utf8_lossy (!read_all_fn ())))));
+    ("Io.read-file", ("Text -> Io (Result Error Text)", action "Io.read-file" 1 (fun l -> read_file (txt (arg l 0)))));
     (* D64: read and write the content as raw bytes (not checked as UTF-8) *)
-    ("io.read-all-bytes", ("Io Bytes", action "io.read-all-bytes" 0 (fun _ -> VBytes (!read_all_fn ()))));
-    ( "io.read-bytes",
-      ( "-> Text (Io (Result Bytes Error))",
-        action "io.read-bytes" 1 (fun l ->
+    ("Io.read-all-bytes", ("Io Bytes", action "Io.read-all-bytes" 0 (fun _ -> VBytes (!read_all_fn ()))));
+    ( "Io.read-bytes",
+      ( "Text -> Io (Result Error Bytes)",
+        action "Io.read-bytes" 1 (fun l ->
             let p = txt (arg l 0) in
             match Sysio.read_file p with Ok s -> ok_v (ready (VBytes s)) | Error e -> err_e (sys_error_e p e)) ) );
-    ( "io.write-bytes",
-      ("-> Text Bytes (Io (Result Unit Error))", action "io.write-bytes" 2 (fun l -> write_file (txt (arg l 0)) (byt (arg l 1)))) );
-    ( "io.write-file",
-      ("-> Text Text (Io (Result Unit Error))", action "io.write-file" 2 (fun l -> write_file (txt (arg l 0)) (txt (arg l 1)))) );
-    ( "io.args",
-      ("Io (List Text)", action "io.args" 0 (fun _ -> list_of_thunks (List.map (fun a -> ready (VText a)) (visible_args ())))) );
-    ( "io.exit",
-      ( "-> Num (Io a)",
-        action "io.exit" 1 (fun l -> raise (Exit_code (match force (arg l 0) with VInt c -> exit_code c | _ -> 1))) ) );
-    ( "io.run",
-      ( "-> Text (List Text) Text (Io (Result Run Error))",
-        action "io.run" 3 (fun l ->
+    ( "Io.write-bytes",
+      ("Text -> Bytes -> Io (Result Error Unit)", action "Io.write-bytes" 2 (fun l -> write_file (txt (arg l 0)) (byt (arg l 1)))) );
+    ( "Io.write-file",
+      ("Text -> Text -> Io (Result Error Unit)", action "Io.write-file" 2 (fun l -> write_file (txt (arg l 0)) (txt (arg l 1)))) );
+    ( "Io.args",
+      ("Io (List Text)", action "Io.args" 0 (fun _ -> list_of_thunks (List.map (fun a -> ready (VText a)) (visible_args ())))) );
+    ( "Io.exit",
+      ( "Num -> Io a",
+        action "Io.exit" 1 (fun l -> raise (Exit_code (match force (arg l 0) with VInt c -> exit_code c | _ -> 1))) ) );
+    ( "Io.run",
+      ( "Text -> List Text -> Text -> Io (Result Error Run)",
+        action "Io.run" 3 (fun l ->
             let args = List.map txt (list_items (arg l 1)) in
             run_program (txt (arg l 0)) args (txt (arg l 2))) ) );
-    ("io.now", ("Io Num", action "io.now" 0 (fun _ -> VInt (Z.of_float (Float.floor (Sysio.now_ms ()))))));
-    ("io.monotonic", ("Io Num", action "io.monotonic" 0 (fun _ -> VInt (Z.of_int64 (Sysio.monotonic_ns ())))));
-    ("io.seed", ("Io Seed", action "io.seed" 0 (fun _ -> seed_v (Xoshiro.from_os ()))));
-    ( "io.env",
-      ( "-> Text (Io (Maybe Text))",
-        action "io.env" 1 (fun l ->
+    ("Io.now", ("Io Num", action "Io.now" 0 (fun _ -> VInt (Z.of_float (Float.floor (Sysio.now_ms ()))))));
+    ("Io.monotonic", ("Io Num", action "Io.monotonic" 0 (fun _ -> VInt (Z.of_int64 (Sysio.monotonic_ns ())))));
+    ("Io.seed", ("Io Seed", action "Io.seed" 0 (fun _ -> seed_v (Xoshiro.from_os ()))));
+    ( "Io.env",
+      ( "Text -> Io (Maybe Text)",
+        action "Io.env" 1 (fun l ->
             (* values that are not valid UTF-8 are treated as absent (N40, stated in 0.17.0) *)
             match Sysio.getenv (txt (arg l 0)) with Some v when String.is_valid_utf_8 v -> some_v (ready (VText v)) | _ -> none_v) ) );
-    ("io.list-dir", ("-> Text (Io (Result (List Text) Error))", action "io.list-dir" 1 (fun l -> list_dir (txt (arg l 0)))));
-    ( "io.remove-file",
-      ("-> Text (Io (Result Unit Error))", action "io.remove-file" 1 (fun l -> let p = txt (arg l 0) in match Sysio.remove_file p with Ok () -> ok_v (ready unit_v) | Error e -> err_e (sys_error_e p e))) );
-    ( "io.make-dir",
-      ("-> Text (Io (Result Unit Error))", action "io.make-dir" 1 (fun l -> let p = txt (arg l 0) in match Sysio.make_dir p with Ok () -> ok_v (ready unit_v) | Error e -> err_e (sys_error_e p e))) );
-    ("io.exists?", ("-> Text (Io Bool)", action "io.exists?" 1 (fun l -> boolean (Sysio.exists (txt (arg l 0))))));
-    ("io.file?", ("-> Text (Io Bool)", action "io.file?" 1 (fun l -> boolean (Sysio.is_file (txt (arg l 0))))));
-    ("io.dir?", ("-> Text (Io Bool)", action "io.dir?" 1 (fun l -> boolean (Sysio.is_dir (txt (arg l 0))))));
-    ("io.current-dir", ("Io Text", action "io.current-dir" 0 (fun _ -> VText (utf8_lossy (Sysio.current_dir ())))));
-    ("io.glob", ("-> Text (Io (Result (List Text) Error))", action "io.glob" 1 (fun l -> glob (txt (arg l 0)))));
-    ( "io.real-path",
-      ("-> Text (Io (Result Text Error))", action "io.real-path" 1 (fun l -> let p = txt (arg l 0) in match Sysio.real_path p with Ok r when String.is_valid_utf_8 r -> ok_v (ready (VText r)) | Ok _ -> err_e (io_error_e (p ^ (": contains a name that is not valid UTF-8"))) | Error e -> err_e (sys_error_e p e))) );
-    ("io.pure", ("-> a (Io a)", (1, fun l -> VIo (IoPure (arg l 0)))));
-    ("io.then", ("-> (Io a) (-> a (Io b)) (Io b)", (2, fun l -> VIo (IoThen (arg l 0, arg l 1)))));
-    ("io.all", ("-> (List (Io a)) (Io (List a))", (1, fun l -> VIo (IoAll (arg l 0)))));
+    ("Io.list-dir", ("Text -> Io (Result Error (List Text))", action "Io.list-dir" 1 (fun l -> list_dir (txt (arg l 0)))));
+    ( "Io.remove-file",
+      ("Text -> Io (Result Error Unit)", action "Io.remove-file" 1 (fun l -> let p = txt (arg l 0) in match Sysio.remove_file p with Ok () -> ok_v (ready unit_v) | Error e -> err_e (sys_error_e p e))) );
+    ( "Io.make-dir",
+      ("Text -> Io (Result Error Unit)", action "Io.make-dir" 1 (fun l -> let p = txt (arg l 0) in match Sysio.make_dir p with Ok () -> ok_v (ready unit_v) | Error e -> err_e (sys_error_e p e))) );
+    ("Io.exists?", ("Text -> Io Bool", action "Io.exists?" 1 (fun l -> boolean (Sysio.exists (txt (arg l 0))))));
+    ("Io.file?", ("Text -> Io Bool", action "Io.file?" 1 (fun l -> boolean (Sysio.is_file (txt (arg l 0))))));
+    ("Io.dir?", ("Text -> Io Bool", action "Io.dir?" 1 (fun l -> boolean (Sysio.is_dir (txt (arg l 0))))));
+    ("Io.current-dir", ("Io Text", action "Io.current-dir" 0 (fun _ -> VText (utf8_lossy (Sysio.current_dir ())))));
+    ("Io.glob", ("Text -> Io (Result Error (List Text))", action "Io.glob" 1 (fun l -> glob (txt (arg l 0)))));
+    ( "Io.real-path",
+      ("Text -> Io (Result Error Text)", action "Io.real-path" 1 (fun l -> let p = txt (arg l 0) in match Sysio.real_path p with Ok r when String.is_valid_utf_8 r -> ok_v (ready (VText r)) | Ok _ -> err_e (io_error_e (p ^ (": contains a name that is not valid UTF-8"))) | Error e -> err_e (sys_error_e p e))) );
+    ("#Io.pure", ("a -> Io a", (1, fun l -> VIo (IoPure (arg l 0)))));
+    ("#Io.then", ("Io a -> (a -> Io b) -> Io b", (2, fun l -> VIo (IoThen (arg l 0, arg l 1)))));
+    ("Io.all", ("List (Io a) -> Io (List a)", (1, fun l -> VIo (IoAll (arg l 0)))));
   ]
 
 let maybe_text = function Some t -> some_v (ready (VText t)) | None -> none_v
@@ -524,71 +513,71 @@ let cmp conv f = bin (fun a b -> boolean (f (conv a) (conv b)))
 (* name: (type, number of arguments, implementation). 0 arguments means a constant (the implementation ignores its arguments) *)
 let table : (string * (string * int * (thunk list -> value))) list =
   [
-    ("num.add", ("-> Num Num Num", 2, bin num_add));
-    ("num.sub", ("-> Num Num Num", 2, bin num_sub));
-    ("num.mul", ("-> Num Num Num", 2, bin num_mul));
+    ("Num.add", ("Num -> Num -> Num", 2, bin num_add));
+    ("Num.sub", ("Num -> Num -> Num", 2, bin num_sub));
+    ("Num.mul", ("Num -> Num -> Num", 2, bin num_mul));
     (* reference "Rules of arithmetic": / and num.div are exact division, num.quot is the Euclidean quotient (0.26, B-8), mod the remainder. Division by 0 gives 0 *)
-    ("#num.divide", ("-> Num Num Num", 2, bin num_div));
-    ("num.div", ("-> Num Num Num", 2, bin num_div));
-    ("num.quot", ("-> Num Num Num", 2, bin (fun a b -> fst (num_ediv a b))));
-    ("num.mod", ("-> Num Num Num", 2, bin (fun a b -> snd (num_ediv a b))));
-    ( "num.checked-div",
-      ( "-> Num Num (Result Num Error)", 2,
+    ("#Num.divide", ("Num -> Num -> Num", 2, bin num_div));
+    ("Num.div", ("Num -> Num -> Num", 2, bin num_div));
+    ("Num.quot", ("Num -> Num -> Num", 2, bin (fun a b -> fst (num_ediv a b))));
+    ("Num.mod", ("Num -> Num -> Num", 2, bin (fun a b -> snd (num_ediv a b))));
+    ( "Num.checked-div",
+      ( "Num -> Num -> Result Error Num", 2,
         bin (fun a b -> if Rat.sign (numq b) = 0 then err_e division_by_zero_e else ok_v (ready (num_div a b))) ) );
-    ( "num.checked-mod",
-      ( "-> Num Num (Result Num Error)", 2,
+    ( "Num.checked-mod",
+      ( "Num -> Num -> Result Error Num", 2,
         bin (fun a b -> if Rat.sign (numq b) = 0 then err_e division_by_zero_e else ok_v (ready (snd (num_ediv a b)))) ) );
-    ("num.pow", ("-> Num Num Num", 2, bin num_pow));
-    ("num.neg", ("-> Num Num", 1, fun l -> match force (arg l 0) with VInt i -> VInt (Z.neg i) | _ -> num_v (Rat.neg (numq (arg l 0)))));
-    ("num.eq?", ("-> Num Num Bool", 2, bin (fun a b -> boolean (num_cmp a b = 0))));
-    ("num.lt?", ("-> Num Num Bool", 2, bin (fun a b -> boolean (num_cmp a b < 0))));
-    ("num.gt?", ("-> Num Num Bool", 2, bin (fun a b -> boolean (num_cmp a b > 0))));
-    ("num.le?", ("-> Num Num Bool", 2, bin (fun a b -> boolean (num_cmp a b <= 0))));
-    ("num.ge?", ("-> Num Num Bool", 2, bin (fun a b -> boolean (num_cmp a b >= 0))));
-    ("num.to-text", ("-> Num Text", 1, fun l -> VText (num_text (arg l 0))));
-    ("num.to-float", ("-> Num Float", 1, fun l -> VFloat (Num.to_float (numq (arg l 0)))));
-    ("num.to-fixed", ("-> Num Num Text", 2, bin (fun n x -> VText (Num.to_fixed (digits_count (int n)) (numq x)))));
-    ("num.integer?", ("-> Num Bool", 1, fun l -> boolean (match force (arg l 0) with VInt _ -> true | _ -> false)));
-    ("num.numerator", ("-> Num Num", 1, fun l -> VInt (numq (arg l 0)).num));
-    ("num.denominator", ("-> Num Num", 1, fun l -> VInt (numq (arg l 0)).den));
+    ("Num.pow", ("Num -> Num -> Num", 2, bin num_pow));
+    ("Num.neg", ("Num -> Num", 1, fun l -> match force (arg l 0) with VInt i -> VInt (Z.neg i) | _ -> num_v (Rat.neg (numq (arg l 0)))));
+    ("Num.eq?", ("Num -> Num -> Bool", 2, bin (fun a b -> boolean (num_cmp a b = 0))));
+    ("Num.lt?", ("Num -> Num -> Bool", 2, bin (fun a b -> boolean (num_cmp a b < 0))));
+    ("Num.gt?", ("Num -> Num -> Bool", 2, bin (fun a b -> boolean (num_cmp a b > 0))));
+    ("Num.le?", ("Num -> Num -> Bool", 2, bin (fun a b -> boolean (num_cmp a b <= 0))));
+    ("Num.ge?", ("Num -> Num -> Bool", 2, bin (fun a b -> boolean (num_cmp a b >= 0))));
+    ("Num.to-text", ("Num -> Text", 1, fun l -> VText (num_text (arg l 0))));
+    ("Num.to-float", ("Num -> Float", 1, fun l -> VFloat (Num.to_float (numq (arg l 0)))));
+    ("Num.to-fixed", ("Num -> Num -> Text", 2, bin (fun n x -> VText (Num.to_fixed (digits_count (int n)) (numq x)))));
+    ("Num.integer?", ("Num -> Bool", 1, fun l -> boolean (match force (arg l 0) with VInt _ -> true | _ -> false)));
+    ("Num.numerator", ("Num -> Num", 1, fun l -> VInt (numq (arg l 0)).num));
+    ("Num.denominator", ("Num -> Num", 1, fun l -> VInt (numq (arg l 0)).den));
     (* internal: truncation (turns count-like arguments into integers in the prelude), floor, ceiling, rounding *)
-    ("#num.trunc", ("-> Num Num", 1, fun l -> VInt (int (arg l 0))));
-    ("#num.floor", ("-> Num Num", 1, fun l -> VInt (Num.floor (numq (arg l 0)))));
-    ("#num.ceil", ("-> Num Num", 1, fun l -> VInt (Num.ceil (numq (arg l 0)))));
-    ("#num.round", ("-> Num Num", 1, fun l -> VInt (Num.round_even (numq (arg l 0)))));
-    ("#num.round-away", ("-> Num Num", 1, fun l -> VInt (Num.round_away (numq (arg l 0)))));
-    ("float.add", ("-> Float Float Float", 2, ff ( +. )));
-    ("float.sub", ("-> Float Float Float", 2, ff ( -. )));
-    ("float.mul", ("-> Float Float Float", 2, ff ( *. )));
-    ("float.div", ("-> Float Float Float", 2, ff float_div));
-    ("float.mod", ("-> Float Float Float", 2, ff float_mod));
-    ("float.pow", ("-> Float Float Float", 2, ff Float.pow));
-    ("float.neg", ("-> Float Float", 1, fun l -> VFloat (Float.neg (flt (arg l 0)))));
-    ("float.eq?", ("-> Float Float Bool", 2, cmp flt (fun a b -> a = b)));
-    ("float.lt?", ("-> Float Float Bool", 2, cmp flt (fun a b -> a < b)));
-    ("float.gt?", ("-> Float Float Bool", 2, cmp flt (fun a b -> a > b)));
-    ("float.le?", ("-> Float Float Bool", 2, cmp flt (fun a b -> a <= b)));
-    ("float.ge?", ("-> Float Float Bool", 2, cmp flt (fun a b -> a >= b)));
-    ("float.to-text", ("-> Float Text", 1, fun l -> VText (float_text (flt (arg l 0)))));
-    ("#float.show", ("-> Float Text", 1, fun l -> VText (float_show (flt (arg l 0)))));
-    ("float.to-fixed", ("-> Num Float Text", 2, bin (fun n x -> VText (to_fixed (int n) (flt x)))));
-    ("float.to-num", ("-> Float Num", 1, fun l -> float_to_num (flt (arg l 0))));
-    ("#float.nan", ("Float", 0, fun _ -> VFloat (canon Float.nan)));
+    ("#Num.trunc", ("Num -> Num", 1, fun l -> VInt (int (arg l 0))));
+    ("#Num.floor", ("Num -> Num", 1, fun l -> VInt (Num.floor (numq (arg l 0)))));
+    ("#Num.ceil", ("Num -> Num", 1, fun l -> VInt (Num.ceil (numq (arg l 0)))));
+    ("#Num.round", ("Num -> Num", 1, fun l -> VInt (Num.round_even (numq (arg l 0)))));
+    ("#Num.round-away", ("Num -> Num", 1, fun l -> VInt (Num.round_away (numq (arg l 0)))));
+    ("Float.add", ("Float -> Float -> Float", 2, ff ( +. )));
+    ("Float.sub", ("Float -> Float -> Float", 2, ff ( -. )));
+    ("Float.mul", ("Float -> Float -> Float", 2, ff ( *. )));
+    ("Float.div", ("Float -> Float -> Float", 2, ff float_div));
+    ("Float.mod", ("Float -> Float -> Float", 2, ff float_mod));
+    ("Float.pow", ("Float -> Float -> Float", 2, ff Float.pow));
+    ("Float.neg", ("Float -> Float", 1, fun l -> VFloat (Float.neg (flt (arg l 0)))));
+    ("Float.eq?", ("Float -> Float -> Bool", 2, cmp flt (fun a b -> a = b)));
+    ("Float.lt?", ("Float -> Float -> Bool", 2, cmp flt (fun a b -> a < b)));
+    ("Float.gt?", ("Float -> Float -> Bool", 2, cmp flt (fun a b -> a > b)));
+    ("Float.le?", ("Float -> Float -> Bool", 2, cmp flt (fun a b -> a <= b)));
+    ("Float.ge?", ("Float -> Float -> Bool", 2, cmp flt (fun a b -> a >= b)));
+    ("Float.to-text", ("Float -> Text", 1, fun l -> VText (float_text (flt (arg l 0)))));
+    ("#Float.show", ("Float -> Text", 1, fun l -> VText (float_show (flt (arg l 0)))));
+    ("Float.to-fixed", ("Num -> Float -> Text", 2, bin (fun n x -> VText (to_fixed (int n) (flt x)))));
+    ("Float.to-num", ("Float -> Num", 1, fun l -> float_to_num (flt (arg l 0))));
+    ("#Float.nan", ("Float", 0, fun _ -> VFloat (canon Float.nan)));
     (* failure reason of test.eq (0.27, D65) *)
-    ("#test.eq-reason", ("-> Text Text Text Text", 3, fun l -> VText (Printf.sprintf "%s: actual %s, expected %s" (txt (arg l 0)) (txt (arg l 1)) (txt (arg l 2)))));
-    ("#float.inf", ("Float", 0, fun _ -> VFloat Float.infinity));
-    ("text.concat", ("-> Text Text Text", 2, bin (fun a b -> VText (txt a ^ txt b))));
-    ("text.length", ("-> Text Num", 1, fun l -> VInt (Z.of_int (Grapheme.length (txt (arg l 0))))));
-    ( "text.get",
-      ( "-> Num Text (Maybe Text)", 2,
+    ("#Test.eq-reason", ("Text -> Text -> Text -> Text", 3, fun l -> VText (Printf.sprintf "%s: actual %s, expected %s" (txt (arg l 0)) (txt (arg l 1)) (txt (arg l 2)))));
+    ("#Float.inf", ("Float", 0, fun _ -> VFloat Float.infinity));
+    ("Text.concat", ("Text -> Text -> Text", 2, bin (fun a b -> VText (txt a ^ txt b))));
+    ("Text.length", ("Text -> Num", 1, fun l -> VInt (Z.of_int (Grapheme.length (txt (arg l 0))))));
+    ( "Text.get",
+      ( "Num -> Text -> Maybe Text", 2,
         bin (fun i t ->
             let t = txt t in
             match index i with
             | Some i when Z.sign i >= 0 && Z.fits_int i -> (match Grapheme.nth t (Z.to_int i) with
                 | Some g -> some_v (ready (VText g)) | None -> none_v)
             | _ -> none_v) ) );
-    ( "text.slice",
-      ( "-> Num Num Text (Maybe Text)", 3,
+    ( "Text.slice",
+      ( "Num -> Num -> Text -> Maybe Text", 3,
         fun l ->
           let t = txt (arg l 2) in
           match (index (arg l 0), index (arg l 1)) with
@@ -597,67 +586,67 @@ let table : (string * (string * int * (thunk list -> value))) list =
             | Some s -> some_v (ready (VText s))
             | None -> none_v)
           | _ -> none_v ) );
-    ( "text.code-points",
-      ( "-> Text (List Num)", 1,
+    ( "Text.code-points",
+      ( "Text -> List Num", 1,
         fun l -> list_of_thunks (List.rev (List.rev_map (fun c -> ready (VInt (Z.of_int c))) (Grapheme.code_points (txt (arg l 0))))) ) );
-    ("text.to-num", ("-> Text (Result Num Error)", 1, fun l -> text_to_num (arg l 0)));
-    ("text.eq?", ("-> Text Text Bool", 2, cmp txt String.equal));
+    ("Text.to-num", ("Text -> Result Error Num", 1, fun l -> text_to_num (arg l 0)));
+    ("Text.eq?", ("Text -> Text -> Bool", 2, cmp txt String.equal));
     (* D46 *)
-    ("text.join", ("-> Text (List Text) Text", 2, bin (fun sep l -> VText (String.concat (txt sep) (List.map txt (list_items l))))));
-    ("text.split", ("-> Text Text (List Text)", 2, bin (fun sep s -> texts (Textfns.split (txt sep) (txt s)))));
-    ("text.lines", ("-> Text (List Text)", 1, fun l -> texts (Textfns.lines (txt (arg l 0)))));
-    ("text.words", ("-> Text (List Text)", 1, fun l -> texts (Textfns.words (txt (arg l 0)))));
-    ("text.chars", ("-> Text (List Text)", 1, fun l -> texts (Textfns.graphemes (txt (arg l 0)))));
-    ("text.trim", ("-> Text Text", 1, fun l -> VText (Textfns.trim (txt (arg l 0)))));
-    ("text.trim-start", ("-> Text Text", 1, fun l -> VText (Textfns.trim_start (txt (arg l 0)))));
-    ("text.trim-end", ("-> Text Text", 1, fun l -> VText (Textfns.trim_end (txt (arg l 0)))));
-    ("text.upper", ("-> Text Text", 1, fun l -> VText (Textfns.upper (txt (arg l 0)))));
-    ("text.lower", ("-> Text Text", 1, fun l -> VText (Textfns.lower (txt (arg l 0)))));
-    ("text.starts-with?", ("-> Text Text Bool", 2, cmp txt Textfns.starts_with));
-    ("text.ends-with?", ("-> Text Text Bool", 2, cmp txt Textfns.ends_with));
-    ("text.contains?", ("-> Text Text Bool", 2, cmp txt Textfns.contains));
-    ( "text.index-of",
-      ("-> Text Text (Maybe Num)", 2, bin (fun p s -> match Textfns.index_of (txt p) (txt s) with Some i -> some_v (ready (VInt (Z.of_int i))) | None -> none_v)) );
-    ("text.replace", ("-> Text Text Text Text", 3, fun l -> VText (Textfns.replace (txt (arg l 0)) (txt (arg l 1)) (txt (arg l 2)))));
-    ( "text.repeat",
-      ( "-> Num Text Text", 2,
+    ("Text.join", ("Text -> List Text -> Text", 2, bin (fun sep l -> VText (String.concat (txt sep) (List.map txt (list_items l))))));
+    ("Text.split", ("Text -> Text -> List Text", 2, bin (fun sep s -> texts (Textfns.split (txt sep) (txt s)))));
+    ("Text.lines", ("Text -> List Text", 1, fun l -> texts (Textfns.lines (txt (arg l 0)))));
+    ("Text.words", ("Text -> List Text", 1, fun l -> texts (Textfns.words (txt (arg l 0)))));
+    ("Text.chars", ("Text -> List Text", 1, fun l -> texts (Textfns.graphemes (txt (arg l 0)))));
+    ("Text.trim", ("Text -> Text", 1, fun l -> VText (Textfns.trim (txt (arg l 0)))));
+    ("Text.trim-start", ("Text -> Text", 1, fun l -> VText (Textfns.trim_start (txt (arg l 0)))));
+    ("Text.trim-end", ("Text -> Text", 1, fun l -> VText (Textfns.trim_end (txt (arg l 0)))));
+    ("Text.upper", ("Text -> Text", 1, fun l -> VText (Textfns.upper (txt (arg l 0)))));
+    ("Text.lower", ("Text -> Text", 1, fun l -> VText (Textfns.lower (txt (arg l 0)))));
+    ("Text.starts-with?", ("Text -> Text -> Bool", 2, cmp txt Textfns.starts_with));
+    ("Text.ends-with?", ("Text -> Text -> Bool", 2, cmp txt Textfns.ends_with));
+    ("Text.contains?", ("Text -> Text -> Bool", 2, cmp txt Textfns.contains));
+    ( "Text.index-of",
+      ("Text -> Text -> Maybe Num", 2, bin (fun p s -> match Textfns.index_of (txt p) (txt s) with Some i -> some_v (ready (VInt (Z.of_int i))) | None -> none_v)) );
+    ("Text.replace", ("Text -> Text -> Text -> Text", 3, fun l -> VText (Textfns.replace (txt (arg l 0)) (txt (arg l 1)) (txt (arg l 2)))));
+    ( "Text.repeat",
+      ( "Num -> Text -> Text", 2,
         bin (fun n s ->
             let n = int n and s = txt s in
             if Z.sign n <= 0 || s = "" then VText ""
             else if Z.gt (Z.mul n (Z.of_int (String.length s))) (Z.of_int (Sys.max_string_length / 2)) then Runtime.out_of_memory ()
             else VText (Textfns.repeat (Z.to_int n) s)) ) );
-    ("text.reverse", ("-> Text Text", 1, fun l -> VText (Textfns.reverse (txt (arg l 0)))));
+    ("Text.reverse", ("Text -> Text", 1, fun l -> VText (Textfns.reverse (txt (arg l 0)))));
     (* paths (reference "Paths", D51): pure functions treating paths as strings *)
-    ("path.join", ("-> Text Text Text", 2, bin (fun a b -> VText (Pathfns.join (txt a) (txt b)))));
-    ("path.join-all", ("-> (List Text) Text", 1, fun l -> VText (Pathfns.join_all (List.map txt (list_items (arg l 0))))));
-    ("path.split", ("-> Text (List Text)", 1, fun l -> texts (Pathfns.split (txt (arg l 0)))));
-    ("path.parent", ("-> Text (Maybe Text)", 1, fun l -> maybe_text (Pathfns.parent (txt (arg l 0)))));
-    ("path.name", ("-> Text (Maybe Text)", 1, fun l -> maybe_text (Pathfns.name (txt (arg l 0)))));
-    ("path.stem", ("-> Text (Maybe Text)", 1, fun l -> maybe_text (Pathfns.stem (txt (arg l 0)))));
-    ("path.extension", ("-> Text (Maybe Text)", 1, fun l -> maybe_text (Pathfns.extension (txt (arg l 0)))));
-    ("path.with-name", ("-> Text Text Text", 2, bin (fun n p -> VText (Pathfns.with_name (txt n) (txt p)))));
-    ("path.with-stem", ("-> Text Text Text", 2, bin (fun n p -> VText (Pathfns.with_stem (txt n) (txt p)))));
-    ("path.with-extension", ("-> Text Text Text", 2, bin (fun e p -> VText (Pathfns.with_extension (txt e) (txt p)))));
-    ("path.absolute?", ("-> Text Bool", 1, fun l -> boolean (Pathfns.absolute (txt (arg l 0)))));
-    ("path.normalize", ("-> Text Text", 1, fun l -> VText (Pathfns.normalize (txt (arg l 0)))));
-    ("path.relative-to", ("-> Text Text (Maybe Text)", 2, bin (fun b p -> maybe_text (Pathfns.relative_to (txt b) (txt p)))));
-    ("path.under?", ("-> Text Text Bool", 2, bin (fun b p -> boolean (Pathfns.under (txt b) (txt p)))));
-    ("text.pad-start", ("-> Num Text Text Text", 3, fun l -> VText (pad Textfns.pad_start l)));
-    ("text.pad-end", ("-> Num Text Text Text", 3, fun l -> VText (pad Textfns.pad_end l)));
-    ("text.empty?", ("-> Text Bool", 1, fun l -> boolean (txt (arg l 0) = "")));
-    ("text.lt?", ("-> Text Text Bool", 2, cmp txt (fun a b -> String.compare a b < 0)));
-    ("text.gt?", ("-> Text Text Bool", 2, cmp txt (fun a b -> String.compare a b > 0)));
-    ("text.le?", ("-> Text Text Bool", 2, cmp txt (fun a b -> String.compare a b <= 0)));
-    ("text.ge?", ("-> Text Text Bool", 2, cmp txt (fun a b -> String.compare a b >= 0)));
-    ("array.empty", ("Array a", 0, fun _ -> VArray [||]));
-    ("array.push", ("-> a (Array a) (Array a)", 2, bin (fun x a -> VArray (Array.append (arr a) [| x |]))));
-    ( "array.get",
-      ( "-> Num (Array a) (Maybe a)", 2,
+    ("Path.join", ("Text -> Text -> Text", 2, bin (fun a b -> VText (Pathfns.join (txt a) (txt b)))));
+    ("Path.join-all", ("List Text -> Text", 1, fun l -> VText (Pathfns.join_all (List.map txt (list_items (arg l 0))))));
+    ("Path.split", ("Text -> List Text", 1, fun l -> texts (Pathfns.split (txt (arg l 0)))));
+    ("Path.parent", ("Text -> Maybe Text", 1, fun l -> maybe_text (Pathfns.parent (txt (arg l 0)))));
+    ("Path.name", ("Text -> Maybe Text", 1, fun l -> maybe_text (Pathfns.name (txt (arg l 0)))));
+    ("Path.stem", ("Text -> Maybe Text", 1, fun l -> maybe_text (Pathfns.stem (txt (arg l 0)))));
+    ("Path.extension", ("Text -> Maybe Text", 1, fun l -> maybe_text (Pathfns.extension (txt (arg l 0)))));
+    ("Path.with-name", ("Text -> Text -> Text", 2, bin (fun n p -> VText (Pathfns.with_name (txt n) (txt p)))));
+    ("Path.with-stem", ("Text -> Text -> Text", 2, bin (fun n p -> VText (Pathfns.with_stem (txt n) (txt p)))));
+    ("Path.with-extension", ("Text -> Text -> Text", 2, bin (fun e p -> VText (Pathfns.with_extension (txt e) (txt p)))));
+    ("Path.absolute?", ("Text -> Bool", 1, fun l -> boolean (Pathfns.absolute (txt (arg l 0)))));
+    ("Path.normalize", ("Text -> Text", 1, fun l -> VText (Pathfns.normalize (txt (arg l 0)))));
+    ("Path.relative-to", ("Text -> Text -> Maybe Text", 2, bin (fun b p -> maybe_text (Pathfns.relative_to (txt b) (txt p)))));
+    ("Path.under?", ("Text -> Text -> Bool", 2, bin (fun b p -> boolean (Pathfns.under (txt b) (txt p)))));
+    ("Text.pad-start", ("Num -> Text -> Text -> Text", 3, fun l -> VText (pad Textfns.pad_start l)));
+    ("Text.pad-end", ("Num -> Text -> Text -> Text", 3, fun l -> VText (pad Textfns.pad_end l)));
+    ("Text.empty?", ("Text -> Bool", 1, fun l -> boolean (txt (arg l 0) = "")));
+    ("Text.lt?", ("Text -> Text -> Bool", 2, cmp txt (fun a b -> String.compare a b < 0)));
+    ("Text.gt?", ("Text -> Text -> Bool", 2, cmp txt (fun a b -> String.compare a b > 0)));
+    ("Text.le?", ("Text -> Text -> Bool", 2, cmp txt (fun a b -> String.compare a b <= 0)));
+    ("Text.ge?", ("Text -> Text -> Bool", 2, cmp txt (fun a b -> String.compare a b >= 0)));
+    ("Array.empty", ("Array a", 0, fun _ -> VArray [||]));
+    ("Array.push", ("a -> Array a -> Array a", 2, bin (fun x a -> VArray (Array.append (arr a) [| x |]))));
+    ( "Array.get",
+      ( "Num -> Array a -> Maybe a", 2,
         bin (fun i a ->
             let a = arr a in
             match index i with Some i when in_range i (Array.length a) -> some_v a.(Z.to_int i) | _ -> none_v) ) );
-    ( "array.set",
-      ( "-> Num a (Array a) (Maybe (Array a))", 3,
+    ( "Array.set",
+      ( "Num -> a -> Array a -> Maybe (Array a)", 3,
         fun l ->
           let a = arr (arg l 2) in
           match index (arg l 0) with
@@ -667,86 +656,86 @@ let table : (string * (string * int * (thunk list -> value))) list =
             some_v (ready (VArray a))
           end
           | _ -> none_v ) );
-    ( "float.total-compare",
-      ( "-> Float Float Order", 2,
+    ( "Float.total-compare",
+      ( "Float -> Float -> Order", 2,
         bin (fun a b -> order_v (1 + compare (total_key (flt a)) (total_key (flt b)))) ) );
     (* internal name: used by the prelude's compare instances for Num and Text (makes Map and Set comparison faster) *)
-    ("#num.compare", ("-> Num Num Order", 2, bin (fun a b -> order_v (1 + Int.min 1 (Int.max (-1) (num_cmp a b))))));
-    ("#text.compare", ("-> Text Text Order", 2, bin (fun a b -> order_v (1 + Int.min 1 (Int.max (-1) (String.compare (txt a) (txt b)))))));
+    ("#Num.compare", ("Num -> Num -> Order", 2, bin (fun a b -> order_v (1 + Int.min 1 (Int.max (-1) (num_cmp a b))))));
+    ("#Text.compare", ("Text -> Text -> Order", 2, bin (fun a b -> order_v (1 + Int.min 1 (Int.max (-1) (String.compare (txt a) (txt b)))))));
     (* Float instances of math.* (the Num instances call these after num.to-float in the prelude) *)
-    ("#math.sqrt", ("-> Float Float", 1, fu Float.sqrt));
-    ("#math.exp", ("-> Float Float", 1, fu Float.exp));
-    ("#math.log", ("-> Float Float", 1, fu Float.log));
-    ("#math.sin", ("-> Float Float", 1, fu Float.sin));
-    ("#math.cos", ("-> Float Float", 1, fu Float.cos));
-    ("#math.tan", ("-> Float Float", 1, fu Float.tan));
-    ("#math.floor", ("-> Float Float", 1, fu Float.floor));
-    ("#math.ceil", ("-> Float Float", 1, fu Float.ceil));
-    ("#math.round", ("-> Float Float", 1, fu round_even));
-    ("#math.round-away", ("-> Float Float", 1, fu round_away));
-    ("math.pow", ("-> Float Float Float", 2, ff Float.pow));
+    ("#Math.sqrt", ("Float -> Float", 1, fu Float.sqrt));
+    ("#Math.exp", ("Float -> Float", 1, fu Float.exp));
+    ("#Math.log", ("Float -> Float", 1, fu Float.log));
+    ("#Math.sin", ("Float -> Float", 1, fu Float.sin));
+    ("#Math.cos", ("Float -> Float", 1, fu Float.cos));
+    ("#Math.tan", ("Float -> Float", 1, fu Float.tan));
+    ("#Math.floor", ("Float -> Float", 1, fu Float.floor));
+    ("#Math.ceil", ("Float -> Float", 1, fu Float.ceil));
+    ("#Math.round", ("Float -> Float", 1, fu round_even));
+    ("#Math.round-away", ("Float -> Float", 1, fu round_away));
+    ("Math.pow", ("Float -> Float -> Float", 2, ff Float.pow));
     (* internal name: used by the Float instance of the prelude's math.abs *)
-    ("#float.abs", ("-> Float Float", 1, fun l -> VFloat (Float.abs (flt (arg l 0)))));
+    ("#Float.abs", ("Float -> Float", 1, fun l -> VFloat (Float.abs (flt (arg l 0)))));
     (* internal name: used only by the prelude's show instances (users cannot write #name) *)
-    ("#text.quote", ("-> Text Text", 1, fun l -> VText (quote_text (txt (arg l 0)))));
-    ("#show-field", ("-> Text Text", 1, fun l -> VText (show_field (txt (arg l 0)))));
+    ("#Text.quote", ("Text -> Text", 1, fun l -> VText (quote_text (txt (arg l 0)))));
+    ("#show-field", ("Text -> Text", 1, fun l -> VText (show_field (txt (arg l 0)))));
     (* used to expand long #list (list_of in desugar.ml). Evaluates only the outer list and the skeleton (cons and nil) of each chunk,
        not the elements. Chunks are literals of cons and nil, so evaluating the skeleton cannot fail *)
-    ( "#list.concat",
-      ("-> (List (List a)) (List a)", 1, fun l -> list_of_thunks (List.concat_map list_items (list_items (arg l 0)))) );
-    ("array.to-list", ("-> (Array a) (List a)", 1, fun l -> list_of_thunks (Array.to_list (arr (arg l 0)))));
-    ("array.of-list", ("-> (List a) (Array a)", 1, fun l -> VArray (Array.of_list (list_items (arg l 0)))));
+    ( "#List.concat",
+      ("List (List a) -> List a", 1, fun l -> list_of_thunks (List.concat_map list_items (list_items (arg l 0)))) );
+    ("Array.to-list", ("Array a -> List a", 1, fun l -> list_of_thunks (Array.to_list (arr (arg l 0)))));
+    ("Array.of", ("List a -> Array a", 1, fun l -> VArray (Array.of_list (list_items (arg l 0)))));
     (* strict a b: evaluate a to weak head normal form, then return b (b is evaluated in tail position) *)
-    ("strict", ("-> a b b", 2, fun l -> VTail (arg l 1)));
-    ("random.seed-of", ("-> Num Seed", 1, fun l -> seed_v (Xoshiro.seed_of (int (arg l 0)))));
-    ( "random.int",
-      ( "-> Num Num Seed (Pair Num Seed)", 3,
+    ("strict", ("a -> b -> b", 2, fun l -> VTail (arg l 1)));
+    ("Random.seed-of", ("Num -> Seed", 1, fun l -> seed_v (Xoshiro.seed_of (int (arg l 0)))));
+    ( "Random.int",
+      ( "Num -> Num -> Seed -> Pair Num Seed", 3,
         fun l ->
           let v, s = Xoshiro.int (int (arg l 0)) (int (arg l 1)) (seed (arg l 2)) in
           pair_v (ready (VInt v)) (ready (seed_v s)) ) );
-    ( "random.float",
-      ( "-> Seed (Pair Float Seed)", 1,
+    ( "Random.float",
+      ( "Seed -> Pair Float Seed", 1,
         fun l ->
           let v, s = Xoshiro.float (seed (arg l 0)) in
           pair_v (ready (VFloat v)) (ready (seed_v s)) ) );
-    ("array.length", ("-> (Array a) Num", 1, fun l -> VInt (Z.of_int (Array.length (arr (arg l 0))))));
+    ("Array.length", ("Array a -> Num", 1, fun l -> VInt (Z.of_int (Array.length (arr (arg l 0))))));
     (* ---- Bytes (reference "Bytes", D64) ---- *)
-    ("bytes.length", ("-> Bytes Num", 1, fun l -> VInt (Z.of_int (String.length (byt (arg l 0))))));
-    ( "bytes.get",
-      ( "-> Num Bytes (Maybe Num)", 2,
+    ("Bytes.length", ("Bytes -> Num", 1, fun l -> VInt (Z.of_int (String.length (byt (arg l 0))))));
+    ( "Bytes.get",
+      ( "Num -> Bytes -> Maybe Num", 2,
         bin (fun i b ->
             let b = byt b in
             match index i with
             | Some i when in_range i (String.length b) -> some_v (ready (VInt (Z.of_int (Char.code b.[Z.to_int i]))))
             | _ -> none_v) ) );
-    ( "bytes.slice",
-      ( "-> Num Num Bytes (Maybe Bytes)", 3,
+    ( "Bytes.slice",
+      ( "Num -> Num -> Bytes -> Maybe Bytes", 3,
         fun l ->
           let b = byt (arg l 2) in
           let n = Z.of_int (String.length b) in
           match (index (arg l 0), index (arg l 1)) with
           | Some a, Some e when Z.sign a >= 0 && Z.leq a e && Z.leq e n -> some_v (ready (VBytes (String.sub b (Z.to_int a) (Z.to_int (Z.sub e a)))))
           | _ -> none_v ) );
-    ("bytes.concat", ("-> Bytes Bytes Bytes", 2, bin (fun a b -> VBytes (byt a ^ byt b))));
+    ("Bytes.concat", ("Bytes -> Bytes -> Bytes", 2, bin (fun a b -> VBytes (byt a ^ byt b))));
     (* truncate each element to an integer and take it modulo 256 (0-255) *)
-    ( "bytes.of-list",
-      ( "-> (List Num) Bytes", 1,
+    ( "Bytes.of",
+      ( "List Num -> Bytes", 1,
         fun l ->
           let items = list_items (arg l 0) in
           let b = Buffer.create (List.length items) in
           List.iter (fun x -> Buffer.add_char b (Char.chr (Z.to_int (Z.erem (int x) (Z.of_int 256))))) items;
           VBytes (Buffer.contents b) ) );
-    ( "bytes.to-list",
-      ( "-> Bytes (List Num)", 1,
+    ( "Bytes.to-list",
+      ( "Bytes -> List Num", 1,
         fun l -> let b = byt (arg l 0) in list_of_thunks (List.init (String.length b) (fun i -> ready (VInt (Z.of_int (Char.code b.[i])))))) );
-    ("bytes.of-text", ("-> Text Bytes", 1, fun l -> VBytes (txt (arg l 0))));
-    ( "bytes.to-text",
-      ("-> Bytes (Result Text Error)", 1, fun l -> let b = byt (arg l 0) in if String.is_valid_utf_8 b then ok_v (ready (VText b)) else err_e invalid_utf8_e) );
-    ( "bytes.to-hex",
-      ( "-> Bytes Text", 1,
+    ("Bytes.of-text", ("Text -> Bytes", 1, fun l -> VBytes (txt (arg l 0))));
+    ( "Bytes.to-text",
+      ("Bytes -> Result Error Text", 1, fun l -> let b = byt (arg l 0) in if String.is_valid_utf_8 b then ok_v (ready (VText b)) else err_e invalid_utf8_e) );
+    ( "Bytes.to-hex",
+      ( "Bytes -> Text", 1,
         fun l -> let b = byt (arg l 0) in VText (String.concat "" (List.init (String.length b) (fun i -> Printf.sprintf "%02x" (Char.code b.[i])))) ) );
-    ( "bytes.of-hex",
-      ( "-> Text (Result Bytes Error)", 1,
+    ( "Bytes.of-hex",
+      ( "Text -> Result Error Bytes", 1,
         fun l ->
           let t = txt (arg l 0) in
           let hex c = match c with '0' .. '9' -> Char.code c - 48 | 'a' .. 'f' -> Char.code c - 87 | 'A' .. 'F' -> Char.code c - 55 | _ -> -1 in
@@ -754,17 +743,17 @@ let table : (string * (string * int * (thunk list -> value))) list =
           if n mod 2 <> 0 || String.exists (fun c -> hex c < 0) t then invalid_number ()
           else ok_v (ready (VBytes (String.init (n / 2) (fun i -> Char.chr ((hex t.[2 * i] * 16) + hex t.[(2 * i) + 1])))))) );
     (* internal name: used by the prelude's =, compare and show instances for Bytes *)
-    ("#bytes.eq?", ("-> Bytes Bytes Bool", 2, cmp byt String.equal));
-    ("#bytes.compare", ("-> Bytes Bytes Order", 2, bin (fun a b -> order_v (1 + Int.min 1 (Int.max (-1) (String.compare (byt a) (byt b)))))));
-    ( "#bytes.show",
-      ( "-> Bytes Text", 1,
-        fun l -> let b = byt (arg l 0) in VText ("#bytes(" ^ String.concat " " (List.init (String.length b) (fun i -> string_of_int (Char.code b.[i]))) ^ ")") ) );
+    ("#Bytes.eq?", ("Bytes -> Bytes -> Bool", 2, cmp byt String.equal));
+    ("#Bytes.compare", ("Bytes -> Bytes -> Order", 2, bin (fun a b -> order_v (1 + Int.min 1 (Int.max (-1) (String.compare (byt a) (byt b)))))));
+    ( "#Bytes.show",
+      ( "Bytes -> Text", 1,
+        fun l -> let b = byt (arg l 0) in VText ("Bytes.of [" ^ String.concat " " (List.init (String.length b) (fun i -> string_of_int (Char.code b.[i]))) ^ "]") ) );
     (* debugging (reference "Debugging", D62): when evaluated, write msg to standard error and return x *)
-    ("debug.trace", ("-> Text a a", 2, fun l -> !err_fn (txt (arg l 0) ^ "\n"); VTail (arg l 1)));
+    ("Debug.trace", ("Text -> a -> a", 2, fun l -> !err_fn (txt (arg l 0) ^ "\n"); VTail (arg l 1)));
   ]
 
 (* positions of arguments not evaluated before the call (other arguments are strict) *)
-let lazy_args = ref [ ("array.push", [ 0 ]); ("array.set", [ 1 ]); ("strict", [ 1 ]); ("debug.trace", [ 1 ]) ]
+let lazy_args = ref [ ("Array.push", [ 0 ]); ("Array.set", [ 1 ]); ("strict", [ 1 ]); ("Debug.trace", [ 1 ]) ]
 
 let table = table @ List.map (fun (n, (t, (k, f))) -> (n, (t, k, f))) io_table
 let io_names = List.map fst io_table

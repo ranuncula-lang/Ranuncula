@@ -11,7 +11,7 @@ open Ranuncula
 let usage () =
   "usage: "
   ^ "rana [run|check|test] [--max-memory SIZE] [FILE [ARG...] | -e SOURCE [ARG...] | -- ARG...]\n\
-    \       rana fmt [--check] [--no-break] [FILE...]\n\
+    \       rana fmt [--check] [FILE...]\n\
     \       rana repl\n\
     \       rana doc [--prelude] [--with-private] [FILE...]\n\
     \       rana lsp\n\

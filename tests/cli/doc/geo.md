@@ -1,13 +1,13 @@
 # cli/doc/geo.rncl
 
-## Namespace `geo`
+## Namespace `Geo`
 
 ### `Shape`
 
 ```
-geo.Shape : Type
-geo.rect : -> Float Float geo.Shape
-geo.circle : -> Float geo.Shape
+Geo.Shape : Type
+Geo.Rect : Float -> Float -> Geo.Shape
+Geo.Circle : Float -> Geo.Shape
 ```
 
 Shapes on a plane.
@@ -16,7 +16,7 @@ There are rectangles and circles.
 ### `area`
 
 ```
-geo.area : -> geo.Shape Float
+Geo.area : Geo.Shape -> Float
 ```
 
 Area of a shape
@@ -24,11 +24,11 @@ Area of a shape
 ### `perimeter`
 
 ```
-geo.perimeter : -> geo.Shape Float
+Geo.perimeter : Geo.Shape -> Float
 ```
 
 ### `scale`
 
 ```
-geo.scale : -> Float geo.Shape geo.Shape
+Geo.scale : Float -> Geo.Shape -> Geo.Shape
 ```

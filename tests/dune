@@ -46,7 +46,7 @@
   (source_tree fmt)
   (source_tree cases)
   (source_tree ../examples)
-  ../docs/reference.typ))
+  ../docs/ranuncula-0.2-syntax.typ))
 
 (copy_files# ../bin/json.ml)
 

@@ -1,22 +1,24 @@
 ;; source for the rana doc tests
-#ns(geo
+ns Geo {
   ;;; Shapes on a plane.
   ;;; There are rectangles and circles.
-  #sum(Shape : (rect Float Float)
-               (circle Float)) ,
+  type Shape:
+    | Rect Float Float
+    | Circle Float
 
   ;;; Area of a shape
-  area : -> Shape Float ,
-  area : \ _ , #case(%1 (rect w h , * w h)
-                        (circle r , * 3.0f (* r r))) ,
+  area: Shape -> Float
+  area: \s -> case s
+    | Rect w h -> * w h
+    | Circle r -> * 3.0f (* r r)
 
   ;; ordinary comments are not docs
-  perimeter : \ Shape , 0.0f ,
+  perimeter: \(s Shape) -> 0.0f
 
   ;;; private names are not shown by default
-  _helper : 1 ,
+  _helper: 1
 
   ;;; docs separated by a blank line are not attached
 
-  scale : \ Float Shape , %2
-)
+  scale: \(k Float) (s Shape) -> s
+}

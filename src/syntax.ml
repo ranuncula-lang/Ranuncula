@@ -98,7 +98,7 @@ let is_upper_name n =
   let last = match String.rindex_opt n '.' with Some k -> String.sub n (k + 1) (String.length n - k - 1) | None -> n in
   last <> "" && last.[0] >= 'A' && last.[0] <= 'Z'
 
-let is_lower_start n = n <> "" && ((n.[0] >= 'a' && n.[0] <= 'z') || n.[0] = '_')
+let is_lower_start n = n <> "" && ((n.[0] >= 'a' && n.[0] <= 'z') || n.[0] = '_' || Char.code n.[0] >= 0x80)
 
 (* type names of the language core, the built-ins and the prelude (classification rule 4) *)
 let builtin_types =

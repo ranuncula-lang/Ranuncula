@@ -1,4 +1,4 @@
-;; error: E0479
+;; error: E0505
 ;; 0.2 (A8-3): a name declared with a hole takes only `name @Type:` implementations
 project {
   entry: Main.main

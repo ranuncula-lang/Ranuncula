@@ -1,4 +1,4 @@
-;; error: E0229
+;; error: E0290
 ;; spec "Writing style": no expression at the end of a namespace
 project { entry: Main.main }
 ns Main {

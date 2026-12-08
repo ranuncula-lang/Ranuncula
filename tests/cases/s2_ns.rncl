@@ -1,0 +1,17 @@
+;; expect: [9 2]
+;; warning: W0005
+;; spec 0.2 "ns" (A14, A14-1)
+project {
+  entry: Main.main
+}
+
+ns Math {
+  sq: \x -> * x x
+  _half: \x -> / x 2       ; not visible outside
+  ns Stats {
+    mean: \xs -> / (List.sum xs) (List.length xs)
+  }
+}
+a: Math.sq 3
+b: Math.Stats.mean [1 2 3]
+main: [a b]

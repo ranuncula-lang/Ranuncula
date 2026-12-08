@@ -1,4 +1,4 @@
-;; error: E0201
+;; error: E0262
 ;; 0.2: a lambda needs at least one parameter (`,` is whitespace, so `\ , 1` is `\ 1`)
 project { entry: Main.main }
 ns Main {

@@ -339,6 +339,10 @@ show @Regex: \r -> + "#re(" (+ (#Text.quote (#Regex.pattern r)) ")")
     | False -> Some (Pair (#list-take (Num.sub len m) xs) (#list-drop (Num.sub (List.length last) m) last)))
 
 ns List {
+  ;;; The list itself (`X.of` for every collection; `[1 2]` and `List.of [1 2]` are the same).
+  of: List a -> List a
+  of: \xs -> xs
+
   sort: List a -> List a where a has compare
   sort: \xs -> List.sort-by compare xs
 

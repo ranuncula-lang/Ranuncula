@@ -1,4 +1,4 @@
-;; error: E0234
+;; error: E0295
 ;; spec "#deprecated": 0.2 (A21): a `deprecated` line follows a binding or a type definition
 project {
   entry: Main.main

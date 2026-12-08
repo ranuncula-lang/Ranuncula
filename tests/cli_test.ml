@@ -65,7 +65,7 @@ let () =
   check "test: both a failure and a runtime failure is 3" (r ("test -e " ^ src "#ns(main x : + x 1 , a : test.eq \"b\" 1 2 , t : test.eq \"d\" x 1 , main : 0)")) 3 None;
   (* N56: only the given file is read. Its #project is ignored with a warning (other .rncl files in the same folder are not read) *)
   check_err "N56: with a file given, #project is ignored with a warning" (r "run cli/n56/main.rncl") 0 "1"
-    "[W0012]";
+    "[W0013]";
   (* N67: if the name of the current folder is not valid UTF-8, io.current-dir turns the invalid bytes into U+FFFD *)
   let bad = Filename.concat tmp (Printf.sprintf "rana_cli_x\xff_%d" (Unix.getpid ())) in
   (try Unix.mkdir bad 0o755 with Unix.Unix_error (Unix.EEXIST, _, _) -> ());

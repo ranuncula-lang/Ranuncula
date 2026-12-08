@@ -65,7 +65,7 @@ let version_mp = match String.split_on_char '.' version with a :: b :: _ -> a ^ 
 let language_label = "Ranuncula " ^ version_mp ^ " Beta"
 
 let nesting_limit_msg () =
-  (Msg.p "E0601" "implementation limit: the expression is nested too deeply to check (split deeply nested parentheses, long #pipe / #pipef / #then / #io chains, or #case with many arms)")
+  (Msg.p "E0601" "implementation limit: the expression is nested too deeply to check (split deeply nested parentheses, long `|>` chains or `do` blocks, or `case` with many arms)")
 
 (* whether what ran was an Io main.main (then the value is not printed) *)
 let io_ran = ref false
@@ -80,7 +80,7 @@ let check_project (p : project) =
   let seen = Hashtbl.create 4 in
   List.iter
     (fun (n, kp, v, vp) ->
-      if n <> "entry" && n <> "spec" then raise (Errors.Error (Errors.Syntax, Msg.p "E0607" "unknown item `%s` in `project { }` (the items are `entry` and `spec`)" n, Some kp));
+      if n <> "entry" && n <> "spec" then raise (Errors.Error (Errors.Syntax, Msg.p "E0614" "unknown item `%s` in `project { }` (the items are `entry` and `spec`)" n, Some kp));
       if Hashtbl.mem seen n then raise (Errors.Error (Errors.Syntax, Msg.p "E0608" "`%s` is written twice in `project { }`" n, Some kp));
       Hashtbl.add seen n ();
       let upper = v <> "" && v.[0] >= 'A' && v.[0] <= 'Z' in

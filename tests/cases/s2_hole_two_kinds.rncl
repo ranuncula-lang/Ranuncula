@@ -1,0 +1,8 @@
+;; error: E0427
+;; spec 0.2 "Per-type implementations" (A8): a declaration with two kinds of holes is an error (pending)
+project {
+  entry: Main.main
+}
+
+conv: _a -> _b
+main: 1

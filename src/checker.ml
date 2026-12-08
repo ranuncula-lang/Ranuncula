@@ -470,12 +470,12 @@ let rec conv_type ?nparams ?(partial = false) (vm : varmap option) e =
       match pct_index name with
       | Some k -> (
           match nparams with
-          | None -> type_err pos (Msg.p "E0408" "a type parameter cannot be used here")
+          | None -> type_err pos (Msg.p "E0430" "a type parameter cannot be used here")
           | Some n ->
               if k < 1 || k > n then type_err pos (Msg.p "E0409" "there is no argument for `%s`" name);
               TParam (k - 1))
       | None ->
-          if name = "Sum" || name = "Fields" then type_err pos (Msg.p "E0410" "`%s` is not a type that can be written" name);
+          if name = "Sum" || name = "Fields" then type_err pos (Msg.p "E0438" "`%s` is not a type that can be written" name);
           if name = "->" then type_err pos (Msg.p "E0411" "`->` needs an argument type and a return type");
           if is_type_name name then type_app ~partial name [] pos
           else (
@@ -488,7 +488,7 @@ let rec conv_type ?nparams ?(partial = false) (vm : varmap option) e =
       let rev = List.rev ts in
       fun_chain (List.rev (List.tl rev)) (List.hd rev)
   | A.App (A.Var (name, _), _, pos) when name = "Sum" || name = "Fields" ->
-      type_err pos (Msg.p "E0410" "`%s` is not a type that can be written" name)
+      type_err pos (Msg.p "E0438" "`%s` is not a type that can be written" name)
   | A.App (A.Var (name, _), args, pos) when is_type_name name ->
       type_app ~partial name (List.map (conv_type ?nparams vm) args) pos
   | A.App (A.Var (name, vp), args, _) when pct_index name = None -> (
@@ -508,7 +508,7 @@ let reset_externs () = Coll.init (); Hashtbl.reset extern_cache; Hashtbl.reset E
 let xty_of pos t =
   let seen = ref [] in
   let rec go depth t =
-    if depth > 200 then type_err pos (Msg.p "E0431" "`#extern`: the type is nested too deeply");
+    if depth > 200 then type_err pos (Msg.p "E0431" "`extern`: the type is nested too deeply");
     match prune t with
     | TCon (d, []) when d == d_num -> Extern.XNum
     | TCon (d, []) when d == d_float -> Extern.XFloat
@@ -525,7 +525,7 @@ let xty_of pos t =
             Extern.XSum s)
     | t ->
         type_err pos
-          (Msg.p "E0432" "`#extern`: only Num, Bytes, Float, Text and types defined with #sum can be passed (`%s` cannot)" (show_type t))
+          (Msg.p "E0432" "`extern`: only Num, Bytes, Float, Text and types defined with `type` can be passed (`%s` cannot)" (show_type t))
   in
   go 0 t
 
@@ -536,24 +536,24 @@ let infer_extern k pos =
       let ty_e, file, fname, full, epos = List.assoc k !Desugar.externs in
       let vm = { vlevel = 1; vars = []; order = [] } in
       let t = conv_type (Some vm) ty_e in
-      if vm.order <> [] then type_err epos (Msg.p "E0433" "`#extern`: the type must be concrete (no type variables)");
+      if vm.order <> [] then type_err epos (Msg.p "E0433" "`extern`: the type must be concrete (no type variables)");
       let rec peel t = match prune t with TFun (a, b) -> let ps, r = peel b in (a :: ps, r) | r -> ([], r) in
       let params, ret = peel t in
       let io, ret = match prune ret with TCon (d, [ r ]) when d == d_io -> (true, r) | r -> (false, r) in
       (* the only non-function type is Io a (called with empty bytes as the argument when run) *)
-      if params = [] && not io then type_err epos (Msg.p "E0434" "`#extern`: the type must be a function type or a non-function `Io a`");
+      if params = [] && not io then type_err epos (Msg.p "E0434" "`extern`: the type must be a function type or a non-function `Io a`");
       let xs = List.map (xty_of epos) params and xr = xty_of epos ret in
       let path = if Filename.is_relative file then Filename.concat !Extern.base_dir file else file in
-      let m = match Extern.load_module ~shown:file path with Ok m -> m | Error (e : Msg.t) -> type_err epos { e with text = "`#extern`: " ^ e.text } in
+      let m = match Extern.load_module ~shown:file path with Ok m -> m | Error (e : Msg.t) -> type_err epos { e with text = "`extern`: " ^ e.text } in
       (match List.filter (fun (mn, _) -> mn <> "wasi_snapshot_preview1") (Wasm.imports m) with
       | (mn, n) :: _ ->
-          type_err epos (Msg.p "E0435" "`#extern`: the module `%s` imports `%s.%s`, which cannot be provided (only WASI 0.1 imports are provided)" file mn n)
+          type_err epos (Msg.p "E0435" "`extern`: the module `%s` imports `%s.%s`, which cannot be provided (only WASI 0.1 imports are provided)" file mn n)
       | [] -> ());
       if Wasm.imports m <> [] && not io then
         type_err epos
-          (Msg.p "E0436" "`#extern`: the module `%s` has imports, so `%s` must be declared with an Io return type" file full);
+          (Msg.p "E0436" "`extern`: the module `%s` has imports, so `%s` must be declared with an Io return type" file full);
       List.iter
-        (fun f -> if not (List.mem f (Wasm.exports m)) then type_err epos (Msg.p "E0437" "`#extern`: the module `%s` does not export the function `%s`" file f))
+        (fun f -> if not (List.mem f (Wasm.exports m)) then type_err epos (Msg.p "E0437" "`extern`: the module `%s` does not export the function `%s`" file f))
         [ fname; "alloc" ];
       let r = (t, R.lit (Extern.extern_value m full fname xs xr ~io)) in
       ignore pos;
@@ -1085,6 +1085,10 @@ let matching g t =
       ok)
     (all_insts g)
 
+(* the name as written by the user: the last part of a full name *)
+let short_group_name n =
+  match String.rindex_opt n '.' with Some k when k + 1 < String.length n -> String.sub n (k + 1) (String.length n - k - 1) | _ -> n
+
 let self_code slot k hops =
   if k = 0 then R.Global slot else R.App (R.Global slot, List.init k (fun i -> R.Ref (hops, i)))
 
@@ -1268,7 +1272,7 @@ let process_plain name rhs =
   List.iter
     (fun (g, ct) ->
       if List.exists (fun v -> v.level <> generic) (free_vars ct) then
-        type_err (A.pos_of rhs) (Msg.p "E0468" "`%s`: the type `%s` is ambiguous, so no implementation can be selected" g.gname (show_type ct)))
+        type_err (A.pos_of rhs) (Msg.p "E0468" "`%s`: the type `%s` is ambiguous, so no implementation can be selected (write `%s @Type` to choose one)" g.gname (show_type ct) (short_group_name g.gname)))
     deferred;
   let k = List.length deferred in
   List.iter (fun p -> p.hole.target <- Some (self_code slot k p.hops)) ent.refs;
@@ -1404,7 +1408,7 @@ and conv_ctor_pat locals n p args =
       | Some _ when named || List.exists (function A.AField _ -> true | _ -> false) args ->
           type_err p (Msg.p "E0488" "named and positional fields cannot be mixed in a pattern for the constructor `%s`" c.c_short)
       | _ ->
-          if named then type_err p (Msg.p "E0512" "the constructor `%s` has no named fields" c.c_short);
+          if named then type_err p (Msg.p "E0503" "the constructor `%s` has no named fields" c.c_short);
           let ps = List.map (function A.APat q -> conv_pat locals q | A.AField (f, fp, _) -> PVar (f, fp)) args in
           if List.length ps <> c.c_arity then ctor_arity_err c (List.length ps) p;
           PCon (c, ps))
@@ -1684,7 +1688,7 @@ and expand_destr locals pat rhs body p =
   check_dup_vars pt;
   let rec irrefutable = function
     | PLit l -> type_err (A.pos_of l) (Msg.p "E0500" "a destructuring pattern cannot contain literals (use `case` when the value might not match)")
-    | PView _ -> type_err p (Msg.p "E0501" "a list pattern can fail to match, so it cannot destructure (use `case`)")
+    | PView _ -> type_err p (Msg.p "E0504" "a list pattern can fail to match, so it cannot destructure (use `case`)")
     | PCon (c, ps) ->
         if List.length c.c_type.si_ctors <> 1 then
           type_err p
@@ -1992,7 +1996,7 @@ let check_prelude (items : Desugar.xitem list) =
           match Hashtbl.find_opt globals n with
           | Some (GGroup g) -> prelude_instances g [ (nexp [] rhs, pos, impl_type g ty pos, derived <> None) ]
           | None when derived <> None -> Hashtbl.add waiting n x
-          | _ -> type_err pos (Msg.p "E0477" "`%s` is not a name with per-type implementations" n))
+          | _ -> type_err pos (Msg.p "E0477" "`%s` is not a name with per-type implementations (declare it with a hole, like `%s: _a -> Text`)" n n))
       | Desugar.XNs _ | Desugar.XDeprecated _ -> ()
   in
   List.iter item items;
@@ -2049,7 +2053,6 @@ type result = {
 let check_sources ?(need_main = true) ?(entry : (string * pos) option) (nss : Desugar.xns list) =
   in_prelude := false;
   let cond_rhs = ref [] and conditional = ref [] in
-  warnings := !Desugar.warnings @ !warnings;
   build_ctor_tbl ();
   Hashtbl.reset ns_names;
   (* ---- tree of namespaces ---- *)
@@ -2125,7 +2128,7 @@ let check_sources ?(need_main = true) ?(entry : (string * pos) option) (nss : De
           (function
             | A.Var ("Fields", _) -> []
             | A.App (A.Var ("Fields", _), fs, _) -> List.map (conv_type ~nparams:k None) fs
-            | c -> type_err (A.pos_of c) (Msg.p "E0418" "invalid constructor"))
+            | c -> type_err (A.pos_of c) (Msg.p "E0439" "invalid constructor"))
           ctors)
     (List.rev !sums);
   List.iter
@@ -2149,7 +2152,7 @@ let check_sources ?(need_main = true) ?(entry : (string * pos) option) (nss : De
       List.iter
         (function
           | Desugar.XDecl (n, ty, pos) ->
-              if Hashtbl.mem ns.ndefs n then type_err pos (Msg.p "E0453" "in the namespace `%s`, `%s` is declared twice" (String.concat "." ns.npath) n);
+              if Hashtbl.mem ns.ndefs n then type_err pos (Msg.p "E0507" "in the namespace `%s`, `%s` is declared twice" (String.concat "." ns.npath) n);
               let a = declaration_scheme ty pos in
               (match outer_entry ns n with
               | Some (GGroup g) when alpha_eq (base_group g).gscheme.sty a.sty ->
@@ -2168,12 +2171,12 @@ let check_sources ?(need_main = true) ?(entry : (string * pos) option) (nss : De
         List.iter
           (function
             | Desugar.XAnn (n, ty, pos, cons) ->
-                if Hashtbl.mem anns n then type_err pos (Msg.p "E0450" "`%s` has two type annotations" n);
+                if Hashtbl.mem anns n then type_err pos (Msg.p "E0440" "`%s` has two type annotations" n);
                 Hashtbl.replace anns n (annotation_scheme ty, pos, cons)
             | Desugar.XDef (n, rhs, pos) ->
                 (match Hashtbl.find_opt ns.ndefs n with
                 | Some (GGroup _) ->
-                    type_err pos (Msg.p "E0479" "`%s` is declared with a hole, so write its implementations as `%s @Type: ...`" n n)
+                    type_err pos (Msg.p "E0505" "`%s` is declared with a hole, so write its implementations as `%s @Type: ...`" n n)
                 | _ -> ());
                 if Hashtbl.mem defs n then type_err pos (Msg.p "E0453" "in the namespace `%s`, `%s` is defined twice" (String.concat "." ns.npath) n);
                 Hashtbl.replace defs n (rhs, pos)
@@ -2202,7 +2205,7 @@ let check_sources ?(need_main = true) ?(entry : (string * pos) option) (nss : De
           in
           if orphan then
             type_err pos
-              (Msg.p "E0480" "orphan implementation: `%s @%s` must be written in the namespace that defines `%s` or the one that declares `%s` (or inside them)"
+              (Msg.p "E0506" "orphan implementation: `%s @%s` must be written in the namespace that defines `%s` or the one that declares `%s` (or inside them)"
                  n (String.concat " " (List.map show_type ts)) (String.concat " " (List.map show_type ts)) n);
           overlap_check n (all_insts g) itype pos;
           let inst = new_instance g itype (new_slot ()) (derived_info <> None) in
@@ -2328,7 +2331,7 @@ let check_sources ?(need_main = true) ?(entry : (string * pos) option) (nss : De
       (fun (g, ct) ->
         if List.exists (fun v -> v.level <> generic) (free_vars ct) then
           type_err (List.hd group).pl_pos
-            (Msg.p "E0468" "`%s`: the type `%s` is ambiguous, so no implementation can be selected" g.gname (show_type ct)))
+            (Msg.p "E0468" "`%s`: the type `%s` is ambiguous, so no implementation can be selected (write `%s @Type` to choose one)" g.gname (show_type ct) (short_group_name g.gname)))
       deferred;
     let k = List.length deferred in
     List.iter

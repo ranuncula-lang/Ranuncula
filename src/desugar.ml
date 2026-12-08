@@ -186,14 +186,14 @@ let rec lower al e =
   | S.EMap (items, p) ->
       if List.length items mod 2 = 1 then
         syntax_err p
-          (Msg.p "E0304" "`%%{ }` has an odd number of elements (write keys and values alternately; wrap an application in parentheses)");
+          (Msg.p "E0365" "`%%{ }` has an odd number of elements (write keys and values alternately; wrap an application in parentheses)");
       let seen = Hashtbl.create 8 in
       let rec pairs = function
         | k :: v :: rest ->
             (match literal_key k with
             | Some (key, shown) ->
                 if Hashtbl.mem seen key then
-                  syntax_err (S.pos_of k) (Msg.p "E0305" "the key %s appears twice in `%%{ }` (literal keys with the same value are not allowed)" shown);
+                  syntax_err (S.pos_of k) (Msg.p "E0304" "the key %s appears twice in `%%{ }` (literal keys with the same value are not allowed)" shown);
                 Hashtbl.replace seen key ()
             | None -> ());
             App (prelude "Pair" (S.pos_of k), [ lo k; lo v ], S.pos_of k) :: pairs rest
@@ -269,7 +269,7 @@ and lower_block al items last p =
           List.iter (fun (v, vp) -> def v vp (Destr (core, Var (tmp, dp), Var (v, vp), dp))) (pat_vars pat)
       | S.IExpr e ->
           let ep = S.pos_of e in
-          warnings := (ep, Msg.p "W0012" "this line has no name and is not evaluated (to run steps in order, use `do { }`)") :: !warnings;
+          warnings := (ep, Msg.p "W0013" "this line has no name and is not evaluated (to run steps in order, use `do { }`)") :: !warnings;
           def (fresh "u") ep (lower al e)
       | S.INsAlias _ -> ()
       | S.IImpl (_, ip, _, _) -> syntax_err ip (Msg.p "E0353" "per-type implementations can only be written directly inside a namespace")
@@ -579,7 +579,7 @@ let rec lower_items ~al ~path items =
               | _ -> ())
             accs;
           emit (XNs { xname = n; xpath = sub_path; xpos = p; xitems = accs @ inner })
-      | S.IExpr e -> syntax_err (S.pos_of e) (Msg.p "E0229" "expected a binding `name: value` (an expression cannot stand alone here)")
+      | S.IExpr e -> syntax_err (S.pos_of e) (Msg.p "E0290" "expected a binding `name: value` (an expression cannot stand alone here)")
       | S.IProject (_, pp) -> syntax_err pp (Msg.p "E0356" "`project { }` can only be written directly inside a file"))
     items;
   Hashtbl.iter

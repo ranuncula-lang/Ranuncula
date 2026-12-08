@@ -1,4 +1,4 @@
-;; error: E0479
+;; error: E0505
 ;; Q7 (0.2, A8-3): an implementation without `@Type` is an error
 project {
   entry: Main.main

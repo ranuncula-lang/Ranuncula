@@ -1,9 +1,15 @@
-;; expect: #list(true false)
+;; expect: [True False]
 ;; spec "Tail position": tail calls to other functions (mutual recursion) are also in tail position
-#ns(main
-  even? : \ Num , #case((= %1 0) (true , true)
-                                 (false , odd? (- %1 1))) ,
-  odd? : \ Num , #case((= %1 0) (true , false)
-                                 (false , even? (- %1 1))) ,
-  main : #list((even? 200000) (odd? 200000))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  even?: \(p1 Num) -> case = p1 0
+      | True -> True
+      | False -> odd? (- p1 1)
+  odd?: \(p2 Num) -> case = p2 0
+      | True -> False
+      | False -> even? (- p2 1)
+  main: [(even? 200000) (odd? 200000)]
+}

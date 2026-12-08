@@ -1,5 +1,0 @@
-;; error: E0320
-;; spec "#pipe and #pipef": #pipe() is an error
-#ns(main
-  main : #pipe()
-)

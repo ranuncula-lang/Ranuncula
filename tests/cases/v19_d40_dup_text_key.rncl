@@ -1,3 +1,9 @@
-;; error: E0304
+;; error: E0305
 ;; D40 / spec "#map": "a" and "\u{61}" are literals of the same value
-#ns(main main : #map(("a" 1) ("\u{61}" 2)))
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: %{"a" 1, "a" 2}
+}

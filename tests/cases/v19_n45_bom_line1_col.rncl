@@ -1,5 +1,8 @@
-﻿#ns(main​
+
+project { entry: Main.main }
+﻿ns Main {
+ ​
 ;; error: E0101
 ;; N45: positions count the BOM (columns on line 1 count the BOM as one character)
-  main : 1
-)
+  main: 1
+}

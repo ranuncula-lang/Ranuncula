@@ -1,5 +1,9 @@
-;; expect: #list("inf" "0.0f" "(~ inf)" "true" "false")
+;; expect: ["inf" "0.0f" "-inf" "True" "False"]
 ;; N39 / spec 0.17.0 "Numeric literals": Float literals out of range are rounded by the IEEE 754 rules
-#ns(main
-  main : #list((show 1e400f) (show 1e-400f) (show ~1e400f) (show (> 1e-310f 0.0f)) (show (= 1e-310f 0.0f)))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: [(show 1e400f) (show 1e-400f) (show -1e400f) (show (> 1e-310f 0.0f)) (show (= 1e-310f 0.0f))]
+}

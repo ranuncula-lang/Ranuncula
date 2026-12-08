@@ -1,12 +1,16 @@
-;; out: #list(a (a b) (x , y)  (#list(1) 2) #list(1) (~ inf) "s" (())
-;; out: some a some (a b) some (x , y) some  some #new(x)
+;; out: [a (a b) (x , y)  ([1] 2) [1] -inf "s" (()]
+;; out: Some a Some (a b) Some (x , y) Some  Some #record(X (a 1))
 ;; 0.26 (C-4) spec "show format": the bracket rule reads the result of show with the lexical and grammar rules; if it reads as one atom,
 ;; it is not bracketed. Everything else (2 or more atoms, anything containing `,`, anything syntactically invalid) is bracketed. The empty string is not bracketed.
 ;; this applies to hand-written show instances too
-#ns(main
-  #sum(T : (t Text)) ,
-  show : \ T , %1 (\ Text , %1) ,
-  ts : #list("a" "a b" "x , y" "" "#list(1) 2" "#list(1)" "(~ inf)" "\"s\"" "(") ,
-  main : io.all #list((io.println (show (list.map t ts)))
-                      (io.println (text.join " " (list.map (\ Text , show (some (t %1))) #list("a" "a b" "x , y" "" "#new(x)")))))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  type T: T Text
+  show @T: \t -> case t
+    | T s -> s
+  ts: ["a" "a b" "x , y" "" "[1] 2" "[1]" "-inf" "\"s\"" "("]
+  main: Io.all [(Io.println (show (List.map T ts))) (Io.println (Text.join " " (List.map (\(p3 Text) -> show (Some (T p3))) ["a" "a b" "x , y" "" "#record(X (a 1))"])))]
+}

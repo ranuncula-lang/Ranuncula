@@ -1,6 +1,8 @@
 ;; error: E0101
 ;; D39: tag characters only inside a tag sequence following U+1F3F4
-#ns(main
-  a󠁧󠁿 : 1 ,
-  main : 1
-)
+project { entry: Main.main }
+ns Main {
+ 
+  a󠁧󠁿: 1
+  main: 1
+}

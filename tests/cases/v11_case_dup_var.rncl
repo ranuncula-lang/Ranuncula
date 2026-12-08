@@ -1,6 +1,11 @@
 ;; error: E0494
-#ns(main
-  #sum(P : (pair Num Num)) ,
-  f : \ _ , #case(%1 (pair x x , 1)) ,
-  main : 1
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  type P: Pair Num Num
+  f: \p1 -> case p1
+      | Pair x x -> 1
+  main: 1
+}

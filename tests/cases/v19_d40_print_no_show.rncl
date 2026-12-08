@@ -1,5 +1,9 @@
-;; expect: #map((0 <function>) (1 <function>))
-;; D40: a Map of values without show (functions) is also printed in the #map form as the result of main
-#ns(main
-  main : #map((1 (\ Num , %1)) (0 (\ Num , 2)))
-)
+;; error: E0460
+;; 0.2 (A20-1): a Map of functions has no show, so it cannot be the entry value
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: %{1 (\(p1 Num) -> p1), 0 (\(p2 Num) -> 2)}
+}

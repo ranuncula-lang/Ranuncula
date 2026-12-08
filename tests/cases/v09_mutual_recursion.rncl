@@ -1,9 +1,18 @@
-;; expect: #list(true false)
+;; expect: [True False]
 ;; example of spec "Inside namespaces": bindings directly in a namespace see each other regardless of order, so mutual recursion can be written
-#ns(parity
-  even? : \ Num , #case((= %1 0) (true , true)
-                                 (false , odd? (- %1 1))) ,
-  odd?  : \ Num , #case((= %1 0) (true , false)
-                                 (false , even? (- %1 1)))
-) ,
-#ns(main main : #list((parity.even? 10) (parity.even? 7)))
+project {
+  entry: Main.main
+}
+
+ns Parity {
+  even?: \(p1 Num) -> case = p1 0
+      | True -> True
+      | False -> odd? (- p1 1)
+  odd?: \(p2 Num) -> case = p2 0
+      | True -> False
+      | False -> even? (- p2 1)
+}
+
+ns Main {
+  main: [(Parity.even? 10) (Parity.even? 7)]
+}

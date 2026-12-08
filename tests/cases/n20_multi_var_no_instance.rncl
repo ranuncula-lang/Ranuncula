@@ -1,9 +1,0 @@
-;; error: E0463
-;; N20 (decided in 0.11.0): even a use received through a dictionary is an error at definition time if the required type unifies with no instance type
-#ns(main
-  conv : -> a b Text ,
-  conv : \ Num Num , "ii" ,
-  conv : \ Num Text , "it" ,
-  g : \ _ , conv "x" %1 ,
-  main : 1
-)

@@ -1,9 +1,12 @@
 ;; expect: "i"
 ;; N21: only for annotations that become declarations, a binding of another name may follow
-#ns(main
-  d : -> a Text ,
-  x : 1 ,
-  d : -> a Text ,
-  d : \ Num , "i" ,
-  main : d x
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  d: _a -> Text
+  d @Num: \p1 -> "i"
+  x: 1
+  main: d x
+}

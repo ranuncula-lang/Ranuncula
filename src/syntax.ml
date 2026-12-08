@@ -439,6 +439,8 @@ and destr_ahead s = match matching s s.i with Some j -> j + 1 < Array.length s.t
 and parse_atom s =
   let t = peek s in
   match t.tok with
+  | Name n when n <> "" && n.[0] >= '0' && n.[0] <= '9' ->
+      syntax_err t.pos (Msg.p "E0115" "`%s`: the version form can only be the value of `spec` in `project { }`" n)
   | Name n -> advance s; EVar (n, t.pos)
   | Num q -> advance s; ENum (NNum q, t.pos)
   | Float f -> advance s; ENum (NFloat f, t.pos)
@@ -561,7 +563,9 @@ and deprecation s =
   match (peek s).tok with
   | Kw "deprecated" -> (
       let t = next s in
-      match (next s).tok with Str d -> Some (d, t.pos) | _ -> syntax_err t.pos (Msg.p "E0219" "write `deprecated \"description\"`"))
+      let r = match (next s).tok with Str d -> Some (d, t.pos) | _ -> syntax_err t.pos (Msg.p "E0219" "write `deprecated \"description\"`") in
+      if (peek s).tok = Kw "deprecated" then syntax_err (peek s).pos (Msg.p "E0232" "`deprecated` is written twice");
+      r)
   | _ -> None
 
 and classify s k =
@@ -619,6 +623,8 @@ and parse_where s =
   List.rev !out
 
 and parse_item ?(block = false) s =
+  if (peek s).tok = Kw "deprecated" then
+    syntax_err (peek s).pos (Msg.p "E0234" "a `deprecated` line follows a binding or a type definition");
   let t = peek s in
   match (t.tok, (peek_at s 1).tok) with
   | Kw "ns", _ -> (

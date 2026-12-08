@@ -1,6 +1,0 @@
-;; error: E0312
-;; D41 / spec "#fmt": errors are at positions inside the string (after the escape, on line 2)
-#ns(main
-  main : #fmt("\u{41}
- ab{ x}")
-)

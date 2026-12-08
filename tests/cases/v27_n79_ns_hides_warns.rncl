@@ -1,5 +1,11 @@
-;; out: true
+;; out: True
 ;; warning: W0004
 ;; decided in 0.27 (N79): hiding an initial-environment name with a definition directly in a namespace gives a warning
-not : \ Bool , %1 ,
-main : io.println (show (not true))
+project {
+  entry: Main.main
+}
+
+ns Main {
+  not: \(p1 Bool) -> p1
+  main: Io.println (show (not True))
+}

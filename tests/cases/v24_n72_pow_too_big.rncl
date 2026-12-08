@@ -1,5 +1,9 @@
 ;; error: R0001
 ;; decided in 0.24 (N72): a power whose result is too large is an implementation limit (runtime failure)
-#ns(main
-  main : io.println (show (num.denominator (^ 3 (^ 2 60))))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: Io.println (show (Num.denominator (^ 3 (^ 2 60))))
+}

@@ -1,7 +1,11 @@
-;; expect: #list(false true true false true false)
+;; expect: [False True True False True False]
 ;; D52: and and or are ordinary functions. The second argument is evaluated only when needed (and false (loop 0) is false)
-#ns(main
-  loop : -> Num Bool ,
-  loop : \ _ , loop %1 ,
-  main : #list((and false (loop 0)) (or true (loop 0)) (and true true) (or false false) (not false) (not true))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  loop: Num -> Bool
+  loop: \p1 -> loop p1
+  main: [(and False (loop 0)) (or True (loop 0)) (and True True) (or False False) (not False) (not True)]
+}

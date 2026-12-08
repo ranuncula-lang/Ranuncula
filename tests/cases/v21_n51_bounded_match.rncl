@@ -1,9 +1,9 @@
-;; expect: #list(false true false true false true false false true)
+;; expect: [False True False True False True False False True]
 ;; N51: only matches with both ends on grapheme boundaries count ("e\u{301}" is one grapheme é)
-#ns(main
-  main : #list((text.contains? "e" "e\u{301}") (text.contains? "e\u{301}" "xe\u{301}y")
-               (text.starts-with? "e" "e\u{301}x") (text.starts-with? "e\u{301}" "e\u{301}x")
-               (text.ends-with? "\u{301}" "xe\u{301}") (text.ends-with? "e\u{301}" "xe\u{301}")
-               (text.contains? "\u{301}" "e\u{301}") (text.contains? "🇯" "🇯🇵")
-               (text.contains? "" "e\u{301}"))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: [(Text.contains? "e" "é") (Text.contains? "é" "xéy") (Text.starts-with? "e" "éx") (Text.starts-with? "é" "éx") (Text.ends-with? "́" "xé") (Text.ends-with? "é" "xé") (Text.contains? "́" "é") (Text.contains? "🇯" "🇯🇵") (Text.contains? "" "é")]
+}

@@ -1,5 +1,9 @@
-;; expect: #list("1.0e22" "-1.0e-30" "-1.5e-8" "123.0" "inf" "-inf")
+;; expect: ["1.0e22" "-1.0e-30" "-1.5e-8" "123.0" "inf" "-inf"]
 ;; spec "float.to-text": the same form as show (decimal or exponent notation). Negative values use ~ (no brackets)
-#ns(main
-  main : #list((float.to-text 1e22f) (float.to-text ~1e-30f) (float.to-text ~1.5e-8f) (float.to-text 123.0f) (float.to-text inf) (float.to-text (float.neg inf)))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: [(Float.to-text 1e22f) (Float.to-text -1e-30f) (Float.to-text -1.5e-8f) (Float.to-text 123.0f) (Float.to-text inf) (Float.to-text (Float.neg inf))]
+}

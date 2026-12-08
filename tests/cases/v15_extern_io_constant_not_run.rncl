@@ -1,7 +1,12 @@
 ;; out: done
 ;; spec "Declarations": a non-function Io a is not called until that Io runs
-#ns(main
-  #extern(quit (Io Unit) "wasm_modules/ext_wasi.wasm" "quit_mid") ,
-  unused : quit ,
-  main : io.println "done"
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  quit: Io Unit
+  quit: extern "wasm_modules/ext_wasi.wasm" "quit_mid"
+  unused: quit
+  main: Io.println "done"
+}

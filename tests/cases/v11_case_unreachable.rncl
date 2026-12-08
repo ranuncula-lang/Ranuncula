@@ -1,9 +1,13 @@
 ;; expect: "many"
 ;; warning: W0008
-#ns(main
-  count : \ #(xs (List Num)) ,
-    #case(xs (cons _ _ , "many")
-             (cons _ nil , "one")
-             (nil , "none")) ,
-  main : count #list(1)
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  count: \(xs List Num) -> case xs
+      | Cons _ _ -> "many"
+      | Cons _ Nil -> "one"
+      | Nil -> "none"
+  main: count [1]
+}

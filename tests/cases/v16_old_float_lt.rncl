@@ -1,5 +1,9 @@
 ;; error: E0447
 ;; spec 0.16.0: the old name float.lt is not kept (renamed to float.lt?)
-#ns(main
-  main : float.lt 1.0f 1.0f
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: Float.lt 1.0f 1.0f
+}

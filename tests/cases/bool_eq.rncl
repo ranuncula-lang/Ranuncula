@@ -1,4 +1,8 @@
-;; expect: #list(true false true)
-#ns(main
-  main : cons (= true true) (cons (= true false) (cons (= false false) nil))
-)
+;; expect: [True False True]
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: Cons (= True True) (Cons (= True False) (Cons (= False False) Nil))
+}

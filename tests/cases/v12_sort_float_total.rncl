@@ -1,4 +1,8 @@
-;; expect: #list((~ inf) -1.0f -0.0f 0.0f 2.0f nan)
-#ns(main
-  main : list.sort-by float.total-compare #list(2.0f nan 0.0f (~ 0.0f) (~ inf) ~1.0f)
-)
+;; expect: [-inf -1.0f -0.0f 0.0f 2.0f nan]
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: List.sort-by Float.total-compare [2.0f nan 0.0f (~ 0.0f) (~ inf) -1.0f]
+}

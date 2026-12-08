@@ -4,9 +4,13 @@
 ;; out: [stderr] fact 0
 ;; out: 6
 ;; 0.23 (D62) spec "Debugging": debug.trace msg x writes msg to standard error when evaluated and returns x
-#ns(main
-  fact : \ Num , debug.trace #fmt("fact {%1}")
-                              #case((= %1 0) (true , 1)
-                                             (false , * %1 (fact (- %1 1)))) ,
-  main : io.println (show (fact 3))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  fact: \(p1 Num) -> Debug.trace "fact {p1}" (case = p1 0
+      | True -> 1
+      | False -> * p1 (fact (- p1 1)))
+  main: Io.println (show (fact 3))
+}

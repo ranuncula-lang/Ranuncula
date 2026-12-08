@@ -1,10 +1,15 @@
-;; out: #list(11 12 11 13 11)
+;; out: [11 12 11 13 11]
 ;; 0.26 (C-2) spec "Extensions": functions declared with Io keep one instance per file, even for modules without imports
 ;; (_initialize only once at creation; state persists between calls). Functions declared without Io use another instance that is reset
 ;; every time, and do not see or change the state of functions declared with Io
-#extern(count-io (-> Unit (Io Num)) "wasm_modules/ext_init.wasm" "count") ,
-#extern(count (-> Unit Num) "wasm_modules/ext_init.wasm" "count") ,
-main : #io((count-io unit) (\ #(a Num) ,
-       #io((count-io unit) (\ #(b Num) ,
-       #io((count-io unit) (\ #(c Num) ,
-         io.println (show #list(a b (count unit) c (count unit)))))))))
+project {
+  entry: Main.main
+}
+
+ns Main {
+  count-io: Unit -> Io Num
+  count-io: extern "wasm_modules/ext_init.wasm" "count"
+  count: Unit -> Num
+  count: extern "wasm_modules/ext_init.wasm" "count"
+  main: then (\(a Num) -> then (\(b Num) -> then (\(c Num) -> Io.println (show [a b (count Unit) c (count Unit)])) (count-io Unit)) (count-io Unit)) (count-io Unit)
+}

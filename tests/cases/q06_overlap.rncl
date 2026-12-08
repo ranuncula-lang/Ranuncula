@@ -1,8 +1,12 @@
 ;; error: E0470
-;; Q6 / spec "Type-directed instance selection": instances where one type contains the other are an error at definition time
-#ns(main
-  show : -> a Text ,
-  show : \ (List b) , "list" ,
-  show : \ (List Num) , "ints" ,
-  main : 0
-)
+;; Q6: implementations where one type contains the other are an error at definition time
+project {
+  entry: Main.main
+}
+
+ns Main {
+  d: _a -> Text
+  d @(List b): \xs -> "list"
+  d @(List Num): \xs -> "ints"
+  main: 0
+}

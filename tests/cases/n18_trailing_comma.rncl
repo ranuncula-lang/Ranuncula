@@ -1,3 +1,0 @@
-;; error: E0233
-;; N18 / spec "Writing style": a `,` after the last binding is a syntax error
-#ns(main main : 1 ,)

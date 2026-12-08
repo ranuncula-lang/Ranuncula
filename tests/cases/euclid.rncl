@@ -1,5 +1,9 @@
-;; expect: #list(-4 1 4 1 0 0 0.5 1024 -3.5)
+;; expect: [-4 1 4 1 0 0 0.5 1024 -3.5]
 ;; 0.26 (B-8): the Euclidean quotient is num.quot. Spec "Rules of arithmetic": num.quot is the Euclidean quotient, mod the remainder. Division by 0 gives 0. / is exact division
-#ns(main
-  main : cons (num.quot ~7 2) (cons (mod ~7 2) (cons (num.quot ~7 ~2) (cons (mod ~7 ~2) (cons (num.quot 5 0) (cons (mod 5 0) (cons (^ 2 ~1) (cons (^ 2 10) (cons (/ ~7 2) nil))))))))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: Cons (Num.quot -7 2) (Cons (mod -7 2) (Cons (Num.quot -7 -2) (Cons (mod -7 -2) (Cons (Num.quot 5 0) (Cons (mod 5 0) (Cons (^ 2 -1) (Cons (^ 2 10) (Cons (/ -7 2) Nil))))))))
+}

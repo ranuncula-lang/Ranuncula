@@ -109,6 +109,8 @@ let aliases_of items =
       | S.INsAlias (a, ap, target, tp) ->
           if Hashtbl.mem seen a then syntax_err ap (Msg.p "E0344" "the alias `%s` is defined twice in the same place" a);
           Hashtbl.replace seen a ();
+          if List.mem a !user_namespaces || List.mem a initial_namespaces then
+            warnings := (ap, Msg.p "W0006" "the alias `%s` hides the namespace with the same name (`%s.x` refers to names through the alias)" a a) :: !warnings;
           Some (a, alias_target target tp)
       | _ -> None)
     items

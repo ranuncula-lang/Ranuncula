@@ -1,10 +1,11 @@
-;; expect: #list((ok 50) (err (main.bad-input invalid-number)) (err (main.math-error division-by-zero)))
-#ns(main
-  #sum(AppError : (bad-input Error)
-                  (math-error Error)) ,
-  #derive(AppError = show) ,
-  ratio : \ #(s Text) ,
-    #then((result.map-err bad-input (text.to-num s))
-          (\ _ , result.map-err math-error (num.checked-div 100 %1))) ,
-  main : #list((ratio "2") (ratio "x") (ratio "0"))
-)
+;; expect: [(Ok 50) (Err (BadInput InvalidNumber)) (Err (MathError DivisionByZero))]
+project {
+  entry: Main.main
+}
+
+ns Main {
+  type AppError: BadInput Error | MathError Error
+    derive = show
+  ratio: \(s Text) -> then (\p1 -> Result.map-err MathError (Num.checked-div 100 p1)) (Result.map-err BadInput (Text.to-num s))
+  main: [(ratio "2") (ratio "x") (ratio "0")]
+}

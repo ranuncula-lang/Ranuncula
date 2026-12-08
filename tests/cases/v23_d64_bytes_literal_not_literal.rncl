@@ -1,6 +1,10 @@
-;; error: E0326
-;; 0.23 (D64) spec "#bytes": the brackets hold a sequence of numeric literals
-#ns(main
-  x : 1 ,
-  main : #bytes(x)
-)
+;; expect: Bytes.of [1]
+;; 0.2: Set.of and Bytes.of are ordinary functions, so there is no literal check (0.1 test: 0.23 (D64) spec "#bytes": the brackets hold a sequence of numeric literals)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  x: 1
+  main: Bytes.of [x]
+}

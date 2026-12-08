@@ -1,3 +1,0 @@
-;; error: E0232
-;; spec "Writing style": a binding with \ directly in a namespace is an error
-#ns(main \ Num , main : 1)

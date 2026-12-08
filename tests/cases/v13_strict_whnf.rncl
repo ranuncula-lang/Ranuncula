@@ -1,6 +1,10 @@
 ;; expect: 5
 ;; spec "strict": to weak head normal form. Fields of some are not evaluated
-#ns(main
-  bad : \ Num , bad %1 ,
-  main : strict (some (bad 1)) 5
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  bad: \(p1 Num) -> bad p1
+  main: strict (Some (bad 1)) 5
+}

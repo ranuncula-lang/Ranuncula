@@ -1,5 +1,11 @@
 ;; expect: 1
 ;; no-warning
-;; reference "#project": no warning if spec equals 0.1, Major.Patch of the running Rana
-#project((spec "0.1")) ,
-#ns(main main : 1)
+;; 0.2 (A14-5): no warning when spec is 0.2, the first two numbers of the running Rana
+project {
+  entry: Main.main
+  spec: 0.2
+}
+
+ns Main {
+  main: 1
+}

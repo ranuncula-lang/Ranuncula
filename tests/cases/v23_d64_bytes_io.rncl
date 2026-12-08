@@ -1,16 +1,15 @@
-;; out: ok unit
-;; out: ok #bytes(0 255 10 128)
-;; out: err (io-error "_v23_bytes.tmp: not valid UTF-8")
-;; out: err (file-not-found "_no_such_dir/x.bin")
-;; out: err (file-not-found "_no_such_dir/x.bin")
-;; out: ok unit
+;; out: Ok Unit
+;; out: Ok (Bytes.of [0 255 10 128])
+;; out: Err (IoError "_v23_bytes.tmp: not valid UTF-8")
+;; out: Err (FileNotFound "_no_such_dir/x.bin")
+;; out: Err (FileNotFound "_no_such_dir/x.bin")
+;; out: Ok Unit
 ;; 0.23 (D64) spec "Io and input/output": io.write-bytes and io.read-bytes use raw bytes. Failures are handled as in io.read-file
-#ns(main
-  path : "_v23_bytes.tmp" ,
-  main : #io((io.write-bytes path #bytes(0 255 10 128)) (\ _ , io.println (show %1))
-             (\ _ , io.read-bytes path) (\ _ , io.println (show %1))
-             (\ _ , io.read-file path) (\ _ , io.println (show %1))
-             (\ _ , io.read-bytes "_no_such_dir/x.bin") (\ _ , io.println (show %1))
-             (\ _ , io.write-bytes "_no_such_dir/x.bin" #bytes()) (\ _ , io.println (show %1))
-             (\ _ , io.remove-file path) (\ _ , io.println (show %1)))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  path: "_v23_bytes.tmp"
+  main: then (\p1 -> Io.println (show p1)) (then (\p2 -> Io.remove-file path) (then (\p3 -> Io.println (show p3)) (then (\p4 -> Io.write-bytes "_no_such_dir/x.bin" (Bytes.of [])) (then (\p5 -> Io.println (show p5)) (then (\p6 -> Io.read-bytes "_no_such_dir/x.bin") (then (\p7 -> Io.println (show p7)) (then (\p8 -> Io.read-file path) (then (\p9 -> Io.println (show p9)) (then (\p10 -> Io.read-bytes path) (then (\p11 -> Io.println (show p11)) (Io.write-bytes path (Bytes.of [0 255 10 128]))))))))))))
+}

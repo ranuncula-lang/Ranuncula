@@ -1,7 +1,11 @@
-;; expect: #list(1 0 0)
-#ns(main
-  first-or-zero : \ #(m (Maybe (List Num))) ,
-    #case(m (some (cons x _) , x)
-            (_ , 0)) ,
-  main : #list((first-or-zero (some #list(1 2))) (first-or-zero (some #list())) (first-or-zero none))
-)
+;; expect: [1 0 0]
+project {
+  entry: Main.main
+}
+
+ns Main {
+  first-or-zero: \(m Maybe (List Num)) -> case m
+      | Some (Cons x _) -> x
+      | _ -> 0
+  main: [(first-or-zero (Some [1 2])) (first-or-zero (Some [])) (first-or-zero None)]
+}

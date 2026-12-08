@@ -1,10 +1,10 @@
-;; expect: #list("#map((1 \"x\") (2 \"b\"))" "#map((1 \"a\"))" "#map((1 \"aa\"))" "#map((\"k\" 2))")
+;; expect: ["%\{1 \"x\", 2 \"b\"}" "%\{1 \"a\"}" "%\{1 \"aa\"}" "%\{\"k\" 2}"]
 ;; D40 / spec "Map": insert replaces, insert-with gives f v old, from-list lets the later one win, singleton
-#ns(main
-  m : #map((1 "a") (2 "b")) ,
-  main : #list(
-    (show (map.insert 1 "x" m))
-    (show (map.singleton 1 "a"))
-    (show (map.insert-with text.concat 1 "a" (map.singleton 1 "a")))
-    (show (map.from-list #list((pair "k" 1) (pair "k" 2)))))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  m: %{1 "a", 2 "b"}
+  main: [(show (Map.insert 1 "x" m)) (show (Map.singleton 1 "a")) (show (Map.insert-with Text.concat 1 "a" (Map.singleton 1 "a"))) (show (Map.of [(Pair "k" 1) (Pair "k" 2)]))]
+}

@@ -1,5 +1,9 @@
-;; expect: #list((err division-by-zero) (err division-by-zero))
+;; expect: [(Err DivisionByZero) (Err DivisionByZero)]
 ;; Q11 / spec "Rules of arithmetic": the failure reason for division by 0 is "division by zero"
-#ns(main
-  main : #list((num.checked-div 1 0) (num.checked-mod 1 0))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: [(Num.checked-div 1 0) (Num.checked-mod 1 0)]
+}

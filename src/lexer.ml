@@ -147,6 +147,9 @@ let rec lex ?(internal = false) ~interp src start =
     if w = "->" || w = "<-" || w = "|" || w = ".." then push (Sym w) off (off + len)
     else if len > 2 && String.sub w 0 2 = ".." then (push (Sym "..") off (off + 2); word_tokens (String.sub w 2 (len - 2)) (off + 2))
     else if len > 1 && w.[0] = '~' then (push (Name "~") off (off + 1); word_tokens (String.sub w 1 (len - 1)) (off + 1))
+    else if is_digit w.[0] && (match String.split_on_char '.' w with [ _; _; _ ] as l -> List.for_all (fun x -> x <> "" && String.for_all is_digit x) l | _ -> false) then
+      (* the version form 0.2.1: only the value of `spec` in project { } (checked by the parser) *)
+      push (Name w) off (off + len)
     else if is_digit w.[0] || (w.[0] = '-' && len > 1 && is_digit w.[1]) then begin
       match Numlit.parse_full w with
       | Ok (Numlit.Num q) -> push (Num q) off (off + len)

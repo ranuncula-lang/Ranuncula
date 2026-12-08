@@ -2,6 +2,10 @@
 ;; out: [stderr] b
 ;; out: 3
 ;; decided in 0.24 (N74): debug.trace writes a line break after the message
-#ns(main
-  main : io.println (show (+ (debug.trace "a" 1) (debug.trace "b" 2)))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: Io.println (show (+ (Debug.trace "a" 1) (Debug.trace "b" 2)))
+}

@@ -1,6 +1,13 @@
-;; error: R0004
+;; out: [stderr] forced
+;; out: 7
 ;; N53: map.fold also evaluates the intermediate value to weak head normal form at each step
-#ns(main
-  bad : num.add bad 1 ,
-  main : #pipe(#map((1 1) (2 2)) (map.fold (\ Num Num Num , #case((= %1 1) (true , bad) (false , 7))) 0))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  bad: Debug.trace "forced" 0
+  main: Io.println (show (%{1 1, 2 2} |> Map.fold (\(p1 Num) (p2 Num) (p3 Num) -> case = p1 1
+      | True -> bad
+      | False -> 7) 0))
+}

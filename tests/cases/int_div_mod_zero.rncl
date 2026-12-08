@@ -1,5 +1,9 @@
-;; expect: #list(1 0 -4 0)
+;; expect: [1 0 -4 0]
 ;; 0.26 (B-8): num.quot (Euclidean quotient) and num.mod give 0 when dividing by 0
-#ns(main
-  main : #list((num.mod ~7 2) (num.mod 1 0) (num.quot ~7 2) (num.quot 1 0))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: [(Num.mod -7 2) (Num.mod 1 0) (Num.quot -7 2) (Num.quot 1 0)]
+}

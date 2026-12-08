@@ -1,3 +1,9 @@
 ;; error: E0466
 ;; N47 / D42: functions comparing Set elements (set.has?) require compare
-#ns(main main : set.has? 1.0f (set.singleton 1.0f))
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: Set.has? 1.0f (Set.singleton 1.0f)
+}

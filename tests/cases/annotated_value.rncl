@@ -1,6 +1,12 @@
 ;; expect: 10
-#ns(main
-  x : (Maybe Num) ,
-  x : (some 5) ,
-  main : x 0 (\ _ , * %1 2)
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  x: Maybe Num
+  x: Some 5
+  main: case x
+    | None -> 0
+    | Some p1 -> * p1 2
+}

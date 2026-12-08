@@ -1,5 +1,9 @@
 ;; expect: 3
-#ns(main
-  #as(num i) ,
-  main : i.add 1 2
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  ns I: Num
+  main: I.add 1 2
+}

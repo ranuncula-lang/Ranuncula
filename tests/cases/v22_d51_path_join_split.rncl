@@ -1,7 +1,9 @@
-;; expect: #list("/etc" "b" "a/b" "a/b" "#list(\"/\" \"usr\" \"bin\")" "#list(\"a\" \"b\")" "#list()" "/usr/bin" "a/b/c" "")
+;; expect: ["/etc" "b" "a/b" "a/b" "[\"/\" \"usr\" \"bin\"]" "[\"a\" \"b\"]" "[]" "/usr/bin" "a/b/c" ""]
 ;; D51: path.join (b if b is absolute, b if a is empty, no separator added if a ends with /), path.split and path.join-all
-#ns(main
-  main : #list((path.join "a" "/etc") (path.join "" "b") (path.join "a/" "b") (path.join "a" "b")
-               (show (path.split "/usr/bin")) (show (path.split "a//b/")) (show (path.split ""))
-               (path.join-all #list("/" "usr" "bin")) (path.join-all #list("a" "b" "c")) (path.join-all #list()))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: [(Path.join "a" "/etc") (Path.join "" "b") (Path.join "a/" "b") (Path.join "a" "b") (show (Path.split "/usr/bin")) (show (Path.split "a//b/")) (show (Path.split "")) (Path.join-all ["/" "usr" "bin"]) (Path.join-all ["a" "b" "c"]) (Path.join-all [])]
+}

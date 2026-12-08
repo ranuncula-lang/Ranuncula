@@ -1,5 +1,0 @@
-;; error: E0490
-#ns(main
-  f : \ _ , none : 1 , #case(%1 (none , 1) (_ , 2)) ,
-  main : 1
-)

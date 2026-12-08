@@ -1,5 +1,11 @@
 ;; expect: 1
 ;; warning: W0010
-;; N59: values not of the form Major.Patch (such as the three-number form 0.1.0) also warn as a different version. The warning includes a hint on how to write it
-#project((spec "0.1.0")) ,
-#ns(main main : 1)
+;; 0.2 (A14-5): the three-number form 0.1.0 is allowed; it differs from 0.2 and warns
+project {
+  entry: Main.main
+  spec: 0.1.0
+}
+
+ns Main {
+  main: 1
+}

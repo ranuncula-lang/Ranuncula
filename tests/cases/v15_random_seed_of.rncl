@@ -1,10 +1,14 @@
-;; expect: #list(11091344671253066420 13793997310169335082 1900383378846508768)
+;; expect: [11091344671253066420 13793997310169335082 1900383378846508768]
 ;; spec "Random numbers": the first xoshiro256** value for seed-of 0 (state built with SplitMix64).
 ;; the range is 0 to 2^64 - 2 (k = 1, almost no rejection), so the drawn 64-bit value comes out as is
-#ns(main
-  raw : \ Seed , random.int 0 18446744073709551614 %1 ,
-  a : raw (random.seed-of 0) ,
-  b : raw (pair.snd a) ,
-  c : raw (pair.snd b) ,
-  main : #list((pair.fst a) (pair.fst b) (pair.fst c))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  raw: \(p1 Seed) -> Random.int 0 18446744073709551614 p1
+  a: raw (Random.seed-of 0)
+  b: raw (Pair.snd a)
+  c: raw (Pair.snd b)
+  main: [(Pair.fst a) (Pair.fst b) (Pair.fst c)]
+}

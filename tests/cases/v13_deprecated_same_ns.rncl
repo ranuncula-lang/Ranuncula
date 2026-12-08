@@ -1,8 +1,12 @@
 ;; expect: 6
 ;; no-warning
 ;; spec "#deprecated": references from inside the same namespace do not warn
-#ns(main
-  old : \ Num , * %1 2 ,
-  #deprecated(old "use new") ,
-  main : old 3
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  old: \(p1 Num) -> * p1 2
+    deprecated "use new"
+  main: old 3
+}

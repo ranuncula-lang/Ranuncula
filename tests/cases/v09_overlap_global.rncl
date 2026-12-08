@@ -1,11 +1,17 @@
 ;; error: E0470
 ;; spec "Coherence": instances added in different namespaces are an error if they overlap (one instance group for the whole program)
-#ns(a
-  describe : -> x Text ,
-  describe : \ (List Num) , "ints" ,
-  #ns(b
-    describe : -> x Text ,
-    describe : \ (List y) , "list"
-  )
-) ,
-#ns(main main : 1)
+project {
+  entry: Main.main
+}
+
+ns A {
+  describe: _x -> Text
+  describe @(List Num): \p1 -> "ints"
+  ns B {
+    describe @(List y): \p2 -> "list"
+  }
+}
+
+ns Main {
+  main: 1
+}

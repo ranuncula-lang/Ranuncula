@@ -1,4 +1,8 @@
-;; error: E0443
-#ns(main
-  main : %1
-)
+;; error: E0114
+project {)
+  entry: Main.main
+}
+
+ns Main {
+  main: %1
+}

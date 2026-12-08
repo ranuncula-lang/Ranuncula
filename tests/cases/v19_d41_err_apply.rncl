@@ -1,3 +1,0 @@
-;; error: E0310
-;; D41 / spec "#fmt": applications cannot be written
-#ns(main main : #fmt("{f x}"))

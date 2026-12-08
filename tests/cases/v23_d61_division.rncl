@@ -1,6 +1,9 @@
-;; expect: #list("1.5" "0.3" "0" "0" "ok 1.5" "err division-by-zero" "err division-by-zero" "ok 0.5" "0" "-4" "0.5" "1" "0")
+;; expect: ["1.5" "0.3" "0" "0" "Ok 1.5" "Err DivisionByZero" "Err DivisionByZero" "Ok 0.5" "0" "-4" "0.5" "1" "0"]
 ;; 0.23 (D61) spec "Rules of arithmetic": / is exact division. Division by 0 gives 0. The checked versions give err division-by-zero. num.quot is the Euclidean quotient, mod the rational remainder
-#ns(main
-  main : #list((show (/ 6 4)) (show (/ 3 10)) (show (/ 1 0)) (show (mod 1/2 0)) (show (num.checked-div 3 2)) (show (num.checked-div 1 0)) (show (num.checked-mod 1 0))
-               (show (num.checked-mod 7/2 1)) (show (num.quot 1 0)) (show (num.quot -7/2 1)) (show (mod -7/2 1)) (show (mod 7 3)) (show (mod 7/2 1/2)))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: [(show (/ 6 4)) (show (/ 3 10)) (show (/ 1 0)) (show (mod 1/2 0)) (show (Num.checked-div 3 2)) (show (Num.checked-div 1 0)) (show (Num.checked-mod 1 0)) (show (Num.checked-mod 7/2 1)) (show (Num.quot 1 0)) (show (Num.quot -7/2 1)) (show (mod -7/2 1)) (show (mod 7 3)) (show (mod 7/2 1/2))]
+}

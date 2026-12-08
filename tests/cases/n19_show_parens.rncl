@@ -1,3 +1,9 @@
-;; expect: #list("some #list(1 2)" "some (~ inf)" "some \"a b\"" "some (some 5)" "some -3")
+;; expect: ["Some [1 2]" "Some -inf" "Some \"a b\"" "Some (Some 5)" "Some -3"]
 ;; N19 / spec "show format": bracketed only when the result is an application of 2 or more atoms
-#ns(main main : #list((show (some #list(1 2))) (show (some (~ inf))) (show (some "a b")) (show (some (some 5))) (show (some ~3))))
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: [(show (Some [1 2])) (show (Some (~ inf))) (show (Some "a b")) (show (Some (Some 5))) (show (Some -3))]
+}

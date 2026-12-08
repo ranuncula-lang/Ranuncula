@@ -1,9 +1,16 @@
 ;; expect: 5
-#ns(util
-  sum-sq : \ Num Num , + (_sq %1) (_sq %2) ,
-  _sq : \ Num , * %1 %1 ,
-  #ns(inner y : _sq 2)
-) ,
-#ns(main
-  main : + (util.sum-sq 1 2) (- util.inner.y 4)
-)
+project {
+  entry: Main.main
+}
+
+ns Util {
+  sum-sq: \(p1 Num) (p2 Num) -> + (_sq p1) (_sq p2)
+  _sq: \(p3 Num) -> * p3 p3
+  ns Inner {
+    y: _sq 2
+  }
+}
+
+ns Main {
+  main: + (Util.sum-sq 1 2) (- Util.Inner.y 4)
+}

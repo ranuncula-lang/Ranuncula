@@ -1,9 +1,0 @@
-;; expect: "ii"
-;; N20 (decided in 0.11.0): if the head of any type variable of the declaration is a type variable, do not choose; receive the dictionary of the whole tuple
-#ns(main
-  conv : -> a b Text ,
-  conv : \ Num Num , "ii" ,
-  conv : \ Num Text , "it" ,
-  f : \ _ , conv 1 %1 ,
-  main : f 2
-)

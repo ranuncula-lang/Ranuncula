@@ -1,4 +1,8 @@
-;; expect: #list((some lt) none (some eq))
-#ns(main
-  main : #list((partial-compare 1 2) (partial-compare nan 1.0f) (partial-compare (~ 0.0f) 0.0f))
-)
+;; expect: [(Some Lt) None (Some Eq)]
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: [(partial-compare 1 2) (partial-compare nan 1.0f) (partial-compare (~ 0.0f) 0.0f)]
+}

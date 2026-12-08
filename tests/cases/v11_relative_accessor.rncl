@@ -1,8 +1,15 @@
 ;; expect: "box"
 ;; accessor in the constructor's namespace within the same namespace (rect.name)
-#ns(geo
-  #sum(Shape : (rect (name Text) (w Float))) ,
-  s : rect "box" 2.0f ,
-  n : rect.name s
-) ,
-#ns(main main : geo.n)
+project {
+  entry: Main.main
+}
+
+ns Geo {
+  type Shape: Rect (name Text) (w Float)
+  s: Rect "box" 2.0f
+  n: Shape.name s
+}
+
+ns Main {
+  main: Geo.n
+}

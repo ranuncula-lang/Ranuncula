@@ -1,5 +1,9 @@
-;; expect: #list("nan" "inf" "(~ inf)")
+;; expect: ["nan" "inf" "-inf"]
 ;; D52: nan and inf remain
-#ns(main
-  main : #list((show nan) (show inf) (show (~ inf)))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: [(show nan) (show inf) (show (~ inf))]
+}

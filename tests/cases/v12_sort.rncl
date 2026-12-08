@@ -1,4 +1,8 @@
-;; expect: #list("#list(1 2 3)" "#list(\"a\" \"b\")" "#list(false true)")
-#ns(main
-  main : #list((show (list.sort #list(3 1 2))) (show (list.sort #list("b" "a"))) (show (list.sort #list(true false))))
-)
+;; expect: ["[1 2 3]" "[\"a\" \"b\"]" "[False True]"]
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: [(show (List.sort [3 1 2])) (show (List.sort ["b" "a"])) (show (List.sort [True False]))]
+}

@@ -1,5 +1,9 @@
-;; expect: #list("1" "1.5f" "\"x\"" "true")
+;; expect: ["1" "1.5f" "\"x\"" "True"]
 ;; spec "show": the prelude has instances for Num, Float, Text and Bool (the format is implementation-defined)
-#ns(main
-  main : #list((show 1) (show 1.5f) (show "x") (show true))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: [(show 1) (show 1.5f) (show "x") (show True)]
+}

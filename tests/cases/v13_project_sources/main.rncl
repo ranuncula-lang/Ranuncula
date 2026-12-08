@@ -1,6 +1,10 @@
-;; expect: 1111
-;; spec "Sources to read": a folder means only its direct contents, ** includes subfolders, and files are read even if they start with _.
-;; proj.rncl and main.rncl are read even if not in sources. When sources is written, the project folder's direct contents are not read
-#ns(main
-  main : + (* 1000 p.base) (+ (* 100 a.v) (+ (* 10 y.v) gen.v))
-)
+;; expect: 14
+;; 0.2 (A14-5): a folder reads only the .rncl files directly in it. Subfolders and files starting with _ are not read
+;; (each file not read defines a namespace that would be a duplicate if it were read)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: + (* 10 P.base) A.v
+}

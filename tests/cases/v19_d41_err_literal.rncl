@@ -1,3 +1,9 @@
-;; error: E0313
-;; D41 / spec "#fmt": literals cannot be written
-#ns(main main : #fmt("{1}"))
+;; expect: "1"
+;; D41 / spec "#fmt": 0.2 (A26): an interpolation is any expression block
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: "{1}"
+}

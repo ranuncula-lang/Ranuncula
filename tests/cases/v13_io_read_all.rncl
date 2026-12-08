@@ -2,6 +2,10 @@
 ;; stdin: x
 ;; stdin: y
 ;; spec "Io and input/output": io.read-all reads all the rest of standard input
-#ns(main
-  main : #io(io.read-all (\ _ , io.println (show %1)))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: then (\p1 -> Io.println (show p1)) Io.read-all
+}

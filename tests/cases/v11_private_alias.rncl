@@ -1,6 +1,14 @@
 ;; error: E0445
-#ns(util x : 5 , _p : 1) ,
-#ns(main
-  #as(util u) ,
-  main : u._p
-)
+project {
+  entry: Main.main
+}
+
+ns Util {
+  x: 5
+  _p: 1
+}
+
+ns Main {
+  ns U: Util
+  main: U._p
+}

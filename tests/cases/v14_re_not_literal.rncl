@@ -1,6 +1,10 @@
-;; error: E0324
+;; error: E0214
 ;; spec "#re": one string literal inside the brackets
-#ns(main
-  p : "a" ,
-  main : #re(p)
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  p: "a"
+  main: #re(p)
+}

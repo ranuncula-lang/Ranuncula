@@ -1,6 +1,10 @@
 ;; error: E0468
 ;; Q16 / spec "Type-directed instance selection": a use of an instance left undecided because of a type variable not in the definition's type is an error at definition time
-#ns(main
-  q : \ _ , (\ _ , 0) (= none none) ,
-  main : 0
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  q: \p1 -> (\p2 -> 0) (= None None)
+  main: 0
+}

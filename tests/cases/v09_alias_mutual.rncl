@@ -1,7 +1,11 @@
 ;; error: E0405
 ;; spec "Type definitions": aliases containing each other are an error
-#ns(main
-  A : -> Num B ,
-  B : -> Num A ,
-  main : 1
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  alias A: Num -> B
+  alias B: Num -> A
+  main: 1
+}

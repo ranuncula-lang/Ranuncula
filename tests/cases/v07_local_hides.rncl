@@ -1,7 +1,14 @@
 ;; expect: "x"
 ;; warning: W0002
 ;; spec "Type-directed instance selection": defining the same name inside an expression also warns if it hides a name with instances
-#ns(main
-  f : \ _ , show : \ _ , "x" , show %1 ,
-  main : f 1
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  f: \p1 -> {
+      show: \p2 -> "x"
+      show p1
+    }
+  main: f 1
+}

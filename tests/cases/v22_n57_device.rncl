@@ -1,6 +1,9 @@
-;; out: #list(false false true)
+;; out: [False False True]
 ;; N57: io.file? is true only for regular files. For devices, both io.file? and io.dir? are false (io.exists? is true)
-#ns(main
-  main : #io((io.all #list((io.file? "/dev/null") (io.dir? "/dev/null") (io.exists? "/dev/null")))
-             (\ _ , io.println (show %1)))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: then (\p1 -> Io.println (show p1)) (Io.all [(Io.file? "/dev/null") (Io.dir? "/dev/null") (Io.exists? "/dev/null")])
+}

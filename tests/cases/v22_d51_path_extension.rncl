@@ -1,6 +1,9 @@
-;; expect: #list("some \"gz\"" "none" "none" "none" "some \"a.tar\"" "some \".bashrc\"" "some \"b\"" "none")
+;; expect: ["Some \"gz\"" "None" "None" "None" "Some \"a.tar\"" "Some \".bashrc\"" "Some \"b\"" "None"]
 ;; D51: path.extension (after the last .; none if there is no ., only a leading ., or a trailing .) and path.stem
-#ns(main
-  main : #list((show (path.extension "a.tar.gz")) (show (path.extension ".bashrc")) (show (path.extension "a.")) (show (path.extension "dir/a"))
-               (show (path.stem "a.tar.gz")) (show (path.stem ".bashrc")) (show (path.stem "x/b")) (show (path.stem "/")))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: [(show (Path.extension "a.tar.gz")) (show (Path.extension ".bashrc")) (show (Path.extension "a.")) (show (Path.extension "dir/a")) (show (Path.stem "a.tar.gz")) (show (Path.stem ".bashrc")) (show (Path.stem "x/b")) (show (Path.stem "/"))]
+}

@@ -1,3 +1,7 @@
-;; error: E0236
+;; error: E0229
 ;; spec "Writing style": no expression at the end of a namespace
-#ns(main main : 1 , 2)
+project { entry: Main.main }
+ns Main {
+  main: 1
+  2
+}

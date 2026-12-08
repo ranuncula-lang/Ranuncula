@@ -1,11 +1,9 @@
-;; expect: #list("some #list((some \"b\") none (some \"b\"))" "#list(\"a\" \"b\" \"c\")" "true" "false" "\"x-y\"" "none" "#list()")
+;; expect: ["Some [(Some \"b\") None (Some \"b\")]" "[\"a\" \"b\" \"c\"]" "True" "False" "\"x-y\"" "None" "[]"]
 ;; spec "Regular expressions": groups that did not match are none. (?i) is written inside the pattern. matches checks the whole text. $1 refers to a group
-#ns(main
-  main : #list((show (regex.groups #re("(a)|(b)") "b"))
-               (show (regex.split #re(",\\s*") "a, b,c"))
-               (show (regex.matches? #re("(?i)abc") "ABC"))
-               (show (regex.matches? #re("a") "ab"))
-               (show (regex.replace #re("(\\w)(\\w)") "$1-$2" "xy"))
-               (show (regex.find #re("z") "abc"))
-               (show (regex.find-all #re("z") "abc")))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: [(show (Regex.groups #re("(a)|(b)") "b")) (show (Regex.split #re(",\\s*") "a, b,c")) (show (Regex.matches? #re("(?i)abc") "ABC")) (show (Regex.matches? #re("a") "ab")) (show (Regex.replace #re("(\\w)(\\w)") "$1-$2" "xy")) (show (Regex.find #re("z") "abc")) (show (Regex.find-all #re("z") "abc"))]
+}

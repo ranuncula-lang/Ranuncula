@@ -1,8 +1,12 @@
 ;; error: E0469
 ;; spec "Coherence": two or more instances with the same name and type are an error at definition time
-#ns(main
-  describe : -> a Text ,
-  describe : \ Num , "a" ,
-  describe : \ Num , "b" ,
-  main : describe 0
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  describe: _a -> Text
+  describe @Num: \p1 -> "a"
+  describe @Num: \p2 -> "b"
+  main: describe 0
+}

@@ -1,6 +1,9 @@
 ;; expect: 8
 ;; D60: there are no range comments. Even with ;; after ;;, the comment runs to the end of the line
-#ns(main
-  main : num.add 3 ;; 4 ;; 100
-         5
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: Num.add 3 5
+}

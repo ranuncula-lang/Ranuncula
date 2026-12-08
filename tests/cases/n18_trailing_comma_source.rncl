@@ -1,3 +1,0 @@
-;; error: E0259
-;; N18 / spec "Writing style": a trailing `,` is a syntax error in the sequence of #ns directly in the source too
-#ns(main main : 1) ,

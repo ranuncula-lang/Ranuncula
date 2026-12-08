@@ -1,7 +1,14 @@
 ;; error: E0344
-#ns(util x : 5) ,
-#ns(main
-  #as(util u) ,
-  #as(util u) ,
-  main : 1
-)
+project {
+  entry: Main.main
+}
+
+ns Util {
+  x: 5
+}
+
+ns Main {
+  ns U: Util
+  ns U: Util
+  main: 1
+}

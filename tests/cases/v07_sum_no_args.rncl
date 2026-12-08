@@ -1,6 +1,0 @@
-;; error: E0417
-;; spec "Declarations": Sum needs one or more arguments
-#ns(main
-  X : Sum ,
-  main : 0
-)

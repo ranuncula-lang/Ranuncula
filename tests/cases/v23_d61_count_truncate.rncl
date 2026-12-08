@@ -1,9 +1,11 @@
-;; expect: #list("#list(1 2)" "#list(3)" "#list(7 7)" "#list()" "#list(#list(1 2) #list(3))" "abab" "  ab" "0.33" "#array(1 2)" "#list(1 2) / #list(3)")
+;; expect: ["[1 2]" "[3]" "[7 7]" "[]" "[[1 2] [3]]" "abab" "  ab" "0.33" "Array.of [1 2]" "[1 2] / [3]"]
 ;; 0.23 (D61) spec "Rules of arithmetic": counts, sizes, lengths, widths and digit counts are truncated to integers
-#ns(main
-  xs : #list(1 2 3) ,
-  sp : list.split-at 2.9 xs ,
-  main : #list((show (list.take 5/2 xs)) (show (list.drop 2.5 xs)) (show (list.repeat 2.9 7)) (show (list.chunk 1/2 xs)) (show (list.chunk 2.5 xs))
-               (text.repeat 2.5 "ab") (text.pad-start 4.9 " " "ab") (num.to-fixed 2.7 1/3) (show (array.take 2.5 #array(1 2 3)))
-               (+ (show (pair.fst sp)) (+ " / " (show (pair.snd sp)))))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  xs: [1 2 3]
+  sp: List.split-at 2.9 xs
+  main: [(show (List.take 5/2 xs)) (show (List.drop 2.5 xs)) (show (List.repeat 2.9 7)) (show (List.chunk 1/2 xs)) (show (List.chunk 2.5 xs)) (Text.repeat 2.5 "ab") (Text.pad-start 4.9 " " "ab") (Num.to-fixed 2.7 1/3) (show (Array.take 2.5 (Array.of [1 2 3]))) (+ (show (Pair.fst sp)) (+ " / " (show (Pair.snd sp))))]
+}

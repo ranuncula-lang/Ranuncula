@@ -1,4 +1,9 @@
-;; expect: some (ok [1 2])
-#ns(main
-  main : some (ok (cons 1 (cons 2 nil)))
-)
+;; error: E0460
+;; provisional (spec question): the entry type keeps the type variable of Err, which has no show, so this is a check error
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: Some (Ok (Cons 1 (Cons 2 Nil)))
+}

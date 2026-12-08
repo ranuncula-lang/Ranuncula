@@ -1,8 +1,10 @@
-;; expect: #list(2 2 1 1 1 1 1 2 1 0 1)
+;; expect: [2 2 1 1 1 1 1 2 1 0 1]
 ;; spec "Counting strings": counted in grapheme clusters (UAX #29, Unicode 18.0)
 ;; two flags, flag+RI, ZWJ family, e+combining accent, क्ष (GB9c), क्+ZWJ+ष, Hangul syllables, a+ZWJ+b, emoji with skin tone, empty, Prepend+a
-#ns(main
-  main : #list((text.length "🇯🇵🇺🇸") (text.length "🇯🇵🇺") (text.length "👨‍👩‍👧") (text.length "e\u{301}")
-        (text.length "क्ष") (text.length "क्\u{200D}ष") (text.length "\u{1100}\u{1161}\u{11A8}")
-        (text.length "a\u{200D}b") (text.length "👍🏽") (text.length "") (text.length "\u{600}a"))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: [(Text.length "🇯🇵🇺🇸") (Text.length "🇯🇵🇺") (Text.length "👨‍👩‍👧") (Text.length "é") (Text.length "क्ष") (Text.length "क्‍ष") (Text.length "각") (Text.length "a‍b") (Text.length "👍🏽") (Text.length "") (Text.length "؀a")]
+}

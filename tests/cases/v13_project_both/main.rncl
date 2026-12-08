@@ -1,4 +1,9 @@
-;; error: E0603
-;; spec "Sources to read": #project in both is an error
-#project((entry "main.main")) ,
-#ns(main main : 1)
+;; error: E0602
+;; 0.2 (A14-5): two project { } in the program are an error
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: 1
+}

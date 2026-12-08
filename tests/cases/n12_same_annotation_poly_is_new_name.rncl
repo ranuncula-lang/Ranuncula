@@ -2,8 +2,12 @@
 ;; warning: W0002
 ;; N12 / spec "Definitions and type annotations": giving a name with outer instances an annotation of the same type, followed by a definition that does not specialize the type,
 ;; defines a new name, with a warning that the outer name is hidden
-#ns(main
-  show : -> a Text ,
-  show : \ _ , "x" ,
-  main : show 1
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  show: a -> Text
+  show: \p1 -> "x"
+  main: show 1
+}

@@ -1,4 +1,9 @@
-;; expect: ok 1
-#ns(main
-  main : #then((ok 1))
-)
+;; error: E0460
+;; provisional (spec question): the entry type keeps the type variable of Err, which has no show, so this is a check error
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: Ok 1
+}

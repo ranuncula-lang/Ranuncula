@@ -1,3 +1,13 @@
-;; error: E0447
-;; D67: the same order rule holds for expressions in single-source mode
-main : (a : b , b : 1 , a)
+;; expect: 1
+;; 0.2 (A1): bindings in { } see each other regardless of their order
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: {
+      a: b
+      b: 1
+      a
+    }
+}

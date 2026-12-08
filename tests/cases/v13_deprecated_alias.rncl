@@ -1,11 +1,16 @@
 ;; expect: 1
 ;; warning: W0001
 ;; spec "#deprecated": references through an #as alias also warn
-#ns(util
-  one : 1 ,
-  #deprecated(one "do not use")
-) ,
-#ns(main
-  #as(util u) ,
-  main : u.one
-)
+project {
+  entry: Main.main
+}
+
+ns Util {
+  one: 1
+    deprecated "do not use"
+}
+
+ns Main {
+  ns U: Util
+  main: U.one
+}

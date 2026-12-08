@@ -1,10 +1,15 @@
 ;; expect: "1x"
-#ns(main
-  #sum(Pair : \ Type Type , (pair %1 %2)) ,
-  f : \ _ ,
-    q : Pair Num Text ,
-    q : pair 1 "x" ,
-    (pair a b) : q ,
-    + (show a) b ,
-  main : f 0
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  type Pair a b: Pair a b
+  f: \p1 -> {
+      q: Pair Num Text
+      q: (Pair 1 "x")
+      (Pair a b): q
+      + (show a) b
+    }
+  main: f 0
+}

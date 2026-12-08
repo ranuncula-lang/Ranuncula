@@ -1,6 +1,10 @@
-;; expect: "#set(1 2)"
+;; expect: "Set.of [1 2]"
 ;; D42 / spec "#set": overlap of non-literal elements is not checked (set.from-list merges them)
-#ns(main
-  k : 1 ,
-  main : show #set(k 1 2 (+ 1 1))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  k: 1
+  main: show (Set.of [k 1 2 (+ 1 1)])
+}

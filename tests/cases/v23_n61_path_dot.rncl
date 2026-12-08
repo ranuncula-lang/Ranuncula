@@ -1,8 +1,9 @@
-;; out: #list("some \"a\"" "#list(\"a\" \"b\")" "some \"a\"" "none" "#list()" "none" "#list(\"a\" \"..\" \"b\")" "\"a/./b\"" "some \"b\"" "some \"txt\"")
+;; out: ["Some \"a\"" "[\"a\" \"b\"]" "Some \"a\"" "None" "[]" "None" "[\"a\" \"..\" \"b\"]" "\"a/./b\"" "Some \"b\"" "Some \"txt\""]
 ;; N61: path functions treat . parts as absent (a trailing .. in path.name stays none; path.join just joins strings). .. is not cancelled (path.normalize does that). A path that is only . has no parts
-#ns(main
-  main : io.println (show #list((show (path.name "a/.")) (show (path.split "a/./b")) (show (path.parent "a/./b"))
-                                (show (path.name ".")) (show (path.split ".")) (show (path.name "a/.."))
-                                (show (path.split "a/../b")) (show (path.join "a/." "b")) (show (path.name "./b/."))
-                                (show (path.extension "./x/a.txt"))))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: Io.println (show [(show (Path.name "a/.")) (show (Path.split "a/./b")) (show (Path.parent "a/./b")) (show (Path.name ".")) (show (Path.split ".")) (show (Path.name "a/..")) (show (Path.split "a/../b")) (show (Path.join "a/." "b")) (show (Path.name "./b/.")) (show (Path.extension "./x/a.txt"))])
+}

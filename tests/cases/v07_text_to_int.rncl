@@ -1,5 +1,9 @@
-;; expect: #list((ok -12) (ok 7) (ok 1.5) (err invalid-number))
+;; expect: [(Ok -12) (Ok 7) (Ok 1.5) (Err InvalidNumber)]
 ;; spec "List of built-in functions": text.to-num accepts every form of numeric literal without f. Surrounding whitespace is not accepted
-#ns(main
-  main : #list((text.to-num "~12") (text.to-num "007") (text.to-num "1.5") (text.to-num " 1"))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: [(Text.to-num "~12") (Text.to-num "007") (Text.to-num "1.5") (Text.to-num " 1")]
+}

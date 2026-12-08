@@ -1,9 +1,13 @@
-;; expect: #list(6 3)
+;; expect: [6 3]
 ;; D39: parts of emoji sequences (ZWJ, U+FE0F, tag sequences) can be used in identifiers. Anything can be used inside strings and comments (​‮ㅤ)
-#ns(main
-  ❤️ : 1 ,
-  👨‍👩‍👧 : 2 ,
-  🏴󠁧󠁢󠁥󠁮󠁧󠁿 : 3 ,
-  s : "a​b" ,
-  main : #list((+ ❤️ (+ 👨‍👩‍👧 🏴󠁧󠁢󠁥󠁮󠁧󠁿)) (text.length s))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  ❤️: 1
+  👨‍👩‍👧: 2
+  🏴󠁧󠁢󠁥󠁮󠁧󠁿: 3
+  s: "a​b"
+  main: [(+ ❤️ (+ 👨‍👩‍👧 🏴󠁧󠁢󠁥󠁮󠁧󠁿)) (Text.length s)]
+}

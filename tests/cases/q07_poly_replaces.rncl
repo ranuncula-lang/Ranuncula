@@ -1,8 +1,12 @@
-;; error: E0480
-;; Q7 (changed in 0.11.0): an error if only some of the definitions following an annotation are instances (spec "Declarations and instances")
-#ns(main
-  f : -> a Text ,
-  f : \ Num , "int" ,
-  f : \ _ , "any" ,
-  main : f 1
-)
+;; error: E0479
+;; Q7 (0.2, A8-3): an implementation without `@Type` is an error
+project {
+  entry: Main.main
+}
+
+ns Main {
+  f: _a -> Text
+  f @Num: \p1 -> "int"
+  f: \p2 -> "any"
+  main: f 1
+}

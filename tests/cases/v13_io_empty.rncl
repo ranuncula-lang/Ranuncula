@@ -1,5 +1,0 @@
-;; error: E0322
-;; spec "#io": #io() is an error
-#ns(main
-  main : #io()
-)

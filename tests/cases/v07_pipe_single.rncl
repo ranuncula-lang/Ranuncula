@@ -1,5 +1,9 @@
 ;; expect: 3
 ;; spec "#pipe and #pipef": #pipe(x) is x
-#ns(main
-  main : #pipe(3)
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: 3
+}

@@ -1,7 +1,10 @@
 ;; error: E0447
 ;; N38 / spec 0.17.0 "Comments": the parts before and after a comment do not join (it does not become one name abcd)
-#ns(main
-  abcd : 1 ,
-  main : ab;c
-cd
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  abcd: 1
+  main: ab cd
+}

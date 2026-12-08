@@ -1,3 +1,0 @@
-;; error: E0492
-;; D40 / spec "Map": the internal form of Map is not exposed (cannot be split with #case)
-#ns(main main : #case(#map((1 2)) (map-tip , 0) (_ , 1)))

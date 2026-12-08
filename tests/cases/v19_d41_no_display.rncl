@@ -1,7 +1,11 @@
 ;; error: E0466
 ;; D41 / spec "#fmt": the type of an interpolated value needs a display instance
-#ns(main
-  #sum(T : (p)) ,
-  #derive(T = show) ,
-  main : #fmt("{p}")
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  type T: P
+    derive = show
+  main: "{P}"
+}

@@ -1,7 +1,9 @@
-;; expect: #list((some 2) none (some 1) (some 0) none (some 1))
+;; expect: [(Some 2) None (Some 1) (Some 0) None (Some 1)]
 ;; N51: text.index-of is the position (in graphemes) of the first match with both ends on boundaries. Matches starting or ending inside are skipped
-#ns(main
-  main : #list((text.index-of "e" "e\u{301}xe") (text.index-of "e" "e\u{301}")
-               (text.index-of "x" "e\u{301}x") (text.index-of "" "e\u{301}")
-               (text.index-of "\u{301}" "e\u{301}") (text.index-of "🇯🇵" "a🇯🇵🇯"))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: [(Text.index-of "e" "éxe") (Text.index-of "e" "é") (Text.index-of "x" "éx") (Text.index-of "" "é") (Text.index-of "́" "é") (Text.index-of "🇯🇵" "a🇯🇵🇯")]
+}

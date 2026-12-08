@@ -1,5 +1,9 @@
 ;; error: E0466
 ;; spec "Random numbers": Seed has no =
-#ns(main
-  main : = (random.seed-of 0) (random.seed-of 0)
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: = (Random.seed-of 0) (Random.seed-of 0)
+}

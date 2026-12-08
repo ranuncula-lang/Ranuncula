@@ -1,3 +1,6 @@
-;; error: E0248
-;; spec "Writing style": #ns cannot be placed inside expressions
-#ns(main main : #list(#ns(x)))
+;; error: E0110
+;; 0.2: the 0.1 form below is not read (0.1 test: spec "Writing style": #ns cannot be placed inside expressions)
+project { entry: Main.main }
+ns Main {
+  main: #list(ns X {
+ ))}

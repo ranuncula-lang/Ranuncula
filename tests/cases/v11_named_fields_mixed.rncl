@@ -1,5 +1,9 @@
 ;; error: E0335
-#ns(main
-  #sum(T : (c (x Num) Num)) ,
-  main : 1
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  type T: C (x Num) Num
+  main: 1
+}

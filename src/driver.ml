@@ -133,7 +133,7 @@ let run_sources ?(mode = Run) ?(single = false) (sources : (string * string) lis
           let parsed = List.map (fun t -> Syntax.parse_source t) toks in
           let projects = ref [] and nss = ref [] in
           List.iter2
-            (fun (n, text) items ->
+            (fun _ items ->
               let loose = ref [] in
               List.iter
                 (function
@@ -142,14 +142,21 @@ let run_sources ?(mode = Run) ?(single = false) (sources : (string * string) lis
                   | it -> loose := it :: !loose)
                 items;
               if !loose <> [] then
-                if single then nss := ("Main", { Errors.src = Errors.make_source n text; off = 0 }, List.rev !loose) :: !nss
+                if single then nss := ("Main", { (Syntax.item_pos (List.hd (List.rev !loose))) with off = 0 }, List.rev !loose) :: !nss
                 else
                   let p = Syntax.item_pos (List.hd (List.rev !loose)) in
                   raise (Errors.Error (Errors.Syntax, Msg.p "E0612" "in a program of several files, a file holds only `ns Name { }` and `project { }`", Some p)))
             sources parsed;
           let nss = List.rev !nss in
           let seen = Hashtbl.create 16 in
-          List.iter (fun (n, p, _) -> if Hashtbl.mem seen n then raise (Errors.Error (Errors.Syntax, duplicate_ns_msg n, Some p)); Hashtbl.add seen n ()) nss;
+          List.iter
+            (fun (n, (p : Errors.pos), _) ->
+              match Hashtbl.find_opt seen n with
+              | Some (q : Errors.pos) when q.src == p.src ->
+                  raise (Errors.Error (Errors.Syntax, Msg.p "E0613" "the namespace `%s` is written twice in this file (loose bindings of a single source are the namespace `Main`)" n, Some p))
+              | Some _ -> raise (Errors.Error (Errors.Syntax, duplicate_ns_msg n, Some p))
+              | None -> Hashtbl.add seen n p)
+            nss;
           let project =
             match List.rev !projects with
             | [] -> None

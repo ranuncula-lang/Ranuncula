@@ -1,5 +1,9 @@
-;; out: #list(true false true true false)
+;; out: [True False True True False]
 ;; decided in 0.24 (N73): Bytes has a partial-compare instance (lexicographic), so < etc. can be used
-#ns(main
-  main : io.println (show #list((< #bytes(1) #bytes(2)) (> #bytes(1) #bytes(2)) (<= #bytes(1 2) #bytes(1 2)) (< #bytes() #bytes(0)) (>= #bytes(1) #bytes(1 0))))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: Io.println (show [(< (Bytes.of [1]) (Bytes.of [2])) (> (Bytes.of [1]) (Bytes.of [2])) (<= (Bytes.of [1 2]) (Bytes.of [1 2])) (< (Bytes.of []) (Bytes.of [0])) (>= (Bytes.of [1]) (Bytes.of [1 0]))])
+}

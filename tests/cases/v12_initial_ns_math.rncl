@@ -1,4 +1,13 @@
 ;; expect: 1
 ;; warning: W0005
-#ns(math x : 1) ,
-#ns(main main : math.x)
+project {
+  entry: Main.main
+}
+
+ns Math {
+  x: 1
+}
+
+ns Main {
+  main: Math.x
+}

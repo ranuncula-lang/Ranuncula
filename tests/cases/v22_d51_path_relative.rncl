@@ -1,7 +1,9 @@
-;; expect: #list("some \".\"" "none" "none" "none" "some \"b/c\"" "true" "false" "some \"x\"")
+;; expect: ["Some \".\"" "None" "None" "None" "Some \"b/c\"" "True" "False" "Some \"x\""]
 ;; D51: path.relative-to (normalizes both, then compares part by part; "." if equal), path.under?
-#ns(main
-  main : #list((show (path.relative-to "src" "src/")) (show (path.relative-to "src" "src2/a")) (show (path.relative-to "/a" "a/b"))
-               (show (path.relative-to "a/b" "a")) (show (path.relative-to "/a/./" "/a//b/c"))
-               (show (path.under? "src" "src/lib/../a")) (show (path.under? "src" "src/../a")) (show (path.relative-to "." "x")))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: [(show (Path.relative-to "src" "src/")) (show (Path.relative-to "src" "src2/a")) (show (Path.relative-to "/a" "a/b")) (show (Path.relative-to "a/b" "a")) (show (Path.relative-to "/a/./" "/a//b/c")) (show (Path.under? "src" "src/lib/../a")) (show (Path.under? "src" "src/../a")) (show (Path.relative-to "." "x"))]
+}

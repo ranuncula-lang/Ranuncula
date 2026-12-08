@@ -1,5 +1,7 @@
 ;; error: E0108
 ;; spec "Numeric literals": 1. is a syntax error
-#ns(main
-  main : 1.
-)
+project { entry: Main.main }
+ns Main {
+ 
+  main: 1.
+}

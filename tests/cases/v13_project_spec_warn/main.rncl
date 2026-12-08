@@ -1,5 +1,11 @@
 ;; expect: 1
 ;; warning: W0010
 ;; reference "#project": a warning if it differs from Major.Patch of the running Rana
-#project((spec "0.12")) ,
-#ns(main main : 1)
+project {
+  entry: Main.main
+  spec: 0.12
+}
+
+ns Main {
+  main: 1
+}

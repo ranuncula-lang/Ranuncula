@@ -1,5 +1,9 @@
 ;;; expect: "a ;; b ;; c"
 ;;; spec "Comments": ;; inside a string is not a comment
-#ns(main
-  main : "a ;; b ;; c"
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: "a ;; b ;; c"
+}

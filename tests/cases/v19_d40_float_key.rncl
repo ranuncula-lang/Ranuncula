@@ -1,3 +1,9 @@
 ;; error: E0466
 ;; D40 / spec "Map": Float has no compare, so it cannot be a key
-#ns(main main : map.get 1.0f #map((1.0f 2)))
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: Map.get 1.0f %{1.0f 2}
+}

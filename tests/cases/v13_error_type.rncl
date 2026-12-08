@@ -1,13 +1,17 @@
-;; expect: #list(0 -1 5)
+;; expect: [0 -1 5]
 ;; example of spec "Error": kinds of failure are told apart by constructor
-#ns(main
-  f : \ #(s Text) ,
-    #case((text.to-num s) (ok n , n)
-                          (err invalid-number , 0)
-                          (err _ , ~1)) ,
-  g : \ #(r (Result Num Error)) ,
-    #case(r (ok n , n)
-            (err invalid-number , 0)
-            (err _ , ~1)) ,
-  main : #list((f "x") (g (num.checked-div 1 0)) (f "5"))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  f: \(s Text) -> case Text.to-num s
+      | Ok n -> n
+      | Err InvalidNumber -> 0
+      | Err _ -> -1
+  g: \(r Result Error Num) -> case r
+      | Ok n -> n
+      | Err InvalidNumber -> 0
+      | Err _ -> -1
+  main: [(f "x") (g (Num.checked-div 1 0)) (f "5")]
+}

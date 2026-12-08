@@ -1,7 +1,11 @@
-;; expect: #list("true" "main.t 1")
+;; expect: ["True" "T 1"]
 ;; fields of type variables require compare on the using side
-#ns(main
-  #sum(T : \ Type , (t %1)) ,
-  #derive(T = show <) ,
-  main : #list((show (< (t 1) (t 2))) (show (min (t 1) (t 3))))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  type T a: T a
+    derive = show <
+  main: [(show (< (T 1) (T 2))) (show (min (T 1) (T 3)))]
+}

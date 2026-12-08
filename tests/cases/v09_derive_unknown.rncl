@@ -1,7 +1,11 @@
 ;; error: E0343
 ;; spec "#derive": names other than =, show and < are an error (< added in 0.12.0)
-#ns(main
-  #sum(C : (c)) ,
-  #derive(C >) ,
-  main : 1
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  type C: C
+    derive >
+  main: 1
+}

@@ -1,12 +1,18 @@
 ;; expect: "red"
 ;; N14 / example of spec "Names with instances and instance groups" (with #derive(Color =) added in 0.10.0)
-#ns(colors
-  #sum(Color : (red) (green)) ,
-  #derive(Color =) ,
-  show : -> a Text ,
-  show : \ Color , %1 "red" "green"
-) ,
-#ns(main
-  t : test.eq "色" colors.red colors.red ,
-  main : show colors.red
-)
+project {
+  entry: Main.main
+}
+
+ns Colors {
+  type Color: Red | Green
+    derive =
+  show @Color: \p1 -> case p1
+    | Red -> "red"
+    | Green -> "green"
+}
+
+ns Main {
+  t: Test.eq "色" Colors.Red Colors.Red
+  main: show Colors.Red
+}

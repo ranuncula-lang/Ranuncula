@@ -1,7 +1,11 @@
 ;; error: E0497
-#ns(main
-  f : \ #(m (Maybe (List Num))) ,
-    #case(m (none , 0)
-            (some (cons x _) , x)) ,
-  main : 1
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  f: \(m Maybe (List Num)) -> case m
+      | None -> 0
+      | Some (Cons x _) -> x
+  main: 1
+}

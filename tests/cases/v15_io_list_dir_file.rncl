@@ -1,5 +1,9 @@
-;; out: err (io-error "cases/v15_io_list_dir_file.rncl: not a folder")
+;; out: Err (IoError "cases/v15_io_list_dir_file.rncl: not a folder")
 ;; spec "Io and input/output": io.list-dir on a file fails (io-error has an implementation-defined description)
-#ns(main
-  main : #io((io.list-dir "cases/v15_io_list_dir_file.rncl") (\ _ , io.println (show %1)))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: then (\p1 -> Io.println (show p1)) (Io.list-dir "cases/v15_io_list_dir_file.rncl")
+}

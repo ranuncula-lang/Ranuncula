@@ -1,11 +1,23 @@
 ;; expect: "[1, 2, 3] / [true]"
-;; using another instance inside an instance (spec "Type-directed instance selection")
-#ns(main
-  show : -> a Text ,
-  show : \ Num , num.to-text %1 ,
-  show : \ Bool , %1 "true" "false" ,
-  show : \ (List a) ,
-    rest : \ (List _) , %1 "" (\ _ _ , + ", " (+ (show %1) (rest %2))) ,
-    + "[" (+ (%1 "" (\ _ _ , + (show %1) (rest %2))) "]") ,
-  main : + (show (cons 1 (cons 2 (cons 3 nil)))) (+ " / " (show (cons true nil)))
-)
+;; using another implementation inside an implementation (A8)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  sh: _a -> Text
+  sh @Num: \n -> Num.to-text n
+  sh @Bool: \b -> case b
+    | True -> "true"
+    | False -> "false"
+  sh @(List a): \xs -> {
+    rest: \ys -> case ys
+      | [] -> ""
+      | [y ..r] -> + ", " (+ (sh y) (rest r))
+    body: case xs
+      | [] -> ""
+      | [x ..r] -> + (sh x) (rest r)
+    + "[" (+ body "]")
+  }
+  main: + (sh [1 2 3]) (+ " / " (sh [True]))
+}

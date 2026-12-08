@@ -1,7 +1,12 @@
-;; out: #list(0 2 4)
+;; out: [0 2 4]
 ;; 0.26 (D-3) spec "Passing format": if the module exports dealloc, the implementation calls it for each area after reading the argument and result bytes
 ;; (twice per call). freed returns the number of dealloc calls (declared with Io to use the same instance)
-#extern(freed (-> Unit (Io Num)) "wasm_modules/ext_init.wasm" "freed") ,
-main : #io((freed unit) (\ #(a Num) ,
-       #io((freed unit) (\ #(b Num) ,
-       #io((freed unit) (\ #(c Num) , io.println (show #list(a b c))))))))
+project {
+  entry: Main.main
+}
+
+ns Main {
+  freed: Unit -> Io Num
+  freed: extern "wasm_modules/ext_init.wasm" "freed"
+  main: then (\(a Num) -> then (\(b Num) -> then (\(c Num) -> Io.println (show [a b c])) (freed Unit)) (freed Unit)) (freed Unit)
+}

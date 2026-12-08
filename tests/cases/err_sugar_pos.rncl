@@ -1,5 +1,9 @@
 ;; error: E0403
 ;; errors after expansion are reported at positions in the original source
-#ns(main
-  main : #list(1 2 "x")
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: [1 2 "x"]
+}

@@ -1,9 +1,13 @@
-;; expect: #list("0" "#list()" "#map()" "0" "#set()")
+;; expect: ["0" "[]" "%\{}" "0" "Set.of []"]
 ;; N47 (decided in 0.20): functions that do not compare keys (map.empty, map.size, map.to-list, set.empty, set.size) do not require compare
-#ns(main
-  m : Map Float Num ,
-  m : map.empty ,
-  s : Set Float ,
-  s : set.empty ,
-  main : #list((show (map.size m)) (show (map.to-list m)) (show m) (show (set.size s)) (show s))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  m: Map Float Num
+  m: Map.empty
+  s: Set Float
+  s: Set.empty
+  main: [(show (Map.size m)) (show (Map.to-list m)) (show m) (show (Set.size s)) (show s)]
+}

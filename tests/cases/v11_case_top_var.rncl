@@ -1,5 +1,11 @@
-;; error: E0492
-#ns(main
-  f : \ _ , #case(%1 (v , 1)) ,
-  main : 1
-)
+;; expect: 1
+;; 0.2 (A15): a variable pattern at the top of an arm matches anything
+project {
+  entry: Main.main
+}
+
+ns Main {
+  f: \p1 -> case p1
+      | v -> 1
+  main: 1
+}

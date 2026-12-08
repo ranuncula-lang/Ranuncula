@@ -668,14 +668,20 @@ let rec try_app app =
 (* non-function values that refer to themselves (A1): checked once the types of a definition are known *)
 let self_checks : (pos * string * ty) list ref = ref []
 
+let self_ref_error pos name t =
+  if String.length name > 0 && name.[0] = '#' then
+    type_err pos
+      (Msg.p "E0429" "the names bound by this pattern are not functions (the type is `%s`) but the right side refers to them, directly or through other bindings" (show_type t))
+  else
+    type_err pos
+      (Msg.p "E0421" "`%s` is not a function (its type is `%s`) but refers to itself, directly or through other bindings" name (show_type t))
+
 let check_self_refs () =
   List.iter
     (fun (pos, name, t) ->
       match prune t with
-      | TFun _ | TVar _ -> ()
-      | t ->
-          type_err pos
-            (Msg.p "E0421" "`%s` is not a function (its type is `%s`) but refers to itself, directly or through other bindings" name (show_type t)))
+      | TFun _ -> ()
+      | t -> self_ref_error pos name t)
     (List.rev !self_checks);
   self_checks := []
 
@@ -1169,6 +1175,8 @@ and solve phs deferable owner =
           let r =
             try
               unify a t;
+              (* with holes in the declaration, only the holes choose the implementation (A8, A18) *)
+              let mapping = match List.filter (fun (g, _) -> is_hole_var g) mapping with [] -> mapping | hs -> hs in
               List.exists (fun (_, v) -> match prune v with TVar _ | TRigid _ -> true | _ -> false) mapping
             with Unify_fail -> true
           in
@@ -1197,7 +1205,7 @@ and solve phs deferable owner =
               if candidates g t <> [] then
                 type_err p.ppos
                   (Msg.p "E0465" "`%s`: the type `%s` is not an instance of any implementation type, so no implementation can be selected" g.gname (ty ()))
-              else (if Sys.getenv_opt "RDBG" <> None then List.iter (fun i -> prerr_endline ("inst: " ^ show_type i.ischeme.sty)) (all_insts g); type_err p.ppos (Msg.p "E0466" "`%s` has no implementation for the type `%s`" g.gname (ty ())))
+              else type_err p.ppos (Msg.p "E0466" "`%s` has no implementation for the type `%s`" g.gname (ty ()))
           | cs ->
               type_err p.ppos
                 (Msg.p "E0467" "`%s`: the type `%s` matches %d implementations, and one cannot be chosen" g.gname (ty ()) (List.length cs))
@@ -1957,6 +1965,7 @@ let impl_type (g : group) ty pos =
 
 let check_prelude (items : Desugar.xitem list) =
   reset ();
+  self_checks := [];
   reset_externs ();
   build_ctor_tbl ();
   let anns = Hashtbl.create 64 in
@@ -2389,11 +2398,8 @@ let check_sources ?(need_main = true) ?(entry : (string * pos) option) (nss : De
           (fun j ->
             let _, _, pos, g = Hashtbl.find nodes keys.(j) in
             match prune g.gsch.sty with
-            | TFun _ | TVar _ -> ()
-            | t ->
-                let short = snd keys.(j) in
-                type_err pos
-                  (Msg.p "E0421" "`%s` is not a function (its type is `%s`) but refers to itself, directly or through other bindings" short (show_type t)))
+            | TFun _ -> ()
+            | t -> self_ref_error pos (snd keys.(j)) t)
           comp)
     (sccs (List.init (Array.length keys) Fun.id) succ);
   (* ---- records: collecting tests, check output, printing values ---- *)

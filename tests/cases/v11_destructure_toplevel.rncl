@@ -1,6 +1,8 @@
-;; error: E0231
-#ns(main
-  #sum(P : (pair Num Num)) ,
-  (pair a b) : pair 1 2 ,
-  main : 1
-)
+;; error: E0110
+project { entry: Main.main })
+ns Main {
+ 
+  #sum(P: (pair Num Num))
+  (pair a b): pair 1 2
+  main: 1
+}

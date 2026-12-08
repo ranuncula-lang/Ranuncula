@@ -1,5 +1,9 @@
-;; expect: #list((ok -5) (ok -9223372036854775808))
+;; expect: [(Ok -5) (Ok -9223372036854775808)]
 ;; spec "List of built-in functions": text.to-num (num.to-text n) is always ok n
-#ns(main
-  main : #list((text.to-num (num.to-text ~5)) (text.to-num (num.to-text (- (- 0 9223372036854775807) 1))))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: [(Text.to-num (Num.to-text -5)) (Text.to-num (Num.to-text (- (- 0 9223372036854775807) 1)))]
+}

@@ -1,8 +1,11 @@
-;; out: true
-;; out: true
+;; out: True
+;; out: True
 ;; 0.26 (A-6) spec "Random numbers": random.seed-of uses the mathematical remainder of the integer truncated toward 0 modulo 2^64 (0 or more even for negative n)
-#ns(main
-  first : \ Seed , pair.fst (random.int 0 1000000 %1) ,
-  main : #io((io.println (show (= (first (random.seed-of -1)) (first (random.seed-of (- (^ 2 64) 1))))))
-             (\ _ , io.println (show (= (first (random.seed-of -5/2)) (first (random.seed-of (- (^ 2 64) 2)))))))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  first: \(p1 Seed) -> Pair.fst (Random.int 0 1000000 p1)
+  main: then (\p2 -> Io.println (show (= (first (Random.seed-of -5/2)) (first (Random.seed-of (- (^ 2 64) 2)))))) (Io.println (show (= (first (Random.seed-of -1)) (first (Random.seed-of (- (^ 2 64) 1))))))
+}

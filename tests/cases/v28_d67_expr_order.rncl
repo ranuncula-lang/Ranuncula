@@ -1,6 +1,13 @@
-;; error: E0447
-;; D67: inside an expression, `,` stacks the context in order: the left binding is visible only to the right,
-;; so `a` cannot refer to `b`, which is bound after it
-#ns(main
-  main : (a : b , b : 1 , a)
-)
+;; expect: 1
+;; 0.2 (A1): bindings in { } see each other regardless of their order
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: {
+      a: b
+      b: 1
+      a
+    }
+}

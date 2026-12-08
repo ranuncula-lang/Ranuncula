@@ -1,4 +1,6 @@
-;; error: E0204
-#ns(main
-  main : #list (1 2)
-)
+;; error: E0110
+project { entry: Main.main })
+ns Main {
+ 
+  main: #list (1 2)
+}

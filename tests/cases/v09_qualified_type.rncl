@@ -1,8 +1,16 @@
-;; expect: "colors.red"
+;; expect: "Red"
 ;; spec "Name lookup": types of other namespaces are also referred to by full name from root
-#ns(colors #sum(Color : (red) (green)) , #derive(Color = show)) ,
-#ns(main
-  f : -> colors.Color Text ,
-  f : \ _ , show %1 ,
-  main : f colors.red
-)
+project {
+  entry: Main.main
+}
+
+ns Colors {
+  type Color: Red | Green
+    derive = show
+}
+
+ns Main {
+  f: Colors.Color -> Text
+  f: \p1 -> show p1
+  main: f Colors.Red
+}

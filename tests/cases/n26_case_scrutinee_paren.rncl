@@ -1,7 +1,12 @@
-;; expect: true
+;; expect: True
 ;; N26 (decided in 0.13.0): the spec example #case((partial-compare %1 %2) ...)
-#ns(main
-  lt? : \ _ _ , #case((partial-compare %1 %2) (some lt , true)
-                                              (_ , false)) ,
-  main : lt? 1 2
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  lt?: \p1 p2 -> case partial-compare p1 p2
+      | Some Lt -> True
+      | _ -> False
+  main: lt? 1 2
+}

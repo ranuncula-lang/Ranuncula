@@ -1,5 +1,9 @@
-;; expect: "#map((1 #set(2 3)))"
+;; expect: "%\{1 (Set.of [2 3])}"
 ;; D42 / spec "show format": #set(...) is not bracketed
-#ns(main
-  main : show #map((1 #set(3 2)))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: show %{1 (Set.of [3 2])}
+}

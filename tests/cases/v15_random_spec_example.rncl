@@ -1,8 +1,15 @@
 ;; out: ok
 ;; example of spec "Random numbers": get a seed with io.seed and produce a value from 1 to 6 (values differ per run, so only the range is checked)
-#ns(main
-  main : #io(io.seed
-             (\ _ , r : random.int 1 6 %1 ,
-                    v : pair.fst r ,
-                    io.println (#case((and (>= v 1) (<= v 6)) (true , "ok") (false , "ng")))))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: then (\p1 -> {
+      r: Random.int 1 6 p1
+      v: Pair.fst r
+      Io.println (case and (>= v 1) (<= v 6)
+        | True -> "ok"
+        | False -> "ng")
+    }) Io.seed
+}

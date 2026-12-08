@@ -1,7 +1,13 @@
 ;; expect: "R"
 ;; an instance can be added with a definition without annotation show : \ Color , ...
-#ns(main
-  #sum(Color : (red) (green)) ,
-  show : \ Color , %1 "R" "G" ,
-  main : show red
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  type Color: Red | Green
+  show @Color: \p1 -> case p1
+    | Red -> "R"
+    | Green -> "G"
+  main: show Red
+}

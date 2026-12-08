@@ -1,4 +1,8 @@
-;; expect: #list("hello, world" "あ\n\"q\"")
-#ns(main
-  main : cons (+ "hello, " "world") (cons "\u{3042}\n\"q\"" nil)
-)
+;; expect: ["hello, world" "あ\n\"q\""]
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: Cons (+ "hello, " "world") (Cons "あ\n\"q\"" Nil)
+}

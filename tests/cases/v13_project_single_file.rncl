@@ -1,9 +1,11 @@
 ;; expect: 7
-;; spec "#project": it can be written in main.rncl. The source name of a single file is not treated as main.rncl (the test file name differs), so
-;; this checks that #project can be placed directly in a source, and the warning when it is ignored
-;; warning: W0011
-#project((spec "0.13")
-         (entry "main.main")) ,
-#ns(main
-  main : 7
-)
+;; 0.2 (A14-4, A14-5): a single source can hold project { }; it is read (its spec is compared and warns)
+;; warning: W0010
+project {
+  spec: 0.13
+  entry: Main.main
+}
+
+ns Main {
+  main: 7
+}

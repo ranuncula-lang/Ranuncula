@@ -1,6 +1,10 @@
 ;; expect: 1
 ;; D39: combining characters (U+3099) are treated as visible characters
-#ns(main
-  が : 1 ,
-  main : が
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  が: 1
+  main: が
+}

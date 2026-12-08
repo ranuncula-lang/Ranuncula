@@ -1,9 +1,12 @@
 ;; error: E0453
 ;; spec "Bindings and scope": defining the same name twice in one namespace is an error
-#ns(main
-  f : -> a Text ,
-  f : \ _ , "old" ,
-  f : -> a Text ,
-  f : \ _ , "new" ,
-  main : f 1
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  f: a -> Text
+  f: \p1 -> "old"
+  f: \p2 -> "new"
+  main: f 1
+}

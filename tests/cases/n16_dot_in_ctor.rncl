@@ -1,3 +1,10 @@
-;; error: E0339
+;; error: E0230
 ;; N16 / spec "#sum": `.` cannot be used in constructor names
-#ns(main #sum(X : (a.b)) , main : 1)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  type X: A.b
+  main: 1
+}

@@ -1,7 +1,10 @@
-;; expect: #list("none" "none" "none" "none" "none" "none" "some 20")
+;; expect: ["None" "None" "None" "None" "None" "None" "Some 20"]
 ;; 0.23 (D61) spec "Rules of arithmetic": a non-integer position is out of range (none)
-#ns(main
-  xs : #list(10 20 30) ,
-  main : #list((show (list.get 1/2 xs)) (show (text.get 1/2 "abc")) (show (array.get 3/2 #array(1 2 3))) (show (array.set 1/2 9 #array(1 2 3)))
-               (show (text.slice 1/2 2 "abc")) (show (text.slice 0 3/2 "abc")) (show (list.get 1 xs)))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  xs: [10 20 30]
+  main: [(show (List.get 1/2 xs)) (show (Text.get 1/2 "abc")) (show (Array.get 3/2 (Array.of [1 2 3]))) (show (Array.set 1/2 9 (Array.of [1 2 3]))) (show (Text.slice 1/2 2 "abc")) (show (Text.slice 0 3/2 "abc")) (show (List.get 1 xs))]
+}

@@ -1,9 +1,16 @@
 ;; expect: 1
 ;; lazy evaluation: unused variable parts are not evaluated (nor the right side beyond the variables used)
-#ns(main
-  #sum(P : (pair Num Num)) ,
-  loop : -> Num Num ,
-  loop : \ _ , loop %1 ,
-  g : \ _ , (pair a b) : pair 1 (loop 0) , a ,
-  main : g 0
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  type P: Pair Num Num
+  loop: Num -> Num
+  loop: \p1 -> loop p1
+  g: \p2 -> {
+      (Pair a b): Pair 1 (loop 0)
+      a
+    }
+  main: g 0
+}

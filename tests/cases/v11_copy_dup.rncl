@@ -1,5 +1,9 @@
 ;; error: E0515
-#ns(main
-  #sum(T : (c (x Num) (y Num))) ,
-  main : #copy(c (c 1 2) (x 1) (x 2))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  type T: C (x Num) (y Num)
+  main: #copy(C (C 1 2) (x 1) (x 2))
+}

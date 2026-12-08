@@ -1,7 +1,13 @@
-;; expect: #list("1" "a")
+;; expect: ["1" "a"]
 ;; spec "Inferring namespace bindings": definitions without annotation are inferred per group of mutual references and generalized per group
-#ns(main
-  pick : \ _ _ , #case(%1 (true , %2) (false , again %1 %2)) ,
-  again : \ _ _ , pick true %2 ,
-  main : #list((show (pick false 1)) (pick true "a"))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  pick: \p1 p2 -> case p1
+      | True -> p2
+      | False -> again p1 p2
+  again: \p3 p4 -> pick True p4
+  main: [(show (pick False 1)) (pick True "a")]
+}

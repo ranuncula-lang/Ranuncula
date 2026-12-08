@@ -1,8 +1,10 @@
-;; expect: #new(main.user (name "rei") (age 20) (admin false))
-#ns(main
-  #sum(User : (user (name Text) (age Num) (admin Bool))) ,
-  #derive(User = show) ,
-  main : #new(user (age + 19 1)
-                   (name "rei")
-                   (admin false))
-)
+;; expect: #record(User (name "rei") (age 20) (admin False))
+project {
+  entry: Main.main
+}
+
+ns Main {
+  type User: User (name Text) (age Num) (admin Bool)
+    derive = show
+  main: #record(User (age + 19 1) (name "rei") (admin False))
+}

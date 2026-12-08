@@ -1,9 +1,0 @@
-;; expect: 3
-;; an inner alias hides the same outer alias
-#ns(a x : 1) ,
-#ns(b x : 2) ,
-#ns(main
-  #as(a u) ,
-  f : #as(b u) , u.x ,
-  main : + f u.x
-)

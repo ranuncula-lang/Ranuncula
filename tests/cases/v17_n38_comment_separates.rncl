@@ -1,8 +1,11 @@
-;; expect: #list(1 2)
+;; expect: [1 2]
 ;; N38 / spec "Comments": like whitespace, a comment separates the tokens around it (ab and cd in main below are two names)
-#ns(main
-  ab : 1 ,
-  cd : 2 ,
-  main : #list(ab;c
-cd)
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  ab: 1
+  cd: 2
+  main: [ab cd]
+}

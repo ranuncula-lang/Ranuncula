@@ -1,5 +1,0 @@
-;; error: E0230
-;; 0.26 (A-3) spec "Grammar": mixing a binding sequence and #ns in one source is an error
-x : 1 ,
-#ns(other y : 2) ,
-main : io.println (show x)

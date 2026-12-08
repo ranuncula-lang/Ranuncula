@@ -1,5 +1,12 @@
-;; out: true
+;; out: True
 ;; spec "Io and input/output": io.monotonic does not decrease within one run
-#ns(main
-  main : #io(io.monotonic (\ _ , t : %1 , #io(io.monotonic (\ _ , io.println (show (>= %1 t))))))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: then (\p1 -> {
+      t: p1
+      then (\p2 -> Io.println (show (>= p2 t))) Io.monotonic
+    }) Io.monotonic
+}

@@ -1,6 +1,10 @@
-;; error: R0004
-;; spec "strict": the first argument is evaluated
-#ns(main
-  x : x ,
-  main : strict x 5
-)
+;; error: E0421
+;; 0.2 (A1): `x: x` is a non-function value that refers to itself, a type error (0.1: R0004 at run time)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  x: x
+  main: strict x 5
+}

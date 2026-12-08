@@ -1,5 +1,9 @@
-;; expect: #list((ok -1.5) (ok 2) (err invalid-number) (err invalid-number))
+;; expect: [(Ok -1.5) (Ok 2) (Err InvalidNumber) (Err InvalidNumber)]
 ;; 0.23 (D61): text.to-float was removed and merged into text.to-num. Forms with f are not accepted
-#ns(main
-  main : #list((text.to-num "~1.5") (text.to-num "2") (text.to-num "1.") (text.to-num "1.5f"))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: [(Text.to-num "~1.5") (Text.to-num "2") (Text.to-num "1.") (Text.to-num "1.5f")]
+}

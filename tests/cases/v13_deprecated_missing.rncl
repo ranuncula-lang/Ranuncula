@@ -1,6 +1,10 @@
-;; error: E0455
-;; spec "#deprecated": the name is a definition, type or constructor directly in the same namespace
-#ns(main
-  #deprecated(nothing "x") ,
-  main : 1
-)
+;; error: E0234
+;; spec "#deprecated": 0.2 (A21): a `deprecated` line follows a binding or a type definition
+project {
+  entry: Main.main
+}
+
+ns Main {
+  deprecated "x"
+  main: 1
+}

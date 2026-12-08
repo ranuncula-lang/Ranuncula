@@ -1,6 +1,10 @@
 ;; error: E0403
 ;; example of spec "Value representation": the argument type of get-zero is never decided and becomes a function type, so (some 1) cannot be passed
-#ns(main
-  get-zero : \ _ , %1 0 (\ _ , %1) ,
-  main : get-zero (some 1)
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  get-zero: \p1 -> p1 0 (\p2 -> p2)
+  main: get-zero (Some 1)
+}

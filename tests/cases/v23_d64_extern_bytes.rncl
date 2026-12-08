@@ -1,7 +1,13 @@
-;; expect: #list("#bytes(0 255 1)" "#bytes()" "some #bytes(7)")
+;; expect: ["Bytes.of [0 255 1]" "Bytes.of []" "Some (Bytes.of [7])"]
 ;; 0.23 (D64) spec "Passing format": Bytes is the byte count (u32) followed by the raw bytes. Round-tripped through a function returning what it receives
-#ns(main
-  #extern(echo (-> Bytes Bytes) "wasm_modules/ext_pure.wasm" "echo") ,
-  #extern(echo-m (-> (Maybe Bytes) (Maybe Bytes)) "wasm_modules/ext_pure.wasm" "echo") ,
-  main : #list((show (echo #bytes(0 255 1))) (show (echo #bytes())) (show (echo-m (some #bytes(7)))))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  echo: Bytes -> Bytes
+  echo: extern "wasm_modules/ext_pure.wasm" "echo"
+  echo-m: Maybe Bytes -> Maybe Bytes
+  echo-m: extern "wasm_modules/ext_pure.wasm" "echo"
+  main: [(show (echo (Bytes.of [0 255 1]))) (show (echo (Bytes.of []))) (show (echo-m (Some (Bytes.of [7]))))]
+}

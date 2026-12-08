@@ -1,5 +1,9 @@
 ;; expect: "ab"
 ;; spec "String literals": a `"` in the middle of an identifier ends the identifier
-#ns(main
-  main : text.concat"a""b"
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: Text.concat "a" "b"
+}

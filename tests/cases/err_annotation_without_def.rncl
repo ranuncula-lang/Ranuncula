@@ -1,6 +1,10 @@
-;; error: E0475
-#ns(main
-  f : -> Num Num ,
-  g : 1 ,
-  main : g
-)
+;; error: E0451
+project {
+  entry: Main.main
+}
+
+ns Main {
+  f: Num -> Num
+  g: 1
+  main: g
+}

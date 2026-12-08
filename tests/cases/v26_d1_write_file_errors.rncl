@@ -1,7 +1,13 @@
-;; out: err (file-not-found "_no_such_v26/x.txt")
-;; out: true
+;; out: Err (FileNotFound "_no_such_v26/x.txt")
+;; out: True
 ;; 0.26 (D-1) spec "io.write-file": err (file-not-found path) if the parent folder is missing, err (io-error ...) if the path is a folder
-io-error? : \ (Result Unit Error) , #case(%1 (err (io-error _) , true) (_ , false)) ,
-main : #io((io.write-file "_no_such_v26/x.txt" "a")
-           (\ _ , #io((io.println (show %1))
-           (\ _ , #io((io.write-file "cases" "a") (\ _ , io.println (show (io-error? %1))))))))
+project {
+  entry: Main.main
+}
+
+ns Main {
+  io-error?: \(p1 Result Error Unit) -> case p1
+      | Err (IoError _) -> True
+      | _ -> False
+  main: then (\p2 -> then (\p3 -> then (\p4 -> Io.println (show (io-error? p4))) (Io.write-file "cases" "a")) (Io.println (show p2))) (Io.write-file "_no_such_v26/x.txt" "a")
+}

@@ -1,9 +1,15 @@
-;; expect: #list((ok 12) (err "small"))
+;; expect: [(Ok 12) (Err "small")]
 ;; N42 / spec 0.17.1 "Expansion stages": result.then inserted by #then points to the prelude's even if the user defines the same name
-#ns(main
-  #ns(result
-    then : \ _ _ , err "user"
-  ) ,
-  check : \ Num , #case((> %1 2) (true , ok %1) (false , err "small")) ,
-  main : #list(#then((check 3) (\ _ , ok (* %1 4))) #then((check 1) (\ _ , ok (* %1 4))))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  check: \(p1 Num) -> case > p1 2
+      | True -> Ok p1
+      | False -> Err "small"
+  main: [(then (\p2 -> Ok (* p2 4)) (check 3)) (then (\p3 -> Ok (* p3 4)) (check 1))]
+  ns Result {
+    then: \p4 p5 -> Err "user"
+  }
+}

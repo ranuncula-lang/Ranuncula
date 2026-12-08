@@ -1,9 +1,10 @@
-;; expect: #list("true" "true" "true" "false" "false" "some 2" "none" "some 0" "none" "some 2" "\"bba\"" "\"x\"" "\"a-b-c\"")
+;; expect: ["True" "True" "True" "False" "False" "Some 2" "None" "Some 0" "None" "Some 2" "\"bba\"" "\"x\"" "\"a-b-c\""]
 ;; D46 / spec "text.starts-with?" etc.: positions in graphemes. The empty string gives true / some 0
 ;; (decided in N51: only matches with both ends on grapheme boundaries count. contains? "\u{301}" "e\u{301}" is false, index-of "e" "e\u{301}xe" is some 2)
-#ns(main
-  main : #list((show (text.starts-with? "ab" "abc")) (show (text.ends-with? "bc" "abc")) (show (text.contains? "" "x")) (show (text.contains? "\u{301}" "e\u{301}"))
-               (show (text.contains? "x" "abc")) (show (text.index-of "b" "a🇯🇵b")) (show (text.index-of "\u{301}" "e\u{301}x\u{301}")) (show (text.index-of "" "x"))
-               (show (text.index-of "z" "x")) (show (text.index-of "e" "e\u{301}xe")) (show (text.replace "aa" "b" "aaaaa")) (show (text.replace "" "b" "x"))
-               (show (text.replace " " "-" "a b c")))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: [(show (Text.starts-with? "ab" "abc")) (show (Text.ends-with? "bc" "abc")) (show (Text.contains? "" "x")) (show (Text.contains? "́" "é")) (show (Text.contains? "x" "abc")) (show (Text.index-of "b" "a🇯🇵b")) (show (Text.index-of "́" "éx́")) (show (Text.index-of "" "x")) (show (Text.index-of "z" "x")) (show (Text.index-of "e" "éxe")) (show (Text.replace "aa" "b" "aaaaa")) (show (Text.replace "" "b" "x")) (show (Text.replace " " "-" "a b c"))]
+}

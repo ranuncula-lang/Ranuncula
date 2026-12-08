@@ -1,11 +1,12 @@
-;; expect: #list("#list(1 9 25)" "some 1024" "#list(0 1 1 2 3 5 8 13)" "true" "#list(2 4 6)")
+;; expect: ["[1 9 25]" "Some 1024" "[0 1 1 2 3 5 8 13]" "True" "[2 4 6]"]
 ;; D46 / spec "list.iterate": built lazily, so it combines with take, filter, map, find, zip, any? etc.
-#ns(main
-  nat : list.iterate (\ Num , + %1 1) 0 ,
-  fib : list.map pair.fst (list.iterate (\ (Pair Num Num) , #case(%1 (pair a b , pair b (+ a b)))) (pair 0 1)) ,
-  main : #list((show (list.take 3 (list.filter (\ Num , = (mod %1 2) 1) (list.map (\ Num , * %1 %1) nat))))
-               (show (list.find (\ Num , > %1 1000) (list.iterate (\ Num , * %1 2) 1)))
-               (show (list.take 8 fib))
-               (show (list.any? (\ Num , = %1 100) nat))
-               (show (list.take 3 (list.map (\ Num , * %1 2) (list.drop 1 nat)))))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  nat: List.iterate (\(p1 Num) -> + p1 1) 0
+  fib: List.map Pair.fst (List.iterate (\(p2 Pair Num Num) -> case p2
+      | Pair a b -> Pair b (+ a b)) (Pair 0 1))
+  main: [(show (List.take 3 (List.filter (\(p3 Num) -> = (mod p3 2) 1) (List.map (\(p4 Num) -> * p4 p4) nat)))) (show (List.find (\(p5 Num) -> > p5 1000) (List.iterate (\(p6 Num) -> * p6 2) 1))) (show (List.take 8 fib)) (show (List.any? (\(p7 Num) -> = p7 100) nat)) (show (List.take 3 (List.map (\(p8 Num) -> * p8 2) (List.drop 1 nat))))]
+}

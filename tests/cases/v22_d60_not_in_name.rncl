@@ -1,8 +1,10 @@
-;; expect: #list("1" "\"a;b ;; c\"")
+;; expect: ["1" "\"a;b ;; c\""]
 ;; D60: ; cannot be used in identifiers (x;y is the name x and a comment starting at ;y). ; inside strings is an ordinary character
-#ns(main
-  x : 1 ,
-  main : #list((show x;y)
-                     )
-               (show "a;b ;; c"))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  x: 1
+  main: [(show x) (show "a;b ;; c")]
+}

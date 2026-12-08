@@ -1,6 +1,13 @@
 ;; error: E0500
-#ns(main
-  #sum(P : (pair Num Num)) ,
-  g : \ _ , (pair 0 x) : %1 , x ,
-  main : 1
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  type P: Pair Num Num
+  g: \p1 -> {
+      (Pair 0 x): p1
+      x
+    }
+  main: 1
+}

@@ -1,7 +1,12 @@
 ;; out: done
 ;; spec "Declarations": a function returning Io is called when that Io runs (not for discarded Io)
-#ns(main
-  #extern(count (-> Unit (Io Num)) "wasm_modules/ext_wasi.wasm" "count") ,
-  unused : count unit ,
-  main : #io((count unit) (\ _ , io.println "done"))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  count: Unit -> Io Num
+  count: extern "wasm_modules/ext_wasi.wasm" "count"
+  unused: count Unit
+  main: then (\p1 -> Io.println "done") (count Unit)
+}

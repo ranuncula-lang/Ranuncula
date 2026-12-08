@@ -1,6 +1,10 @@
-;; out: #list("a�b" "x�(" "ok")
+;; out: ["a�b" "x�(" "ok"]
 ;; args: a\xffb x\xc3\x28 ok
 ;; N41 / spec 0.17.1 "Io and input/output": io.args replaces invalid UTF-8 parts with U+FFFD (arguments are not dropped; for \xc3\x28 only the invalid part \xc3 is replaced)
-#ns(main
-  main : #io(io.args (\ _ , io.println (show %1)))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: then (\p1 -> Io.println (show p1)) Io.args
+}

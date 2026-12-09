@@ -1,13 +1,15 @@
-;; out: some "a�b"
-;; out: some "x�(y"
+;; out: Some "a�b"
+;; out: Some "x�(y"
 ;; out: "���z\n"
 ;; stdin-esc: a\xffb
 ;; stdin-esc: x\xc3(y
 ;; stdin-esc: \xed\xa0\x80z
 ;; N44 / spec 0.18.0 "Io and input/output": invalid parts of standard input become U+FFFD (io.read-line and io.read-all).
 ;; the unit is the maximal subpart (the ( after \xc3 stays; the surrogate encoding ED A0 80 gives three)
-#ns(main
-  main : #io(io.read-line (\ _ , io.println (show %1))
-             (\ _ , io.read-line) (\ _ , io.println (show %1))
-             (\ _ , io.read-all) (\ _ , io.println (show %1)))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: then (\p1 -> Io.println (show p1)) (then (\p2 -> Io.read-all) (then (\p3 -> Io.println (show p3)) (then (\p4 -> Io.read-line) (then (\p5 -> Io.println (show p5)) Io.read-line))))
+}

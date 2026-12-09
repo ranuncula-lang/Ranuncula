@@ -1,10 +1,22 @@
-;; expect: #list("true" "42" "square")
+;; expect: ["True" "42" "square"]
 ;; D67: in single-source mode the bindings are wrapped in the namespace main, so the same holds:
 ;; later definitions are visible from earlier ones
-main : #list((show (even? 4)) (show (f 2)) (name (square 1))) ,
-even? : \ Num , #case((= %1 0) (true , true) (false , odd? (- %1 1))) ,
-odd? : \ Num , #case((= %1 0) (true , false) (false , even? (- %1 1))) ,
-f : \ Num , * %1 k ,
-k : 21 ,
-name : \ Shape , #case(%1 (circle _ , "circle") (square _ , "square")) ,
-#sum(Shape : (circle Num) (square Num))
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: [(show (even? 4)) (show (f 2)) (name (Square 1))]
+  even?: \(p1 Num) -> case = p1 0
+      | True -> True
+      | False -> odd? (- p1 1)
+  odd?: \(p2 Num) -> case = p2 0
+      | True -> False
+      | False -> even? (- p2 1)
+  f: \(p3 Num) -> * p3 k
+  k: 21
+  name: \(p4 Shape) -> case p4
+      | Circle _ -> "circle"
+      | Square _ -> "square"
+  type Shape: Circle Num | Square Num
+}

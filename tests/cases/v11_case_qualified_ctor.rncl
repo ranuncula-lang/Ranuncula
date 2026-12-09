@@ -1,9 +1,16 @@
-;; expect: #list("r" "g")
-#ns(colors
-  #sum(Color : (red) (green))
-) ,
-#ns(main
-  #as(colors c) ,
-  f : \ _ , #case(%1 (colors.red , "r") (c.green , "g")) ,
-  main : #list((f colors.red) (f colors.green))
-)
+;; expect: ["r" "g"]
+project {
+  entry: Main.main
+}
+
+ns Colors {
+  type Color: Red | Green
+}
+
+ns Main {
+  ns C: Colors
+  f: \p1 -> case p1
+      | Colors.Red -> "r"
+      | C.Green -> "g"
+  main: [(f Colors.Red) (f Colors.Green)]
+}

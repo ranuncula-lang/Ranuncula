@@ -1,8 +1,13 @@
-;; expect: some #new(g.user (name "rei") (age 20))
-#ns(g
-  #sum(U : (user (name Text) (age Num))) ,
-  #derive(U = show)
-) ,
-#ns(main
-  main : some #new(g.user (age 20) (name "rei"))
-)
+;; expect: Some #record(User (name "rei") (age 20))
+project {
+  entry: Main.main
+}
+
+ns G {
+  type U: User (name Text) (age Num)
+    derive = show
+}
+
+ns Main {
+  main: Some #record(G.User (age 20) (name "rei"))
+}

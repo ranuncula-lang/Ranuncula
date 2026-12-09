@@ -1,0 +1,12 @@
+;; expect: [4 4]
+;; warning: W0004
+;; spec 0.2 "Application and operators": |> and >> are ordinary names defined in the prelude (redefined here, so they warn)
+project {
+  entry: Main.main
+}
+
+|>: a -> (a -> b) -> b
+|>: \x f -> f x
+>>: (a -> b) -> (b -> c) -> a -> c
+>>: \f g x -> g (f x)
+main: [(|> 3 (+ 1)) ((>> (+ 1) (* 2)) 1)]

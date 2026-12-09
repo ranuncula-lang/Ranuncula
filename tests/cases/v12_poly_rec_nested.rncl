@@ -1,10 +1,14 @@
 ;; expect: 2
 ;; example of spec "Polymorphic recursion"
-#ns(main
-  #sum(Nested : \ Type , (flat %1) (nest (Nested (List %1)))) ,
-  depth : -> (Nested a) Num ,
-  depth : \ #(n _) ,
-    #case(n (flat _ , 0)
-            (nest m , + 1 (depth m))) ,
-  main : depth (nest (nest (flat #list(#list(1)))))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  type Nested a: Flat a | Nest (Nested (List a))
+  depth: Nested a -> Num
+  depth: \n -> case n
+      | Flat _ -> 0
+      | Nest m -> + 1 (depth m)
+  main: depth (Nest (Nest (Flat [[1]])))
+}

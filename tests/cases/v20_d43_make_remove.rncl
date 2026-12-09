@@ -1,21 +1,19 @@
-;; out: ok unit
-;; out: ok unit
-;; out: err (file-not-found "_v20_no_such/x")
-;; out: ok unit
-;; out: err (io-error "_v20_file.tmp: a file with the same name exists")
-;; out: ok unit
-;; out: err (file-not-found "_v20_file.tmp")
-;; out: err (io-error "_v20_dir.tmp: is a folder (io.remove-file only removes files)")
+;; out: Ok Unit
+;; out: Ok Unit
+;; out: Err (FileNotFound "_v20_no_such/x")
+;; out: Ok Unit
+;; out: Err (IoError "_v20_file.tmp: a file with the same name exists")
+;; out: Ok Unit
+;; out: Err (FileNotFound "_v20_file.tmp")
+;; out: Err (IoError "_v20_dir.tmp: is a folder (io.remove-file only removes files)")
 ;; D43 / spec "io.make-dir", "io.remove-file": ok if a folder of that name exists, intermediate folders are not created, io-error if a file of that name exists.
 ;; remove-file removes only files; file-not-found if missing
-#ns(main
-  d : "_v20_dir.tmp" , f : "_v20_file.tmp" ,
-  main : #io((io.make-dir d) (\ _ , io.println (show %1))
-             (\ _ , io.make-dir d) (\ _ , io.println (show %1))
-             (\ _ , io.make-dir "_v20_no_such/x") (\ _ , io.println (show %1))
-             (\ _ , io.write-file f "a") (\ _ , io.println (show %1))
-             (\ _ , io.make-dir f) (\ _ , io.println (show %1))
-             (\ _ , io.remove-file f) (\ _ , io.println (show %1))
-             (\ _ , io.remove-file f) (\ _ , io.println (show %1))
-             (\ _ , io.remove-file d) (\ _ , io.println (show %1)))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  d: "_v20_dir.tmp"
+  f: "_v20_file.tmp"
+  main: then (\p1 -> Io.println (show p1)) (then (\p2 -> Io.remove-file d) (then (\p3 -> Io.println (show p3)) (then (\p4 -> Io.remove-file f) (then (\p5 -> Io.println (show p5)) (then (\p6 -> Io.remove-file f) (then (\p7 -> Io.println (show p7)) (then (\p8 -> Io.make-dir f) (then (\p9 -> Io.println (show p9)) (then (\p10 -> Io.write-file f "a") (then (\p11 -> Io.println (show p11)) (then (\p12 -> Io.make-dir "_v20_no_such/x") (then (\p13 -> Io.println (show p13)) (then (\p14 -> Io.make-dir d) (then (\p15 -> Io.println (show p15)) (Io.make-dir d)))))))))))))))
+}

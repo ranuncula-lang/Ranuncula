@@ -1,6 +1,11 @@
 ;; error: E0432
 ;; spec "Declarations": Io can only be the outermost part of the return type
-#ns(main
-  #extern(echo (-> Num (Maybe (Io Num))) "wasm_modules/ext_pure.wasm" "echo") ,
-  main : 1
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  echo: Num -> Maybe (Io Num)
+  echo: extern "wasm_modules/ext_pure.wasm" "echo"
+  main: 1
+}

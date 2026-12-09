@@ -1,7 +1,12 @@
 ;; error: E0501
-#ns(main
-  g : \ #(m (Maybe Num)) ,
-    (some x) : m ,
-    x ,
-  main : 1
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  g: \(m Maybe Num) -> {
+      (Some x): m
+      x
+    }
+  main: 1
+}

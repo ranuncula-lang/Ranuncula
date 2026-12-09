@@ -1,13 +1,17 @@
-;; out: #list("main.mine" "main.some 1" "true")
+;; out: ["Mine" "Some 1" "True"]
 ;; warning: W0003
 ;; warning: W0004
 ;; warning: W0004
 ;; 0.26 (A-4) spec "Types": users may define names of the prelude and standard library. The user's definition takes precedence, with a warning about hiding
-#ns(main
-  #sum(Order : (mine)) ,
-  #derive(Order = show) ,
-  #sum(Opt : (some Num)) ,
-  #derive(Opt = show) ,
-  not : \ Bool , %1 ,
-  main : io.println (show #list((show mine) (show (some 1)) (show (not true))))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  type Order: Mine
+    derive = show
+  type Opt: Some Num
+    derive = show
+  not: \(p1 Bool) -> p1
+  main: Io.println (show [(show Mine) (show (Some 1)) (show (not True))])
+}

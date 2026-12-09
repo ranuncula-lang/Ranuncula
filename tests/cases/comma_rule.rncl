@@ -1,6 +1,13 @@
 ;; expect: 42
 ;; example of spec "Matching `,`": f : (\ _ , (y : 1 , + %1 y)) , main
-#ns(main
-  f : \ _ , y : 1 , + %1 y ,
-  main : f 41
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  f: \p1 -> {
+      y: 1
+      + p1 y
+    }
+  main: f 41
+}

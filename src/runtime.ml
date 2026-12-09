@@ -22,6 +22,7 @@ type code =
   | Lam of int * code
   | Enter of code (* a top-level definition without dictionary arguments: push an empty frame *)
   | Bind of code * code
+  | BindN of code list * code (* a group of bindings that see each other (a { } block, A1) *)
   | App of code * code list
   | Hole of hole (* a hole filled later with the result of type-directed instance selection *)
   | Guard of int * code (* body of a non-function binding with dictionary arguments (0.26, B-1): marks the binding/dictionary pair as being evaluated *)
@@ -184,6 +185,11 @@ let rec ev c env =
       (* If the right side is a name or constant, share that thunk (a new thunk would keep the outer environment alive
          while unevaluated and hold on to old values; e.g. bindings inserted by #case). Only Ref (0, _) pointing to itself stays lazy *)
       vals.(0) <- (match rhs with Ref (0, _) -> { st = Delayed (rhs, fr) } | _ -> delay rhs fr);
+      ev body fr
+  | BindN (rhss, body) ->
+      let vals = Array.make (List.length rhss) dummy_thunk in
+      let fr = Fr (vals, env) in
+      List.iteri (fun j rhs -> vals.(j) <- (match rhs with Ref (0, _) -> { st = Delayed (rhs, fr) } | _ -> delay rhs fr)) rhss;
       ev body fr
   | App (f, args) ->
       let ths = List.map (fun a -> delay a env) args in

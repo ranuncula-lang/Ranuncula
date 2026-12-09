@@ -1,5 +1,7 @@
 ;; error: E0101
 ;; D39: control characters (Cc) cannot be placed even between tokens
-#ns(main
-  main : 1 
-)
+project { entry: Main.main }
+ns Main {
+ 
+  main: 1 
+}

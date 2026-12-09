@@ -1,7 +1,11 @@
-;; expect: #list(6 0)
-#ns(main
-  f : \ #(m (Maybe Num)) ,
-    #case(m (none , 0)
-            (some x , * x 2)) ,
-  main : #list((f (some 3)) (f none))
-)
+;; expect: [6 0]
+project {
+  entry: Main.main
+}
+
+ns Main {
+  f: \(m Maybe Num) -> case m
+      | None -> 0
+      | Some x -> * x 2
+  main: [(f (Some 3)) (f None)]
+}

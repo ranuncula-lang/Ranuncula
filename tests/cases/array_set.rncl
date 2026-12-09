@@ -1,6 +1,10 @@
-;; expect: #list((some #array(1 99)) none)
+;; expect: [(Some (Array.of [1 99])) None]
 ;; spec "List of built-in functions": array.set returns Maybe (Array a). Out-of-range positions give none
-#ns(main
-  a : array.push 20 (array.push 1 array.empty) ,
-  main : #list((array.set 1 99 a) (array.set 2 99 a))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  a: Array.push 20 (Array.push 1 Array.empty)
+  main: [(Array.set 1 99 a) (Array.set 2 99 a)]
+}

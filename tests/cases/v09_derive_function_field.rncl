@@ -1,7 +1,11 @@
 ;; error: E0342
 ;; spec "#derive": specifying show for a type whose fields contain function types is an error at definition time
-#ns(main
-  #sum(F : (f (-> Num Num))) ,
-  #derive(F show) ,
-  main : 1
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  type F: F (Num -> Num)
+    derive show
+  main: 1
+}

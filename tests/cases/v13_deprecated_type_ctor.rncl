@@ -2,12 +2,17 @@
 ;; warning: W0001
 ;; warning: W0001
 ;; spec "#deprecated": types and constructors are covered too. References in patterns also warn
-#ns(shape
-  #sum(Old : (old-c Num)) ,
-  #deprecated(Old "use New") ,
-  #deprecated(old-c "use new-c")
-) ,
-#ns(main
-  f : \ shape.Old , #case(%1 (shape.old-c n , n)) ,
-  main : f (shape.old-c 1)
-)
+project {
+  entry: Main.main
+}
+
+ns Shape {
+  type Old: OldC Num
+    deprecated "use New"
+}
+
+ns Main {
+  f: \(p1 Shape.Old) -> case p1
+      | Shape.OldC n -> n
+  main: f (Shape.OldC 1)
+}

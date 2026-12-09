@@ -1,5 +1,9 @@
 ;; expect: "😀"
 ;; Q13 / spec "String literals": \u{...} has 1 to 6 hex digits
-#ns(main
-  main : "\u{1F600}"
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: "😀"
+}

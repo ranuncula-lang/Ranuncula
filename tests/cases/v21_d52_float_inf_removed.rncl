@@ -1,5 +1,9 @@
 ;; error: E0447
 ;; D52: float.nan and float.inf are gone (only nan and inf)
-#ns(main
-  main : float.inf
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: Float.inf
+}

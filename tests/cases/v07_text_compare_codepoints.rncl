@@ -1,5 +1,9 @@
-;; expect: #list(false true)
+;; expect: [False True]
 ;; spec "Counting strings": comparison is by code point sequence without normalization (é and e+combining accent are not equal)
-#ns(main
-  main : #list((= "\u{E9}" "e\u{301}") (< "Z" "a"))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: [(= "é" "é") (< "Z" "a")]
+}

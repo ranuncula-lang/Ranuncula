@@ -1,7 +1,12 @@
-;; expect: #list(#array(1 2 3) #array())
+;; expect: [(Array.of [1 2 3]) (Array.of [])]
 ;; spec "#array": #array is array.of-list #list(...)
-#ns(main
-  xs : #array(1 2 3) ,
-  e : -> (Array Num) (Array Num) , e : \ _ , %1 ,
-  main : #list(xs (e #array()))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  xs: Array.of [1 2 3]
+  e: Array Num -> Array Num
+  e: \p1 -> p1
+  main: [xs (e (Array.of []))]
+}

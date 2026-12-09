@@ -1,6 +1,10 @@
-;; expect: #list("some 2" "true" "#map((\"apple\" 2) (\"pear\" 1))")
+;; expect: ["Some 2" "True" "%\{\"apple\" 2, \"pear\" 1}"]
 ;; D40 / example of spec "Map"
-#ns(main
-  counts : map.from-list-with + #list((pair "apple" 1) (pair "pear" 1) (pair "apple" 1)) ,
-  main : #list((show (map.get "apple" counts)) (show (= (map.to-list counts) #list((pair "apple" 2) (pair "pear" 1)))) (show counts))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  counts: Map.of-with + [(Pair "apple" 1) (Pair "pear" 1) (Pair "apple" 1)]
+  main: [(show (Map.get "apple" counts)) (show (= (Map.to-list counts) [(Pair "apple" 2) (Pair "pear" 1)])) (show counts)]
+}

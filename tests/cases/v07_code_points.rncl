@@ -1,5 +1,9 @@
-;; expect: #list(97 12354 127471 127477)
+;; expect: [97 12354 127471 127477]
 ;; spec "Counting strings": text.code-points is the sequence of code points
-#ns(main
-  main : text.code-points "aあ🇯🇵"
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: Text.code-points "aあ🇯🇵"
+}

@@ -1,8 +1,15 @@
 ;; expect: 5
 ;; warning: W0006
 ;; N25 (decided in 0.12.0): an alias with the same name as an initial-environment namespace also takes precedence, with a warning
-#ns(util x : 5) ,
-#ns(main
-  #as(util num) ,
-  main : num.x
-)
+project {
+  entry: Main.main
+}
+
+ns Util {
+  x: 5
+}
+
+ns Main {
+  ns Num: Util
+  main: Num.x
+}

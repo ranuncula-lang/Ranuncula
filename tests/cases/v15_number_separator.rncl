@@ -1,5 +1,9 @@
-;; expect: #list("1000000" "1234.5678f" "10000001000000" "1234.5678")
+;; expect: ["1000000" "1234.5678f" "10000001000000" "1234.5678"]
 ;; spec "Numeric literals": one _ may be placed between digits and does not affect the value
-#ns(main
-  main : #list((show 1_000_000) (show 1_234.567_8f) (show 1_000.000_1e1_0) (show 1_234.567_8))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: [(show 1_000_000) (show 1_234.567_8f) (show 1_000.000_1e1_0) (show 1_234.567_8)]
+}

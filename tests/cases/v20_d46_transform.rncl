@@ -1,10 +1,12 @@
-;; expect: #list("#list(10 21 32)" "#list(2)" "#list(4 16)" "#list(1 1 2 2)" "#list(3 2 1)" "#list(1 2 3 4)" "#list(1 2 3)" "#list(1 2)" "#list(3)" "#list()" "#list(1 2 3)" "#list(1 2)" "#list(3 1)")
+;; expect: ["[10 21 32]" "[2]" "[4 16]" "[1 1 2 2]" "[3 2 1]" "[1 2 3 4]" "[1 2 3]" "[1 2]" "[3]" "[]" "[1 2 3]" "[1 2]" "[3 1]"]
 ;; D46 / spec "List": transforming functions (map-index, filter, filter-map, concat-map, reverse, append, concat, take, drop, take-while, drop-while)
-#ns(main
-  xs : #list(1 2 3) ,
-  main : #list((show (list.map-index (\ Num Num , + %1 (* %2 10)) xs))
-               (show (list.filter (\ Num , = %1 2) xs)) (show (list.filter-map (\ Num , #case((= (mod %1 2) 0) (true , some (* %1 %1)) (false , none))) #list(1 2 3 4)))
-               (show (list.concat-map (\ Num , #list(%1 %1)) #list(1 2))) (show (list.reverse xs)) (show (list.append xs #list(4)))
-               (show (list.concat #list(#list(1) #list() #list(2 3)))) (show (list.take 2 xs)) (show (list.drop 2 xs)) (show (list.take -1 xs))
-               (show (list.drop -1 xs)) (show (list.take-while (\ Num , < %1 3) xs)) (show (list.drop-while (\ Num , < %1 3) #list(1 3 1))))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  xs: [1 2 3]
+  main: [(show (List.map-index (\(p1 Num) (p2 Num) -> + p1 (* p2 10)) xs)) (show (List.filter (\(p3 Num) -> = p3 2) xs)) (show (List.filter-map (\(p4 Num) -> case = (mod p4 2) 0
+      | True -> Some (* p4 p4)
+      | False -> None) [1 2 3 4])) (show (List.concat-map (\(p5 Num) -> [p5 p5]) [1 2])) (show (List.reverse xs)) (show (List.append xs [4])) (show (List.concat [[1] [] [2 3]])) (show (List.take 2 xs)) (show (List.drop 2 xs)) (show (List.take -1 xs)) (show (List.drop -1 xs)) (show (List.take-while (\(p6 Num) -> < p6 3) xs)) (show (List.drop-while (\(p7 Num) -> < p7 3) [1 3 1]))]
+}

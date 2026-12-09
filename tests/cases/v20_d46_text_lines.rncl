@@ -1,6 +1,9 @@
-;; expect: #list("#list(\"a\" \"b\")" "#list(\"a\" \"b\" \"c\")" "#list(\"a\" \"\" \"b\")" "#list(\"a\\rb\")" "#list(\"a\" \"b\")" "#list(\"é\" \"x\")")
+;; expect: ["[\"a\" \"b\"]" "[\"a\" \"b\" \"c\"]" "[\"a\" \"\" \"b\"]" "[\"a\\rb\"]" "[\"a\" \"b\"]" "[\"é\" \"x\"]"]
 ;; D46 / spec "text.lines", "text.words", "text.chars": split at \n and \r\n, no empty line after the last line break. words splits at runs of whitespace without empties. chars per grapheme
-#ns(main
-  main : #list((show (text.lines "a\nb\n")) (show (text.lines "a\u{D}\nb\nc")) (show (text.lines "a\n\nb")) (show (text.lines "a\u{D}b"))
-               (show (text.words "  a \t b\n")) (show (text.chars "e\u{301}x")))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: [(show (Text.lines "a\nb\n")) (show (Text.lines "a\r\nb\nc")) (show (Text.lines "a\n\nb")) (show (Text.lines "a\rb")) (show (Text.words "  a \t b\n")) (show (Text.chars "éx"))]
+}

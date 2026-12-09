@@ -1,14 +1,32 @@
-(* lexical analysis (reference "Lexical rules") *)
+(* Lexical analysis (Ranuncula 0.2, "Lexical rules" and "Lines and continuation")
+
+   - `;` starts a comment up to the end of the line; `,` outside strings is whitespace.
+   - Inside ( ) [ ] %{ } #record( #copy( #re( a line break is whitespace. Directly inside { }, ns, do { } and the file,
+     a line break separates bindings: the lexer emits a Newline token there.
+   - A line starting with where, derive, deprecated, |>, >> or | continues the previous line (no Newline is emitted).
+   - Strings may contain interpolations { ... }: the code inside is lexed as a block (Interp parts). *)
 open Errors
 
-type tok = Sym of char | Name of string | Num of Rat.t | Float of float | Str of string | Eof
-type token = { tok : tok; pos : pos }
+type tok =
+  | Name of string (* lowercase, uppercase, symbol and full names; `_` alone *)
+  | Kw of string (* reserved words *)
+  | Sym of string (* \ -> <- | .. @ : ( ) { } [ ] %{ #record( #copy( #re( *)
+  | Num of Rat.t
+  | Float of float
+  | Str of string
+  | Interp of part list
+  | Newline
+  | Eof
+
+and part = PText of string | PCode of token list * int (* tokens of the code and the offset of `{` *)
+
+and token = { tok : tok; pos : pos; line_start : bool (* first token on its physical line *); stop : int (* offset after the token *) }
+
+let keywords = [ "type"; "alias"; "case"; "if"; "where"; "has"; "derive"; "deprecated"; "do"; "ns"; "project"; "extern" ]
 
 let is_space c = c = ' ' || c = '\t' || c = '\n' || c = '\r'
-let is_sym c = String.contains "\\:,()#" c
 let is_digit c = c >= '0' && c <= '9'
 
-(* whether a Unicode whitespace character (White_Space) other than the four starts at this position; if so, its code point *)
 let unicode_space_at t i =
   let d = String.get_utf_8_uchar t i in
   let cp = Uchar.to_int (Uchar.utf_decode_uchar d) in
@@ -18,11 +36,6 @@ let unicode_space_at t i =
         || cp = 0x2028 || cp = 0x2029 || cp = 0x202F || cp = 0x205F || cp = 0x3000)
   then Some cp
   else None
-
-let is_delim t i =
-  let c = t.[i] in
-  is_space c || is_sym c || c = '"' || c = ';'
-  || unicode_space_at t i <> None
 
 (* ---- invisible characters (reference "Invisible characters") ---- *)
 let is_invisible cp = Grapheme.in_ranges Unicode_data.invisible cp
@@ -76,21 +89,156 @@ let shebang_end t =
 
 let start_offset t = match shebang_end t with Some (_, e) -> e | None -> bom_length t
 
-(* %n: % followed by a decimal number not starting with 0 *)
-let valid_pct w =
-  String.length w >= 2 && w.[1] >= '1' && w.[1] <= '9'
-  && String.for_all is_digit (String.sub w 1 (String.length w - 1))
 
-let read_string src start =
+let first_invalid_utf8 t =
+  let n = String.length t in
+  let rec go i =
+    if i >= n then None
+    else
+      let d = String.get_utf_8_uchar t i in
+      if Uchar.utf_decode_is_valid d then go (i + Uchar.utf_decode_length d) else Some i
+  in
+  if String.is_valid_utf_8 t then None else go 0
+
+
+let is_delim t i =
+  let c = t.[i] in
+  is_space c || String.contains "()[]{}\";,:\\@" c || unicode_space_at t i <> None
+
+(* comments found while lexing: (start offset, end offset). Used by rana fmt and the doc tools *)
+let comments : (int * int) list ref = ref []
+
+let removed_sugars =
+  [ ("#ns", "ns Name { }"); ("#sum", "type"); ("#case", "case"); ("#list", "[ ]"); ("#array", "Array.of [ ]"); ("#map", "%{ }");
+    ("#set", "Set.of [ ]"); ("#bytes", "Bytes.of [ ]"); ("#fmt", "\"... {x} ...\""); ("#pipe", "|>"); ("#pipef", "|>");
+    ("#then", "do { }"); ("#io", "do { }"); ("#as", "ns Alias: Full.Name"); ("#new", "#record( )"); ("#derive", "a `derive` line");
+    ("#deprecated", "a `deprecated` line"); ("#extern", "extern"); ("#project", "project { }") ]
+
+let continues = function Kw ("where" | "derive" | "deprecated") | Name ("|>" | ">>") | Sym "|" -> true | _ -> false
+let closes = function Sym (")" | "]" | "}") -> true | _ -> false
+
+(* Lex from offset start. With interp = true, stop at the `}` that closes the interpolation and return its offset *)
+let rec lex ?(internal = false) ~interp src start =
+  let t = src.text in
+  let n = String.length t in
+  let toks = ref [] in
+  (* bracket stack: true for { } (line breaks separate), false for brackets where line breaks are whitespace *)
+  let stack = ref [ true ] in
+  let pending_nl = ref false in
+  let line_has_tok = ref false in
+  let push tok off stop =
+    if !pending_nl then begin
+      pending_nl := false;
+      match !toks with
+      | { tok = Sym "{" | Newline; _ } :: _ | [] -> ()
+      (* `|>: ...` at the start of a line defines |> (it is not a continuation) *)
+      | _ -> if not ((continues tok && not (stop < n && t.[stop] = ':')) || closes tok) then toks := { tok = Newline; pos = { src; off }; line_start = false; stop = off } :: !toks
+    end;
+    toks := { tok; pos = { src; off }; line_start = not !line_has_tok; stop } :: !toks;
+    line_has_tok := true
+  in
+  let open_ brace = stack := brace :: !stack in
+  let close () = match !stack with _ :: (_ :: _ as r) -> stack := r | _ -> () in
+  let i = ref start in
+  let finished = ref None in
+  let rec word_tokens w off =
+    let pos = { src; off } in
+    let len = String.length w in
+    if w = "->" || w = "<-" || w = "|" || w = ".." then push (Sym w) off (off + len)
+    else if len > 2 && String.sub w 0 2 = ".." then (push (Sym "..") off (off + 2); word_tokens (String.sub w 2 (len - 2)) (off + 2))
+    else if len > 1 && w.[0] = '~' then (push (Name "~") off (off + 1); word_tokens (String.sub w 1 (len - 1)) (off + 1))
+    else if is_digit w.[0] && (match String.split_on_char '.' w with [ _; _; _ ] as l -> List.for_all (fun x -> x <> "" && String.for_all is_digit x) l | _ -> false) then
+      (* the version form 0.2.1: only the value of `spec` in project { } (checked by the parser) *)
+      push (Name w) off (off + len)
+    else if is_digit w.[0] || (w.[0] = '-' && len > 1 && is_digit w.[1]) then begin
+      match Numlit.parse_full w with
+      | Ok (Numlit.Num q) -> push (Num q) off (off + len)
+      | Ok (Numlit.Float f) -> push (Float f) off (off + len)
+      | Error Numlit.Zero_denominator -> syntax_err pos (Msg.p "E0106" "number literal `%s`: the denominator of the fraction is 0" w)
+      | Error Numlit.Too_big ->
+          syntax_err pos
+            (Msg.p "E0107" "implementation limit: the exponent of the number literal `%s` is too large (the exponent of a Num literal must be at most %d in absolute value)" w Numlit.max_exponent)
+      | Error Numlit.Bad -> syntax_err pos (Msg.p "E0108" "malformed number literal `%s`" w)
+    end
+    else if List.mem w keywords then push (Kw w) off (off + len)
+    else begin
+      check_invisible src off (off + len);
+      if w.[0] = '%' && not internal then
+        syntax_err pos (Msg.p "E0114" "`%s`: positional references `%%n` are not part of Ranuncula 0.2 (name the parameters)" w);
+      if w.[0] = '#' && not internal then begin
+        match List.assoc_opt w removed_sugars with
+        | Some repl -> syntax_err pos (Msg.p "E0110" "`%s` is not part of Ranuncula 0.2 (use %s)" w repl)
+        | None -> syntax_err pos (Msg.p "E0111" "`%s`: `#` can only start `#record(`, `#copy(` and `#re(`" w)
+      end;
+      if String.contains w '.' && w.[0] <> '#' && List.exists (fun s -> s = "") (String.split_on_char '.' w) then
+        syntax_err pos (Msg.p "E0112" "malformed full name `%s` (write names joined by single `.`)" w);
+      push (Name w) off (off + len)
+    end
+  in
+  while !finished = None && !i < n do
+    let c = t.[!i] in
+    if c = '\n' then begin
+      if List.hd !stack then pending_nl := true;
+      line_has_tok := false;
+      incr i
+    end
+    else if is_space c || c = ',' then incr i
+    else if unicode_space_at t !i <> None then begin
+      let cp = Option.get (unicode_space_at t !i) in
+      syntax_err { src; off = !i }
+        (Msg.p "E0105" "U+%04X cannot be used as whitespace (whitespace is only space, tab, line feed and carriage return)" cp)
+    end
+    else if c = ';' then begin
+      let e = match String.index_from_opt t !i '\n' with Some k -> k | None -> n in
+      if not interp then comments := (!i, e) :: !comments;
+      i := e
+    end
+    else if c = '"' then begin
+      let j, tok = read_string ~internal src !i in
+      push tok !i j;
+      i := j
+    end
+    else if c = '(' || c = '[' then (push (Sym (String.make 1 c)) !i (!i + 1); open_ false; incr i)
+    else if c = '{' then (push (Sym "{") !i (!i + 1); open_ true; incr i)
+    else if c = ')' || c = ']' then (push (Sym (String.make 1 c)) !i (!i + 1); close (); incr i)
+    else if c = '}' then begin
+      if interp && List.length !stack = 1 then finished := Some !i
+      else (push (Sym "}") !i (!i + 1); close (); incr i)
+    end
+    else if c = ':' || c = '\\' || c = '@' then (push (Sym (String.make 1 c)) !i (!i + 1); incr i)
+    else begin
+      let j = ref !i in
+      while !j < n && not (is_delim t !j) do incr j done;
+      let w = String.sub t !i (!j - !i) in
+      if w = "%" && !j < n && t.[!j] = '{' then (push (Sym "%{") !i (!j + 1); open_ false; i := !j + 1)
+      else if (w = "#record" || w = "#copy" || w = "#re") && !j < n && t.[!j] = '(' then (
+        push (Sym (w ^ "(")) !i (!j + 1); open_ false; i := !j + 1)
+      else (word_tokens w !i; i := !j)
+    end
+  done;
+  if interp && !finished = None then syntax_err { src; off = start - 1 } (Msg.p "E0113" "unclosed `{` in a string (write a literal `{` as `\\{`)");
+  let stop = match !finished with Some k -> k | None -> n in
+  push Eof stop stop;
+  (List.rev !toks, stop)
+
+(* string literals with escapes and interpolations *)
+and read_string ~internal src start =
   let t = src.text in
   let n = String.length t in
   let b = Buffer.create 16 in
+  let parts = ref [] in
+  let flush () = if Buffer.length b > 0 then parts := PText (Buffer.contents b) :: !parts; Buffer.clear b in
   let rec go i =
     if i >= n then syntax_err { src; off = start } (Msg.p "E0102" "unterminated string literal");
     match t.[i] with
-    | '"' -> (i + 1, Buffer.contents b)
+    | '"' -> i + 1
+    | '{' ->
+        flush ();
+        let toks, close = lex ~internal ~interp:true src (i + 1) in
+        parts := PCode (toks, i) :: !parts;
+        go (close + 1)
     | '\\' ->
-        let bad () = syntax_err { src; off = i } (Msg.p "E0103" "invalid escape sequence (allowed: \\n \\t \\r \\\" \\\\ \\u{XXXX})") in
+        let bad () = syntax_err { src; off = i } (Msg.p "E0103" "invalid escape sequence (allowed: \\n \\t \\r \\\" \\\\ \\{ \\u{XXXX})") in
         if i + 1 >= n then bad ();
         (match t.[i + 1] with
         | 'n' -> Buffer.add_char b '\n'; go (i + 2)
@@ -98,6 +246,7 @@ let read_string src start =
         | 'r' -> Buffer.add_char b '\r'; go (i + 2)
         | '"' -> Buffer.add_char b '"'; go (i + 2)
         | '\\' -> Buffer.add_char b '\\'; go (i + 2)
+        | '{' -> Buffer.add_char b '{'; go (i + 2)
         | 'u' when i + 2 < n && t.[i + 2] = '{' -> (
             match String.index_from_opt t (i + 3) '}' with
             | Some k when k - (i + 3) >= 1 && k - (i + 3) <= 6 -> (
@@ -110,79 +259,27 @@ let read_string src start =
         | _ -> bad ())
     | c -> Buffer.add_char b c; go (i + 1)
   in
-  go (start + 1)
-
-(* comments (reference "Comments", D60): from `;` outside a string to the end of the line. The line break is not included *)
-let skip_comment src i =
-  let t = src.text in
-  match String.index_from_opt t i '\n' with Some k -> k | None -> String.length t
-
-(* internal: for the prelude. If `#` is immediately followed by a name and then not by `(`, the internal name `#name` is one identifier *)
-(* position of the first byte that is not valid UTF-8 (reference "Source encoding") *)
-let first_invalid_utf8 t =
-  let n = String.length t in
-  let rec go i =
-    if i >= n then None
-    else
-      let d = String.get_utf_8_uchar t i in
-      if Uchar.utf_decode_is_valid d then go (i + Uchar.utf_decode_length d) else Some i
-  in
-  if String.is_valid_utf_8 t then None else go 0
+  let j = go (start + 1) in
+  flush ();
+  let parts = List.rev !parts in
+  if List.for_all (function PText _ -> true | PCode _ -> false) parts then
+    (j, Str (String.concat "" (List.map (function PText s -> s | PCode _ -> "") parts)))
+  else (j, Interp parts)
 
 let tokenize ?(internal = false) src =
   let t = src.text in
-  let n = String.length t in
-  (* a source that is not valid UTF-8 is an error, including inside comments and string literals (N43, 0.18.0) *)
   (match first_invalid_utf8 t with
   | Some i -> syntax_err { src; off = i } (Msg.p "E0104" "the source is not valid UTF-8 (byte 0x%02X)" (Char.code t.[i]))
   | None -> ());
-  let toks = ref [] in
-  let push tok off = toks := { tok; pos = { src; off } } :: !toks in
-  let i = ref (start_offset t) in
-  while !i < n do
-    let c = t.[!i] in
-    if is_space c then incr i
-    else if unicode_space_at t !i <> None then begin
-      let cp = Option.get (unicode_space_at t !i) in
-      syntax_err { src; off = !i }
-        (Msg.p "E0105" "U+%04X cannot be used as whitespace (whitespace is only space, tab, line feed and carriage return)" cp)
-    end
-    else if c = ';' then i := skip_comment src !i
-    else if internal && c = '#' && !i + 1 < n && not (is_delim t (!i + 1)) && (
-        let j = ref (!i + 1) in
-        while !j < n && not (is_delim t !j) do incr j done;
-        not (!j < n && t.[!j] = '(')) then begin
-      let j = ref (!i + 1) in
-      while !j < n && not (is_delim t !j) do incr j done;
-      push (Name (String.sub t !i (!j - !i))) !i;
-      i := !j
-    end
-    else if is_sym c then (push (Sym c) !i; incr i)
-    else if c = '"' then (
-      let j, s = read_string src !i in
-      push (Str s) !i;
-      i := j)
-    else begin
-      let j = ref !i in
-      while !j < n && not (is_delim t !j) do incr j done;
-      let w = String.sub t !i (!j - !i) in
-      let pos = { src; off = !i } in
-      (* a token starting with a digit (or a digit after - or ~) follows the numeric literal rules first (N46) *)
-      if is_digit c || ((c = '~' || c = '-') && String.length w > 1 && is_digit w.[1]) then begin
-        match Numlit.parse_full w with
-        | Ok (Numlit.Num q) -> push (Num q) !i
-        | Ok (Numlit.Float f) -> push (Float f) !i
-        | Error Numlit.Zero_denominator -> syntax_err pos (Msg.p "E0106" "number literal `%s`: the denominator of the fraction is 0" w)
-        | Error Numlit.Too_big ->
-            syntax_err pos
-              (Msg.p "E0107" "implementation limit: the exponent of the number literal `%s` is too large (the exponent of a Num literal must be at most %d in absolute value)" w Numlit.max_exponent)
-        | Error Numlit.Bad -> syntax_err pos (Msg.p "E0108" "malformed number literal `%s`" w)
-      end
-      else if (check_invisible src !i !j; w.[0] = '%' && not (valid_pct w)) then
-        syntax_err pos (Msg.p "E0109" "`%s`: a token starting with `%%` must have the form `%%n` (a decimal number without a leading 0)" w)
-      else push (Name w) !i;
-      i := !j
-    end
-  done;
-  push Eof n;
-  List.rev !toks
+  comments := [];
+  let toks, _ = lex ~internal ~interp:false src (start_offset t) in
+  toks
+
+(* text of a token, for messages *)
+let tok_text = function
+  | Name s | Kw s | Sym s -> s
+  | Num q -> Num.to_text q
+  | Float f -> Printf.sprintf "%g" f
+  | Str _ | Interp _ -> "string"
+  | Newline -> "line break"
+  | Eof -> "end of input"

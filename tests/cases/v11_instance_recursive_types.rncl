@@ -1,9 +1,17 @@
 ;; expect: "ii"
-#ns(main
-  #sum(Tree : \ Type , (leaf %1) (node (List (Tree %1)))) ,
-  describe : -> a Text ,
-  describe : \ Num , "i" ,
-  describe : \ (List a) , #case(%1 (nil , "") (cons x r , + (describe x) (describe r))) ,
-  describe : \ (Tree a) , #case(%1 (leaf x , describe x) (node f , describe f)) ,
-  main : describe (node #list((leaf 1) (leaf 2)))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  type Tree a: Leaf a | Node (List (Tree a))
+  describe: _a -> Text
+  describe @Num: \p1 -> "i"
+  describe @(List a): \p2 -> case p2
+      | Nil -> ""
+      | Cons x r -> + (describe x) (describe r)
+  describe @(Tree a): \p3 -> case p3
+      | Leaf x -> describe x
+      | Node f -> describe f
+  main: describe (Node [(Leaf 1) (Leaf 2)])
+}

@@ -1,3 +1,9 @@
 ;; error: E0447
 ;; D41 / spec "#fmt": undefined names are reported at positions inside the string
-#ns(main main : #fmt("{nope}"))
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: "{nope}"
+}

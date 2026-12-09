@@ -1,5 +1,9 @@
 ;; error: E0459
-#ns(main
-  x : \ _ , + %1 %1 ,
-  main : x
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  x: \p1 -> + p1 p1
+  main: x
+}

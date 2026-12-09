@@ -1,6 +1,9 @@
 ;; expect: 3
 ;; spec "String literals": raw line breaks are allowed in strings (three graphemes: a, line break, b)
-#ns(main
-  main : text.length "a
-b"
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: Text.length "a\nb"
+}

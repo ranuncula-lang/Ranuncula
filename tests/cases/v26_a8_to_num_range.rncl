@@ -1,14 +1,16 @@
-;; out: err out-of-range
-;; out: err out-of-range
-;; out: true
-;; out: true
-;; out: err invalid-number
+;; out: Err OutOfRange
+;; out: Err OutOfRange
+;; out: True
+;; out: True
+;; out: Err InvalidNumber
 ;; 0.26 (A-8) spec "text.to-num": err out-of-range if the exponent is too large to handle (not a runtime failure). Always ok if the absolute exponent is 10000 or less
-#ns(main
-  ok? : \ (Result Num Error) , #case(%1 (ok _ , true) (err _ , false)) ,
-  main : #io((io.println (show (text.to-num "1e99999999")))
-             (\ _ , #io((io.println (show (text.to-num "-1e-99999999")))
-             (\ _ , #io((io.println (show (ok? (text.to-num "1e10000"))))
-             (\ _ , #io((io.println (show (ok? (text.to-num "1e-10000"))))
-             (\ _ , io.println (show (text.to-num "1e"))))))))))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  ok?: \(p1 Result Error Num) -> case p1
+      | Ok _ -> True
+      | Err _ -> False
+  main: then (\p2 -> then (\p3 -> then (\p4 -> then (\p5 -> Io.println (show (Text.to-num "1e"))) (Io.println (show (ok? (Text.to-num "1e-10000"))))) (Io.println (show (ok? (Text.to-num "1e10000"))))) (Io.println (show (Text.to-num "-1e-99999999")))) (Io.println (show (Text.to-num "1e99999999")))
+}

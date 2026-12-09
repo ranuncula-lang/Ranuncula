@@ -1,7 +1,11 @@
 ;; expect: "ll"
 ;; N24 (decided in 0.12.0): _ inside types assigned to the same type variable may unify with each other
-#ns(main
-  same : -> a a Text ,
-  same : \ (List _) (List _) , "ll" ,
-  main : same #list(1) #list(2)
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  same: _a -> _a -> Text
+  same @(List _): \p1 p2 -> "ll"
+  main: same [1] [2]
+}

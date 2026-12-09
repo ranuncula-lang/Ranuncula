@@ -1,5 +1,18 @@
-;; expect: #list(1 120)
+;; expect: [1 120]
 ;; D67: inside an expression, an earlier binding is visible to later ones, and a binding sees itself (recursion)
-#ns(main
-  main : #list((b : 1 , a : b , a) (fact : \ Num , #case((= %1 0) (true , 1) (false , * %1 (fact (- %1 1)))) , fact 5))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: [{
+      b: 1
+      a: b
+      a
+    } {
+      fact: \(p1 Num) -> case = p1 0
+        | True -> 1
+        | False -> * p1 (fact (- p1 1))
+      fact 5
+    }]
+}

@@ -1,7 +1,11 @@
 ;; expect: "list"
-;; N2 / spec "Scope of type variables": instance definitions do not share the annotation's type variables with the body (this a is the instance's own type variable)
-#ns(main
-  show : -> a Text ,
-  show : \ (List a) , "list" ,
-  main : show #list(1)
-)
+;; N2: an implementation's type variables are its own (this a is the implementation's own type variable)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  kind: _a -> Text
+  kind @(List a): \xs -> "list"
+  main: kind [1]
+}

@@ -1,6 +1,10 @@
-;; expect: 1
+;; out: 1
 ;; N48: keys are evaluated only to weak head normal form (k in some k is not evaluated). With nothing to compare against, the inside is not looked at
-#ns(main
-  k : num.add k 1 ,
-  main : map.size (map.singleton (some k) "v")
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  k: Debug.trace "forced" 0
+  main: Io.println (show (Map.size (Map.singleton (Some k) "v")))
+}

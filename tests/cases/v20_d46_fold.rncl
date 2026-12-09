@@ -1,11 +1,15 @@
-;; expect: #list("#list(3 2 1)" "#list(1 2 3)" "6" "0" "0.0f" "\"\"" "\"ab\"" "24" "1" "1.0f" "some 9" "none" "some \"a\"" "#list(1 2 3)")
+;; expect: ["[3 2 1]" "[1 2 3]" "6" "0" "0.0f" "\"\"" "\"ab\"" "24" "1" "1.0f" "Some 9" "None" "Some \"a\"" "[1 2 3]"]
 ;; D46 / spec "List": fold (from the front, f element acc), fold-right, sum and product (identity if empty), maximum, minimum, sort
-#ns(main
-  ei : List Num , ei : #list() ,
-  ef : List Float , ef : #list() ,
-  et : List Text , et : #list() ,
-  main : #list((show (list.fold (\ Num (List Num) , cons %1 %2) nil #list(1 2 3))) (show (list.fold-right (\ Num (List Num) , cons %1 %2) nil #list(1 2 3)))
-               (show (list.sum #list(1 2 3))) (show (list.sum ei)) (show (list.sum ef)) (show (list.sum et)) (show (list.sum #list("a" "b")))
-               (show (list.product #list(2 3 4))) (show (list.product ei)) (show (list.product ef))
-               (show (list.maximum #list(3 9 2))) (show (list.maximum ei)) (show (list.minimum #list("b" "a"))) (show (list.sort #list(3 1 2))))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  ei: List Num
+  ei: []
+  ef: List Float
+  ef: []
+  et: List Text
+  et: []
+  main: [(show (List.fold (\(p1 Num) (p2 List Num) -> Cons p1 p2) Nil [1 2 3])) (show (List.fold-right (\(p3 Num) (p4 List Num) -> Cons p3 p4) Nil [1 2 3])) (show (List.sum [1 2 3])) (show (List.sum ei)) (show (List.sum ef)) (show (List.sum et)) (show (List.sum ["a" "b"])) (show (List.product [2 3 4])) (show (List.product ei)) (show (List.product ef)) (show (List.maximum [3 9 2])) (show (List.maximum ei)) (show (List.minimum ["b" "a"])) (show (List.sort [3 1 2]))]
+}

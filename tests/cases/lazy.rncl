@@ -1,6 +1,12 @@
 ;; expect: 1
 ;; lazy evaluation: unused arguments are not evaluated
-#ns(main
-  loop : \ _ , loop %1 ,
-  main : #case(true (true , 1) (false , loop 0))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  loop: \p1 -> loop p1
+  main: case True
+      | True -> 1
+      | False -> loop 0
+}

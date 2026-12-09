@@ -1,3 +1,0 @@
-;; N56: when started with this file, #project is ignored (warning) and other.rncl is not read
-#project((spec "0.22") (sources #list("main.rncl" "other.rncl"))) ,
-#ns(main main : 1)

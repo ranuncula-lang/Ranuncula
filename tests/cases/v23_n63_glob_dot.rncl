@@ -1,12 +1,13 @@
-;; out: ok #list("cases/glob_fixture/a.txt")
-;; out: ok #list("cases/glob_fixture/.hidden.txt")
-;; out: ok #list("cases/glob_fixture/.hidden.txt")
-;; out: ok #list("cases/glob_fixture/.hdir/x.txt")
-;; out: ok #list()
+;; out: Ok ["cases/glob_fixture/a.txt"]
+;; out: Ok ["cases/glob_fixture/.hidden.txt"]
+;; out: Ok ["cases/glob_fixture/.hidden.txt"]
+;; out: Ok ["cases/glob_fixture/.hdir/x.txt"]
+;; out: Ok []
 ;; N63: * and ** do not match names starting with .. They match only when the pattern part starts with .
-#ns(main
-  main : #io((io.all #list((io.glob "cases/glob_fixture/*.txt") (io.glob "cases/glob_fixture/.*.txt")
-                           (io.glob "cases/glob_fixture/.hidden.txt") (io.glob "cases/glob_fixture/.hdir/**/*.txt")
-                           (io.glob "cases/glob_fixture/**/x.txt")))
-             (\ _ , io.all (list.map (\ (Result (List Text) Error) , io.println (show %1)) %1)))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: then (\p1 -> Io.all (List.map (\(p2 Result Error (List Text)) -> Io.println (show p2)) p1)) (Io.all [(Io.glob "cases/glob_fixture/*.txt") (Io.glob "cases/glob_fixture/.*.txt") (Io.glob "cases/glob_fixture/.hidden.txt") (Io.glob "cases/glob_fixture/.hdir/**/*.txt") (Io.glob "cases/glob_fixture/**/x.txt")])
+}

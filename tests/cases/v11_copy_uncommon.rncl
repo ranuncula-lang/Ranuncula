@@ -1,6 +1,9 @@
 ;; error: E0518
-#ns(main
-  #sum(Shape : (rect (name Text) (w Float) (h Float))
-               (circle (name Text) (r Float))) ,
-  main : #copy(rect (circle "c" 1.0f) (w 5.0f))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  type Shape: Rect (name Text) (w Float) (h Float) | Circle (name Text) (r Float)
+  main: #copy(Rect (Circle "c" 1.0f) (w 5.0f))
+}

@@ -1,5 +1,10 @@
-;; error: R0004
-;; 0.26 (B-1) spec "Evaluation": the being-evaluated mark is put on "the binding and the dictionaries passed". Even for a binding with dictionary arguments (e depends on
-;; -'s instance through a type variable), demanding the value of the same pair again during its evaluation is a runtime failure (the same result as x : x without dictionary arguments)
-e : - e e ,
-main : io.println (show (num.add e 1))
+;; error: E0421
+;; 0.2 (A1): a non-function value that refers to itself is a type error even when it takes dictionary arguments (0.1: R0004 at run time)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  e: - e e
+  main: Io.println (show (Num.add e 1))
+}

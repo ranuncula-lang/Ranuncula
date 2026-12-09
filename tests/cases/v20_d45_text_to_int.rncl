@@ -1,6 +1,9 @@
-;; expect: #list("ok -12" "ok -12" "ok -31" "err invalid-number" "err invalid-number" "err invalid-number" "ok -2500" "ok -0.5")
+;; expect: ["Ok -12" "Ok -12" "Ok -31" "Err InvalidNumber" "Err InvalidNumber" "Err InvalidNumber" "Ok -2500" "Ok -0.5"]
 ;; D45 / spec "text.to-num": numbers starting with - are accepted too
-#ns(main
-  main : #list((show (text.to-num "-12")) (show (text.to-num "~12")) (show (text.to-num "-0x1F")) (show (text.to-num "--1")) (show (text.to-num "-")) (show (text.to-num "-~1"))
-               (show (text.to-num "-2.5e3")) (show (text.to-num "-0.5")))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: [(show (Text.to-num "-12")) (show (Text.to-num "~12")) (show (Text.to-num "-0x1F")) (show (Text.to-num "--1")) (show (Text.to-num "-")) (show (Text.to-num "-~1")) (show (Text.to-num "-2.5e3")) (show (Text.to-num "-0.5"))]
+}

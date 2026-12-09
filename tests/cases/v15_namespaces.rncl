@@ -1,6 +1,10 @@
-;; expect: #list(1 2)
+;; expect: [1 2]
 ;; spec "Initial environment": random, run and pair are initial-environment namespaces (they can be targets of #as)
-#ns(main
-  #as(pair p) ,
-  main : #list((p.fst (pair 1 2)) (p.snd (pair 1 2)))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  ns P: Pair
+  main: [(P.fst (Pair 1 2)) (P.snd (Pair 1 2))]
+}

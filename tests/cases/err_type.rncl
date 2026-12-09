@@ -1,4 +1,8 @@
 ;; error: E0403
-#ns(main
-  main : + 1 "x"
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: + 1 "x"
+}

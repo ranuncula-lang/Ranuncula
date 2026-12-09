@@ -1,8 +1,12 @@
 ;; error: E0466
 ;; g stays polymorphic, so calling it with Text has no instance
-#ns(main
-  f : -> a a ,
-  f : \ Num , %1 ,
-  g : \ _ , f %1 ,
-  main : g "x"
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  f: _a -> _a
+  f @Num: \p1 -> p1
+  g: \p2 -> f p2
+  main: g "x"
+}

@@ -1,8 +1,10 @@
-;; expect: #list("#bytes(0 255 16)" "3" "some 255" "none" "none" "some #bytes(255 16)" "some #bytes()" "none" "none" "00ff10" "#bytes(1 2 3)" "#list(0 255 16)")
+;; expect: ["Bytes.of [0 255 16]" "3" "Some 255" "None" "None" "Some (Bytes.of [255 16])" "Some (Bytes.of [])" "None" "None" "00ff10" "Bytes.of [1 2 3]" "[0 255 16]"]
 ;; 0.23 (D64) spec "Bytes": length get slice concat to-list to-hex. Positions are handled as in text.get (out of range and non-integer positions give none)
-#ns(main
-  b : #bytes(0 255 0x10) ,
-  main : #list((show b) (show (bytes.length b)) (show (bytes.get 1 b)) (show (bytes.get 1/2 b)) (show (bytes.get 3 b))
-               (show (bytes.slice 1 3 b)) (show (bytes.slice 3 3 b)) (show (bytes.slice 2 1 b)) (show (bytes.slice 1/2 2 b))
-               (bytes.to-hex b) (show (bytes.concat #bytes(1) #bytes(2 3))) (show (bytes.to-list b)))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  b: Bytes.of [0 255 0x10]
+  main: [(show b) (show (Bytes.length b)) (show (Bytes.get 1 b)) (show (Bytes.get 1/2 b)) (show (Bytes.get 3 b)) (show (Bytes.slice 1 3 b)) (show (Bytes.slice 3 3 b)) (show (Bytes.slice 2 1 b)) (show (Bytes.slice 1/2 2 b)) (Bytes.to-hex b) (show (Bytes.concat (Bytes.of [1]) (Bytes.of [2 3]))) (show (Bytes.to-list b))]
+}

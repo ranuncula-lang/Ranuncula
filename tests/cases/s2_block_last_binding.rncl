@@ -1,0 +1,9 @@
+;; error: E0279
+;; spec 0.2 "{ } blocks": the last line must be an expression
+project {
+  entry: Main.main
+}
+
+main: {
+  x: 1
+}

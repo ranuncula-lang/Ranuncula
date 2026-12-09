@@ -153,22 +153,21 @@ let merge c keep_a keep_b keep_both a b =
   go a b;
   of_sorted (Array.of_list (List.rev !out))
 
-let cmp_ty = "(-> k k Order)"
 
 (* name: (type, number of arguments, implementation, positions of arguments not evaluated) *)
 let table : (string * (string * int * (thunk list -> value) * int list)) list =
   [
-    ("map.empty", ("Map k v", 0, (fun _ -> tv Tip), []));
-    ("map.singleton", ("-> k v (Map k v)", 2, (fun l -> tv (Bin (1, arg l 0, arg l 1, Tip, Tip))), [ 1 ]));
-    ( "#map.insert-with",
-      ( "-> " ^ cmp_ty ^ " (-> v v v) k v (Map k v) (Map k v)", 5,
+    ("Map.empty", ("Map k v", 0, (fun _ -> tv Tip), []));
+    ("Map.singleton", ("k -> v -> Map k v", 2, (fun l -> tv (Bin (1, arg l 0, arg l 1, Tip, Tip))), [ 1 ]));
+    ( "#Map.insert-with",
+      ( "(k -> k -> Order) -> (v -> v -> v) -> k -> v -> Map k v -> Map k v", 5,
         (fun l -> let f = arg l 1 in tv (insert (arg l 0) (fun nv ov -> lazy_app f [ nv; ov ]) (arg l 2) (arg l 3) (tree (arg l 4)))),
         [ 1; 3 ] ) );
-    ( "#map.insert",
-      ("-> " ^ cmp_ty ^ " k v (Map k v) (Map k v)", 4, (fun l -> tv (insert (arg l 0) (fun nv _ -> nv) (arg l 1) (arg l 2) (tree (arg l 3)))), [ 2 ]) );
-    ("#map.remove", ("-> " ^ cmp_ty ^ " k (Map k v) (Map k v)", 3, (fun l -> tv (remove (arg l 0) (arg l 1) (tree (arg l 2)))), []));
-    ( "#map.update",
-      ( "-> " ^ cmp_ty ^ " (-> (Maybe v) (Maybe v)) k (Map k v) (Map k v)", 4,
+    ( "#Map.insert",
+      ("(k -> k -> Order) -> k -> v -> Map k v -> Map k v", 4, (fun l -> tv (insert (arg l 0) (fun nv _ -> nv) (arg l 1) (arg l 2) (tree (arg l 3)))), [ 2 ]) );
+    ("#Map.remove", ("(k -> k -> Order) -> k -> Map k v -> Map k v", 3, (fun l -> tv (remove (arg l 0) (arg l 1) (tree (arg l 2)))), []));
+    ( "#Map.update",
+      ( "(k -> k -> Order) -> (Maybe v -> Maybe v) -> k -> Map k v -> Map k v", 4,
         (fun l ->
           let c = arg l 0 and k = arg l 2 and t = tree (arg l 3) in
           let cur = match find c k t with Some v -> some_v v | None -> none_v in
@@ -176,75 +175,75 @@ let table : (string * (string * int * (thunk list -> value) * int list)) list =
           | Some v -> tv (insert c (fun nv _ -> nv) k v t)
           | None -> tv (remove c k t)),
         [ 1 ] ) );
-    ( "#map.get",
-      ("-> " ^ cmp_ty ^ " k (Map k v) (Maybe v)", 3, (fun l -> match find (arg l 0) (arg l 1) (tree (arg l 2)) with Some v -> some_v v | None -> none_v), []) );
-    ("#map.has?", ("-> " ^ cmp_ty ^ " k (Map k v) Bool", 3, (fun l -> boolean (find (arg l 0) (arg l 1) (tree (arg l 2)) <> None)), []));
-    ("map.size", ("-> (Map k v) Num", 1, (fun l -> VInt (Z.of_int (size (tree (arg l 0))))), []));
-    ("map.to-list", ("-> (Map k v) (List (Pair k v))", 1, (fun l -> list_of_thunks (List.map (fun (k, v) -> ready (pair_v k v)) (to_list (tree (arg l 0))))), []));
-    ("map.keys", ("-> (Map k v) (List k)", 1, (fun l -> list_of_thunks (List.map fst (to_list (tree (arg l 0))))), []));
-    ("map.values", ("-> (Map k v) (List v)", 1, (fun l -> list_of_thunks (List.map snd (to_list (tree (arg l 0))))), []));
-    ( "map.map",
-      ( "-> (-> v w) (Map k v) (Map k w)", 2,
+    ( "#Map.get",
+      ("(k -> k -> Order) -> k -> Map k v -> Maybe v", 3, (fun l -> match find (arg l 0) (arg l 1) (tree (arg l 2)) with Some v -> some_v v | None -> none_v), []) );
+    ("#Map.has?", ("(k -> k -> Order) -> k -> Map k v -> Bool", 3, (fun l -> boolean (find (arg l 0) (arg l 1) (tree (arg l 2)) <> None)), []));
+    ("Map.size", ("Map k v -> Num", 1, (fun l -> VInt (Z.of_int (size (tree (arg l 0))))), []));
+    ("Map.to-list", ("Map k v -> List (Pair k v)", 1, (fun l -> list_of_thunks (List.map (fun (k, v) -> ready (pair_v k v)) (to_list (tree (arg l 0))))), []));
+    ("Map.keys", ("Map k v -> List k", 1, (fun l -> list_of_thunks (List.map fst (to_list (tree (arg l 0))))), []));
+    ("Map.values", ("Map k v -> List v", 1, (fun l -> list_of_thunks (List.map snd (to_list (tree (arg l 0))))), []));
+    ( "Map.map",
+      ( "(v -> w) -> Map k v -> Map k w", 2,
         (fun l -> let f = arg l 0 in
           let rec go = function Tip -> Tip | Bin (s, k, v, a, b) -> Bin (s, k, lazy_app f [ v ], go a, go b) in
           tv (go (tree (arg l 1)))),
         [ 0 ] ) );
-    ( "map.filter",
-      ( "-> (-> k v Bool) (Map k v) (Map k v)", 2,
+    ( "Map.filter",
+      ( "(k -> v -> Bool) -> Map k v -> Map k v", 2,
         (fun l -> let p = force (arg l 0) in
           tv (of_sorted (Array.of_list (List.filter (fun (k, v) -> to_bool (apply p [ k; v ])) (to_list (tree (arg l 1))))))),
         [] ) );
-    ( "map.fold",
-      ( "-> (-> k v a a) a (Map k v) a", 3,
+    ( "Map.fold",
+      ( "(k -> v -> a -> a) -> a -> Map k v -> a", 3,
         (fun l -> let f = arg l 0 in
           strict_fold (fun (k, v) acc -> lazy_app f [ k; v; acc ]) (arg l 1) (to_list (tree (arg l 2)))),
         [ 0; 1 ] ) );
-    ( "#map.from-list-with",
-      ( "-> " ^ cmp_ty ^ " (-> v v v) (List (Pair k v)) (Map k v)", 3,
+    ( "#Map.from-list-with",
+      ( "(k -> k -> Order) -> (v -> v -> v) -> List (Pair k v) -> Map k v", 3,
         (fun l -> let c = arg l 0 and f = arg l 1 in
           tv (List.fold_left (fun t p -> let k, v = to_pair p in insert c (fun nv ov -> lazy_app f [ nv; ov ]) (whnf k) v t) Tip (list_items (arg l 2)))),
         [ 1 ] ) );
-    ( "#map.from-list",
-      ( "-> " ^ cmp_ty ^ " (List (Pair k v)) (Map k v)", 2,
+    ( "#Map.from-list",
+      ( "(k -> k -> Order) -> List (Pair k v) -> Map k v", 2,
         (fun l -> let c = arg l 0 in
           tv (List.fold_left (fun t p -> let k, v = to_pair p in insert c (fun nv _ -> nv) (whnf k) v t) Tip (list_items (arg l 1)))),
         [] ) );
-    ( "#map.union-with",
-      ( "-> " ^ cmp_ty ^ " (-> v v v) (Map k v) (Map k v) (Map k v)", 4,
+    ( "#Map.union-with",
+      ( "(k -> k -> Order) -> (v -> v -> v) -> Map k v -> Map k v -> Map k v", 4,
         (fun l -> let c = arg l 0 and f = arg l 1 in
           tv (List.fold_left (fun t (k, v) -> insert c (fun bv av -> lazy_app f [ av; bv ]) k v t) (tree (arg l 2)) (to_list (tree (arg l 3))))),
         [ 1 ] ) );
     (* Set *)
-    ("set.empty", ("Set a", 0, (fun _ -> tv Tip), []));
-    ("set.singleton", ("-> a (Set a)", 1, (fun l -> tv (Bin (1, arg l 0, unit_th, Tip, Tip))), []));
-    ( "#set.from-list",
-      ( "-> (-> a a Order) (List a) (Set a)", 2,
+    ("Set.empty", ("Set a", 0, (fun _ -> tv Tip), []));
+    ("Set.singleton", ("a -> Set a", 1, (fun l -> tv (Bin (1, arg l 0, unit_th, Tip, Tip))), []));
+    ( "#Set.from-list",
+      ( "(a -> a -> Order) -> List a -> Set a", 2,
         (fun l -> let c = arg l 0 in tv (List.fold_left (fun t x -> insert c (fun _ ov -> ov) (whnf x) unit_th t) Tip (list_items (arg l 1)))),
         [] ) );
-    ("#set.insert", ("-> (-> a a Order) a (Set a) (Set a)", 3, (fun l -> tv (insert (arg l 0) (fun _ ov -> ov) (arg l 1) unit_th (tree (arg l 2)))), []));
-    ("#set.remove", ("-> (-> a a Order) a (Set a) (Set a)", 3, (fun l -> tv (remove (arg l 0) (arg l 1) (tree (arg l 2)))), []));
-    ("#set.has?", ("-> (-> a a Order) a (Set a) Bool", 3, (fun l -> boolean (find (arg l 0) (arg l 1) (tree (arg l 2)) <> None)), []));
-    ("set.size", ("-> (Set a) Num", 1, (fun l -> VInt (Z.of_int (size (tree (arg l 0))))), []));
-    ("set.to-list", ("-> (Set a) (List a)", 1, (fun l -> list_of_thunks (List.map fst (to_list (tree (arg l 0))))), []));
-    ( "#set.union",
-      ("-> (-> a a Order) (Set a) (Set a) (Set a)", 3, (fun l -> tv (merge (arg l 0) true true true (to_list (tree (arg l 1))) (to_list (tree (arg l 2))))), []) );
-    ( "#set.intersection",
-      ("-> (-> a a Order) (Set a) (Set a) (Set a)", 3, (fun l -> tv (merge (arg l 0) false false true (to_list (tree (arg l 1))) (to_list (tree (arg l 2))))), []) );
-    ( "#set.difference",
-      ("-> (-> a a Order) (Set a) (Set a) (Set a)", 3, (fun l -> tv (merge (arg l 0) true false false (to_list (tree (arg l 1))) (to_list (tree (arg l 2))))), []) );
-    ( "#set.subset?",
-      ( "-> (-> a a Order) (Set a) (Set a) Bool", 3,
+    ("#Set.insert", ("(a -> a -> Order) -> a -> Set a -> Set a", 3, (fun l -> tv (insert (arg l 0) (fun _ ov -> ov) (arg l 1) unit_th (tree (arg l 2)))), []));
+    ("#Set.remove", ("(a -> a -> Order) -> a -> Set a -> Set a", 3, (fun l -> tv (remove (arg l 0) (arg l 1) (tree (arg l 2)))), []));
+    ("#Set.has?", ("(a -> a -> Order) -> a -> Set a -> Bool", 3, (fun l -> boolean (find (arg l 0) (arg l 1) (tree (arg l 2)) <> None)), []));
+    ("Set.size", ("Set a -> Num", 1, (fun l -> VInt (Z.of_int (size (tree (arg l 0))))), []));
+    ("Set.to-list", ("Set a -> List a", 1, (fun l -> list_of_thunks (List.map fst (to_list (tree (arg l 0))))), []));
+    ( "#Set.union",
+      ("(a -> a -> Order) -> Set a -> Set a -> Set a", 3, (fun l -> tv (merge (arg l 0) true true true (to_list (tree (arg l 1))) (to_list (tree (arg l 2))))), []) );
+    ( "#Set.intersection",
+      ("(a -> a -> Order) -> Set a -> Set a -> Set a", 3, (fun l -> tv (merge (arg l 0) false false true (to_list (tree (arg l 1))) (to_list (tree (arg l 2))))), []) );
+    ( "#Set.difference",
+      ("(a -> a -> Order) -> Set a -> Set a -> Set a", 3, (fun l -> tv (merge (arg l 0) true false false (to_list (tree (arg l 1))) (to_list (tree (arg l 2))))), []) );
+    ( "#Set.subset?",
+      ( "(a -> a -> Order) -> Set a -> Set a -> Bool", 3,
         (fun l -> let c = arg l 0 and a = tree (arg l 1) and b = tree (arg l 2) in
           boolean (size a <= size b && List.for_all (fun (k, _) -> find c k b <> None) (to_list a))),
         [] ) );
     (* compare is not used, but the reference requires it (D42), so it is received from the prelude *)
-    ( "#set.filter",
-      ( "-> (-> a a Order) (-> a Bool) (Set a) (Set a)", 3,
+    ( "#Set.filter",
+      ( "(a -> a -> Order) -> (a -> Bool) -> Set a -> Set a", 3,
         (fun l -> let p = force (arg l 1) in
           tv (of_sorted (Array.of_list (List.filter (fun (k, _) -> to_bool (apply p [ k ])) (to_list (tree (arg l 2))))))),
         [ 0 ] ) );
-    ( "set.fold",
-      ( "-> (-> a b b) b (Set a) b", 3,
+    ( "Set.fold",
+      ( "(a -> b -> b) -> b -> Set a -> b", 3,
         (fun l -> let f = arg l 0 in strict_fold (fun (k, _) acc -> lazy_app f [ k; acc ]) (arg l 1) (to_list (tree (arg l 2)))),
         [ 0; 1 ] ) );
   ]
@@ -258,11 +257,11 @@ let self name = ready (Hashtbl.find self_ref name)
 (* non-integer values are handled as is (list.range 1/2 2 is 1/2 3/2). Integers stay in Z *)
 let range_fn l =
   let a = arg l 0 and b = arg l 1 in
-  if num_cmp a b > 0 then nil_v else cons_v a (lazy_app (self "list.range") [ ready (num_add a (ready (VInt Z.one))); b ])
+  if num_cmp a b > 0 then nil_v else cons_v a (lazy_app (self "List.range") [ ready (num_add a (ready (VInt Z.one))); b ])
 
 let map_fn l =
   let f = arg l 0 in
-  match uncons (arg l 1) with None -> nil_v | Some (h, t) -> cons_v (lazy_app f [ h ]) (lazy_app (self "list.map") [ f; t ])
+  match uncons (arg l 1) with None -> nil_v | Some (h, t) -> cons_v (lazy_app f [ h ]) (lazy_app (self "List.map") [ f; t ])
 
 let filter_fn l =
   let p = arg l 0 in
@@ -270,7 +269,7 @@ let filter_fn l =
   let rec go th =
     match uncons th with
     | None -> nil_v
-    | Some (h, t) -> if to_bool (apply pv [ h ]) then cons_v h (lazy_app (self "list.filter") [ p; t ]) else go t
+    | Some (h, t) -> if to_bool (apply pv [ h ]) then cons_v h (lazy_app (self "List.filter") [ p; t ]) else go t
   in
   go (arg l 1)
 
@@ -283,7 +282,7 @@ let unique_fn l =
         if find c h seen <> None then go seen t
         else
           let seen = insert c (fun _ ov -> ov) h unit_th seen in
-          cons_v h (lazy_app (self "#list.unique") [ c; ready (VTree seen); t ])
+          cons_v h (lazy_app (self "#List.unique") [ c; ready (VTree seen); t ])
   in
   go (tree (arg l 1)) (arg l 2)
 
@@ -291,31 +290,47 @@ let list_length th =
   let rec go th n = match uncons th with None -> n | Some (_, t) -> go t (n + 1) in
   go th 0
 
+(* #List.back-info m xs: the length of xs and its last m elements (list patterns with elements after `..`; A22) *)
+let back_info l =
+  let m = Z.to_int (int (arg l 0)) in
+  let q = Queue.create () in
+  let rec go th n =
+    match uncons th with
+    | None -> n
+    | Some (h, t) ->
+        Queue.push h q;
+        if Queue.length q > m then ignore (Queue.pop q);
+        go t (n + 1)
+  in
+  let n = go (arg l 1) 0 in
+  pair_v (ready (VInt (Z.of_int n))) (ready (list_of_thunks (List.of_seq (Queue.to_seq q))))
+
 let list_table : (string * (string * int * (thunk list -> value) * int list)) list =
   [
-    ("list.range", ("-> Num Num (List Num)", 2, range_fn, []));
-    ("list.map", ("-> (-> a b) (List a) (List b)", 2, map_fn, [ 0 ]));
-    ("list.filter", ("-> (-> a Bool) (List a) (List a)", 2, filter_fn, []));
-    ("#list.unique", ("-> (-> a a Order) (Set a) (List a) (List a)", 3, unique_fn, []));
-    ("list.length", ("-> (List a) Num", 1, (fun l -> VInt (Z.of_int (list_length (arg l 0)))), []));
-    ( "list.reverse",
-      ( "-> (List a) (List a)", 1,
+    ("List.range", ("Num -> Num -> List Num", 2, range_fn, []));
+    ("List.map", ("(a -> b) -> List a -> List b", 2, map_fn, [ 0 ]));
+    ("List.filter", ("(a -> Bool) -> List a -> List a", 2, filter_fn, []));
+    ("#List.unique", ("(a -> a -> Order) -> Set a -> List a -> List a", 3, unique_fn, []));
+    ("#List.back-info", ("Num -> List a -> Pair Num (List a)", 2, back_info, []));
+    ("List.length", ("List a -> Num", 1, (fun l -> VInt (Z.of_int (list_length (arg l 0)))), []));
+    ( "List.reverse",
+      ( "List a -> List a", 1,
         (fun l -> let rec go th acc = match uncons th with None -> acc | Some (h, t) -> go t (cons_v h (ready acc)) in go (arg l 0) nil_v),
         [] ) );
-    ( "list.fold",
-      ( "-> (-> a b b) b (List a) b", 3,
+    ( "List.fold",
+      ( "(a -> b -> b) -> b -> List a -> b", 3,
         (fun l -> let f = arg l 0 in
           (* at each step, evaluate the intermediate value to weak head normal form (N53) *)
           let rec go th acc = match uncons th with None -> acc | Some (h, t) -> go t (whnf (lazy_app f [ h; acc ])) in
           VTail (go (arg l 2) (arg l 1))),
         [ 0; 1 ] ) );
-    ( "list.sort-by",
-      ( "-> (-> a a Order) (List a) (List a)", 2,
+    ( "List.sort-by",
+      ( "(a -> a -> Order) -> List a -> List a", 2,
         (fun l -> let c = arg l 0 in list_of_thunks (List.stable_sort (fun a b -> ord c a b) (list_items (arg l 1)))),
         [] ) );
     (* the element whose compare result is o (gt for maximum, lt for minimum). The earlier one if equal *)
-    ( "#list.best",
-      ( "-> (-> a a Order) Num (List a) (Maybe a)", 3,
+    ( "#List.best",
+      ( "(a -> a -> Order) -> Num -> List a -> Maybe a", 3,
         (fun l -> let c = arg l 0 and o = Z.to_int (int (arg l 1)) in
           match list_items (arg l 2) with
           | [] -> none_v

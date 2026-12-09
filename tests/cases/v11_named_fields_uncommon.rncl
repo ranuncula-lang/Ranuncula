@@ -1,7 +1,10 @@
 ;; error: E0446
-#ns(main
-  #sum(Shape : (rect (name Text) (w Float) (h Float))
-               (circle (name Text) (r Float))) ,
-  s : rect "box" 2.0f 3.0f ,
-  main : rect.w s
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  type Shape: Rect (name Text) (w Float) (h Float) | Circle (name Text) (r Float)
+  s: Rect "box" 2.0f 3.0f
+  main: Shape.w s
+}

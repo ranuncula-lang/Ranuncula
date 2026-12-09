@@ -237,32 +237,32 @@ let regex_error pat =
 let regex_prims : (string * (string * int * (thunk list -> value))) list =
   let a l i = List.nth l i in
   [
-    ( "regex.compile",
-      ( "-> Text (Result Regex Error)", 1,
+    ( "Regex.compile",
+      ( "Text -> Result Error Regex", 1,
         fun l ->
           let pat = match force (a l 0) with VText p -> p | _ -> "" in
           match regex_error pat with
           | None -> Prims.ok_v (ready (VText pat))
           | Some m -> Prims.err_e (Prims.invalid_regex_e m) ) );
-    ("regex.matches?", ("-> Regex Text Bool", 2, fun l -> std "matches" [ txt (a l 0); txt (a l 1) ] x_bool));
-    ("regex.find", ("-> Regex Text (Maybe Text)", 2, fun l -> std "find" [ txt (a l 0); txt (a l 1) ] (x_maybe XText)));
-    ("regex.find-all", ("-> Regex Text (List Text)", 2, fun l -> std "find_all" [ txt (a l 0); txt (a l 1) ] (x_list XText)));
-    ( "regex.groups",
-      ("-> Regex Text (Maybe (List (Maybe Text)))", 2, fun l -> std "groups" [ txt (a l 0); txt (a l 1) ] (x_maybe (x_list (x_maybe XText)))) );
+    ("Regex.matches?", ("Regex -> Text -> Bool", 2, fun l -> std "matches" [ txt (a l 0); txt (a l 1) ] x_bool));
+    ("Regex.find", ("Regex -> Text -> Maybe Text", 2, fun l -> std "find" [ txt (a l 0); txt (a l 1) ] (x_maybe XText)));
+    ("Regex.find-all", ("Regex -> Text -> List Text", 2, fun l -> std "find_all" [ txt (a l 0); txt (a l 1) ] (x_list XText)));
+    ( "Regex.groups",
+      ("Regex -> Text -> Maybe (List (Maybe Text))", 2, fun l -> std "groups" [ txt (a l 0); txt (a l 1) ] (x_maybe (x_list (x_maybe XText)))) );
     (* the standard extension returns a list of pairs sorted by name. The implementation turns it into Map Text Text (D43) *)
-    ( "regex.named-groups",
-      ( "-> Regex Text (Maybe (Map Text Text))", 2,
+    ( "Regex.named-groups",
+      ( "Regex -> Text -> Maybe (Map Text Text)", 2,
         fun l ->
           let x_pair = XSum (sum "Pair" [| [ XText; XText ] |]) in
           let v = std "named_groups" [ txt (a l 0); txt (a l 1) ] (x_maybe (x_list x_pair)) in
           match Coll.to_maybe v with
           | None -> Prims.none_v
           | Some lst -> Prims.some_v (ready (VTree (Coll.of_sorted (Array.of_list (List.map Coll.to_pair (Prims.list_items lst))))))) );
-    ("regex.replace", ("-> Regex Text Text Text", 3, fun l -> std "replace" [ txt (a l 0); txt (a l 1); txt (a l 2) ] XText));
-    ("regex.split", ("-> Regex Text (List Text)", 2, fun l -> std "split" [ txt (a l 0); txt (a l 1) ] (x_list XText)));
+    ("Regex.replace", ("Regex -> Text -> Text -> Text", 3, fun l -> std "replace" [ txt (a l 0); txt (a l 1); txt (a l 2) ] XText));
+    ("Regex.split", ("Regex -> Text -> List Text", 2, fun l -> std "split" [ txt (a l 0); txt (a l 1) ] (x_list XText)));
     (* internal name: the content of Regex is the pattern string *)
-    ("#regex.pattern", ("-> Regex Text", 1, fun l -> force (a l 0)));
-    ("#regex.checked", ("-> Text Regex", 1, fun l -> force (a l 0)));
+    ("#Regex.pattern", ("Regex -> Text", 1, fun l -> force (a l 0)));
+    ("#Regex.checked", ("Text -> Regex", 1, fun l -> force (a l 0)));
   ]
 
 let () = Prims.extra := regex_prims @ !Prims.extra

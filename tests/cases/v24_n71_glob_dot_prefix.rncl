@@ -1,8 +1,10 @@
-;; out: ok #list("cases/glob_fixture/a.txt")
-;; out: ok #list("cases/glob_fixture/a.txt")
+;; out: Ok ["cases/glob_fixture/a.txt"]
+;; out: Ok ["cases/glob_fixture/a.txt"]
 ;; decided in 0.24 (N71): io.glob treats . parts of the pattern as absent and does not prefix results with ./
-#ns(main
-  main : #io((io.glob "./cases/glob_fixture/*.txt")
-             (\ _ , #io((io.println (show %1))
-             (\ _ , #io((io.glob "./cases/./glob_fixture/a.txt") (\ _ , io.println (show %1)))))))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: then (\p1 -> then (\p2 -> then (\p3 -> Io.println (show p3)) (Io.glob "./cases/./glob_fixture/a.txt")) (Io.println (show p1))) (Io.glob "./cases/glob_fixture/*.txt")
+}

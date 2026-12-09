@@ -1,10 +1,10 @@
-;; expect: #list("#array(1 2 3)" "#array(0 1 2 3)" "#array(1 2 3 3)" "#array(3 1 2)" "#array(#array(3 1 2) #array(3))" "9" "true" "#array(1 2 3)" "some 3" "#array(1 1 2 2)" "true" "#array(4 2 6 6)" "#array(3 2 1 3)" "some 1" "none" "#array(1 4 7)" "#array(0 0)")
+;; expect: ["Array.of [1 2 3]" "Array.of [0 1 2 3]" "Array.of [1 2 3 3]" "Array.of [3 1 2]" "Array.of [(Array.of [3 1 2]) (Array.of [3])]" "9" "True" "Array.of [1 2 3]" "Some 3" "Array.of [1 1 2 2]" "True" "Array.of [4 2 6 6]" "Array.of [3 2 1 3]" "Some 1" "None" "Array.of [1 4 7]" "Array.of [0 0]"]
 ;; D46 / end of spec "List": arrays get the same functions as array.* except list.iterate
-#ns(main
-  a : #array(3 1 2 3) ,
-  main : #list((show (array.range 1 3)) (show (array.indices a)) (show (array.sort a)) (show (array.unique a)) (show (array.chunk 3 a)) (show (array.sum a))
-               (show (= (array.split-at 1 a) (pair #array(3) #array(1 2 3)))) (show (array.concat #array(#array(1) #array(2 3)))) (show (array.last a))
-               (show (array.concat-map (\ Num , #array(%1 %1)) #array(1 2))) (show (array.empty? (array.filter (\ Num , > %1 5) a)))
-               (show (array.map-index (\ Num Num , + %1 %2) #array(4 1 4 3))) (show (array.reverse a)) (show (array.minimum a)) (show (array.find (\ Num , > %1 5) a))
-               (show (array.range-by 3 1 9)) (show (array.repeat 2 0)))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  a: Array.of [3 1 2 3]
+  main: [(show (Array.range 1 3)) (show (Array.indices a)) (show (Array.sort a)) (show (Array.unique a)) (show (Array.chunk 3 a)) (show (Array.sum a)) (show (= (Array.split-at 1 a) (Pair (Array.of [3]) (Array.of [1 2 3])))) (show (Array.concat (Array.of [(Array.of [1]) (Array.of [2 3])]))) (show (Array.last a)) (show (Array.concat-map (\(p1 Num) -> Array.of [p1 p1]) (Array.of [1 2]))) (show (Array.empty? (Array.filter (\(p2 Num) -> > p2 5) a))) (show (Array.map-index (\(p3 Num) (p4 Num) -> + p3 p4) (Array.of [4 1 4 3]))) (show (Array.reverse a)) (show (Array.minimum a)) (show (Array.find (\(p5 Num) -> > p5 5) a)) (show (Array.range-by 3 1 9)) (show (Array.repeat 2 0))]
+}

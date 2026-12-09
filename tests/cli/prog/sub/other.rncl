@@ -1,0 +1,4 @@
+;; subfolders are not read
+ns Lib {
+  x: 2
+}

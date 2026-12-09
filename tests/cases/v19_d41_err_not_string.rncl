@@ -1,3 +1,0 @@
-;; error: E0316
-;; D41 / spec "#fmt": one string literal inside the brackets
-#ns(main main : #fmt(x))

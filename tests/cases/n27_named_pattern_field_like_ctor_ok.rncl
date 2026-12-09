@@ -1,7 +1,12 @@
 ;; expect: 4
 ;; N27 (decided in 0.13.0): receive it with another name instead, as in (c (c x) , x)
-#ns(main
-  #sum(T : (c (c Num) (y Num))) ,
-  f : \ _ , #case(%1 (c (c x) , x)) ,
-  main : f (c 4 5)
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  type T: C (c Num) (y Num)
+  f: \p1 -> case p1
+      | C (c x) -> x
+  main: f (C 4 5)
+}

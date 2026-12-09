@@ -1,6 +1,10 @@
-;; expect: [main.red (main.rgb 1 2 3)]
-;; spec "#sum: defining sum types": constructor names are defined automatically. Printing values without show is implementation-defined (Rana uses the full name)
-#ns(main
-  #sum(Color : (red) (rgb Num Num Num)) ,
-  main : #list(red (rgb 1 2 3))
-)
+;; error: E0460
+;; 0.2 (A20-1): the entry value needs show; Color has no derive show, so this is a check error
+project {
+  entry: Main.main
+}
+
+ns Main {
+  type Color: Red | Rgb Num Num Num
+  main: [Red (Rgb 1 2 3)]
+}

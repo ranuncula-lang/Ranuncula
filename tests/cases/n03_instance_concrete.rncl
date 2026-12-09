@@ -1,7 +1,11 @@
 ;; expect: "5"
-;; N3 / spec "Classifying annotated definitions": a definition where the annotation's type variable becomes a concrete type is an instance
-#ns(main
-  show : -> a Text ,
-  show : \ Num , num.to-text %1 ,
-  main : show 5
-)
+;; N3 (0.2, A8): an implementation for a concrete type
+project {
+  entry: Main.main
+}
+
+ns Main {
+  sh: _a -> Text
+  sh @Num: \n -> Num.to-text n
+  main: sh 5
+}

@@ -1,6 +1,10 @@
 ;; out: before
 ;; out: [exit 3]
 ;; spec "Io and input/output": after io.exit runs, the remaining I/O is not performed
-#ns(main
-  main : #io((io.println "before") (\ _ , io.exit 3) (\ _ , io.println "after"))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: then (\p1 -> Io.println "after") (then (\p2 -> Io.exit 3) (Io.println "before"))
+}

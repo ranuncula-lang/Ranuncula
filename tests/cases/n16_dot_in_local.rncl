@@ -1,3 +1,12 @@
-;; error: E0449
+;; error: E0283
 ;; N16 / spec "Definitions and type annotations": `.` cannot be used in names of bindings inside expressions either
-#ns(main main : a.b : 1 , a.b)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: {
+      A.b: 1
+      A.b
+    }
+}

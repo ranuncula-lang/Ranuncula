@@ -1,5 +1,9 @@
-;; expect: #list("-3" "-3" "-1.5f" "true")
+;; expect: ["-3" "-3" "-1.5f" "True"]
 ;; D48: show and num.to-text print negative numbers with -. text.to-num (num.to-text n) is ok n
-#ns(main
-  main : #list((show -3) (num.to-text -3) (show -1.5f) (show (= (text.to-num (num.to-text -7)) (ok -7))))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: [(show -3) (Num.to-text -3) (show -1.5f) (show (= (Text.to-num (Num.to-text -7)) (Ok -7)))]
+}

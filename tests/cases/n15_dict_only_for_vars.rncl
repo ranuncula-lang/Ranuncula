@@ -1,7 +1,11 @@
-;; expect: "#list(1 2)"
+;; expect: "[1 2]"
 ;; spec "Instance selection": show (List a) chooses the List instance right away and receives only the dictionary of show a
-#ns(main
-  f : -> (List a) Text ,
-  f : \ _ , show %1 ,
-  main : f #list(1 2)
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  f: List a -> Text where a has show
+  f: \p1 -> show p1
+  main: f [1 2]
+}

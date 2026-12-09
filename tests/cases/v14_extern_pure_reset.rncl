@@ -1,6 +1,11 @@
-;; expect: #list(1 1 1)
+;; expect: [1 1 1]
 ;; spec "Purity": functions of modules without imports reset the module state on every call
-#ns(main
-  #extern(count (-> Unit Num) "wasm_modules/ext_pure.wasm" "count") ,
-  main : #list((count unit) (count unit) (count unit))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  count: Unit -> Num
+  count: extern "wasm_modules/ext_pure.wasm" "count"
+  main: [(count Unit) (count Unit) (count Unit)]
+}

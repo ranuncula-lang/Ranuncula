@@ -1,8 +1,9 @@
-;; out: #list(true false false true false false)
+;; out: [True False False True False False]
 ;; D51: io.file? tells whether it is a file, io.dir? whether a folder. Both false if nothing is at the path
-#ns(main
-  main : #io((io.all #list((io.file? "cases/v21_d51_file_dir.rncl") (io.dir? "cases/v21_d51_file_dir.rncl")
-                           (io.file? "cases/wasm_modules") (io.dir? "cases/wasm_modules")
-                           (io.file? "_no_such_v21") (io.dir? "_no_such_v21")))
-             (\ _ , io.println (show %1)))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: then (\p1 -> Io.println (show p1)) (Io.all [(Io.file? "cases/v21_d51_file_dir.rncl") (Io.dir? "cases/v21_d51_file_dir.rncl") (Io.file? "cases/wasm_modules") (Io.dir? "cases/wasm_modules") (Io.file? "_no_such_v21") (Io.dir? "_no_such_v21")])
+}

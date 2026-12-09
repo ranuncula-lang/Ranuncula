@@ -1,8 +1,12 @@
 ;; out: hello, Taro
 ;; stdin: Taro
 ;; example of spec "Io and input/output"
-#ns(main
-  main : #io(io.read-line
-             (\ _ , #case(%1 (some name , io.println (text.concat "hello, " name))
-                             (none , io.exit 1))))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: then (\p1 -> case p1
+      | Some name -> Io.println (Text.concat "hello, " name)
+      | None -> Io.exit 1) Io.read-line
+}

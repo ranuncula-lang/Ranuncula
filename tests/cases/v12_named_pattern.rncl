@@ -1,9 +1,12 @@
-;; expect: #list(6.0f 3.0f)
-#ns(main
-  #sum(Shape : (rect (name Text) (x Float) (y Float) (w Float) (h Float))
-               (circle (name Text) (x Float) (y Float) (r Float))) ,
-  area : \ #(s Shape) ,
-    #case(s (rect (w) (h) , * w h)
-            (circle (r) , * 3.0f (* r r))) ,
-  main : #list((area (rect "a" 0.0f 0.0f 2.0f 3.0f)) (area (circle "c" 0.0f 0.0f 1.0f)))
-)
+;; expect: [6.0f 3.0f]
+project {
+  entry: Main.main
+}
+
+ns Main {
+  type Shape: Rect (name Text) (x Float) (y Float) (w Float) (h Float) | Circle (name Text) (x Float) (y Float) (r Float)
+  area: \(s Shape) -> case s
+      | Rect (w) (h) -> * w h
+      | Circle (r) -> * 3.0f (* r r)
+  main: [(area (Rect "a" 0.0f 0.0f 2.0f 3.0f)) (area (Circle "c" 0.0f 0.0f 1.0f))]
+}

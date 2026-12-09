@@ -1,5 +1,9 @@
-;; expect: #list("#list()" "#list(\"\")" "#list(\"a\")" "#list(\"\" \"a\")")
+;; expect: ["[]" "[\"\"]" "[\"a\"]" "[\"\" \"a\"]"]
 ;; N50: text.lines "" is the empty list
-#ns(main
-  main : #list((show (text.lines "")) (show (text.lines "\n")) (show (text.lines "a\n")) (show (text.lines "\na")))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: [(show (Text.lines "")) (show (Text.lines "\n")) (show (Text.lines "a\n")) (show (Text.lines "\na"))]
+}

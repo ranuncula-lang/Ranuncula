@@ -1,7 +1,12 @@
-;; out: true
-;; out: none
+;; out: True
+;; out: None
 ;; spec "Io and input/output": io.env returns an environment variable as Maybe Text
-#ns(main
-  main : #io((io.env "PATH") (\ _ , io.println (show (#case(%1 (some _ , true) (none , false)))))
-             (\ _ , io.env "RANA_NO_SUCH_VARIABLE_15") (\ _ , io.println (show %1)))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: then (\p1 -> Io.println (show p1)) (then (\p2 -> Io.env "RANA_NO_SUCH_VARIABLE_15") (then (\p3 -> Io.println (show (case p3
+      | Some _ -> True
+      | None -> False))) (Io.env "PATH")))
+}

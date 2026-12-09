@@ -1,5 +1,4 @@
 ﻿;; expect: 3
-;; N45 / spec "Source encoding": only one BOM at the start of the source is skipped
-#ns(main
-  main : + 1 2
-)
+;; N45: only one BOM at the start of the source is skipped
+project { entry: Main.main }
+main: + 1 2

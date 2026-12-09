@@ -1,11 +1,12 @@
-;; expect: #list("3" "true" "false" "some 1" "none" "some 3" "some 2" "none" "none" "some 4" "true" "false" "true" "true" "false" "2")
+;; expect: ["3" "True" "False" "Some 1" "None" "Some 3" "Some 2" "None" "None" "Some 4" "True" "False" "True" "True" "False" "2"]
 ;; D46 / spec "List": lookup functions (none if no element matches)
-#ns(main
-  xs : #list(1 2 3) ,
-  e : List Num ,
-  e : #list() ,
-  main : #list((show (list.length xs)) (show (list.empty? e)) (show (list.empty? xs)) (show (list.head xs)) (show (list.head e)) (show (list.last xs))
-               (show (list.get 1 xs)) (show (list.get 3 xs)) (show (list.get -1 xs)) (show (list.find (\ Num , > %1 3) #list(1 4 5)))
-               (show (list.has? 2 xs)) (show (list.has? 9 xs)) (show (list.any? (\ Num , > %1 2) xs)) (show (list.all? (\ Num , > %1 0) xs))
-               (show (list.all? (\ Num , > %1 1) xs)) (show (list.count (\ Num , > %1 1) xs)))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  xs: [1 2 3]
+  e: List Num
+  e: []
+  main: [(show (List.length xs)) (show (List.empty? e)) (show (List.empty? xs)) (show (List.head xs)) (show (List.head e)) (show (List.last xs)) (show (List.get 1 xs)) (show (List.get 3 xs)) (show (List.get -1 xs)) (show (List.find (\(p1 Num) -> > p1 3) [1 4 5])) (show (List.has? 2 xs)) (show (List.has? 9 xs)) (show (List.any? (\(p2 Num) -> > p2 2) xs)) (show (List.all? (\(p3 Num) -> > p3 0) xs)) (show (List.all? (\(p4 Num) -> > p4 1) xs)) (show (List.count (\(p5 Num) -> > p5 1) xs))]
+}

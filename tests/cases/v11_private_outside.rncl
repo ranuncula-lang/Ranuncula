@@ -1,7 +1,12 @@
 ;; error: E0445
-#ns(util
-  _sq : \ Num , * %1 %1
-) ,
-#ns(main
-  main : util._sq 3
-)
+project {
+  entry: Main.main
+}
+
+ns Util {
+  _sq: \(p1 Num) -> * p1 p1
+}
+
+ns Main {
+  main: Util._sq 3
+}

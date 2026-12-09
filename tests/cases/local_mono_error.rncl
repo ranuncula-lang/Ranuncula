@@ -1,8 +1,13 @@
 ;; error: E0403
 ;; spec "Types of bindings in expressions": a binding inside an expression is not polymorphic in itself
-#ns(main
-  f : \ _ ,
-    twice : \ _ , + %1 %1 ,
-    cons (num.to-text (twice 3)) (cons (twice "ab") nil) ,
-  main : f 0
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  f: \p1 -> {
+      twice: \p2 -> + p2 p2
+      Cons (Num.to-text (twice 3)) (Cons (twice "ab") Nil)
+    }
+  main: f 0
+}

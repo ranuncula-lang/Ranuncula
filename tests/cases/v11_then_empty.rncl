@@ -1,4 +1,0 @@
-;; error: E0321
-#ns(main
-  main : #then()
-)

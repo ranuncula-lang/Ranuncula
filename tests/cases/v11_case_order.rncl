@@ -1,9 +1,13 @@
-;; expect: #list("one" "many" "none")
+;; expect: ["one" "many" "none"]
 ;; no-warning
-#ns(main
-  count : \ #(xs (List Num)) ,
-    #case(xs (cons _ nil , "one")
-             (cons _ _ , "many")
-             (nil , "none")) ,
-  main : #list((count #list(1)) (count #list(1 2)) (count #list()))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  count: \(xs List Num) -> case xs
+      | Cons _ Nil -> "one"
+      | Cons _ _ -> "many"
+      | Nil -> "none"
+  main: [(count [1]) (count [1 2]) (count [])]
+}

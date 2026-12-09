@@ -1,3 +1,0 @@
-;; error: E0306
-;; D40 / spec "#map": an error if an element is not bracketed
-#ns(main main : #map(1 2))

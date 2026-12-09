@@ -1,5 +1,9 @@
-;; expect: #list(1 20)
+;; expect: [1 20]
 ;; spec "List of built-in functions": array.to-list
-#ns(main
-  main : array.to-list #array(1 20)
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: Array.to-list (Array.of [1 20])
+}

@@ -1,7 +1,11 @@
-;; expect: #list("#set(-2 3)" "#set(\"a\" \"b\")" "true" "false" "#set(\"x\")" "#set()")
+;; expect: ["Set.of [-2 3]" "Set.of [\"a\" \"b\"]" "True" "False" "Set.of [\"x\"]" "Set.of []"]
 ;; D42 / spec "show format": #set(...) in ascending order. = is true for the same elements. display is the same as show
-#ns(main
-  e : Set Num ,
-  e : set.empty ,
-  main : #list((show #set(3 -2)) (show #set("b" "a")) (show (= #set(1 2) (set.insert 1 (set.singleton 2)))) (show (= #set(1) #set(2))) (display #set("x")) (show e))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  e: Set Num
+  e: Set.empty
+  main: [(show (Set.of [3 -2])) (show (Set.of ["b" "a"])) (show (= (Set.of [1 2]) (Set.insert 1 (Set.singleton 2)))) (show (= (Set.of [1]) (Set.of [2]))) (display (Set.of ["x"])) (show e)]
+}

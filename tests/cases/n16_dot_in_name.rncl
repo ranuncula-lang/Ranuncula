@@ -1,4 +1,13 @@
-;; error: E0450
+;; error: E0283
 ;; N16 / spec "Definitions and type annotations": `.` cannot be used in user-defined names
-#ns(m foo.bar : 1) ,
-#ns(main main : 1)
+project {
+  entry: Main.main
+}
+
+ns M {
+  Foo.bar: 1
+}
+
+ns Main {
+  main: 1
+}

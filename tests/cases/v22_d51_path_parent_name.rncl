@@ -1,7 +1,9 @@
-;; expect: #list("some \"/\"" "some \"a\"" "none" "none" "none" "some \"/a\"" "some \"c\"" "none" "none" "some \"..\"")
+;; expect: ["Some \"/\"" "Some \"a\"" "None" "None" "None" "Some \"/a\"" "Some \"c\"" "None" "None" "Some \"..\""]
 ;; D51: path.parent ("/" for an absolute path with one part; none for a relative path with one part, "", "/"), path.name (none if there are no parts or the last is ..)
-#ns(main
-  main : #list((show (path.parent "/a")) (show (path.parent "a/b/")) (show (path.parent "a")) (show (path.parent ""))
-               (show (path.parent "/")) (show (path.parent "/a//b"))
-               (show (path.name "a/b/c/")) (show (path.name "/")) (show (path.name "a/..")) (show (path.parent "../x")))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: [(show (Path.parent "/a")) (show (Path.parent "a/b/")) (show (Path.parent "a")) (show (Path.parent "")) (show (Path.parent "/")) (show (Path.parent "/a//b")) (show (Path.name "a/b/c/")) (show (Path.name "/")) (show (Path.name "a/..")) (show (Path.parent "../x"))]
+}

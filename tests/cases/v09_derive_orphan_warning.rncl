@@ -1,5 +1,0 @@
-;; expect: 1
-;; warning: W0009
-;; spec "#derive: deriving instances": written outside the namespace defining the type, it is an orphan instance and gives a warning
-#ns(lib #derive(Bool = show)) ,
-#ns(main main : 1)

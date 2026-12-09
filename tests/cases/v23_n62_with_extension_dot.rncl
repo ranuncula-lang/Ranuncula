@@ -1,6 +1,9 @@
-;; out: #list("a.json" "a..json" "a" "a.json")
+;; out: ["a.json" "a..json" "a" "a.json"]
 ;; N62: path.with-extension removes one leading . if the new extension starts with .. Just "." is empty (removes the extension)
-#ns(main
-  main : io.println (show #list((path.with-extension ".json" "a.csv") (path.with-extension "..json" "a.csv")
-                                (path.with-extension "." "a.csv") (path.with-extension "json" "a.csv")))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: Io.println (show [(Path.with-extension ".json" "a.csv") (Path.with-extension "..json" "a.csv") (Path.with-extension "." "a.csv") (Path.with-extension "json" "a.csv")])
+}

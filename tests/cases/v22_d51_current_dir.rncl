@@ -1,7 +1,11 @@
-;; out: #list(true true)
+;; out: [True True]
 ;; D51: io.current-dir is the absolute path of the folder the implementation was started in (the base of relative paths, so the same as io.real-path ".")
-#ns(main
-  report : -> Text (Result Text Error) (Io Unit) ,
-  report : \ _ _ , io.println (show #list((path.absolute? %1) (= (ok %1) %2))) ,
-  main : #io((io.current-dir) (\ _ , io.then (io.real-path ".") (report %1)))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  report: Text -> Result Error Text -> Io Unit
+  report: \p1 p2 -> Io.println (show [(Path.absolute? p1) (= (Ok p1) p2)])
+  main: then (\p3 -> then (report p3) (Io.real-path ".")) Io.current-dir
+}

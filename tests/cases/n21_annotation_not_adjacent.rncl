@@ -1,8 +1,12 @@
-;; error: E0451
-;; N21 (decided in 0.12.0): an error if the binding right after a type annotation is not a definition of the same name
-#ns(main
-  f : -> Num Num ,
-  x : 1 ,
-  f : \ _ , + %1 x ,
-  main : f 1
-)
+;; expect: 2
+;; 0.2: the type annotation and the definition need not be adjacent (bindings are in no order)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  f: Num -> Num
+  x: 1
+  f: \p1 -> + p1 x
+  main: f 1
+}

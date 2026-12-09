@@ -1,6 +1,8 @@
 ;; error: E0104
 ;; N43 / spec 0.18.0 "Source encoding": the error is reported at the first invalid byte (there are more invalid bytes after the overlong encoding C0 80)
-#ns(main
-  À€ : 1 ,
-  main : "ÿ"
-)
+project { entry: Main.main }
+ns Main {
+ 
+  À€: 1
+  main: "ÿ"
+}

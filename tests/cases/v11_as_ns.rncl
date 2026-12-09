@@ -1,7 +1,16 @@
 ;; expect: 5
-#ns(util x : 5) ,
-#ns(main
-  #as(util u) ,
-  #ns(sub y : u.x) ,
-  main : sub.y
-)
+project {
+  entry: Main.main
+}
+
+ns Util {
+  x: 5
+}
+
+ns Main {
+  ns U: Util
+  main: Sub.y
+  ns Sub {
+    y: U.x
+  }
+}

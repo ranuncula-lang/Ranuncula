@@ -1,5 +1,11 @@
 ;; expect: 1
-;; warning: W0010
-;; reference "#project": before 1.0, a difference only in Patch also warns
-#project((spec "0.2")) ,
-#ns(main main : 1)
+;; no-warning
+;; 0.2 (A14-5): spec compares the first two numbers, so 0.2.1 matches the running 0.2.0
+project {
+  entry: Main.main
+  spec: 0.2.1
+}
+
+ns Main {
+  main: 1
+}

@@ -1,10 +1,13 @@
-;; expect: #list("true" "true" "true" "false" "#list(main.small main.medium main.large)")
+;; expect: ["True" "True" "True" "False" "[Small Medium Large]"]
 ;; example of spec "#derive": constructors are compared in definition order; if equal, fields from first to last
-#ns(main
-  #sum(Size : (small) (medium) (large)) ,
-  #derive(Size = show <) ,
-  #sum(Version : (version (major Num) (minor Num))) ,
-  #derive(Version = <) ,
-  main : #list((show (< small large)) (show (< (version 1 9) (version 2 0))) (show (< (version 2 1) (version 2 3)))
-               (show (> (version 2 1) (version 2 1))) (show (list.sort #list(large small medium))))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  type Size: Small | Medium | Large
+    derive = show <
+  type Version: Version (major Num) (minor Num)
+    derive = <
+  main: [(show (< Small Large)) (show (< (Version 1 9) (Version 2 0))) (show (< (Version 2 1) (Version 2 3))) (show (> (Version 2 1) (Version 2 1))) (show (List.sort [Large Small Medium]))]
+}

@@ -1,5 +1,9 @@
-;; error: R0004
-#ns(main
-  x : x ,
-  main : x
-)
+;; error: E0421
+project {
+  entry: Main.main
+}
+
+ns Main {
+  x: x
+  main: x
+}

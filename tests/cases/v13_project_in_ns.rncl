@@ -1,6 +1,7 @@
-;; error: E0214
+;; error: E0356
 ;; spec "Syntactic sugar": #project can only be placed directly in a source
-#ns(main
-  #project((entry "main.main")) ,
-  main : 1
-)
+ns Main {
+ 
+  project { entry: Main.main }
+  main: 1
+}

@@ -1,6 +1,10 @@
-;; expect: #list("#new(pair (fst 1) (snd \"x\"))" "1" "\"x\"" "true" "true" "false")
-;; spec "Pair": accessors pair.fst and pair.snd, show, =, <
-#ns(main
-  p : pair 1 "x" ,
-  main : #list((show p) (show (pair.fst p)) (show (pair.snd p)) (show (= p (pair 1 "x"))) (show (< (pair 1 2) (pair 1 3))) (show (< (pair 2 0) (pair 1 9))))
-)
+;; expect: ["Pair 1 \"x\"" "1" "\"x\"" "True" "True" "False"]
+;; spec "Pair": Pair.fst and Pair.snd, show, =, <
+project {
+  entry: Main.main
+}
+
+ns Main {
+  p: (Pair 1 "x")
+  main: [(show p) (show (Pair.fst p)) (show (Pair.snd p)) (show (= p (Pair 1 "x"))) (show (< (Pair 1 2) (Pair 1 3))) (show (< (Pair 2 0) (Pair 1 9)))]
+}

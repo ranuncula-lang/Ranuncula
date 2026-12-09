@@ -1,7 +1,16 @@
 ;; error: E0447
 ;; N22: if the first part a is found as the inner namespace main.a, the rest is looked up only inside it (it does not go back to the outer a)
-#ns(a x : 1) ,
-#ns(main
-  #ns(a y : 2) ,
-  main : a.x
-)
+project {
+  entry: Main.main
+}
+
+ns A {
+  x: 1
+}
+
+ns Main {
+  main: A.x
+  ns A {
+    y: 2
+  }
+}

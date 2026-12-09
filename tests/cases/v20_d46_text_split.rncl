@@ -1,7 +1,10 @@
-;; expect: #list("#list(\"a\" \"b\" \"\" \"c\")" "#list(\"a\" \"🇯🇵\" \"b\")" "#list(\"\")" "#list(\"\" \"\")" "\"x-y-z\"" "true" "\"\"")
+;; expect: ["[\"a\" \"b\" \"\" \"c\"]" "[\"a\" \"🇯🇵\" \"b\"]" "[\"\"]" "[\"\" \"\"]" "\"x-y-z\"" "True" "\"\""]
 ;; D46 / spec "text.split", "text.join": an empty sep is the same as text.chars, an empty s gives #list(""), join sep (split sep s) gives back s
-#ns(main
-  s : "a::b::::c" ,
-  main : #list((show (text.split "::" s)) (show (text.split "" "a🇯🇵b")) (show (text.split "," "")) (show (text.split "," ","))
-               (show (text.join "-" (text.split "ab" "xabyabz"))) (show (= (text.join "::" (text.split "::" s)) s)) (show (text.join "," #list())))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  s: "a::b::::c"
+  main: [(show (Text.split "::" s)) (show (Text.split "" "a🇯🇵b")) (show (Text.split "," "")) (show (Text.split "," ",")) (show (Text.join "-" (Text.split "ab" "xabyabz"))) (show (= (Text.join "::" (Text.split "::" s)) s)) (show (Text.join "," []))]
+}

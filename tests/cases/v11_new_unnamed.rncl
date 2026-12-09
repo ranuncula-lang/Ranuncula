@@ -1,5 +1,9 @@
 ;; error: E0512
-#ns(main
-  #sum(T : (c Num)) ,
-  main : #new(c (x 1))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  type T: C Num
+  main: #record(C (x 1))
+}

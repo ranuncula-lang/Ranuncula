@@ -1,3 +1,0 @@
-;; error: E0315
-;; D41 / spec "#fmt": names starting with an uppercase letter (types) cannot be written
-#ns(main main : #fmt("{Int}"))

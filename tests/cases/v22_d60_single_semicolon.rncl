@@ -1,7 +1,9 @@
-;; expect: #list(1 2 3)
+;; expect: [1 2 3]
 ; D60: a single ; is a comment too. The number of ; makes no difference
-#ns(main ; namespace
-  main : #list(1 ; one
-               2 ;; two
-               3) ;;; three
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: [1 2 3]
+}

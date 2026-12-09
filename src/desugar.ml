@@ -1,50 +1,82 @@
-(* Sugar expansion (reference "Syntactic sugar")
+(* Lowering the surface syntax (Syntax) to the core syntax (Core)
 
-   Syntax stage: right after parsing, rewrite the syntax tree into plain syntax.
-   #list #array #pipe #pipef #then #( ) #ns #sum #derive and replacing #as aliases are done here.
-   Sugars of the name resolution stage (#case #new #copy and destructuring bindings) are kept; the type checker expands them while resolving names.
-   Expansion goes from the inside out, and parts made by expansion get the position of the sugar. *)
+   - Expressions: interpolation, list and map literals, lambdas with named and pattern parameters, { } blocks (LetRec),
+     do (a chain of `then`), case, #record / #copy (kept as Sugar for the name resolution stage), #re, `@`.
+   - Namespaces: type definitions become a core type (Sum / alias), constructors, accessors in the namespace of the type's name,
+     and derived implementations. Bindings become annotations, definitions, declarations (annotations with holes) and implementations.
+   Names inserted by expansion point to the prelude (#prelude.X) or to a full name from the root (#root.A.B.x). *)
 open Errors
-open Parser
+module S = Syntax
+open Core
 
-(* names starting with an ASCII lowercase letter (named arguments, #sum constructors and fields, #as aliases) *)
-let starts_lower n = n <> "" && n.[0] >= 'a' && n.[0] <= 'z'
-let starts_upper n = n <> "" && n.[0] >= 'A' && n.[0] <= 'Z'
-
-(* Names inserted by expansion point to the initial environment, unaffected by user bindings (reference "Expansion stages").
-   `#` is not part of identifiers, so users cannot define these names *)
 let prelude name pos = Var ("#prelude." ^ name, pos)
-
-(* full name from root (no relative lookup) *)
 let rooted name pos = Var ("#root." ^ name, pos)
 
-(* right side of types defined with #sum and display names of their constructors (used for printing values) *)
+(* information on types defined with `type`. The key is the full name from root (prelude types use just the name) *)
+type sum_info = {
+  si_full : string;
+  si_path : string list option; (* namespace of the definition (None for the prelude) *)
+  si_nparams : int;
+  si_ctors : (string * expr list * string list option) list; (* full name, field types, field names *)
+}
+
+type xitem =
+  | XType of string * expr * pos (* core type: Sum (Fields ...) or an alias, with Lam (Type...) for parameters *)
+  | XAnn of string * expr * pos * (string * pos * (string * pos) list) list (* annotation without holes, where-constraints *)
+  | XDef of string * expr * pos
+  | XDecl of string * expr * pos (* annotation with holes: a name with per-type implementations *)
+  | XImpl of string * expr * expr * pos * sum_info option (* name @Type: rhs (the info is set for derived implementations) *)
+  | XNs of xns
+  | XDeprecated of string * pos * string
+
+and xns = { xname : string; xpath : string list; xpos : pos; xitems : xitem list }
+
+(* right sides of core types and display names of their constructors (used for printing values) *)
 let sum_ctors : (expr * string list) list ref = ref []
 
-(* right sides of constructors and accessors defined automatically by #sum (excluded from test collection) *)
+(* right sides of constructors and accessors defined automatically (excluded from test collection) *)
 let generated : expr list ref = ref []
 
-(* warnings of the syntax stage *)
 let warnings : (pos * Msg.t) list ref = ref []
 
 (* full names of accessors not created (fields not shared; used for hints in errors) *)
 let uncommon_fields : string list ref = ref []
 
-(* full names of user namespaces (used to check the target of #as) *)
+(* full names of user namespaces (targets of namespace aliases) *)
 let user_namespaces : string list ref = ref []
 
-let initial_namespaces = [ "num"; "float"; "text"; "bytes"; "array"; "list"; "map"; "set"; "maybe"; "result"; "math"; "io"; "path"; "random"; "regex"; "debug"; "test"; "run"; "pair" ]
+let sum_table : (string, sum_info) Hashtbl.t = Hashtbl.create 16
 
+(* right side of the compare implementation made by `derive <` (dropped if a field type has no compare) *)
+let derived_compare : expr list ref = ref []
+
+(* extern declarations: index -> (type, module file, function name, full name, position) *)
+let externs : (int * (expr * string * string * string * pos)) list ref = ref []
+
+let initial_namespaces =
+  [ "Num"; "Float"; "Text"; "Bytes"; "Array"; "List"; "Map"; "Set"; "Maybe"; "Result"; "Math"; "Io"; "Path"; "Random"; "Regex"; "Debug"; "Test";
+    "Run"; "Pair"; "Rana" ]
+
+let reset () =
+  externs := []; sum_ctors := []; generated := []; derived_compare := []; warnings := []; uncommon_fields := []; user_namespaces := [];
+  Hashtbl.reset sum_table
+
+let counter = ref 0
+let fresh base = incr counter; Printf.sprintf "#%s%d" base !counter
+let full_name path n = match path with None | Some [] -> n | Some ps -> String.concat "." (ps @ [ n ])
+let holes k pos = List.init k (fun _ -> Var ("_", pos))
+let pct k pos = Var ("%" ^ string_of_int k, pos)
+let ref_name path n pos = match path with None -> prelude n pos | Some ps -> rooted (String.concat "." (ps @ [ n ])) pos
+let tvar k = if k <= 26 then String.make 1 (Char.chr (96 + k)) else "t" ^ string_of_int k
+
+(* ---- lists ---- *)
 let list_chunk = 64
 
 let list_of pos items =
-  (* each cons gets the element's position (to report type errors at that element) *)
-  let conses pos items = List.fold_right (fun x acc -> App (prelude "cons" (pos_of x), [ x; acc ], pos_of x)) items (prelude "nil" pos) in
+  let conses pos items = List.fold_right (fun x acc -> App (prelude "Cons" (pos_of x), [ x; acc ], pos_of x)) items (prelude "Nil" pos) in
   if List.compare_length_with items list_chunk <= 0 then conses pos items
   else begin
-    (* Long lists: nesting cons makes the depth proportional to the number of elements, which exhausts the stack in checking and translation.
-       Build runs of list_chunk conses and repeatedly join list_chunk of them with the internal #list.concat
-       (the nesting depth is list_chunk × log n / log list_chunk; the value equals the cons chain) *)
+    (* long lists: join chunks with #list.concat so the nesting depth stays logarithmic *)
     let rec groups acc cur k = function
       | [] -> List.rev (if cur = [] then acc else List.rev cur :: acc)
       | x :: r -> if k = list_chunk then groups (List.rev cur :: acc) [ x ] 1 r else groups acc (x :: cur) (k + 1) r
@@ -52,690 +84,528 @@ let list_of pos items =
     let first g = pos_of (List.hd g) in
     let rec up = function
       | [ e ] -> e
-      | es -> up (List.map (fun g -> App (prelude "#list.concat" (first g), [ conses (first g) g ], first g)) (groups [] [] 0 es))
+      | es -> up (List.map (fun g -> App (prelude "#List.concat" (first g), [ conses (first g) g ], first g)) (groups [] [] 0 es))
     in
     up (List.map (fun g -> conses (first g) g) (groups [] [] 0 items))
   end
 
-(* ---- #as aliases ---- *)
-(* alias table: alias -> replacement (#root.namespace or #prelude.namespace) *)
-let alias_target target pos =
-  if String.contains target '.' && String.length target > 0 && target.[0] = '#' then
-    syntax_err pos (Msg.p "E0301" "invalid namespace name in `#as`");
-  if List.mem target !user_namespaces then "#root." ^ target
-  else if List.mem target initial_namespaces then "#prelude." ^ target
-  else syntax_err pos (Msg.p "E0302" "the target of `#as`, `%s`, is not a namespace (write the full name from the root)" target)
-
-let check_alias_name alias pos =
-  if not (starts_lower alias) || String.contains alias '.' then
-    syntax_err pos (Msg.p "E0303" "the alias `%s` must start with a lowercase ASCII letter and must not contain `.`" alias);
-  let roots = List.filter (fun n -> not (String.contains n '.')) !user_namespaces in
-  if List.mem alias roots || List.mem alias initial_namespaces then
-    warnings := (pos, Msg.p "W0006" "the alias `%s` hides the namespace with the same name (`%s.x` refers to names through the alias)" alias alias) :: !warnings
-
-(* replace a name starting with an alias with the name in the original namespace *)
+(* ---- namespace aliases (A14-3): alias -> replacement prefix ---- *)
 let apply_alias al name =
   match String.index_opt name '.' with
   | Some k when k > 0 -> (
       let first = String.sub name 0 k in
       match List.assoc_opt first al with Some repl -> repl ^ String.sub name k (String.length name - k) | None -> name)
-  | _ -> name
+  | _ -> ( match List.assoc_opt name al with Some repl -> repl | None -> name)
 
-(* ---- #map (reference "#map: map literals"): map.from-list #list((pair k v)...) ---- *)
+let alias_target target pos =
+  if List.mem target !user_namespaces then "#root." ^ target
+  else if List.mem target initial_namespaces then "#prelude." ^ target
+  else syntax_err pos (Msg.p "E0302" "the target of the namespace alias, `%s`, is not a namespace (write its full name from the root)" target)
+
+let aliases_of items =
+  let seen = Hashtbl.create 4 in
+  List.filter_map
+    (function
+      | S.INsAlias (a, ap, target, tp) ->
+          if Hashtbl.mem seen a then syntax_err ap (Msg.p "E0344" "the alias `%s` is defined twice in the same place" a);
+          Hashtbl.replace seen a ();
+          if List.mem a !user_namespaces || List.mem a initial_namespaces then
+            warnings := (ap, Msg.p "W0006" "the alias `%s` hides the namespace with the same name (`%s.x` refers to names through the alias)" a a) :: !warnings;
+          Some (a, alias_target target tp)
+      | _ -> None)
+    items
+
+(* ---- types ---- *)
+let rec lower_ty al params t =
+  match t with
+  | S.TName (n, p) -> Var (apply_alias al n, p)
+  | S.TVar (v, p) -> (
+      let rec idx k = function [] -> None | x :: r -> if x = v then Some k else idx (k + 1) r in
+      match idx 1 params with Some k -> pct k p | None -> Var (v, p))
+  | S.TApp (h, args, p) -> App (lower_ty al params h, List.map (lower_ty al params) args, p)
+  | S.TArrow (a, b, p) -> App (Var ("->", p), [ lower_ty al params a; lower_ty al params b ], p)
+
+let rec has_hole = function
+  | S.TVar (v, _) -> String.length v > 1 && v.[0] = '_'
+  | S.TName _ -> false
+  | S.TApp (h, args, _) -> has_hole h || List.exists has_hole args
+  | S.TArrow (a, b, _) -> has_hole a || has_hole b
+
+(* ---- literals ---- *)
 let num_text = function NNum q -> Rat.to_string q | NFloat f -> Printf.sprintf "%h" f
 
-(* key for detecting literals of the same value, and its display (1 and 0x1, "a" and "\u{61}" are the same) *)
 let literal_key = function
-  | Num (NNum q, _) -> Some ("i" ^ Rat.to_string q, Num.to_text q)
-  | Num (NFloat f, _) when not (Float.is_nan f) -> Some ("f" ^ num_text (NFloat f), Prims.float_show f)
-  | Str (t, _) -> Some ("s" ^ t, Prims.quote_text t)
+  | S.ENum (NNum q, _) -> Some ("i" ^ Rat.to_string q, Num.to_text q)
+  | S.ENum (NFloat f, _) when not (Float.is_nan f) -> Some ("f" ^ num_text (NFloat f), Prims.float_show f)
+  | S.EStr (t, _) -> Some ("s" ^ t, Prims.quote_text t)
   | _ -> None
 
-let expand_map ex items p =
-  let seen = Hashtbl.create 8 in
-  let pairs =
-    List.map
-      (fun (item, multi) ->
-        match item with
-        | App (k, [ v ], ip) when multi ->
-            (* keys that are literals of the same value are an error (1 and 0x1, "a" and "\u{61}" are the same) *)
+(* ---- patterns ---- *)
+let rec lower_pat al = function
+  | S.PWild p -> PWild p
+  | S.PVar (n, p) -> PVar (n, p)
+  | S.PNum (q, p) -> PLit (Num (q, p))
+  | S.PStr (x, p) -> PLit (Str (x, p))
+  | S.PCon (c, p, args) ->
+      PCon (apply_alias al c, p, List.map (function S.APat q -> APat (lower_pat al q) | S.AField (f, fp, q) -> AField (f, fp, Option.map (lower_pat al) q)) args)
+  | S.PList (front, rest, back, p) -> PList (List.map (lower_pat al) front, rest, List.map (lower_pat al) back, p)
+
+let rec pat_vars = function
+  | S.PVar (n, p) -> [ (n, p) ]
+  | S.PCon (_, _, args) ->
+      List.concat_map (function S.APat q -> pat_vars q | S.AField (f, fp, None) -> [ (f, fp) ] | S.AField (_, _, Some q) -> pat_vars q) args
+  | S.PList (f, r, b, _) -> List.concat_map pat_vars f @ (match r with Some (n, p) when n <> "_" -> [ (n, p) ] | _ -> []) @ List.concat_map pat_vars b
+  | _ -> []
+
+(* ---- expressions ---- *)
+let rec lower al e =
+  let lo = lower al in
+  match e with
+  | S.EVar (n, p) -> Var (apply_alias al n, p)
+  | S.ENum (q, p) -> Num (q, p)
+  | S.EStr (x, p) -> Str (x, p)
+  | S.EParen (e, _) -> lo e
+  | S.EInterp (parts, p) -> (
+      let piece = function
+        | S.IText x -> Str (x, p)
+        | S.ICode (items, last, cp) -> App (prelude "display" cp, [ lower_block al items last cp ], cp)
+      in
+      match List.map piece parts with
+      | [] -> Str ("", p)
+      | first :: rest -> List.fold_left (fun acc x -> App (prelude "Text.concat" p, [ acc; x ], p)) first rest)
+  | S.EApp (f, args, p) -> App (lo f, List.map lo args, p)
+  | S.ELam (params, body, p) -> lower_lambda al params body p
+  | S.EBlock (items, last, p) -> lower_block al items last p
+  | S.ECase (v, arms, p) ->
+      Case
+        ( lo v,
+          List.map (fun (a : S.arm) -> { pats = List.map (lower_pat al) a.apats; guard = Option.map lo a.guard; body = lo a.abody; arm_pos = a.apos }) arms,
+          p )
+  | S.EDo (stmts, p) -> lower_do al stmts p
+  | S.EList (items, p) -> list_of p (List.map lo items)
+  | S.EMap (items, p) ->
+      if List.length items mod 2 = 1 then
+        syntax_err p
+          (Msg.p "E0365" "`%%{ }` has an odd number of elements (write keys and values alternately; wrap an application in parentheses)");
+      let seen = Hashtbl.create 8 in
+      let rec pairs = function
+        | k :: v :: rest ->
             (match literal_key k with
             | Some (key, shown) ->
                 if Hashtbl.mem seen key then
-                  syntax_err (pos_of k) (Msg.p "E0304" "the key %s appears twice in `#map` (literal keys with the same value are not allowed)" shown);
+                  syntax_err (S.pos_of k) (Msg.p "E0304" "the key %s appears twice in `%%{ }` (literal keys with the same value are not allowed)" shown);
                 Hashtbl.replace seen key ()
             | None -> ());
-            App (prelude "pair" ip, [ ex k; ex v ], ip)
-        | App (_, _ :: _ :: _, ip) when multi ->
-            syntax_err ip (Msg.p "E0305" "each `#map` entry must contain exactly two atoms, a key and a value")
-        | e -> syntax_err (pos_of e) (Msg.p "E0306" "write each `#map` entry as two atoms in parentheses, like `(key value)`"))
-      items
-  in
-  App (prelude "map.from-list" p, [ list_of p pairs ], p)
+            App (prelude "Pair" (S.pos_of k), [ lo k; lo v ], S.pos_of k) :: pairs rest
+        | _ -> []
+      in
+      App (prelude "Map.of" p, [ list_of p (pairs items) ], p)
+  | S.ERecord (c, cp, fields, p) ->
+      Sugar ("record", (Var (apply_alias al c, cp), false) :: List.map (fun (f, fp, e) -> (App (Var (f, fp), [ lo e ], fp), true)) fields, p)
+  | S.ECopy (c, cp, v, fields, p) ->
+      Sugar
+        ("copy", (Var (apply_alias al c, cp), false) :: (lo v, false) :: List.map (fun (f, fp, e) -> (App (Var (f, fp), [ lo e ], fp), true)) fields, p)
+  | S.ERe (x, xp, p) -> (
+      match Extern.regex_error x with
+      | Some m -> syntax_err xp (Msg.p "E0323" "invalid regular expression (InvalidRegex): %s" m)
+      | None -> App (prelude "#Regex.checked" p, [ Str (x, xp) ], p))
+  | S.EAt (e, ty, p) -> At (lo e, lower_ty al [] ty, p)
+  | S.EExtern (_, _, p) ->
+      syntax_err p (Msg.p "E0346" "`extern` can only be the whole right side of a binding directly inside a namespace (with a type annotation)")
 
-(* ---- #set (reference "#set: set literals"): set.from-list #list(e...) ---- *)
-let expand_set ex items p =
+and lower_lambda al params body p =
+  let types, binds =
+    List.split
+      (List.mapi
+         (fun i q ->
+           let k = i + 1 in
+           match q with
+           | S.QName (n, np) -> (Var ("_", np), Some (fun acc -> Bind (n, pct k np, acc, np)))
+           | S.QWild wp -> (Var ("_", wp), None)
+           | S.QTyped (n, np, ty) -> (lower_ty al [] ty, if n = "_" then None else Some (fun acc -> Bind (n, pct k np, acc, np)))
+           | S.QPat pat ->
+               let pp = S.pat_pos pat in
+               (Var ("_", pp), Some (fun acc -> Destr (lower_pat al pat, pct k pp, acc, pp))))
+         params)
+  in
+  (* check duplicate parameter names *)
   let seen = Hashtbl.create 8 in
   List.iter
-    (fun (e, _) ->
-      match literal_key e with
-      | Some (key, shown) ->
-          if Hashtbl.mem seen key then
-            syntax_err (pos_of e) (Msg.p "E0307" "the element %s appears twice in `#set` (literal elements with the same value are not allowed)" shown);
-          Hashtbl.replace seen key ()
-      | None -> ())
-    items;
-  App (prelude "set.from-list" p, [ list_of p (List.map (fun (x, _) -> ex x) items) ], p)
-
-(* ---- #fmt (reference "#fmt: string interpolation") ----
-   `{` and `}` are judged by the characters written in the source (the escape \u{7B} is an ordinary character), so
-   the string literal is re-read from the source. Errors are reported at positions inside the string *)
-type fmt_part = FText of string * pos | FName of string * pos
-
-let fmt_parts (sp : pos) =
-  let t = sp.src.text in
-  let n = String.length t in
-  let at off = { sp with off } in
-  let parts = ref [] and buf = Buffer.create 16 and buf_start = ref (sp.off + 1) in
-  let flush () =
-    if Buffer.length buf > 0 then parts := FText (Buffer.contents buf, at !buf_start) :: !parts;
-    Buffer.clear buf
-  in
-  let is_name_char c = not (Lexer.is_space c || Lexer.is_sym c || c = '"' || c = '{' || c = '}') in
-  let rec go i =
-    if i >= n then syntax_err sp (Msg.p "E0102" "unterminated string literal")
-    else
-      match t.[i] with
-      | '"' -> flush (); i
-      | '\\' ->
-          (* escapes are interpreted as in ordinary string literals (already validated by the lexer) *)
-          if Buffer.length buf = 0 then buf_start := i;
-          (match t.[i + 1] with
-          | 'n' -> Buffer.add_char buf '\n'; go (i + 2)
-          | 't' -> Buffer.add_char buf '\t'; go (i + 2)
-          | '"' -> Buffer.add_char buf '"'; go (i + 2)
-          | '\\' -> Buffer.add_char buf '\\'; go (i + 2)
-          | _ ->
-              let k = String.index_from t (i + 3) '}' in
-              Buffer.add_utf_8_uchar buf (Uchar.of_int (int_of_string ("0x" ^ String.sub t (i + 3) (k - i - 3))));
-              go (k + 1))
-      | '{' when i + 1 < n && t.[i + 1] = '{' -> if Buffer.length buf = 0 then buf_start := i; Buffer.add_char buf '{'; go (i + 2)
-      | '}' when i + 1 < n && t.[i + 1] = '}' -> if Buffer.length buf = 0 then buf_start := i; Buffer.add_char buf '}'; go (i + 2)
-      | '}' -> syntax_err (at i) (Msg.p "E0308" "the `}` in `#fmt` has no matching `{` (write a literal `}` as `}}`)")
-      | '{' ->
-          flush ();
-          let j = ref (i + 1) in
-          while !j < n && is_name_char t.[!j] && t.[!j] <> ';' do incr j done;
-          let name = String.sub t (i + 1) (!j - i - 1) in
-          let close_or_err () =
-            if !j >= n || t.[!j] = '"' then syntax_err (at i) (Msg.p "E0309" "unclosed `{` in `#fmt`")
-            else if t.[!j] <> '}' then
-              syntax_err (at !j) (Msg.p "E0310" "`{ }` in `#fmt` can contain only a single name (no function application or spaces)")
-          in
-          if name = "" then (
-            if !j < n && t.[!j] = '}' then syntax_err (at i) (Msg.p "E0311" "no name inside `{ }` in `#fmt`");
-            if !j >= n || t.[!j] = '"' then syntax_err (at i) (Msg.p "E0309" "unclosed `{` in `#fmt`");
-            syntax_err (at i) (Msg.p "E0312" "no name after `{` in `#fmt`"));
-          close_or_err ();
-          let np = at (i + 1) in
-          let c = name.[0] in
-          if Lexer.is_digit c || ((c = '~' || c = '-') && String.length name > 1 && Lexer.is_digit name.[1]) then
-            syntax_err np (Msg.p "E0313" "a literal cannot appear inside `{ }` in `#fmt` (write a name)");
-          Lexer.check_invisible sp.src (i + 1) !j;
-          if c = '%' && not (Lexer.valid_pct name) then
-            syntax_err np (Msg.p "E0109" "`%s`: a token starting with `%%` must have the form `%%n` (a decimal number without a leading 0)" name);
-          if name = "_" then syntax_err np (Msg.p "E0314" "`_` cannot appear inside `{ }` in `#fmt` (write a name)");
-          if starts_upper name then syntax_err np (Msg.p "E0315" "a type name cannot appear inside `{ }` in `#fmt` (write a value name)");
-          parts := FName (name, np) :: !parts;
-          buf_start := !j + 1;
-          go (!j + 1)
-      | _ -> if Buffer.length buf = 0 then buf_start := i; Buffer.add_char buf t.[i]; go (i + 1)
-  in
-  ignore (go (sp.off + 1));
-  List.rev !parts
-
-let expand_fmt items p =
-  match items with
-  | [ (Str (_, sp), _) ] -> (
-      let parts = fmt_parts sp in
-      let piece = function
-        | FText (x, xp) -> Str (x, xp)
-        | FName (n, np) -> App (prelude "display" np, [ Var (n, np) ], np)
-      in
-      (* join the string parts and display name from the left with text.concat *)
-      match parts with
-      | [] -> Str ("", sp)
-      | [ FText (x, _) ] -> Str (x, sp)
-      | first :: rest -> List.fold_left (fun acc x -> App (prelude "text.concat" p, [ acc; piece x ], p)) (piece first) rest)
-  | _ -> syntax_err p (Msg.p "E0316" "`#fmt` takes exactly one string literal")
-
-let rec expand ?(al = []) e =
-  let ex = expand ~al in
-  match e with
-  | Var (n, p) -> Var (apply_alias al n, p)
-  | Num _ | Str _ -> e
-  | App (f, args, p) -> App (ex f, List.map ex args, p)
-  | Bind (n, rhs, body, p) -> Bind (n, ex rhs, ex body, p)
-  | Lam (types, body, p) -> expand_lambda ~al types body p
-  | SLam (n, body, p) -> SLam (n, ex body, p)
-  | SumDef (_, _, p) -> syntax_err p (Msg.p "E0317" "`#sum` can only appear directly inside a namespace")
-  | DeriveDef (_, _, p) -> syntax_err p (Msg.p "E0318" "`#derive` can only appear directly inside a namespace")
-  | AsBind (target, tp, alias, body, _) ->
-      check_alias_name alias tp;
-      let repl = alias_target target tp in
-      expand ~al:((alias, repl) :: al) body
-  | Case (v, arms, p) -> Case (ex v, List.map (fun a -> { a with pat = List.map ex a.pat; body = ex a.body }) arms, p)
-  | Destr (pat, rhs, body, p) -> Destr (List.map ex pat, ex rhs, ex body, p)
-  | Sugar (None, _, p) -> syntax_err p (Msg.p "E0319" "an unnamed `#( ... )` cannot be used here (it is only for named arguments after `\\`)")
-  | Sugar (Some ("pipe" | "pipef" as name), items, p) -> (
-      (* the kind of a stage is decided by its form before expansion (reference "#pipe and #pipef") *)
-      let first = name = "pipef" in
-      let stage prev (st, inserting) =
-        match st with
-        | App (f, args, sp) when inserting ->
-            (* an application of 2 or more atoms in brackets: insert the previous result *)
-            let f = ex f and args = List.map ex args in
-            if first then App (f, prev :: args, sp) else App (f, args @ [ prev ], sp)
-        | _ -> App (ex st, [ prev ], pos_of st) (* otherwise: apply the stage as a function *)
-      in
-      match items with
-      | [] -> syntax_err p (Msg.p "E0320" "`#%s` needs an initial value" name)
-      | (init, _) :: stages -> List.fold_left stage (ex init) stages)
-  | Sugar (Some "then", items, p) -> (
-      (* reference "#then": join the stages from the left with result.then *)
-      match List.map (fun (x, _) -> ex x) items with
-      | [] -> syntax_err p (Msg.p "E0321" "`#then` needs a first value")
-      | r :: stages -> List.fold_left (fun acc st -> App (prelude "result.then" (pos_of st), [ acc; st ], pos_of st)) r stages)
-  | Sugar (Some "io", items, p) -> (
-      (* reference "#io": join the stages from the left with io.then *)
-      match List.map (fun (x, _) -> ex x) items with
-      | [] -> syntax_err p (Msg.p "E0322" "`#io` needs a first value")
-      | r :: stages -> List.fold_left (fun acc st -> App (prelude "io.then" (pos_of st), [ acc; st ], pos_of st)) r stages)
-  | Sugar (Some "re", items, p) -> (
-      (* reference "#re": checked at the syntax stage with the standard extension's compile *)
-      match items with
-      | [ (Str (pat, sp), _) ] -> (
-          match Extern.regex_error pat with
-          | Some m -> syntax_err sp (Msg.p "E0323" "invalid regular expression (invalid-regex): %s" m)
-          | None -> App (prelude "#regex.checked" p, [ Str (pat, sp) ], p))
-      | _ -> syntax_err p (Msg.p "E0324" "`#re` takes exactly one string literal"))
-  | Sugar (Some "map", items, p) -> expand_map ex items p
-  | Sugar (Some "set", items, p) -> expand_set ex items p
-  | Sugar (Some "bytes", items, p) ->
-      (* reference "#bytes" (D64): elements are integer literals from 0 to 255. Expands to bytes.of-list #list(n...) *)
+    (fun q ->
+      let names = match q with S.QName (n, np) | S.QTyped (n, np, _) -> if n = "_" then [] else [ (n, np) ] | S.QPat pat -> pat_vars pat | S.QWild _ -> [] in
       List.iter
-        (fun (e, _) ->
-          match e with
-          | Num (NNum q, _) when Num.is_int q && Z.sign q.num >= 0 && Z.leq q.num (Z.of_int 255) -> ()
-          | Num (NNum q, np) -> syntax_err np (Msg.p "E0325" "the `#bytes` element %s is not an integer from 0 to 255" (Num.to_text q))
-          | e -> syntax_err (pos_of e) (Msg.p "E0326" "`#bytes` elements must be integer literals from 0 to 255"))
-        items;
-      App (prelude "bytes.of-list" p, [ list_of p (List.map fst items) ], p)
-  | Sugar (Some "fmt", items, p) -> expand_fmt items p
-  | Sugar (Some ("new" | "copy" as name), items, p) ->
-      (* expanded at the name resolution stage *)
-      Sugar (Some name, List.map (fun (x, b) -> (ex x, b)) items, p)
-  | Sugar (Some name, items, p) -> (
-      let items = List.map (fun (x, _) -> ex x) items in
-      match name with
-      | "list" -> list_of p items
-      | "array" -> App (prelude "array.of-list" p, [ list_of p items ], p)
-      | _ ->
-          syntax_err p
-            (Msg.p "E0327" "there is no sugar `#%s` (available: #list #array #map #set #bytes #pipe #pipef #then #io #re #fmt #case #new #copy)" name))
-
-(* #(name types...) after \ is one named argument *)
-and expand_lambda ~al types body p =
-  let named = ref [] in
-  let types =
-    List.mapi
-      (fun i t ->
-        match t with
-        | Sugar (None, (Var (n, np), _) :: _, _) when String.contains n '.' ->
-            syntax_err np (Msg.p "E0328" "the named argument `%s` must not contain `.`" n)
-        | Sugar (None, (Var (n, np), _) :: rest, sp) when starts_lower n && rest <> [] ->
-            named := (n, np, i + 1) :: !named;
-            let ty =
-              match List.map (fun (x, _) -> expand ~al x) rest with
-              | [ x ] -> x
-              | f :: args -> App (f, args, sp)
-              | [] -> assert false
-            in
-            ty
-        | Sugar (None, [ (Var (n, np), _) ], _) when starts_lower n ->
-            syntax_err np (Msg.p "E0329" "the named argument `%s` has no type (write `#(%s _)` to let it be inferred)" n n)
-        | Sugar (None, (Var (n, np), _) :: _, _) ->
-            syntax_err np (Msg.p "E0330" "the named argument `%s` must start with a lowercase ASCII letter" n)
-        | Sugar (None, _, sp) -> syntax_err sp (Msg.p "E0331" "write a named argument as `#(name Type)`")
-        | t -> expand ~al t)
-      types
-  in
-  let body =
-    List.fold_left (fun acc (n, np, k) -> Bind (n, Var ("%" ^ string_of_int k, np), acc, np)) (expand ~al body) !named
-  in
+        (fun (n, np) ->
+          if Hashtbl.mem seen n then syntax_err np (Msg.p "E0347" "the parameter `%s` appears twice" n);
+          Hashtbl.replace seen n ())
+        names)
+    params;
+  let body = List.fold_right (fun b acc -> match b with Some f -> f acc | None -> acc) binds (lower al body) in
   Lam (types, body, p)
 
-(* ---- #sum ---- *)
-
-(* information on types defined with #sum. The key is the full name from root (prelude types use just the name) *)
-type sum_info = {
-  si_full : string; (* full name of the type *)
-  si_path : string list option; (* namespace of the definition (None for the prelude) *)
-  si_nparams : int;
-  si_ctors : (string * expr list * string list option) list; (* display name, field types, field names *)
-}
-
-let sum_table : (string, sum_info) Hashtbl.t = Hashtbl.create 16
-
-(* right sides of instances made by #derive and their type information (used for orphan checks and warnings) *)
-let derived : (expr * sum_info) list ref = ref []
-
-(* right side of the compare instance made by #derive(T <) (not made if a field type has no compare) *)
-let derived_compare : expr list ref = ref []
-
-(* #extern declarations: index -> (type expression, module file, function name, name, position). The value is looked up by the name #extern:index *)
-let externs : (int * (expr * string * string * string * pos)) list ref = ref []
-
-let reset () =
-  externs := [];
-  sum_ctors := [];
-  generated := [];
-  derived := [];
-  derived_compare := [];
-  warnings := [];
-  uncommon_fields := [];
-  user_namespaces := [];
-  Hashtbl.reset sum_table
-
-let full_name path n = match path with None | Some [] -> n | Some ps -> String.concat "." (ps @ [ n ])
-let tvar k = if k <= 26 then String.make 1 (Char.chr (96 + k)) else "t" ^ string_of_int k
-let holes k pos = List.init k (fun _ -> Var ("_", pos))
-let pct k pos = Var ("%" ^ string_of_int k, pos)
-
-(* names by which expanded code refers to types and constructors (unaffected by user bindings) *)
-let ref_name path n pos = match path with None -> prelude n pos | Some ps -> rooted (String.concat "." (ps @ [ n ])) pos
-
-(* constructor fields: named (name types...) or types only *)
-let split_fields (c, cp, fs) =
-  let named =
-    List.map
-      (function
-        | App (Var (n, np), ts, ap) when starts_lower n ->
-            let ty = match ts with [ t ] -> t | f :: args -> App (f, args, ap) | [] -> assert false in
-            Some (n, np, ty)
-        | Var (n, np) when starts_lower n ->
-            syntax_err np (Msg.p "E0332" "the named field `%s` has no type" n)
-        | _ -> None)
-      fs
-  in
-  if List.for_all (fun x -> x <> None) named && named <> [] then begin
-    let names = List.map (function Some (n, _, _) -> n | None -> assert false) named in
-    let seen = Hashtbl.create 8 in
-    List.iter
-      (function
-        | Some (n, np, _) ->
-            if String.contains n '.' then syntax_err np (Msg.p "E0333" "the field name `%s` must not contain `.`" n);
-            if Hashtbl.mem seen n then syntax_err np (Msg.p "E0334" "duplicate field name `%s`" n);
-            Hashtbl.replace seen n ()
-        | None -> ())
-      named;
-    (c, cp, List.map (function Some (_, _, t) -> t | None -> assert false) named, Some names)
-  end
-  else if List.exists (fun x -> x <> None) named then
-    syntax_err cp (Msg.p "E0335" "named and unnamed fields cannot be mixed in the constructor `%s`" c)
-  else (c, cp, fs, None)
-
-let check_sum (d : sum_def) p =
-  if not (starts_upper d.sname) then syntax_err d.sname_pos (Msg.p "E0336" "the type name in `#sum` must start with an uppercase letter");
-  if d.sctors = [] then syntax_err p (Msg.p "E0337" "`#sum` needs at least one constructor");
+(* { } (A1): an unordered group of bindings and the last expression *)
+and lower_block al items last p =
+  let al = aliases_of items @ al in
+  let anns = Hashtbl.create 8 and defs = ref [] in
   let seen = Hashtbl.create 8 in
+  let def n np rhs =
+    if Hashtbl.mem seen n then syntax_err np (Msg.p "E0348" "`%s` is bound twice in the same `{ }` (make an inner `{ }` to hide a name)" n);
+    Hashtbl.replace seen n ();
+    defs := (n, np, rhs) :: !defs
+  in
   List.iter
-    (fun (c, cp, _) ->
-      (* internal names starting with `#` can only be written in the prelude (Map's constructor; users cannot split it with #case) *)
-      if not (starts_lower c || (String.length c > 1 && c.[0] = '#')) then
-        syntax_err cp (Msg.p "E0338" "the constructor name `%s` must start with a lowercase ASCII letter" c);
-      if String.contains c '.' then syntax_err cp (Msg.p "E0339" "the constructor name `%s` must not contain `.`" c);
-      if Hashtbl.mem seen c then syntax_err cp (Msg.p "E0340" "duplicate constructor name `%s`" c);
-      Hashtbl.replace seen c ())
-    d.sctors
+    (function
+      | S.IValue (n, np, e, dep) ->
+          (match dep with Some (_, dp) -> syntax_err dp (Msg.p "E0349" "`deprecated` can only follow bindings directly inside a namespace") | None -> ());
+          def n np (lower al e)
+      | S.IAnn (n, np, ty, cons, _) ->
+          if Hashtbl.mem anns n then syntax_err np (Msg.p "E0350" "`%s` has two type annotations" n);
+          if has_hole ty then syntax_err np (Msg.p "E0351" "names with per-type implementations (annotations with holes) can only be declared directly inside a namespace");
+          if cons <> [] then (let _, cp, _ = List.hd cons in syntax_err cp (Msg.p "E0352" "`where` constraints can only be written on annotations directly inside a namespace"));
+          Hashtbl.replace anns n (np, lower_ty al [] ty)
+      | S.IDestr (pat, e, dp) ->
+          let tmp = fresh "d" in
+          def tmp dp (lower al e);
+          let core = lower_pat al pat in
+          List.iter (fun (v, vp) -> def v vp (Destr (core, Var (tmp, dp), Var (v, vp), dp))) (pat_vars pat)
+      | S.IExpr e ->
+          let ep = S.pos_of e in
+          warnings := (ep, Msg.p "W0013" "this line has no name and is not evaluated (to run steps in order, use `do { }`)") :: !warnings;
+          def (fresh "u") ep (lower al e)
+      | S.INsAlias _ -> ()
+      | S.IImpl (_, ip, _, _) -> syntax_err ip (Msg.p "E0353" "per-type implementations can only be written directly inside a namespace")
+      | S.IType d -> syntax_err d.tpos (Msg.p "E0354" "type definitions can only be written directly inside a namespace (not inside `{ }`)")
+      | S.IAlias (_, ap, _, _, _) -> syntax_err ap (Msg.p "E0354" "type definitions can only be written directly inside a namespace (not inside `{ }`)")
+      | S.INs (_, np, _) -> syntax_err np (Msg.p "E0355" "`ns` can only be written directly inside a file or a namespace")
+      | S.IProject (_, pp) -> syntax_err pp (Msg.p "E0356" "`project { }` can only be written directly inside a file"))
+    items;
+  Hashtbl.iter
+    (fun n (np, _) -> if not (Hashtbl.mem seen n) then syntax_err np (Msg.p "E0357" "the type annotation of `%s` has no definition" n))
+    anns;
+  let entries = List.rev_map (fun (n, np, rhs) -> (n, np, Option.map snd (Hashtbl.find_opt anns n), rhs)) !defs in
+  let body = lower al last in
+  if entries = [] then body else LetRec (entries, body, p)
 
-let register_sum ~path (d : sum_def) =
-  let key = full_name path d.sname in
-  Hashtbl.replace sum_table key
-    { si_full = key; si_path = path;
-      si_nparams = (match d.sparams with Some ps -> List.length ps | None -> 0);
-      si_ctors = List.map (fun c -> let n, _, fs, names = split_fields c in (full_name path n, fs, names)) d.sctors }
+(* do (A18): x <- e; rest is `then (\x -> rest) e` *)
+and lower_do al stmts p =
+  let rec go = function
+    | [] -> syntax_err p (Msg.p "E0358" "`do { }` is empty")
+    | [ S.SExpr e ] -> lower al e
+    | [ (S.SBind (_, sp, _) | S.SLet (_, sp, _) | S.SDestr (_, _, sp)) ] ->
+        syntax_err sp (Msg.p "E0359" "the last line of `do { }` must be an expression, not a binding")
+    | S.SBind (x, xp, e) :: rest ->
+        let k = Lam ([ Var ("_", xp) ], (if x = "_" then go rest else Bind (x, pct 1 xp, go rest, xp)), xp) in
+        App (prelude "then" xp, [ k; lower al e ], xp)
+    | S.SLet (x, xp, e) :: rest ->
+        let tmp = fresh "t" in
+        Bind (tmp, lower al e, Bind (x, Var (tmp, xp), go rest, xp), xp)
+    | S.SDestr (pat, e, dp) :: rest ->
+        let tmp = fresh "t" in
+        Bind (tmp, lower al e, Destr (lower_pat al pat, Var (tmp, dp), go rest, dp), dp)
+    | S.SExpr e :: rest ->
+        let ep = S.pos_of e in
+        App (prelude "then" ep, [ Lam ([ Var ("_", ep) ], go rest, ep); lower al e ], ep)
+  in
+  go stmts
 
-(* whether they are the same written type (positions are ignored) *)
+(* ---- type definitions (A11, A17) ---- *)
 let rec same_ast a b =
   match (a, b) with
   | Var (x, _), Var (y, _) -> x = y
   | App (f, xs, _), App (g, ys, _) -> same_ast f g && List.length xs = List.length ys && List.for_all2 same_ast xs ys
   | _ -> false
 
-(* Expansion of #sum (reference "#sum: defining sum types").
-   Returns the list of bindings (name, right side, position) and the namespaces for accessors (constructor name, bindings) *)
-let expand_sum ~path (d : sum_def) p =
-  check_sum d p;
-  let ctors = List.map split_fields d.sctors in
-  (* 1. the type definition *)
+(* derived implementations (`derive` lines): name, implementation type, right side *)
+let derive_impls (info : sum_info) self_ty (name, np) p =
+  let v n = prelude n p in
+  let str x = Str (x, p) in
+  let app f args = App (f, args, p) in
+  let concat a b = app (v "Text.concat") [ a; b ] in
+  let rec has_fn = function Var ("->", _) -> true | App (f, args, _) -> has_fn f || List.exists has_fn args | _ -> false in
+  let ctors = info.si_ctors in
+  let short c = match String.rindex_opt c '.' with Some k -> String.sub c (k + 1) (String.length c - k - 1) | None -> c in
+  if List.exists (fun (_, fs, _) -> List.exists has_fn fs) ctors then
+    syntax_err np (Msg.p "E0342" "the type `%s` has a field of function type, so `%s` cannot be derived for it" info.si_full name);
+  (* the i-th arm of a two-value comparison *)
+  let two_arms per_pair =
+    let arm i (_, fs, _) =
+      let n = List.length fs in
+      let xf j = Var ("#x" ^ string_of_int j, p) in
+      let y_arms =
+        List.mapi (fun j (_, gs, _) -> let k = List.length gs in per_pair i j k (List.init k (fun q -> (xf (q + 1), pct (q + 1) p)))) ctors
+      in
+      let compare_y = app (Var ("#y", p)) y_arms in
+      if n = 0 then compare_y
+      else Lam (holes n p, List.fold_right (fun j acc -> Bind ("#x" ^ string_of_int j, pct j p, acc, p)) (List.init n (fun j -> j + 1)) compare_y, p)
+    in
+    Lam ([ self_ty; self_ty ], Bind ("#xv", pct 1 p, Bind ("#y", pct 2 p, app (Var ("#xv", p)) (List.mapi arm ctors), p), p), p)
+  in
+  let const k c = if k = 0 then c else Lam (holes k p, c, p) in
+  match name with
+  | "show" ->
+      let field j = app (v "#show-field") [ app (v "show") [ pct (j + 1) p ] ] in
+      let arm (c, fs, names) =
+        let n = List.length fs in
+        let c = short c in
+        if n = 0 then str c
+        else
+          match names with
+          | Some names ->
+              (* constructors with named fields: #record(C (f value) ...) *)
+              let parts = List.mapi (fun j f -> concat (str (" (" ^ f ^ " ")) (concat (app (v "show") [ pct (j + 1) p ]) (str ")"))) names in
+              Lam (holes n p, concat (List.fold_left concat (str ("#record(" ^ c)) parts) (str ")"), p)
+          | None -> Lam (holes n p, List.fold_left (fun acc x -> concat acc (concat (str " ") x)) (str c) (List.init n field), p)
+      in
+      [ ("show", Lam ([ self_ty ], app (pct 1 p) (List.map arm ctors), p)) ]
+  | "=" ->
+      let def =
+        two_arms (fun i j k fields ->
+            if j <> i then const k (v "False")
+            else if k = 0 then v "True"
+            else
+              let rec conj = function [ e ] -> e | e :: rest -> app (v "and") [ e; conj rest ] | [] -> v "True" in
+              Lam (holes k p, conj (List.map (fun (x, y) -> app (v "=") [ x; y ]) fields), p))
+      in
+      [ ("=", def) ]
+  | "<" ->
+      let gen fname lt gt eq chain =
+        two_arms (fun i j k fields ->
+            if j < i then const k gt
+            else if j > i then const k lt
+            else if k = 0 then eq
+            else Lam (holes k p, List.fold_right (fun (x, y) acc -> app (v chain) [ app (v fname) [ x; y ]; acc ]) fields eq, p))
+      in
+      let some x = app (v "Some") [ x ] in
+      let cdef = gen "compare" (v "Lt") (v "Gt") (v "Eq") "#c-then" in
+      derived_compare := cdef :: !derived_compare;
+      [ ("partial-compare", gen "partial-compare" (some (v "Lt")) (some (v "Gt")) (some (v "Eq")) "#pc-then"); ("compare", cdef) ]
+  | "display" -> [ ("display", Lam ([ self_ty ], app (v "show") [ pct 1 p ], p)) ]
+  | other -> syntax_err np (Msg.p "E0343" "`derive` can only create `=`, `show`, `display` and `<` (not `%s`)" other)
+
+(* expand a type definition. Returns the items for the namespace and the accessor items for the namespace of the type's name *)
+let expand_type ~al ~path (d : S.tdef) =
+  let p = d.tpos in
+  let params = List.map fst d.tparams in
+  let seen = Hashtbl.create 8 in
+  List.iter
+    (fun (c : S.ctor) ->
+      if Hashtbl.mem seen c.cname then syntax_err c.cpos (Msg.p "E0340" "duplicate constructor name `%s`" c.cname);
+      Hashtbl.replace seen c.cname ())
+    d.tctors;
+  let pseen = Hashtbl.create 4 in
+  List.iter
+    (fun (v, vp) ->
+      if Hashtbl.mem pseen v then syntax_err vp (Msg.p "E0360" "the type parameter `%s` appears twice" v);
+      Hashtbl.replace pseen v ())
+    d.tparams;
+  let ctors =
+    List.map
+      (fun (c : S.ctor) ->
+        let named = List.for_all (function S.FNamed _ -> true | S.FPos _ -> false) c.cfields in
+        let any_named = List.exists (function S.FNamed _ -> true | S.FPos _ -> false) c.cfields in
+        if any_named && not named then syntax_err c.cpos (Msg.p "E0335" "named and unnamed fields cannot be mixed in the constructor `%s`" c.cname);
+        let fseen = Hashtbl.create 8 in
+        let fs = List.map (function S.FPos t -> lower_ty al params t | S.FNamed (_, _, t) -> lower_ty al params t) c.cfields in
+        let names =
+          if any_named then
+            Some
+              (List.map
+                 (function
+                   | S.FNamed (f, fp, _) ->
+                       if Hashtbl.mem fseen f then syntax_err fp (Msg.p "E0334" "duplicate field name `%s`" f);
+                       Hashtbl.replace fseen f ();
+                       f
+                   | S.FPos _ -> assert false)
+                 c.cfields)
+          else None
+        in
+        (c.cname, c.cpos, fs, names))
+      d.tctors
+  in
+  let nparams = List.length params in
+  let key = full_name path d.tname in
+  let info =
+    { si_full = key; si_path = path; si_nparams = nparams; si_ctors = List.map (fun (c, _, fs, names) -> (full_name path c, fs, names)) ctors }
+  in
+  Hashtbl.replace sum_table key info;
+  (* 1. the core type *)
   let fields_of (_, cp, fs, _) = if fs = [] then Var ("Fields", cp) else App (Var ("Fields", cp), fs, cp) in
   let sum = App (Var ("Sum", p), List.map fields_of ctors, p) in
-  let rhs = match d.sparams with Some ps -> Lam (ps, sum, p) | None -> sum in
-  sum_ctors := (rhs, List.map (fun (c, _, _, _) -> full_name path c) ctors) :: !sum_ctors;
-  (* 2. type annotations and definitions of constructors. Each %k referring to a type argument is replaced with a distinct type variable *)
-  let nparams = match d.sparams with Some ps -> List.length ps | None -> 0 in
+  let rhs = if nparams = 0 then sum else Lam (List.map (fun (_, vp) -> Var ("Type", vp)) d.tparams, sum, p) in
+  sum_ctors := (rhs, List.map (fun (c, _, _, _) -> c) ctors) :: !sum_ctors;
+  (* 2. constructors: annotation and definition. %k becomes a type variable *)
   let rec subst e =
     match e with
     | Var (n, vp) when String.length n > 1 && n.[0] = '%' -> (
-        match Numlit.saturating_nat (String.sub n 1 (String.length n - 1)) with
-        | Some k when k >= 1 && k <= nparams -> Var (tvar k, vp)
-        | _ -> e)
+        match Numlit.saturating_nat (String.sub n 1 (String.length n - 1)) with Some k when k >= 1 && k <= nparams -> Var (tvar k, vp) | _ -> e)
     | App (f, args, ap) -> App (subst f, List.map subst args, ap)
     | e -> e
   in
   let self_ty cp =
-    let t = ref_name path d.sname cp in
+    let t = ref_name path d.tname cp in
     if nparams = 0 then t else App (t, List.init nparams (fun k -> Var (tvar (k + 1), cp)), cp)
   in
   let m = List.length ctors in
-  let ctor_binds =
+  let ctor_items =
     List.concat
       (List.mapi
          (fun i (c, cp, fs, _) ->
            let n = List.length fs in
-           let ann = if n = 0 then self_ty cp else App (Var ("->", cp), List.map subst fs @ [ self_ty cp ], cp) in
-           (* the parts receiving values are named #f1 ..., which users cannot write *)
+           let ann = List.fold_right (fun f acc -> App (Var ("->", cp), [ subst f; acc ], cp)) fs (self_ty cp) in
            let fname j = "#f" ^ string_of_int j in
            let arm = pct (i + 1) cp in
            let arms = Lam (holes m cp, (if n = 0 then arm else App (arm, List.init n (fun j -> Var (fname (j + 1), cp)), cp)), cp) in
            let def =
              if n = 0 then arms
-             else
-               Lam (holes n cp,
-                    List.fold_right (fun j acc -> Bind (fname j, pct j cp, acc, cp)) (List.init n (fun j -> j + 1)) arms,
-                    cp)
+             else Lam (holes n cp, List.fold_right (fun j acc -> Bind (fname j, pct j cp, acc, cp)) (List.init n (fun j -> j + 1)) arms, cp)
            in
            generated := def :: !generated;
-           [ (c, ann, cp); (c, def, cp) ])
+           [ XAnn (c, ann, cp, []); XDef (c, def, cp) ])
          ctors)
   in
-  (* 3. accessors: made only if every constructor has a field of that name with the same type *)
+  (* 3. accessors (A17-1): only for fields every constructor has with the same type *)
   let all_named = List.filter_map (fun (_, _, fs, names) -> Option.map (fun ns -> List.combine ns fs) names) ctors in
-  let field_names =
-    List.sort_uniq compare (List.concat_map (fun (_, _, _, names) -> Option.value names ~default:[]) ctors)
-  in
+  let field_names = List.sort_uniq compare (List.concat_map (fun (_, _, _, names) -> Option.value names ~default:[]) ctors) in
   let common f =
     List.length all_named = m
-    && (match List.assoc_opt f (List.hd all_named) with
+    && match List.assoc_opt f (List.hd all_named) with
        | Some t0 -> List.for_all (fun fl -> match List.assoc_opt f fl with Some t -> same_ast t t0 | None -> false) all_named
-       | None -> false)
+       | None -> false
   in
+  List.iter (fun f -> if not (common f) then uncommon_fields := full_name path (d.tname ^ "." ^ f) :: !uncommon_fields) field_names;
   let accessor f =
     let t0 = List.assoc f (List.hd all_named) in
     let ann = App (Var ("->", p), [ self_ty p; subst t0 ], p) in
     let arms =
       List.map
-        (fun (c, cp, fs, names) ->
+        (fun (c, cp, _, names) ->
           let names = Option.get names in
-          let pat = ref_name path c cp :: List.map (fun nm -> if nm = f then Var ("#x", cp) else Var ("_", cp)) names in
-          ignore fs;
-          { pat; body = Var ("#x", cp); arm_pos = cp })
+          let pat = PCon ("#" ^ (match path with None -> "prelude." ^ c | Some ps -> "root." ^ String.concat "." (ps @ [ c ])), cp,
+                          List.map (fun nm -> APat (if nm = f then PVar ("#x", cp) else PWild cp)) names) in
+          { pats = [ pat ]; guard = None; body = Var ("#x", cp); arm_pos = cp })
         ctors
     in
     let def = Lam ([ Var ("_", p) ], Case (pct 1 p, arms, p), p) in
     generated := def :: !generated;
-    [ (f, ann, p); (f, def, p) ]
+    [ XAnn (f, ann, p, []); XDef (f, def, p) ]
   in
-  let accessor_ns =
-    List.filter_map
-      (fun (c, _, _, names) ->
-        match names with
-        | None -> None
-        | Some names ->
-            List.iter
-              (fun f -> if not (common f) then uncommon_fields := full_name path (c ^ "." ^ f) :: !uncommon_fields)
-              names;
-            Some (c, List.concat_map accessor (List.filter common field_names)))
-      ctors
+  let accessors = List.concat_map accessor (List.filter common field_names) in
+  (* 4. derived implementations *)
+  let impl_ty = self_ty p in
+  let impls =
+    List.concat_map
+      (fun (n, np) -> List.map (fun (name, def) -> XImpl (name, impl_ty, def, np, Some info)) (derive_impls info (self_ty p) (n, np) p))
+      d.tderive
   in
-  ((d.sname, rhs, d.sname_pos) :: ctor_binds, accessor_ns)
+  let dep = match d.tdep with Some (desc, dp) -> [ XDeprecated (d.tname, dp, desc) ] | None -> [] in
+  ((XType (d.tname, rhs, p) :: ctor_items) @ impls @ dep, accessors)
 
-(* look up the type name of #derive: from inner namespaces outward, then the prelude. Dotted names are full names from root *)
-let lookup_sum ~path (name, pos) =
-  let name = if String.length name > 6 && String.sub name 0 6 = "#root." then String.sub name 6 (String.length name - 6) else name in
-  let try_key k = Hashtbl.find_opt sum_table k in
-  let found =
-    if String.contains name '.' then try_key name
-    else
-      let rec walk = function
-        | [] -> None
-        | ps -> (match try_key (String.concat "." (ps @ [ name ])) with Some i -> Some i | None -> walk (List.rev (List.tl (List.rev ps))))
-      in
-      match walk (Option.value path ~default:[]) with Some i -> Some i | None -> try_key name
-  in
-  match found with
-  | Some i -> i
-  | None -> syntax_err pos (Msg.p "E0341" "the type `%s` in `#derive` is not defined with `#sum`" name)
+(* ---- namespaces ---- *)
+let rec collect_namespaces path items =
+  List.iter
+    (function
+      | S.INs (n, _, sub) -> user_namespaces := String.concat "." (path @ [ n ]) :: !user_namespaces; collect_namespaces (path @ [ n ]) sub
+      | S.IType d -> user_namespaces := String.concat "." (path @ [ d.tname ]) :: !user_namespaces
+      | _ -> ())
+    items
 
-(* Expansion of #derive (reference "#derive: deriving instances"). Returns instances added to the prelude's = and show *)
-let expand_derive ~al ~path (d : derive_def) p =
-  let info = lookup_sum ~path (apply_alias al d.dtype, d.dtype_pos) in
-  let v n = prelude n p in
-  let str x = Str (x, p) in
-  let app f args = App (f, args, p) in
-  let plus a b = app (v "+") [ a; b ] in
-  let self_ty () =
-    let t = match info.si_path with None -> prelude info.si_full p | Some _ -> rooted info.si_full p in
-    if info.si_nparams = 0 then t else App (t, List.init info.si_nparams (fun k -> Var (tvar (k + 1), p)), p)
-  in
-  (* types containing function types in fields cannot be derived (those through aliases are found by type checking) *)
-  let rec has_fn = function
-    | Var ("->", _) -> true
-    | App (f, args, _) -> has_fn f || List.exists has_fn args
-    | _ -> false
-  in
-  let ctors = info.si_ctors in
-  let one (name, np) =
-    if List.exists (fun (_, fs, _) -> List.exists has_fn fs) ctors then
-      syntax_err np (Msg.p "E0342" "the type `%s` has a field of function type, so `%s` cannot be derived for it" info.si_full name);
-    match name with
-    | "show" ->
-        let ann = App (Var ("->", p), [ Var ("a", p); Var ("Text", p) ], p) in
-        let field j = app (v "#show-field") [ app (v "show") [ pct (j + 1) p ] ] in
-        let arm (c, fs, names) =
-          let n = List.length fs in
-          if n = 0 then str c
-          else
-            match names with
-            | Some names ->
-                (* constructors with named fields use the #new form *)
-                let parts = List.mapi (fun j f -> plus (str (" (" ^ f ^ " ")) (plus (field j) (str ")"))) names in
-                let body = List.fold_left plus (str ("#new(" ^ c)) parts in
-                Lam (holes n p, plus body (str ")"), p)
-            | None ->
-                let parts = List.init n field in
-                let body = List.fold_left (fun acc x -> plus acc (plus (str " ") x)) (str c) parts in
-                Lam (holes n p, body, p)
-        in
-        let def = Lam ([ self_ty () ], app (pct 1 p) (List.map arm ctors), p) in
-        derived := (def, info) :: !derived;
-        [ ("#prelude.show", ann, np); ("#prelude.show", def, np) ]
-    | "=" ->
-        let ann = App (Var ("->", p), [ Var ("a", p); Var ("a", p); Var ("Bool", p) ], p) in
-        (* the i-th arm of the case analysis on x: analyze y, and if the constructor is the same, compare fields from first to last *)
-        let arm i (_, fs, _) =
-          let n = List.length fs in
-          let xf j = Var ("#x" ^ string_of_int j, p) in
-          let y_arms =
-            List.mapi
-              (fun j (_, gs, _) ->
-                let k = List.length gs in
-                if j <> i then (if k = 0 then v "false" else Lam (holes k p, v "false", p))
-                else if k = 0 then v "true"
-                else
-                  let eqs = List.init k (fun q -> app (v "=") [ xf (q + 1); pct (q + 1) p ]) in
-                  let rec conj = function [ e ] -> e | e :: rest -> app (v "and") [ e; conj rest ] | [] -> v "true" in
-                  Lam (holes k p, conj eqs, p))
-              ctors
+(* items of a namespace (or of the prelude when path = None) *)
+let rec lower_items ~al ~path items =
+  let al = aliases_of items @ al in
+  let path_l = Option.value path ~default:[] in
+  let anns = Hashtbl.create 8 in
+  List.iter (function S.IAnn (n, _, ty, _, _) -> Hashtbl.replace anns n ty | _ -> ()) items;
+  (* namespaces made from type names, merged with `ns X { }` of the same name *)
+  let type_ns = Hashtbl.create 4 in
+  let out = ref [] in
+  let emit x = out := x :: !out in
+  List.iter
+    (function
+      | S.IType d ->
+          let own, accs = expand_type ~al ~path d in
+          List.iter emit own;
+          Hashtbl.replace type_ns d.tname (d.tpos, accs)
+      | _ -> ())
+    items;
+  let ns_seen = Hashtbl.create 4 in
+  List.iter
+    (function
+      | S.IType _ | S.INsAlias _ -> ()
+      | S.IAlias (n, p, params, ty, dep) ->
+          let body = lower_ty al (List.map fst params) ty in
+          emit (XType (n, (if params = [] then body else Lam (List.map (fun (_, vp) -> Var ("Type", vp)) params, body, p)), p));
+          Option.iter (fun (desc, dp) -> emit (XDeprecated (n, dp, desc))) dep
+      | S.IValue (n, p, S.EExtern (file, fn, ep), dep) ->
+          let ty =
+            match Hashtbl.find_opt anns n with
+            | Some ty -> lower_ty al [] ty
+            | None -> syntax_err ep (Msg.p "E0361" "`%s`: an `extern` binding needs a type annotation `%s: Type`" n n)
           in
-          let compare_y = app (Var ("#y", p)) y_arms in
-          if n = 0 then compare_y
-          else
-            Lam (holes n p,
-                 List.fold_right (fun j acc -> Bind ("#x" ^ string_of_int j, pct j p, acc, p)) (List.init n (fun j -> j + 1)) compare_y,
-                 p)
-        in
-        let body = app (Var ("#xv", p)) (List.mapi arm ctors) in
-        let def =
-          Lam ([ self_ty (); self_ty () ], Bind ("#xv", pct 1 p, Bind ("#y", pct 2 p, body, p), p), p)
-        in
-        derived := (def, info) :: !derived;
-        [ ("#prelude.=", ann, np); ("#prelude.=", def, np) ]
-    | "<" ->
-        (* order: compare constructors in definition order; if the same, compare fields from first to last (lexicographic) *)
-        let gen fname ret lt gt eq chain =
-          let ann = App (Var ("->", p), [ Var ("a", p); Var ("a", p); ret ], p) in
-          let arm i (_, fs, _) =
-            let n = List.length fs in
-            let xf j = Var ("#x" ^ string_of_int j, p) in
-            let y_arms =
-              List.mapi
-                (fun j (_, gs, _) ->
-                  let k = List.length gs in
-                  let const c = if k = 0 then c else Lam (holes k p, c, p) in
-                  if j < i then const gt
-                  else if j > i then const lt
-                  else if k = 0 then eq
-                  else
-                    let cmps = List.init k (fun q -> app (v fname) [ xf (q + 1); pct (q + 1) p ]) in
-                    Lam (holes k p, List.fold_right (fun c acc -> app (v chain) [ c; acc ]) cmps eq, p))
-                ctors
-            in
-            let compare_y = app (Var ("#y", p)) y_arms in
-            if n = 0 then compare_y
-            else
-              Lam (holes n p,
-                   List.fold_right (fun j acc -> Bind ("#x" ^ string_of_int j, pct j p, acc, p)) (List.init n (fun j -> j + 1)) compare_y,
-                   p)
-          in
-          let body = app (Var ("#xv", p)) (List.mapi arm ctors) in
-          let def = Lam ([ self_ty (); self_ty () ], Bind ("#xv", pct 1 p, Bind ("#y", pct 2 p, body, p), p), p) in
-          derived := (def, info) :: !derived;
-          (def, [ ("#prelude." ^ fname, ann, np); ("#prelude." ^ fname, def, np) ])
-        in
-        let some x = app (v "some") [ x ] in
-        let maybe_order = App (prelude "Maybe" p, [ prelude "Order" p ], p) in
-        let _, pc = gen "partial-compare" maybe_order (some (v "lt")) (some (v "gt")) (some (v "eq")) "#pc-then" in
-        let cdef, c = gen "compare" (prelude "Order" p) (v "lt") (v "gt") (v "eq") "#c-then" in
-        (* compare is made only if every concrete field type has a compare instance (decided by type checking) *)
-        derived_compare := cdef :: !derived_compare;
-        pc @ c
-    | "display" ->
-        (* return the same string as show (reference "display"; requires a show instance) *)
-        let ann = App (Var ("->", p), [ Var ("a", p); Var ("Text", p) ], p) in
-        let def = Lam ([ self_ty () ], app (v "show") [ pct 1 p ], p) in
-        derived := (def, info) :: !derived;
-        [ ("#prelude.display", ann, np); ("#prelude.display", def, np) ]
-    | other -> syntax_err np (Msg.p "E0343" "`#derive` can only create `=`, `show`, `display` and `<` (not `%s`)" other)
-  in
-  List.concat_map one d.dnames
+          let k = List.length !externs in
+          externs := (k, (ty, file, fn, String.concat "." (path_l @ [ n ]), ep)) :: !externs;
+          emit (XDef (n, Var ("#extern:" ^ string_of_int k, ep), p));
+          Option.iter (fun (desc, dp) -> emit (XDeprecated (n, dp, desc))) dep
+      | S.IValue (n, p, e, dep) ->
+          emit (XDef (n, lower al e, p));
+          Option.iter (fun (desc, dp) -> emit (XDeprecated (n, dp, desc))) dep
+      | S.IAnn (n, p, ty, cons, dep) ->
+          if has_hole ty then begin
+            if cons <> [] then (let _, cp, _ = List.hd cons in syntax_err cp (Msg.p "E0362" "a declaration with holes cannot have `where` constraints"));
+            emit (XDecl (n, lower_ty al [] ty, p))
+          end
+          else emit (XAnn (n, lower_ty al [] ty, p, cons));
+          Option.iter (fun (desc, dp) -> emit (XDeprecated (n, dp, desc))) dep
+      | S.IImpl (n, p, ty, e) -> emit (XImpl (n, lower_ty al [] ty, lower al e, p, None))
+      | S.IDestr (pat, e, dp) ->
+          let tmp = fresh "d" in
+          emit (XDef (tmp, lower al e, dp));
+          let core = lower_pat al pat in
+          List.iter (fun (v, vp) -> emit (XDef (v, Destr (core, Var (tmp, dp), Var (v, vp), dp), vp))) (pat_vars pat)
+      | S.INs (n, p, sub) ->
+          if Hashtbl.mem ns_seen n then syntax_err p (Msg.p "E0363" "there are two namespaces named `%s` in the same place" n);
+          Hashtbl.replace ns_seen n ();
+          let sub_path = path_l @ [ n ] in
+          let inner = lower_items ~al ~path:(Some sub_path) sub in
+          let accs = match Hashtbl.find_opt type_ns n with Some (_, a) -> Hashtbl.remove type_ns n; a | None -> [] in
+          (* names made from the type definition and names in `ns X { }` must not clash (A14-2) *)
+          List.iter
+            (function
+              | XAnn (a, _, _, _) ->
+                  List.iter
+                    (function
+                      | XDef (b, _, bp) | XDecl (b, _, bp) | XAnn (b, _, bp, _) when a = b ->
+                          type_err bp (Msg.p "E0364" "`%s` clashes with the accessor `%s.%s` made from the type definition" b n a)
+                      | _ -> ())
+                    inner
+              | _ -> ())
+            accs;
+          emit (XNs { xname = n; xpath = sub_path; xpos = p; xitems = accs @ inner })
+      | S.IExpr e -> syntax_err (S.pos_of e) (Msg.p "E0290" "expected a binding `name: value` (an expression cannot stand alone here)")
+      | S.IProject (_, pp) -> syntax_err pp (Msg.p "E0356" "`project { }` can only be written directly inside a file"))
+    items;
+  Hashtbl.iter
+    (fun n (p, accs) -> if accs <> [] then emit (XNs { xname = n; xpath = path_l @ [ n ]; xpos = p; xitems = accs }))
+    type_ns;
+  List.rev !out
 
-let rec binds_to_expr binds body =
-  match binds with [] -> body | (n, rhs, p) :: rest -> Bind (n, rhs, binds_to_expr rest body, p)
-
-(* expand field types first too (sugars from the inside out) *)
-let expand_sum_fields ?(al = []) (d : sum_def) =
-  { d with
-    sparams = Option.map (List.map (expand ~al)) d.sparams;
-    sctors = List.map (fun (c, cp, fs) -> (c, cp, List.map (expand ~al) fs)) d.sctors }
-
-(* prelude: expand #sum and #derive in order, keeping the binding sequence (an expression) *)
-let rec expand_program e =
-  match e with
-  | Bind (n, rhs, body, p) -> Bind (n, expand rhs, expand_program body, p)
-  | SumDef (d, body, p) ->
-      let d = expand_sum_fields d in
-      register_sum ~path:None d;
-      (* accessors are placed as names `c.f` in the namespace of the constructor name (run, pair, etc.) *)
-      let binds, accs = expand_sum ~path:None d p in
-      let accs = List.concat_map (fun (c, abinds) -> List.map (fun (f, r, bp) -> (c ^ "." ^ f, r, bp)) abinds) accs in
-      binds_to_expr (binds @ accs) (expand_program body)
-  | DeriveDef (d, body, p) -> binds_to_expr (expand_derive ~al:[] ~path:None d p) (expand_program body)
-  | e -> expand e
-
-(* namespaces (after expansion): binding sequences and nested namespaces *)
-type xitem = XBind of string * expr * pos | XNs of xns | XDeprecated of string * pos * string
-and xns = { xname : string; xpath : string list; xpos : pos; xitems : xitem list }
-
-(* expand the namespaces of the source. #derive looks types up later, so register every #sum first *)
-let expand_sources (nss : ns_def list) : xns list =
-  (* namespace names and aliases per namespace *)
-  let rec collect path (ns : ns_def) =
-    let path = path @ [ ns.nsname ] in
-    user_namespaces := String.concat "." path :: !user_namespaces;
-    List.iter
-      (function
-        | ISum (d, _) ->
-            List.iter
-              (fun c -> match split_fields c with n, _, _, Some _ -> user_namespaces := String.concat "." (path @ [ n ]) :: !user_namespaces | _ -> ())
-              d.sctors
-        | INs n -> collect path n
-        | _ -> ())
-      ns.items
+(* the prelude: a flat list of items (accessor namespaces become dotted names) *)
+let lower_prelude items =
+  let rec flatten prefix = function
+    | XNs x -> List.concat_map (flatten (prefix ^ x.xname ^ ".")) x.xitems
+    | XAnn (n, t, p, c) -> [ XAnn (prefix ^ n, t, p, c) ]
+    | XDef (n, e, p) -> [ XDef (prefix ^ n, e, p) ]
+    | XDecl (n, t, p) -> [ XDecl (prefix ^ n, t, p) ]
+    | XImpl (n, t, e, p, d) -> [ XImpl (prefix ^ n, t, e, p, d) ]
+    | x -> [ x ]
   in
-  List.iter (collect []) nss;
-  let ns_aliases (ns : ns_def) =
-    let seen = Hashtbl.create 4 in
-    List.filter_map
-      (function
-        | IAs (target, tp, alias, ap) ->
-            check_alias_name alias ap;
-            if Hashtbl.mem seen alias then
-              syntax_err ap (Msg.p "E0344" "the alias `%s` is defined twice in the same namespace" alias);
-            Hashtbl.replace seen alias ();
-            Some (alias, alias_target target tp)
-        | _ -> None)
-      ns.items
+  (* keep the written order: each type definition is lowered where it stands *)
+  let rec chunks acc cur = function
+    | [] -> List.rev (if cur = [] then acc else List.rev cur :: acc)
+    | (S.IType _ as t) :: rest -> chunks ([ t ] :: (if cur = [] then acc else List.rev cur :: acc)) [] rest
+    | x :: rest -> chunks acc (x :: cur) rest
   in
-  let rec register al path (ns : ns_def) =
-    let path = path @ [ ns.nsname ] in
-    let al = ns_aliases ns @ al in
-    List.iter
-      (function
-        | ISum (d, _) -> register_sum ~path:(Some path) (expand_sum_fields ~al d)
-        | INs n -> register al path n
-        | _ -> ())
-      ns.items
-  in
-  List.iter (register [] []) nss;
-  let rec go al path (ns : ns_def) =
-    if not (starts_lower ns.nsname) || String.contains ns.nsname '.' then
-      syntax_err ns.nspos
-        (Msg.p "E0345" "the namespace name `%s` must start with a lowercase ASCII letter and must not contain `.`" ns.nsname);
-    let path = path @ [ ns.nsname ] in
-    let al = ns_aliases ns @ al in
-    let items =
-      List.concat_map
-        (function
-          | IBind (n, rhs, p) -> [ XBind (n, expand ~al rhs, p) ]
-          | ISum (d, p) ->
-              let binds, accs = expand_sum ~path:(Some path) (expand_sum_fields ~al d) p in
-              List.map (fun (n, r, bp) -> XBind (n, r, bp)) binds
-              @ List.map
-                  (fun (c, abinds) ->
-                    XNs { xname = c; xpath = path @ [ c ]; xpos = p; xitems = List.map (fun (n, r, bp) -> XBind (n, r, bp)) abinds })
-                  accs
-          | IDerive (d, p) -> List.map (fun (n, r, bp) -> XBind (n, r, bp)) (expand_derive ~al ~path:(Some path) d p)
-          | IAs _ -> []
-          | IDeprecated (n, p, d) -> [ XDeprecated (n, p, d) ]
-          | IExtern (n, ty, file, fn, p) ->
-              let k = List.length !externs in
-              externs := (k, (expand ~al ty, file, fn, String.concat "." (path @ [ n ]), p)) :: !externs;
-              [ XBind (n, Var ("#extern:" ^ string_of_int k, p), p) ]
-          | INs n -> [ XNs (go al path n) ])
-        ns.items
-    in
-    { xname = ns.nsname; xpath = path; xpos = ns.nspos; xitems = items }
-  in
-  List.map (go [] []) nss
+  List.concat_map (fun c -> List.concat_map (flatten "") (lower_items ~al:[] ~path:None c)) (chunks [] [] items)
+
+(* user sources: namespaces *)
+let lower_program (nss : (string * pos * S.item list) list) =
+  List.iter (fun (n, _, items) -> user_namespaces := n :: !user_namespaces; collect_namespaces [ n ] items) nss;
+  List.map (fun (n, p, items) -> { xname = n; xpath = [ n ]; xpos = p; xitems = lower_items ~al:[] ~path:(Some [ n ]) items }) nss

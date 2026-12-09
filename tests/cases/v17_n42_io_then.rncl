@@ -3,13 +3,18 @@
 ;; out: 3
 ;; N42 / spec 0.17.1 "Expansion stages": io.then inserted by #io points to the prelude's even if the user defines io.then
 ;; (the namespace io inside main hides the initial environment's io, so I/O is written with functions of namespace out)
-#ns(out
-  say : \ Text , io.println %1 ,
-  ret : \ _ , io.pure %1
-) ,
-#ns(main
-  #ns(io
-    then : \ _ _ , out.ret 999
-  ) ,
-  main : #io((out.say "a") (\ _ , out.say "b") (\ _ , out.ret 3) (\ _ , out.say (show %1)))
-)
+project {
+  entry: Main.main
+}
+
+ns Out {
+  say: \(p1 Text) -> Io.println p1
+  ret: \p2 -> pure p2
+}
+
+ns Main {
+  main: then (\p3 -> Out.say (show p3)) (then (\p4 -> Out.ret 3) (then (\p5 -> Out.say "b") (Out.say "a")))
+  ns Io {
+    then: \p6 p7 -> Out.ret 999
+  }
+}

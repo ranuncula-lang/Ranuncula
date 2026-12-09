@@ -1,8 +1,8 @@
 (* rana lsp: a Language Server Protocol server over standard input/output (a tool; outside the reference)
 
    Features: diagnostics (the code is the diagnostic's code), hover (type and ;;; docs), go to definition, completion, formatting (same as rana fmt).
-   - If the opened file is among the sources read by the project of a nearby folder (from the file's folder upward, the first folder with proj.rncl or main.rncl),
-     every source of the project is checked. Otherwise single-source mode.
+   - If the folder of the opened file holds two or more sources that `rana <folder>` reads (the direct .rncl files whose names do not
+     start with `_`) and the file is one of them, every source of the folder is checked as one program. Otherwise single-source mode.
    - Open documents use their unsaved content.
    - No checking while input keeps coming (check when no input arrives for delay seconds after the last change).
    Positions are UTF-8 code units if the client offers utf-8 in positionEncodings, otherwise UTF-16 code units (the LSP default). All strings are English (as in Rana itself) *)
@@ -169,27 +169,14 @@ let published : (string, string list) Hashtbl.t = Hashtbl.create 8
 
 let read_text path = match Hashtbl.find_opt docs path with Some t -> t | None -> try Driver.read_file path with Sys_error _ -> ""
 
-(* from the file's folder upward, the first folder with proj.rncl or main.rncl *)
-let find_project path =
-  let rec up d =
-    if Sys.file_exists (Filename.concat d "proj.rncl") || Sys.file_exists (Filename.concat d "main.rncl") then Some d
-    else
-      let p = Filename.dirname d in
-      if p = d then None else up p
-  in
-  up (Filename.dirname path)
-
-(* check unit: (project folder or None, source names and paths) *)
+(* check unit: (program folder or None, source names and paths) *)
 let unit_of path =
-  match find_project path with
-  | Some dir -> (
-      match Driver.project_files dir with
-      | files when List.mem path (List.map normalize files) ->
-          let rel p = let pre = dir ^ "/" in if String.length p > String.length pre && String.sub p 0 (String.length pre) = pre then String.sub p (String.length pre) (String.length p - String.length pre) else p in
-          Ok (Some dir, List.map (fun f -> let f = normalize f in (rel f, f)) files)
-      | _ -> Ok (None, [ (Filename.basename path, path) ])
-      | exception Errors.Error (k, m, p) -> Error (k, m, p))
-  | None -> Ok (None, [ (Filename.basename path, path) ])
+  let dir = Filename.dirname path in
+  match Driver.direct_rncl dir with
+  | files when List.length files >= 2 && List.mem path (List.map normalize files) ->
+      Ok (Some dir, List.map (fun f -> let f = normalize f in (Filename.basename f, f)) files)
+  | _ -> Ok (None, [ (Filename.basename path, path) ])
+  | exception Sys_error _ -> Ok (None, [ (Filename.basename path, path) ])
 
 let severity = function Errors.Warning -> 2 | _ -> 1
 
@@ -228,7 +215,7 @@ let check path =
           match
             match dir with
             | Some _ -> Driver.run_sources ~mode:Driver.Check sources
-            | None -> Driver.run_sources ~mode:Driver.Check ~project_files:[] ~ignored_msg:Driver.file_project_msg ~single:true sources
+            | None -> Driver.run_sources ~mode:Driver.Check ~single:true sources
           with
           | _ -> `Ok
           | exception Errors.Error (k, m, pos) -> `Err (k, m, pos)
@@ -302,7 +289,7 @@ let prelude_index =
     (let docs = Hashtbl.create 256 in
      List.iter
        (fun (_, n, off, _) -> if not (Hashtbl.mem docs n) then Hashtbl.replace docs n (Tools.doc_above Prelude_src.text off))
-       (Tools.prelude_defs Prelude_src.text);
+       (Tools.item_defs ~loose:[] (Syntax.parse ~internal:true (Errors.make_source "prelude.rncl" Prelude_src.text)));
      docs)
 
 let prelude_names () =
@@ -337,7 +324,7 @@ let generated n =
 
 (* what the token at off refers to. References inserted by sugar expansion can share the position, so look in this order:
    1. a reference whose written name equals the token, 2. a binding inside an expression at that position, 3. a namespace name defined at that position,
-   4. a reference to a name not given by expansion (such as a name through an #as alias) *)
+   4. a reference to a name not given by expansion (such as a name through a namespace alias) *)
 let lookup path off =
   let text = read_text path in
   match (Hashtbl.find_opt units path, token_at text off) with
@@ -395,21 +382,15 @@ let definition path off =
 
 (* ---- completion ---- *)
 
-(* pairs (alias, namespace) of #as(namespace alias) in the source *)
+(* pairs (alias, namespace) of namespace aliases `ns Alias: Full.Name` in the source (one per line) *)
 let aliases text =
-  let out = ref [] and i = ref 0 in
-  let n = String.length text in
-  while !i + 4 <= n do
-    if String.sub text !i 4 = "#as(" then begin
-      let j = match String.index_from_opt text !i ')' with Some j -> j | None -> n in
-      (match List.filter (fun w -> w <> "") (String.split_on_char ' ' (String.map (fun c -> if c = '\n' || c = '\t' || c = '\r' then ' ' else c) (String.sub text (!i + 4) (j - !i - 4)))) with
-      | [ target; alias ] -> out := (alias, target) :: !out
-      | _ -> ());
-      i := j
-    end
-    else incr i
-  done;
-  !out
+  List.filter_map
+    (fun l ->
+      match List.filter (fun w -> w <> "") (String.split_on_char ' ' (String.map (fun c -> if c = '\t' || c = '\r' || c = ':' then ' ' else c) l)) with
+      | "ns" :: alias :: target :: rest when String.contains l ':' && (rest = [] || (List.hd rest).[0] = ';') -> Some (alias, target)
+      | _ -> None)
+    (String.split_on_char '\n' text)
+
 let kind_function = 3 and kind_variable = 6 and kind_module = 9
 
 let completion path off =
@@ -442,7 +423,7 @@ let completion path off =
       let q = String.sub prefix 0 (k + 1) in
       let starts s = String.length s > String.length q && String.sub s 0 (String.length q) = q in
       List.iter (fun n -> if starts n then let t = prelude_type n in add ?detail:t ~kind:(kind_of t) n) initial;
-      (* #as aliases: search with alias. replaced by the namespace's full name, and show results in the alias form *)
+      (* namespace aliases: search with alias. replaced by the namespace's full name, and show results in the alias form *)
       let first = match String.index_opt q '.' with Some k -> String.sub q 0 k | None -> q in
       List.iter
         (fun (alias, target) ->
@@ -492,7 +473,7 @@ let completion path off =
 (* ---- formatting ---- *)
 let formatting path =
   let text = read_text path in
-  match Parser.parse_source ~single:true (Errors.make_source path text) with
+  match Tools.parse_check path text with
   | exception Errors.Error _ -> Json.Null
   | _ ->
       let out = Fmt.format text in

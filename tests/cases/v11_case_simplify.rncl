@@ -1,12 +1,16 @@
-;; expect: main.num 7
-#ns(main
-  #sum(Expr : (num Num) (add Expr Expr) (mul Expr Expr)) ,
-  #derive(Expr = show) ,
-  simplify : \ #(e Expr) ,
-    #case(e (add (num 0) x , simplify x)
-            (add x (num 0) , simplify x)
-            (mul (num 1) x , simplify x)
-            (mul (num 0) _ , num 0)
-            (_ , e)) ,
-  main : simplify (add (num 0) (mul (num 1) (num 7)))
-)
+;; expect: Num 7
+project {
+  entry: Main.main
+}
+
+ns Main {
+  type Expr: Num Num | Add Expr Expr | Mul Expr Expr
+    derive = show
+  simplify: \(e Expr) -> case e
+      | Add (Num 0) x -> simplify x
+      | Add x (Num 0) -> simplify x
+      | Mul (Num 1) x -> simplify x
+      | Mul (Num 0) _ -> Num 0
+      | _ -> e
+  main: simplify (Add (Num 0) (Mul (Num 1) (Num 7)))
+}

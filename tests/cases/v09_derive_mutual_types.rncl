@@ -1,9 +1,16 @@
-;; expect: #list((ast.block (ast.ret (ast.num -1))) (ast.num 2))
+;; expect: [(Block (Ret (Num -1))) (Num 2)]
 ;; spec "Type definitions": Sum types in the same namespace may refer to each other. #derive instances can use each other too
-#ns(ast
-  #sum(Expr : (num Num) (block Stmt)) ,
-  #sum(Stmt : (ret Expr)) ,
-  #derive(Expr = show) ,
-  #derive(Stmt = show)
-) ,
-#ns(main main : #list((ast.block (ast.ret (ast.num ~1))) (ast.num 2)))
+project {
+  entry: Main.main
+}
+
+ns Ast {
+  type Expr: Num Num | Block Stmt
+    derive = show
+  type Stmt: Ret Expr
+    derive = show
+}
+
+ns Main {
+  main: [(Ast.Block (Ast.Ret (Ast.Num -1))) (Ast.Num 2)]
+}

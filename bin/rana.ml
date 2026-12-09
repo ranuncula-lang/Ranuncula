@@ -11,7 +11,7 @@ open Ranuncula
 let usage () =
   "usage: "
   ^ "rana [run|check|test] [--max-memory SIZE] [FILE [ARG...] | -e SOURCE [ARG...] | -- ARG...]\n\
-    \       rana fmt [--check] [--no-break] [FILE...]\n\
+    \       rana fmt [--check] [FILE...]\n\
     \       rana repl\n\
     \       rana doc [--prelude] [--with-private] [FILE...]\n\
     \       rana lsp\n\
@@ -54,6 +54,7 @@ let () =
     | "--" :: r -> (`Dir, r)
     | [] -> (`Dir, [])
     | f :: _ when String.length f > 0 && f.[0] = '-' && f <> "-" -> Tools.cli_error ~usage:(usage ()) (Msg.p "E0801" "unknown option: %s" f)
+    | f :: r when Sys.file_exists f && Sys.is_directory f -> (`Folder f, r)
     | f :: r -> (`File f, r)
   in
   Prims.program_args := prog_args;
@@ -64,6 +65,7 @@ let () =
       match target with
       | `Source e -> [ ("<-e>", e) ]
       | `Dir -> Driver.current_dir_sources ()
+      | `Folder d -> Extern.base_dir := d; Driver.project_sources d
       | `File f -> (
           (* the project folder is the folder of the given file (the base for #extern paths; reference "Sources to read") *)
           Extern.base_dir := Filename.dirname f;
@@ -73,10 +75,10 @@ let () =
     in
     if sources = [] then Tools.cli_error ~usage:(usage ()) (Msg.p "E0804" "no .rncl files to load");
     match target with
-    | `Dir -> Driver.run_sources ~mode sources
+    | `Dir | `Folder _ -> Driver.run_sources ~mode sources
     (* when a file is given, read only that file and ignore its #project with a warning (N56) *)
-    | `File _ -> Driver.run_sources ~mode ~project_files:[] ~ignored_msg:Driver.file_project_msg ~single:true sources
-    | `Source _ -> Driver.run_sources ~mode ~project_files:[] ~ignored_msg:Driver.file_project_msg ~single:true sources
+    | `File _ -> Driver.run_sources ~mode ~single:true sources
+    | `Source _ -> Driver.run_sources ~mode ~single:true sources
   with
   | out ->
       show_warnings ();

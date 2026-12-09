@@ -1,3 +1,9 @@
-;; error: E0308
-;; D41 / spec "#fmt": } without a matching {
-#ns(main main : #fmt("a}b"))
+;; expect: "a}b"
+;; D41 / spec "#fmt": 0.2 (A26): } outside an interpolation is an ordinary character
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: "a}b"
+}

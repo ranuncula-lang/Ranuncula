@@ -1,7 +1,14 @@
-;; error: E0447
-;; pattern variables are not visible from the right side
-#ns(main
-  #sum(P : (pair Num Num)) ,
-  g : \ _ , (pair a b) : pair 1 a , b ,
-  main : g 0
-)
+;; error: E0429
+;; 0.2 (A1): bindings in { } see each other, so a pattern binding whose right side uses its own names (non-functions) is an error
+project {
+  entry: Main.main
+}
+
+ns Main {
+  type P: Pair Num Num
+  g: \p1 -> {
+      (Pair a b): Pair 1 a
+      b
+    }
+  main: g 0
+}

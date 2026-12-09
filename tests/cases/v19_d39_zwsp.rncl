@@ -1,7 +1,9 @@
 ;; error: E0101
 ;; D39 / example of spec "Invisible characters": U+200B after x
-#ns(main
-  x : 1 ,
-  y : x​ ,
-  main : y
-)
+project { entry: Main.main }
+ns Main {
+ 
+  x: 1
+  y: x​
+  main: y
+}

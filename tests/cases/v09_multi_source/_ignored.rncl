@@ -1,2 +1,8 @@
 ;; this file starts with _, so it is not read (if read, namespace main would be duplicated, an error)
-#ns(main main : 0)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: 0
+}

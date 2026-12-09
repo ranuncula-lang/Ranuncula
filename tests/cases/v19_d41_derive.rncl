@@ -1,8 +1,12 @@
-;; expect: #list("main.p 1 \"a\"" "main.q" "<main.p 1 \"a\">")
+;; expect: ["P 1 \"a\"" "Q" "<P 1 \"a\">"]
 ;; D41 / spec "#derive": display is the same string as show. Usable in #fmt
-#ns(main
-  #sum(T : (p Num Text) (q)) ,
-  #derive(T show display) ,
-  t : p 1 "a" ,
-  main : #list((display t) (display q) #fmt("<{t}>"))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  type T: P Num Text | Q
+    derive show display
+  t: P 1 "a"
+  main: [(display t) (display Q) "<{t}>"]
+}

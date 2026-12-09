@@ -1,6 +1,10 @@
-;; expect: #list("1" "#list(1.5f)" "#list(2)" "#set(1.5f)")
+;; expect: ["1" "[1.5f]" "[2]" "Set.of [1.5f]"]
 ;; N47 (decided in 0.20): map.singleton, map.keys, map.values, map.map, map.filter, map.fold, set.singleton, set.to-list, set.fold do not require compare
-#ns(main
-  m : map.singleton 1.5f 1 ,
-  main : #list((show (map.size (map.filter (\ Float Num , true) m))) (show (map.keys m)) (show (map.values (map.map (\ Num , num.add %1 1) m))) (show (set.singleton 1.5f)))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  m: Map.singleton 1.5f 1
+  main: [(show (Map.size (Map.filter (\(p1 Float) (p2 Num) -> True) m))) (show (Map.keys m)) (show (Map.values (Map.map (\(p3 Num) -> Num.add p3 1) m))) (show (Set.singleton 1.5f))]
+}

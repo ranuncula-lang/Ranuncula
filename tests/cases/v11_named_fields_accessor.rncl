@@ -1,7 +1,10 @@
-;; expect: #list("box" "c")
-#ns(main
-  #sum(Shape : (rect (name Text) (w Float) (h Float))
-               (circle (name Text) (r Float))) ,
-  s : rect "box" 2.0f 3.0f ,
-  main : #list((rect.name s) (circle.name (circle "c" 1.0f)))
-)
+;; expect: ["box" "c"]
+project {
+  entry: Main.main
+}
+
+ns Main {
+  type Shape: Rect (name Text) (w Float) (h Float) | Circle (name Text) (r Float)
+  s: Rect "box" 2.0f 3.0f
+  main: [(Shape.name s) (Shape.name (Circle "c" 1.0f))]
+}

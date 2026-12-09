@@ -1,9 +1,10 @@
-;; expect: #list("#set(1 2 3 5)" "#set(2 3)" "#set(1 3)" "true" "false" "#set(2 3)" "6" "#set(2 3)" "#set(4)" "3" "#set()" "true")
+;; expect: ["Set.of [1 2 3 5]" "Set.of [2 3]" "Set.of [1 3]" "True" "False" "Set.of [2 3]" "6" "Set.of [2 3]" "Set.of [4]" "3" "Set.of []" "True"]
 ;; D42 / spec "Set": set.* functions (union, intersection, difference, subset?, filter, fold in ascending order, remove, singleton, size)
-#ns(main
-  s : #set(3 1 2) ,
-  main : #list((show (set.union s #set(5 1))) (show (set.intersection s #set(2 3 9))) (show (set.difference s #set(2)))
-               (show (set.subset? #set(1 2) s)) (show (set.subset? #set(1 4) s)) (show (set.filter (\ Num , num.gt? %1 1) s))
-               (show (set.fold (\ Num Num , num.add %1 %2) 0 s)) (show (set.remove 1 s)) (show (set.singleton 4)) (show (set.size s))
-               (show (set.remove 1 (set.singleton 1))) (show (= (set.to-list (set.fold (\ Num (Set Num) , set.insert %1 %2) set.empty s)) #list(1 2 3))))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  s: Set.of [3 1 2]
+  main: [(show (Set.union s (Set.of [5 1]))) (show (Set.intersection s (Set.of [2 3 9]))) (show (Set.difference s (Set.of [2]))) (show (Set.subset? (Set.of [1 2]) s)) (show (Set.subset? (Set.of [1 4]) s)) (show (Set.filter (\(p1 Num) -> Num.gt? p1 1) s)) (show (Set.fold (\(p2 Num) (p3 Num) -> Num.add p2 p3) 0 s)) (show (Set.remove 1 s)) (show (Set.singleton 4)) (show (Set.size s)) (show (Set.remove 1 (Set.singleton 1))) (show (= (Set.to-list (Set.fold (\(p4 Num) (p5 Set Num) -> Set.insert p4 p5) Set.empty s)) [1 2 3]))]
+}

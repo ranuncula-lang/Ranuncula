@@ -1,7 +1,11 @@
 ;; out: [exit 1]
 ;; spec "Io and input/output": io.read-line gives none at end of input
-#ns(main
-  main : #io(io.read-line
-             (\ _ , #case(%1 (some name , io.println name)
-                             (none , io.exit 1))))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: then (\p1 -> case p1
+      | Some name -> Io.println name
+      | None -> Io.exit 1) Io.read-line
+}

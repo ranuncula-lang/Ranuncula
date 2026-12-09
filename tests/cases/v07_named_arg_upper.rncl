@@ -1,6 +1,10 @@
-;; error: E0330
-;; spec "Named arguments": names start with an ASCII lowercase letter
-#ns(main
-  f : \ #(Xs Num) , 1 ,
-  main : 0
-)
+;; error: E0491
+;; 0.2: a parameter starting with an uppercase letter is a constructor pattern
+project {
+  entry: Main.main
+}
+
+ns Main {
+  f: \(Xs Num) -> 1
+  main: 0
+}

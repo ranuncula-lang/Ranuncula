@@ -1,6 +1,0 @@
-;; expect: #list("x=1" "x=2")
-;; D41 / spec "#fmt": {%1} is an argument of the innermost user-written \
-#ns(main
-  f : \ Num , #fmt("x={%1}") ,
-  main : #list((f 1) (f 2))
-)

@@ -1,8 +1,16 @@
 ;; expect: 4
-#ns(geo #sum(P : (pt Num))) ,
-#ns(main
-  #as(geo g) ,
-  f : -> g.P Num ,
-  f : \ _ , #case(%1 (g.pt x , x)) ,
-  main : f (g.pt 4)
-)
+project {
+  entry: Main.main
+}
+
+ns Geo {
+  type P: Pt Num
+}
+
+ns Main {
+  ns G: Geo
+  f: G.P -> Num
+  f: \p1 -> case p1
+      | G.Pt x -> x
+  main: f (G.Pt 4)
+}

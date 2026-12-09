@@ -1,6 +1,10 @@
 ;; error: E0420
 ;; spec "String literals": "x"abc is the string "x" and the identifier abc
-#ns(main
-  abc : 1 ,
-  main : "x"abc
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  abc: 1
+  main: "x" abc
+}

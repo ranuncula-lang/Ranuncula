@@ -1,7 +1,11 @@
-;; expect: #list("#map((\"apple\" 2) (\"pear\" 1))" "#map()" "#map((1 (some 2)) (3 none))" "#map((-2 \"b\") (5 \"a\"))")
+;; expect: ["%\{\"apple\" 2, \"pear\" 1}" "%\{}" "%\{1 (Some 2), 3 None}" "%\{-2 \"b\", 5 \"a\"}"]
 ;; D40 / example of spec "#map" and the show format (ascending keys, bracket rule, empty Map)
-#ns(main
-  e : Map Num Num ,
-  e : map.empty ,
-  main : #list((show #map(("pear" 1) ("apple" 2))) (show e) (show #map((3 none) (1 (some 2)))) (show #map((5 "a") (~2 "b"))))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  e: Map Num Num
+  e: Map.empty
+  main: [(show %{"pear" 1, "apple" 2}) (show e) (show %{3 None, 1 (Some 2)}) (show %{5 "a", -2 "b"})]
+}

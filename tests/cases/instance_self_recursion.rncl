@@ -1,8 +1,14 @@
 ;; expect: 3
 ;; an instance directly calling itself at the same type
-#ns(main
-  sz : -> a Num ,
-  sz : \ (List a) , %1 0 (\ _ _ , + (sz %1) (sz %2)) ,
-  sz : \ Num , 1 ,
-  main : sz (cons 1 (cons 2 (cons 3 nil)))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  sz: _a -> Num
+  sz @(List a): \p1 -> case p1
+    | Nil -> 0
+    | Cons p2 p3 -> + (sz p2) (sz p3)
+  sz @Num: \p4 -> 1
+  main: sz (Cons 1 (Cons 2 (Cons 3 Nil)))
+}

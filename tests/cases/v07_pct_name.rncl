@@ -1,6 +1,0 @@
-;; error: E0208
-;; spec "Reserved forms": %n cannot be a definition name
-#ns(main
-  %1 : 5 ,
-  main : 0
-)

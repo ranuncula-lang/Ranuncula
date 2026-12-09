@@ -1,8 +1,8 @@
 ;; mode: test
-;; out: ok   main.t
-;;; out: ;; tests: 1, passed: 1
+;; out: ok   Main.t
+;; out: ;; tests: 1, passed: 1
 ;; spec "Tests": tests are pure values. Building an Io value does not run it
-#ns(main
-  p : io.println "x" ,
-  t : test.check "io" true
-)
+ns Main {
+  p: Io.println "x"
+  t: Test.check "io" True
+}

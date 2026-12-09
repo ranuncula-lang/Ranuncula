@@ -1,8 +1,10 @@
-;; expect: #list("ok #bytes(0 255 160)" "err invalid-number" "err invalid-number" "ok #bytes()" "err invalid-utf8" "ok \"あ\"" "#bytes(227 129 130)" "#bytes(0 255 3 1)")
+;; expect: ["Ok (Bytes.of [0 255 160])" "Err InvalidNumber" "Err InvalidNumber" "Ok (Bytes.of [])" "Err InvalidUtf8" "Ok \"あ\"" "Bytes.of [227 129 130]" "Bytes.of [0 255 3 1]"]
 ;; 0.23 (D64) spec "Bytes": of-hex (uppercase allowed; odd length and non-hex characters give invalid-number), to-text (invalid-utf8 unless UTF-8),
 ;; of-text, of-list (truncated, modulo 256)
-#ns(main
-  main : #list((show (bytes.of-hex "00FFa0")) (show (bytes.of-hex "0")) (show (bytes.of-hex "zz")) (show (bytes.of-hex ""))
-               (show (bytes.to-text #bytes(255))) (show (bytes.to-text (bytes.of-text "あ"))) (show (bytes.of-text "あ"))
-               (show (bytes.of-list #list(256 -1 3.7 -255))))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: [(show (Bytes.of-hex "00FFa0")) (show (Bytes.of-hex "0")) (show (Bytes.of-hex "zz")) (show (Bytes.of-hex "")) (show (Bytes.to-text (Bytes.of [255]))) (show (Bytes.to-text (Bytes.of-text "あ"))) (show (Bytes.of-text "あ")) (show (Bytes.of [256 -1 3.7 -255]))]
+}

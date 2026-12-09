@@ -1,18 +1,26 @@
 ;; expect: 240
-#ns(main
-  + : -> a a a ,
-  + : \ Num Num , num.add %1 %2 ,
-  + : \ Text Text , text.concat %1 %2 ,
-  get-or : -> (Maybe a) a a ,
-  get-or : \ _ _ , %1 %2 (\ _ , %1) ,
-  fold : -> (-> b a b) b (List a) b ,
-  fold : \ _ _ _ , f : %1 , acc : %2 ,
-    %3 acc (\ _ _ , fold f (f acc %1) %2) ,
-  reduce : -> (-> a a a) (List a) (Maybe a) ,
-  reduce : \ _ _ , f : %1 , %2 none (\ _ _ , some (fold f %1 %2)) ,
-  fact : -> Num Num ,
-  fact : \ _ , #case((= %1 0) (true , 1)
-                              (false , * %1 (fact (- %1 1)))) ,
-  xs : cons 1 (cons 2 (cons 3 (cons 4 nil))) ,
-  main : + (fact 5) (+ (fold + 100 xs) (get-or (reduce + xs) 0))
-)
+;; the 0.1 appendix sample in 0.2 syntax
+project {
+  entry: Main.main
+}
+
+ns Main {
+  get-or: Maybe a -> a -> a
+  get-or: \m d -> case m
+    | None -> d
+    | Some x -> x
+  fold: (b -> a -> b) -> b -> List a -> b
+  fold: \f acc xs -> case xs
+    | [] -> acc
+    | [x ..r] -> fold f (f acc x) r
+  reduce: (a -> a -> a) -> List a -> Maybe a
+  reduce: \f xs -> case xs
+    | [] -> None
+    | [x ..r] -> Some (fold f x r)
+  fact: Num -> Num
+  fact: \n -> case n
+    | 0 -> 1
+    | _ -> * n (fact (- n 1))
+  xs: [1 2 3 4]
+  main: + (fact 5) (+ (fold + 100 xs) (get-or (reduce + xs) 0))
+}

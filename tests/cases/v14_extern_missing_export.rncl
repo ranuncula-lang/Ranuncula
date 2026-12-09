@@ -1,6 +1,11 @@
 ;; error: E0437
 ;; spec "Passing format": the module must export the function
-#ns(main
-  #extern(f (-> Num Num) "wasm_modules/ext_pure.wasm" "nothing") ,
-  main : f 1
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  f: Num -> Num
+  f: extern "wasm_modules/ext_pure.wasm" "nothing"
+  main: f 1
+}

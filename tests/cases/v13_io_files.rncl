@@ -1,13 +1,12 @@
-;; out: ok unit
-;; out: ok "abc"
-;; out: err (file-not-found "_no_such_dir/x.txt")
+;; out: Ok Unit
+;; out: Ok "abc"
+;; out: Err (FileNotFound "_no_such_dir/x.txt")
 ;; spec "Io and input/output": io.write-file and io.read-file
-#ns(main
-  path : "_v13_io_files.tmp" ,
-  main : #io((io.write-file path "abc")
-             (\ _ , io.println (show %1))
-             (\ _ , io.read-file path)
-             (\ _ , io.println (show %1))
-             (\ _ , io.read-file "_no_such_dir/x.txt")
-             (\ _ , io.println (show %1)))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  path: "_v13_io_files.tmp"
+  main: then (\p1 -> Io.println (show p1)) (then (\p2 -> Io.read-file "_no_such_dir/x.txt") (then (\p3 -> Io.println (show p3)) (then (\p4 -> Io.read-file path) (then (\p5 -> Io.println (show p5)) (Io.write-file path "abc")))))
+}

@@ -1,12 +1,16 @@
 ;; expect: "3"
 ;; warning: W0002
-;; a definition whose argument becomes Num only through inference of its body is not an instance but a name definition (warning for hiding the outer name)
-#ns(main
-  describe : -> a Text ,
-  describe : \ Bool , "b" ,
-  #ns(m
-    describe : \ _ , num.to-text %1 ,
-    x : describe 3
-  ) ,
-  main : m.x
-)
+;; a definition without `@` in an inner namespace is a new name that hides the declared one (warning)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  describe: _a -> Text
+  describe @Bool: \p1 -> "b"
+  main: M.x
+  ns M {
+    describe: \p2 -> Num.to-text p2
+    x: describe 3
+  }
+}

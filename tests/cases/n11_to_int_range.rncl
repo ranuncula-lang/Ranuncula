@@ -1,5 +1,9 @@
-;; expect: ok 99999999999999999999
+;; expect: Ok 99999999999999999999
 ;; 0.13.0: Num is arbitrary precision, so any integer form is ok regardless of the number of digits
-#ns(main
-  main : text.to-num "99999999999999999999"
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: Text.to-num "99999999999999999999"
+}

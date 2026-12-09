@@ -1,7 +1,11 @@
-;; expect: #list(2 3)
+;; expect: [2 3]
 ;; D40 / spec "Map": adding a value does not change the original Map
-#ns(main
-  m : #map((1 1) (2 2)) ,
-  n : map.insert 3 3 m ,
-  main : #list((map.size m) (map.size n))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  m: %{1 1, 2 2}
+  n: Map.insert 3 3 m
+  main: [(Map.size m) (Map.size n)]
+}

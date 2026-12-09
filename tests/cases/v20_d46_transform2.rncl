@@ -1,10 +1,10 @@
-;; expect: #list("true" "true" "true" "true" "#list(1 0 2 0 3)" "#list()" "#list(3 1 2)" "#list(#list(1 2) #list(3 4) #list(5))" "#list()" "#list(\"b\" \"a\" \"c\")" "#list(3 2 1)")
+;; expect: ["True" "True" "True" "True" "[1 0 2 0 3]" "[]" "[3 1 2]" "[[1 2] [3 4] [5]]" "[]" "[\"b\" \"a\" \"c\"]" "[3 2 1]"]
 ;; D46 / spec "List": split-at, partition (order kept), zip and zip-with (end at the shorter), intersperse, unique (keeps the first), chunk, sort-by
-#ns(main
-  xs : #list(1 2 3) ,
-  main : #list((show (= (list.split-at 1 xs) (pair #list(1) #list(2 3)))) (show (= (list.partition (\ Num , > %1 1) #list(3 1 2)) (pair #list(3 2) #list(1))))
-               (show (= (list.zip xs #list("a" "b")) #list((pair 1 "a") (pair 2 "b")))) (show (= (list.zip-with + xs #list(10)) #list(11)))
-               (show (list.intersperse 0 xs)) (show (list.intersperse 0 (list.drop 3 xs))) (show (list.unique #list(3 1 3 2 1)))
-               (show (list.chunk 2 #list(1 2 3 4 5))) (show (list.chunk 0 xs)) (show (list.sort-by (\ Text Text , compare (text.length %1) (text.length %2)) #list("b" "a" "c")))
-               (show (list.sort-by (\ Num Num , compare %2 %1) #list(2 3 1))))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  xs: [1 2 3]
+  main: [(show (= (List.split-at 1 xs) (Pair [1] [2 3]))) (show (= (List.partition (\(p1 Num) -> > p1 1) [3 1 2]) (Pair [3 2] [1]))) (show (= (List.zip xs ["a" "b"]) [(Pair 1 "a") (Pair 2 "b")])) (show (= (List.zip-with + xs [10]) [11])) (show (List.intersperse 0 xs)) (show (List.intersperse 0 (List.drop 3 xs))) (show (List.unique [3 1 3 2 1])) (show (List.chunk 2 [1 2 3 4 5])) (show (List.chunk 0 xs)) (show (List.sort-by (\(p2 Text) (p3 Text) -> compare (Text.length p2) (Text.length p3)) ["b" "a" "c"])) (show (List.sort-by (\(p4 Num) (p5 Num) -> compare p5 p4) [2 3 1]))]
+}

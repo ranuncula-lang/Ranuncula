@@ -1,12 +1,21 @@
-;; Syntactic sugar examples (spec chapter 10)
-#ns(main
-  map : -> (-> a b) (List a) (List b) ,
-  map : \ #(f -> a b) #(xs List a) , xs nil (\ _ _ , cons (f %1) (map f %2)) ,
+; Syntactic sugar examples: lambdas, case, lists and |>
+project {
+  entry: Main.main
+}
 
-  sum : -> (List Num) Num ,
-  sum : \ _ , %1 0 (\ _ _ , + %1 (sum %2)) ,
+map: (a -> b) -> List a -> List b
+map: \f xs -> case xs
+  | [] -> []
+  | [x ..rest] -> Cons (f x) (map f rest)
 
-  double : \ _ , * %1 2 ,
-  main : ;; sum (map double (cons 1 (cons 2 (cons 3 nil)))) = 12
-  #pipe(#list(1 2 3) (map double) sum)
-)
+sum: List Num -> Num
+sum: \xs -> case xs
+  | [] -> 0
+  | [x ..rest] -> + x (sum rest)
+
+double: \(n Num) -> * n 2
+
+; sum (map double [1 2 3]) = 12
+main: [1 2 3]
+  |> map double
+  |> sum

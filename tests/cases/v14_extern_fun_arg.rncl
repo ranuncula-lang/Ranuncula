@@ -1,6 +1,11 @@
 ;; error: E0432
 ;; spec "Declarations": types containing functions are an error
-#ns(main
-  #extern(echo (-> (-> Num Num) Num) "wasm_modules/ext_pure.wasm" "echo") ,
-  main : 1
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  echo: (Num -> Num) -> Num
+  echo: extern "wasm_modules/ext_pure.wasm" "echo"
+  main: 1
+}

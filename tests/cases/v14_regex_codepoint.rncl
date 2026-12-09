@@ -1,5 +1,9 @@
-;; expect: #list("some \"é\"" "#list(\"日\" \"本\")")
+;; expect: ["Some \"é\"" "[\"日\" \"本\"]"]
 ;; spec "Regular expressions": . and character classes match per code point, and results are returned as strings
-#ns(main
-  main : #list((show (regex.find #re("é") "café")) (show (regex.find-all #re(".") "日本")))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: [(show (Regex.find #re("é") "café")) (show (Regex.find-all #re(".") "日本"))]
+}

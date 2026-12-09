@@ -1,6 +1,12 @@
 ;; error: E0497
 ;; positions split by literals need an arm with a _ or variable pattern
-#ns(main
-  f : \ #(n Num) , #case(n (0 , "zero") (1 , "one")) ,
-  main : 1
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  f: \(n Num) -> case n
+      | 0 -> "zero"
+      | 1 -> "one"
+  main: 1
+}

@@ -1,13 +1,16 @@
-;; expect: #list("10" "abc")
-;; example of spec "Types of bindings in expressions": a helper can use the outer type variables and the instances the outer function received
-#ns(main
-  sum-all : -> (List a) a a ,
-  sum-all : \ _ _ ,
-    go : \ (List _) _ ,
-      acc : %2 , %1 acc (\ _ _ , go %2 (+ acc %1)) ,
-    go %1 %2 ,
-  show : -> a Text ,
-  show : \ Num , num.to-text %1 ,
-  show : \ Text , %1 ,
-  main : cons (show (sum-all (cons 1 (cons 2 (cons 3 (cons 4 nil)))) 0)) (cons (show (sum-all (cons "b" (cons "c" nil)) "a")) nil)
-)
+;; expect: ["10" "abc"]
+;; a helper can use the outer type variables and the implementations the outer function received
+project {
+  entry: Main.main
+}
+
+ns Main {
+  sum-all: List a -> a -> a where a has +
+  sum-all: \xs init -> {
+    go: \ys acc -> case ys
+      | [] -> acc
+      | [y ..r] -> go r (+ acc y)
+    go xs init
+  }
+  main: [(show (sum-all [1 2 3 4] 0)) (sum-all ["b" "c"] "a")]
+}

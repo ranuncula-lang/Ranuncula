@@ -1,3 +1,9 @@
-;; error: E0305
-;; D40 / spec "#map": an error unless there are two atoms inside the brackets
-#ns(main main : #map((1 2 3)))
+;; error: E0365
+;; D40 / spec "#map": 0.2 (A10): an odd number of elements in %{ } is an error
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: %{1 2 3}
+}

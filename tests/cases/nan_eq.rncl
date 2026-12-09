@@ -1,4 +1,8 @@
-;; expect: false
-#ns(main
-  main : = nan nan
-)
+;; expect: False
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: = nan nan
+}

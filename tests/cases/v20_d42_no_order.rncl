@@ -1,3 +1,9 @@
 ;; error: E0466
 ;; D42 / spec "Set": Set has no compare or partial-compare instance
-#ns(main main : compare #set(1) #set(2))
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: compare (Set.of [1]) (Set.of [2])
+}

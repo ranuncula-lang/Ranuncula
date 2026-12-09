@@ -1,5 +1,7 @@
 ;; error: E0101
 ;; N45: U+FEFF not at the start follows the invisible character rules
-#ns(main
-  main : ab﻿c
-)
+project { entry: Main.main }
+ns Main {
+ 
+  main: ab﻿c
+}

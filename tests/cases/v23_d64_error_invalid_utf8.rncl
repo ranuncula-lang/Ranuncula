@@ -1,5 +1,9 @@
-;; expect: #list("invalid-utf8" "true" "false")
+;; expect: ["InvalidUtf8" "True" "False"]
 ;; 0.23 (D64) spec "Error": invalid-utf8 was added
-#ns(main
-  main : #list((show invalid-utf8) (show (= invalid-utf8 invalid-utf8)) (show (= invalid-utf8 invalid-number)))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: [(show InvalidUtf8) (show (= InvalidUtf8 InvalidUtf8)) (show (= InvalidUtf8 InvalidNumber))]
+}

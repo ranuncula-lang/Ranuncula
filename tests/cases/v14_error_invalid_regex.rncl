@@ -1,5 +1,9 @@
-;; expect: "invalid-regex \"x\""
+;; expect: "InvalidRegex \"x\""
 ;; spec "Error": invalid-regex was added
-#ns(main
-  main : show (invalid-regex "x")
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: show (InvalidRegex "x")
+}

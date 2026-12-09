@@ -1,6 +1,11 @@
-;; expect: #list(11 11 11)
+;; expect: [11 11 11]
 ;; spec "Extensions": modules without imports are reset on every call. _initialize is called for each recreated instance (N37, stated in 0.17.0)
-#ns(main
-  #extern(count (-> Unit Num) "wasm_modules/ext_init.wasm" "count") ,
-  main : #list((count unit) (count unit) (count unit))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  count: Unit -> Num
+  count: extern "wasm_modules/ext_init.wasm" "count"
+  main: [(count Unit) (count Unit) (count Unit)]
+}

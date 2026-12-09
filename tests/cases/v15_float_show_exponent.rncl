@@ -1,5 +1,9 @@
-;; expect: #list("1.0e21f" "100000000000000000000.0f" "-1.5e-8f" "0.0000001f" "9.99e-8f" "5.0e-324f" "1.7976931348623157e308f" "1.2345e25f" "0.0f" "-0.0f")
+;; expect: ["1.0e21f" "100000000000000000000.0f" "-1.5e-8f" "0.0000001f" "9.99e-8f" "5.0e-324f" "1.7976931348623157e308f" "1.2345e25f" "0.0f" "-0.0f"]
 ;; spec "show format": exponent notation if the absolute value is 1e21 or more, or less than 1e-7 (except 0). The mantissa includes a decimal point
-#ns(main
-  main : #list((show 1e21f) (show 1e20f) (show ~1.5e-8f) (show 1e-7f) (show 9.99e-8f) (show 5e-324f) (show 1.7976931348623157e308f) (show 1.2345e25f) (show 0.0f) (show ~0.0f))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: [(show 1e21f) (show 1e20f) (show -1.5e-8f) (show 1e-7f) (show 9.99e-8f) (show 5e-324f) (show 1.7976931348623157e308f) (show 1.2345e25f) (show 0.0f) (show -0.0f)]
+}

@@ -1,9 +1,13 @@
-;; expect: #list("main.rgb 1 2 -3" "main.pair (main.rgb 1 2 3) main.red" "true" "false")
+;; expect: ["Rgb 1 2 -3" "Pair (Rgb 1 2 3) Red" "True" "False"]
 ;; spec "#derive" and "show format": constructors use full names, values with fields are bracketed, negative numbers are not
-#ns(main
-  #sum(Color : (red) (rgb Num Num Num)) ,
-  #sum(Two : (pair Color Color)) ,
-  #derive(Color = show) ,
-  #derive(Two = show) ,
-  main : #list((show (rgb 1 2 ~3)) (show (pair (rgb 1 2 3) red)) (show (= red red)) (show (= red (rgb 1 2 3))))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  type Color: Red | Rgb Num Num Num
+    derive = show
+  type Two: Pair Color Color
+    derive = show
+  main: [(show (Rgb 1 2 -3)) (show (Pair (Rgb 1 2 3) Red)) (show (= Red Red)) (show (= Red (Rgb 1 2 3)))]
+}

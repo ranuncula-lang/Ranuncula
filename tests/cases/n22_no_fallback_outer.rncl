@@ -1,9 +1,18 @@
 ;; error: E0447
 ;; 0.13.0 (addition to N22): even if the inner namespace a has no x, it does not go back to the outer a
-#ns(main
-  #ns(a x : 1) ,
-  #ns(b
-    #ns(a y : 2) ,
-    z : a.x) ,
-  main : b.z
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: B.z
+  ns A {
+    x: 1
+  }
+  ns B {
+    z: A.x
+    ns A {
+      y: 2
+    }
+  }
+}

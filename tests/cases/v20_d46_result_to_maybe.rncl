@@ -1,5 +1,9 @@
-;; expect: #list("some 12" "none")
+;; expect: ["Some 12" "None"]
 ;; D46 / spec "result.to-maybe": ok x is some x, err is none (the reason is dropped)
-#ns(main
-  main : #list((show (result.to-maybe (text.to-num "12"))) (show (result.to-maybe (text.to-num "x"))))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: [(show (Result.to-maybe (Text.to-num "12"))) (show (Result.to-maybe (Text.to-num "x")))]
+}

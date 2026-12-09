@@ -1,0 +1,13 @@
+;; expect: 6
+;; warning: use Util.fold-left
+;; spec 0.2 "Deprecation" (A21): a deprecated line warns for references from outside the namespace
+project {
+  entry: Main.main
+}
+
+ns Util {
+  fold-left: \f acc xs -> List.fold f acc xs
+  fold: Util.fold-left
+    deprecated "use Util.fold-left"
+}
+main: Util.fold + 0 [1 2 3]

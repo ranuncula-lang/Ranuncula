@@ -1,6 +1,8 @@
 ;; error: E0101
 ;; D39: ZWJ only between emoji
-#ns(main
-  a‍b : 1 ,
-  main : 1
-)
+project { entry: Main.main }
+ns Main {
+ 
+  a‍b: 1
+  main: 1
+}

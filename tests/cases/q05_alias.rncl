@@ -1,8 +1,12 @@
 ;; expect: 1
 ;; Q5 / spec "Definitions and type annotations" rule 3: a type definition not using Sum is an alias
-#ns(main
-  IntFn : -> Num Num ,
-  f : IntFn ,
-  f : \ _ , %1 ,
-  main : f 1
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  alias IntFn: Num -> Num
+  f: IntFn
+  f: \p1 -> p1
+  main: f 1
+}

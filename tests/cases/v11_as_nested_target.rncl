@@ -1,6 +1,15 @@
 ;; expect: 1
-#ns(colors #ns(text f : 1)) ,
-#ns(main
-  #as(colors.text ct) ,
-  main : ct.f
-)
+project {
+  entry: Main.main
+}
+
+ns Colors {
+  ns Text {
+    f: 1
+  }
+}
+
+ns Main {
+  ns Ct: Colors.Text
+  main: Ct.f
+}

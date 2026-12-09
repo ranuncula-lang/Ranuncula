@@ -1,4 +1,0 @@
-;; error: E0327
-#ns(main
-  main : #foo(1)
-)

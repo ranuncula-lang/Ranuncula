@@ -1,8 +1,0 @@
-#ns(main
-  名前 : #list(1 (f x) ; c
-               3) ,
-  #sum(Shape : (rect Float) (circle Float)) ,
-  main : #case(x (a , 1) ; arm
-                 ; own
-                 (b , 2))
-)

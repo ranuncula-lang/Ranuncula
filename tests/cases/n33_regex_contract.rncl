@@ -1,5 +1,9 @@
-;; expect: some "a"
+;; expect: Some "a"
 ;; N33 (decided in 0.15): the contract between the standard regex extension and the implementation (function names; Regex is passed as Text)
-#ns(main
-  main : regex.find #re("a") "cat"
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: Regex.find #re("a") "cat"
+}

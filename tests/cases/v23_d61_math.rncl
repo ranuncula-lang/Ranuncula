@@ -1,7 +1,9 @@
-;; expect: #list("2" "4" "-2" "3" "-3" "-1" "0" "2.0f" "3.0f" "1.4142135623730951f" "1.4142135623730951f" "1.0f" "1.5" "8.0f" "0.0f" "1.0f")
+;; expect: ["2" "4" "-2" "3" "-3" "-1" "0" "2.0f" "3.0f" "1.4142135623730951f" "1.4142135623730951f" "1.0f" "1.5" "8.0f" "0.0f" "1.0f"]
 ;; 0.23 (D61) spec "math": floor ceil round round-away have Num and Float instances. sqrt etc. take Num and return Float. math.pow
-#ns(main
-  main : #list((show (math.round 5/2)) (show (math.round 7/2)) (show (math.round -5/2)) (show (math.round-away 5/2)) (show (math.round-away -5/2))
-               (show (math.floor -1/2)) (show (math.ceil -1/2)) (show (math.round 2.5f)) (show (math.round-away 2.5f)) (show (math.sqrt 2)) (show (math.sqrt 2.0f))
-               (show (math.exp 0)) (show (math.abs -3/2)) (show (math.pow 2.0f 3.0f)) (show (math.sin 0)) (show (math.cos 0)))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: [(show (Math.round 5/2)) (show (Math.round 7/2)) (show (Math.round -5/2)) (show (Math.round-away 5/2)) (show (Math.round-away -5/2)) (show (Math.floor -1/2)) (show (Math.ceil -1/2)) (show (Math.round 2.5f)) (show (Math.round-away 2.5f)) (show (Math.sqrt 2)) (show (Math.sqrt 2.0f)) (show (Math.exp 0)) (show (Math.abs -3/2)) (show (Math.pow 2.0f 3.0f)) (show (Math.sin 0)) (show (Math.cos 0))]
+}

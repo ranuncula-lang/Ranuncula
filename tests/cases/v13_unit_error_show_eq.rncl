@@ -1,6 +1,9 @@
-;; expect: #list("unit" "true" "eq" "some eq" "false" "io-error \"x\"" "file-not-found \"a\"")
+;; expect: ["Unit" "True" "Eq" "Some Eq" "False" "IoError \"x\"" "FileNotFound \"a\""]
 ;; 0.13.0: Unit has = show <, Error has = show
-#ns(main
-  main : #list((show unit) (show (= unit unit)) (show (compare unit unit)) (show (partial-compare unit unit))
-               (show (= invalid-number division-by-zero)) (show (io-error "x")) (show (file-not-found "a")))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: [(show Unit) (show (= Unit Unit)) (show (compare Unit Unit)) (show (partial-compare Unit Unit)) (show (= InvalidNumber DivisionByZero)) (show (IoError "x")) (show (FileNotFound "a"))]
+}

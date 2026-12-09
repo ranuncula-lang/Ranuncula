@@ -1,14 +1,15 @@
-;; out: ok #list("cases/glob_fixture/a.txt")
-;; out: ok #list("cases/glob_fixture/a.txt" "cases/glob_fixture/sub/c.txt" "cases/glob_fixture/sub/deep/d.txt")
-;; out: ok #list("cases/glob_fixture/sub/c.txt" "cases/glob_fixture/sub/deep")
-;; out: ok #list("cases/glob_fixture/b.rncl")
-;; out: ok #list()
-;; out: err (file-not-found "cases/no_such_v22")
+;; out: Ok ["cases/glob_fixture/a.txt"]
+;; out: Ok ["cases/glob_fixture/a.txt" "cases/glob_fixture/sub/c.txt" "cases/glob_fixture/sub/deep/d.txt"]
+;; out: Ok ["cases/glob_fixture/sub/c.txt" "cases/glob_fixture/sub/deep"]
+;; out: Ok ["cases/glob_fixture/b.rncl"]
+;; out: Ok []
+;; out: Err (FileNotFound "cases/no_such_v22")
 ;; D51: io.glob (* is a run of characters without a separator, ** between separators is zero or more folders. Results in code point order.
 ;; patterns with relative paths return relative paths. err if the folder of the fixed part cannot be read). Since 0.23, names starting with . do not match (N63)
-#ns(main
-  main : #io((io.all #list((io.glob "cases/glob_fixture/*.txt") (io.glob "cases/glob_fixture/**/*.txt")
-                           (io.glob "cases/glob_fixture/sub/*") (io.glob "cases/glob_fixture/b.rncl")
-                           (io.glob "cases/glob_fixture/none.txt") (io.glob "cases/no_such_v22/*")))
-             (\ _ , io.all (list.map (\ (Result (List Text) Error) , io.println (show %1)) %1)))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: then (\p1 -> Io.all (List.map (\(p2 Result Error (List Text)) -> Io.println (show p2)) p1)) (Io.all [(Io.glob "cases/glob_fixture/*.txt") (Io.glob "cases/glob_fixture/**/*.txt") (Io.glob "cases/glob_fixture/sub/*") (Io.glob "cases/glob_fixture/b.rncl") (Io.glob "cases/glob_fixture/none.txt") (Io.glob "cases/no_such_v22/*")])
+}

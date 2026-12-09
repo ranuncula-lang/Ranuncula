@@ -1,8 +1,18 @@
 ;; expect: 5
 ;; warning: W0006
-#ns(util x : 5) ,
-#ns(other x : 6) ,
-#ns(main
-  #as(util other) ,
-  main : other.x
-)
+project {
+  entry: Main.main
+}
+
+ns Util {
+  x: 5
+}
+
+ns Other {
+  x: 6
+}
+
+ns Main {
+  ns Other: Util
+  main: Other.x
+}

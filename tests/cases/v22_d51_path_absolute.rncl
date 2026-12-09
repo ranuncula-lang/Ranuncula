@@ -1,5 +1,9 @@
-;; expect: #list(true false false)
+;; expect: [True False False]
 ;; D51: paths starting with / are absolute
-#ns(main
-  main : #list((path.absolute? "/a") (path.absolute? "a/b") (path.absolute? ""))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: [(Path.absolute? "/a") (Path.absolute? "a/b") (Path.absolute? "")]
+}

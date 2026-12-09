@@ -1,6 +1,10 @@
-;; expect: #list("3" "\"o\"" "\"e\"")
-;; spec "Io and input/output": the prelude's Run also has accessors run.code, run.out and run.err
-#ns(main
-  r : run 3 "o" "e" ,
-  main : #list((show (run.code r)) (show (run.out r)) (show (run.err r)))
-)
+;; expect: ["3" "\"o\"" "\"e\""]
+;; spec "Io and input/output": the prelude's Run also has accessors Run.code, Run.out and Run.err
+project {
+  entry: Main.main
+}
+
+ns Main {
+  r: (Run 3 "o" "e")
+  main: [(show (Run.code r)) (show (Run.out r)) (show (Run.err r))]
+}

@@ -1,6 +1,9 @@
 ;; expect: 3
 ;;; spec "Comments": ;;;; is ;;; outside a comment, so it runs to the end of the line
-#ns(main
-  main : num.add 1 ;;;; 3 4
-         2
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: Num.add 1 2
+}

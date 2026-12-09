@@ -1,8 +1,16 @@
-;; expect: #list("red" "green")
+;; expect: ["red" "green"]
 ;; example of spec "Names with instances and instance groups": adding an instance to the prelude's show inside a namespace makes it usable in the whole program
-#ns(colors
-  #sum(Color : (red) (green)) ,
-  show : -> a Text ,
-  show : \ Color , %1 "red" "green"
-) ,
-#ns(main main : #list((show colors.red) (show colors.green)))
+project {
+  entry: Main.main
+}
+
+ns Colors {
+  type Color: Red | Green
+  show @Color: \p1 -> case p1
+    | Red -> "red"
+    | Green -> "green"
+}
+
+ns Main {
+  main: [(show Colors.Red) (show Colors.Green)]
+}

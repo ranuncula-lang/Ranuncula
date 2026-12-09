@@ -1,8 +1,9 @@
-;; expect: #list("lt" "gt" "eq" "eq" "some lt" "none" "some gt" "gt" "3" "2.5f" "(~ inf)" "false" "true")
+;; expect: ["Lt" "Gt" "Eq" "Eq" "Some Lt" "None" "Some Gt" "Gt" "3" "2.5f" "-inf" "False" "True"]
 ;; spec 0.17.0: the prelude's comparisons, math.abs and show without if return the same results as before
-#ns(main
-  main : #list((show (compare false true)) (show (compare true false)) (show (compare true true)) (show (compare false false))
-               (show (partial-compare 1.0f 2.0f)) (show (partial-compare 1.0f nan)) (show (partial-compare "b" "a"))
-               (show (compare 5 2)) (show (math.abs ~3)) (show (math.abs ~2.5f)) (show (~ inf))
-               (show (< true false)) (show (max false true)))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: [(show (compare False True)) (show (compare True False)) (show (compare True True)) (show (compare False False)) (show (partial-compare 1.0f 2.0f)) (show (partial-compare 1.0f nan)) (show (partial-compare "b" "a")) (show (compare 5 2)) (show (Math.abs -3)) (show (Math.abs -2.5f)) (show (~ inf)) (show (< True False)) (show (max False True))]
+}

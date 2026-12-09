@@ -1,6 +1,0 @@
-;; expect: #list(1)
-;; Q4 / spec "Expansion stages": cons and nil inserted by sugars are unaffected by user bindings
-#ns(main
-  cons : \ _ _ , 0 ,
-  main : #list(1)
-)

@@ -1,5 +1,10 @@
 ;; expect: 3
-;; spec "Pair": can also be destructured with named field patterns
-#ns(main
-  main : #case((pair 1 2) (pair (fst a) (snd b) , + a b))
-)
+;; spec "Pair": 0.2: Pair has positional fields
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: case Pair 1 2
+      | Pair a b -> + a b
+}

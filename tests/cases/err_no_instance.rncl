@@ -1,6 +1,10 @@
 ;; error: E0466
-#ns(main
-  describe : -> a Text ,
-  describe : \ Num , num.to-text %1 ,
-  main : describe true
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  describe: _a -> Text
+  describe @Num: \p1 -> Num.to-text p1
+  main: describe True
+}

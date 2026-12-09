@@ -1,8 +1,12 @@
-;; error: E0456
+;; error: E0293
 ;; spec "#deprecated": two on the same name are an error
-#ns(main
-  x : 1 ,
-  #deprecated(x "a") ,
-  #deprecated(x "b") ,
-  main : x
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  x: 1
+    deprecated "a"
+    deprecated "b"
+  main: x
+}

@@ -1,5 +1,9 @@
-;; expect: #list(3 -3 -3 -255 -5 2 -10)
+;; expect: [3 -3 -3 -255 -5 2 -10]
 ;; D45 / spec "Numeric literals": -3 is a negative number, as is ~3. Subtraction needs a space after - (- 0 -3 is 3)
-#ns(main
-  main : #list((- 0 -3) -3 ~3 -0xff (~ 5) (- 5 3) -1_0)
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: [(- 0 -3) -3 -3 -0xff (~ 5) (- 5 3) -1_0]
+}

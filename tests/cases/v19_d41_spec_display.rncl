@@ -1,5 +1,9 @@
-;; expect: #list("rei" "20" "some \"rei\"" "#list(\"a\")")
+;; expect: ["rei" "20" "Some \"rei\"" "[\"a\"]"]
 ;; D41 / example of spec "display"
-#ns(main
-  main : #list((display "rei") (display 20) (display (some "rei")) (display #list("a")))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: [(display "rei") (display 20) (display (Some "rei")) (display ["a"])]
+}

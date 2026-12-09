@@ -1,9 +1,13 @@
 ;; error: E0470
 ;; N5 / spec "Type-directed instance selection": partially overlapping instances (both match Pair Num Num) are also an error at definition time
-#ns(main
-  Pair : \ Type Type , Sum (Fields %1 %2) ,
-  f : -> a Num ,
-  f : \ (Pair b Num) , 1 ,
-  f : \ (Pair Num c) , 2 ,
-  main : 0
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  type P a b: P a b
+  f: _a -> Num
+  f @(P b Num): \p1 -> 1
+  f @(P Num c): \p2 -> 2
+  main: 0
+}

@@ -1,3 +1,9 @@
-;; expect: some (some "x")
+;; expect: Some (Some "x")
 ;; spec "Printing values": if the type of main.main has a show instance, it is printed in the same format as show
-#ns(main main : some (some "x"))
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: Some (Some "x")
+}

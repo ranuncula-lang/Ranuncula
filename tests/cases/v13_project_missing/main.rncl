@@ -1,4 +1,0 @@
-;; error: E0605
-;; spec "#project": nonexistent paths are an error
-#project((sources #list("nothing"))) ,
-#ns(main main : 1)

@@ -1,9 +1,15 @@
-;; expect: #list("rei は 20 歳" "版は 0.1" "集合 {20}")
+;; expect: ["rei は 20 歳" "版は 0.1" "集合 \{20}"]
 ;; D41 / example of spec "#fmt"
-#ns(config
-  version : "0.1"
-) ,
-#ns(main
-  name : "rei" , age : 20 ,
-  main : #list(#fmt("{name} は {age} 歳") #fmt("版は {config.version}") #fmt("集合 {{{age}}}"))
-)
+project {
+  entry: Main.main
+}
+
+ns Config {
+  version: "0.1"
+}
+
+ns Main {
+  name: "rei"
+  age: 20
+  main: ["{name} は {age} 歳" "版は {Config.version}" "集合 \{{age}}"]
+}

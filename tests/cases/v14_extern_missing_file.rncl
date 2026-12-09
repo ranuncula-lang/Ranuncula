@@ -1,6 +1,11 @@
 ;; error: E0704
 ;; spec "Declarations": module files are relative to the project folder
-#ns(main
-  #extern(f (-> Num Num) "wasm_modules/none.wasm" "f") ,
-  main : f 1
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  f: Num -> Num
+  f: extern "wasm_modules/none.wasm" "f"
+  main: f 1
+}

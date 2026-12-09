@@ -1,6 +1,10 @@
-;; error: E0338
-;; spec "#sum: defining sum types": constructor names starting with an uppercase letter are an error
-#ns(main
-  #sum(X : (A)) ,
-  main : 0
-)
+;; error: E0291
+;; spec "#sum: defining sum types": 0.2: constructor names start with an uppercase letter (A15-1)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  type X: a
+  main: 0
+}

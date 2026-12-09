@@ -1,7 +1,9 @@
-;; expect: #list("éXé" "AéA" "#list(\"é\" \"é\")" "#list(\"aé\")" "#list(\"\" \"\")")
+;; expect: ["éXé" "AéA" "[\"é\" \"é\"]" "[\"aé\"]" "[\"\" \"\"]"]
 ;; N51: text.replace and text.split also use only matches with both ends on boundaries
-#ns(main
-  main : #list((text.replace "x" "X" "e\u{301}xe\u{301}") (text.replace "e" "A" "eée")
-               (show (text.split "x" "e\u{301}xe\u{301}")) (show (text.split "e" "ae\u{301}"))
-               (show (text.split "e\u{301}" "e\u{301}")))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: [(Text.replace "x" "X" "éxé") (Text.replace "e" "A" "eée") (show (Text.split "x" "éxé")) (show (Text.split "e" "aé")) (show (Text.split "é" "é"))]
+}

@@ -1,5 +1,9 @@
 ;; error: E0441
 ;; spec "Reserved forms": _ at a value position is an error
-#ns(main
-  main : _
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: _
+}

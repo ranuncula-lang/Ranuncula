@@ -1,6 +1,12 @@
-;; expect: 1
-;; Q1 / spec "Evaluation": lazy recursion that does not wait for its own result is not an error
-#ns(main
-  ones : cons 1 ones ,
-  main : ones 0 (\ _ _ , %1)
-)
+;; error: E0421
+;; 0.2 (A1): a lazy self-referential list is a non-function value that refers to itself, a type error
+project {
+  entry: Main.main
+}
+
+ns Main {
+  ones: Cons 1 ones
+  main: case ones
+    | Nil -> 0
+    | Cons p1 p2 -> p1
+}

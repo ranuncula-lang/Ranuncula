@@ -1,5 +1,9 @@
-;; expect: #list("true" "true" "false" "b")
+;; expect: ["True" "True" "False" "b"]
 ;; spec 0.16.0: the prelude's =, < and max work the same with the renamed built-in comparisons
-#ns(main
-  main : #list((show (= "a" "a")) (show (< 1.0f 2.0f)) (show (> 1 2)) (max "a" "b"))
-)
+project {
+  entry: Main.main
+}
+
+ns Main {
+  main: [(show (= "a" "a")) (show (< 1.0f 2.0f)) (show (> 1 2)) (max "a" "b")]
+}

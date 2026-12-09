@@ -92,3 +92,12 @@ let tokenize t =
   (match Lexer.shebang_end t with Some (a, e) -> push a e "comment" | None -> ());
   ignore (code i ~interp:false);
   List.rev !toks
+
+(* end of the token starting at off (used for diagnostic ranges). Inside a token or on whitespace, just that character *)
+let token_end t off =
+  let n = String.length t in
+  if off >= n then n
+  else
+    match List.find_opt (fun (a, _, _) -> a = off) (tokenize t) with
+    | Some (_, b, _) -> b
+    | None -> off + max 1 (Uchar.utf_decode_length (String.get_utf_8_uchar t off))

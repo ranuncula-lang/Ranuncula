@@ -319,7 +319,6 @@ E0802	invalid value for --max-memory: %s	command line
 E0803	cannot read the file: %s	command line
 E0804	no .rncl files to load	command line
 E0805	the value of --lang must be en or ja: %s	retired (0.27.1; --lang was removed)
-E0899	not yet	tools
 E0999	internal error (checking): %s	internal error
 W0001	%s is deprecated. %s	warning
 W0002	the new binding of `%s` hides `%s`, a name with implementations (the implementations of the original name are unchanged)	warning

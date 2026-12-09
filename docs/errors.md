@@ -328,7 +328,6 @@ The list of diagnostics (check errors and warnings) and runtime failures that Ra
 | E0803 | cannot read the file: %s | command line |
 | E0804 | no .rncl files to load | command line |
 | E0805 | the value of --lang must be en or ja: %s | retired (0.27.1; --lang was removed) |
-| E0899 | not yet | tools |
 | E0999 | internal error (checking): %s | internal error |
 
 ## W: warnings

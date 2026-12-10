@@ -6,8 +6,8 @@ project {
 
 ns Main {
   sum-all: List a -> a -> a where a has +
-  sum-all: \xs init -> {
-    go: \ys acc -> case ys
+  sum-all: \xs init. {
+    go: \ys acc. case ys
       | [] -> acc
       | [y ..r] -> go r (+ acc y)
     go xs init

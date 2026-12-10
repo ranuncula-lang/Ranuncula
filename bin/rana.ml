@@ -50,6 +50,7 @@ let () =
   (* target to run: FILE, -e SOURCE, or the current folder if neither. Everything after it is arguments for the program *)
   let target, prog_args =
     match opts args with
+    | "-e" :: e :: r when mode = Driver.Run -> Prims.program_args := r; Tools.eval_once e
     | "-e" :: e :: r -> (`Source e, r)
     | "--" :: r -> (`Dir, r)
     | [] -> (`Dir, [])

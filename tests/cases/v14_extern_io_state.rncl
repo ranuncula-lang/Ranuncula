@@ -7,5 +7,5 @@ project {
 ns Main {
   count: Unit -> Io Num
   count: extern "wasm_modules/ext_wasi.wasm" "count"
-  main: then (\p1 -> Io.println (show p1)) (then (\p2 -> count Unit) (then (\p3 -> count Unit) (count Unit)))
+  main: then (\p1. Io.println (show p1)) (then (\p2. count Unit) (then (\p3. count Unit) (count Unit)))
 }

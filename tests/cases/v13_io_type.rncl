@@ -5,5 +5,5 @@ project {
 }
 
 ns Main {
-  main: then (\p1 -> 1) (Io.println "a")
+  main: then (\p1. 1) (Io.println "a")
 }

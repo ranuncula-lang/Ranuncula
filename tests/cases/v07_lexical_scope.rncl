@@ -5,9 +5,9 @@ project {
 }
 
 ns Main {
-  f: \p1 -> {
+  f: \p1. {
       x: 1
-      g: \p2 -> x
+      g: \p2. x
       {
         x: 2
         g 0

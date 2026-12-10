@@ -7,5 +7,5 @@ project {
 }
 
 ns Main {
-  main: then (\p1 -> Io.println (show p1)) Io.read-all-bytes
+  main: then (\p1. Io.println (show p1)) Io.read-all-bytes
 }

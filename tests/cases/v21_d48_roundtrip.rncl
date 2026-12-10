@@ -5,5 +5,5 @@ project {
 }
 
 ns Main {
-  main: [(= (Text.to-num (Num.to-text -7)) (Ok -7)) (= (Text.to-num (Num.to-text -123456789012345678901234567890)) (Ok -123456789012345678901234567890)) (= (Text.to-num (Num.to-text -22/7)) (Ok -22/7)) (= (Maybe.map Num.to-float (Result.to-maybe (Text.to-num (Float.to-text -1.5e-8f)))) (Some -1.5e-8f)) (= (Maybe.map Num.to-float (Result.to-maybe (Text.to-num (Float.to-text -0.1f)))) (Some -0.1f))]
+  main: [(= (Text.to-num (Num.to-text -7)) (Ok -7)) (= (Text.to-num (Num.to-text -123456789012345678901234567890)) (Ok -123456789012345678901234567890)) (= (Text.to-num (Num.to-text -22/7)) (Ok -22/7)) (= (map Num.to-float (Result.to-maybe (Text.to-num (Float.to-text -1.5e-8f)))) (Some -1.5e-8f)) (= (map Num.to-float (Result.to-maybe (Text.to-num (Float.to-text -0.1f)))) (Some -0.1f))]
 }

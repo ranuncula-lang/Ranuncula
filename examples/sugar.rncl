@@ -4,16 +4,16 @@ project {
 }
 
 map: (a -> b) -> List a -> List b
-map: \f xs -> case xs
+map: \f xs. case xs
   | [] -> []
   | [x ..rest] -> Cons (f x) (map f rest)
 
 sum: List Num -> Num
-sum: \xs -> case xs
+sum: \xs. case xs
   | [] -> 0
   | [x ..rest] -> + x (sum rest)
 
-double: \(n Num) -> * n 2
+double: \(n Num). * n 2
 
 ; sum (map double [1 2 3]) = 12
 main: [1 2 3]

@@ -7,6 +7,6 @@ project {
 ns Main {
   main: [(sq 3) (sq 4) (twice 3)]
   sq: a -> a where a has *
-  sq: \p1 -> * p1 p1
-  twice: \p2 -> + p2 p2
+  sq: \p1. * p1 p1
+  twice: \p2. + p2 p2
 }

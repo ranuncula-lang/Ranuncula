@@ -9,8 +9,8 @@ project {
 }
 
 ns Main {
-  lines: \u -> then (\(p1 Maybe Text) -> case p1
+  lines: \u. then (\(p1 Maybe Text). case p1
       | None -> pure Nil
-      | Some s -> then (\(p2 List Text) -> pure (Cons s p2)) (lines u)) Io.read-line
-  main: then (\p3 -> Io.println (show (Text.lines "x\r\ny\rz\nw"))) (then (\p4 -> Io.println (show (Text.lines "a\nb\r"))) (then (\(p5 List Text) -> Io.println (show p5)) (lines 0)))
+      | Some s -> then (\(p2 List Text). pure (Cons s p2)) (lines u)) Io.read-line
+  main: then (\p3. Io.println (show (Text.lines "x\r\ny\rz\nw"))) (then (\p4. Io.println (show (Text.lines "a\nb\r"))) (then (\(p5 List Text). Io.println (show p5)) (lines 0)))
 }

@@ -4,8 +4,8 @@ project {
 }
 
 ns Main {
-  foo: \p1 -> 1
-  f: \p2 -> case p2
+  foo: \p1. 1
+  f: \p2. case p2
       | foo x -> 1
   main: 1
 }

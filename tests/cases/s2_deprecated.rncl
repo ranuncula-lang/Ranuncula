@@ -6,7 +6,9 @@ project {
 }
 
 ns Util {
-  fold-left: \f acc xs -> List.fold f acc xs
+  fold-left: \f acc xs. case xs
+    | [] -> acc
+    | [x ..r] -> fold-left f (f acc x) r
   fold: Util.fold-left
     deprecated "use Util.fold-left"
 }

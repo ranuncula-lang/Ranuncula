@@ -6,7 +6,7 @@ project {
 
 ns Main {
   fact: Num -> Num
-  fact: \p1 -> case = p1 0
+  fact: \p1. case = p1 0
       | True -> 1
       | False -> * p1 (fact (- p1 1))
   xs: [1 2 3 4]

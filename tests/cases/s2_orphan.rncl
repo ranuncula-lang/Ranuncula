@@ -8,6 +8,6 @@ ns Geo {
   type Rect: Rect Num Num
 }
 ns Other {
-  show @Geo.Rect: \r -> "rect"
+  show @Geo.Rect: \r. "rect"
 }
 main: 1

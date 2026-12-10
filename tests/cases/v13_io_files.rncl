@@ -8,5 +8,5 @@ project {
 
 ns Main {
   path: "_v13_io_files.tmp"
-  main: then (\p1 -> Io.println (show p1)) (then (\p2 -> Io.read-file "_no_such_dir/x.txt") (then (\p3 -> Io.println (show p3)) (then (\p4 -> Io.read-file path) (then (\p5 -> Io.println (show p5)) (Io.write-file path "abc")))))
+  main: then (\p1. Io.println (show p1)) (then (\p2. Fail.to-result (Io.read-file "_no_such_dir/x.txt")) (then (\p3. Io.println (show p3)) (then (\p4. Fail.to-result (Io.read-file path)) (then (\p5. Io.println (show p5)) (Fail.to-result (Io.write-file path "abc"))))))
 }

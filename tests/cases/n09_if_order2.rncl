@@ -7,5 +7,5 @@ project {
 ns Main {
   main: case True
       | True -> Some 1
-      | False -> \p1 p2 -> 5
+      | False -> \p1 p2. 5
 }

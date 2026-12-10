@@ -8,8 +8,8 @@ project {
 ns Main {
   type K: K Num Text
     derive = show
-  num-of: \(p1 K) -> case p1
+  num-of: \(p1 K). case p1
       | K n _ -> n
-  compare @K: \p2 p3 -> compare (num-of p2) (num-of p3)
+  compare @K: \p2 p3. compare (num-of p2) (num-of p3)
   main: Io.all [(Io.println (show (List.maximum [(K 0 "x") (K 1 "a") (K 1 "b") (K 0 "y")]))) (Io.println (show (List.minimum [(K 1 "a") (K 0 "c") (K 0 "d")])))]
 }

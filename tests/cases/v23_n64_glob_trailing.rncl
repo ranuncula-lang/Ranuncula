@@ -6,5 +6,5 @@ project {
 }
 
 ns Main {
-  main: then (\p1 -> Io.all (List.map (\(p2 Result Error (List Text)) -> Io.println (show p2)) p1)) (Io.all [(Io.glob "cases/glob_fixture/sub/**") (Io.glob "**/glob_fixture/**/*.txt")])
+  main: then (\p1. Io.all (map (\(p2 Result Error (List Text)). Io.println (show p2)) p1)) (Io.all [(Fail.to-result (Io.glob "cases/glob_fixture/sub/**")) (Fail.to-result (Io.glob "**/glob_fixture/**/*.txt"))])
 }

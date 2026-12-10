@@ -5,6 +5,6 @@ project {
 }
 
 ns Main {
-  f: \p1 p2 -> + p1 p2
+  f: \p1 p2. + p1 p2
   main: 1 |> (f 10)
 }

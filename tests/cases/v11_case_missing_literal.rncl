@@ -5,7 +5,7 @@ project {
 }
 
 ns Main {
-  f: \(n Num) -> case n
+  f: \(n Num). case n
       | 0 -> "zero"
       | 1 -> "one"
   main: 1

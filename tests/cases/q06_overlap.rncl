@@ -6,7 +6,7 @@ project {
 
 ns Main {
   d: _a -> Text
-  d @(List b): \xs -> "list"
-  d @(List Num): \xs -> "ints"
+  d @(List b): \xs. "list"
+  d @(List Num): \xs. "ints"
   main: 0
 }

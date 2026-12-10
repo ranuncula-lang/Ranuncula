@@ -4,8 +4,8 @@ project {
 }
 
 ns Util {
-  sum-sq: \(p1 Num) (p2 Num) -> + (_sq p1) (_sq p2)
-  _sq: \(p3 Num) -> * p3 p3
+  sum-sq: \(p1 Num) (p2 Num). + (_sq p1) (_sq p2)
+  _sq: \(p3 Num). * p3 p3
   ns Inner {
     y: _sq 2
   }

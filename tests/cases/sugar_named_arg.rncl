@@ -6,11 +6,11 @@ project {
 
 ns Main {
   len: List a -> Num
-  len: \p1 -> case p1
+  len: \p1. case p1
     | Nil -> 0
     | Cons p2 p3 -> + 1 (len p3)
-  sum: \(xs List Num) (acc Num) -> + acc (len xs)
-  f: \(xs List Num) (p4 Num) -> + p4 (case xs
+  sum: \(xs List Num) (acc Num). + acc (len xs)
+  f: \(xs List Num) (p4 Num). + p4 (case xs
     | Nil -> 0
     | Cons p5 p6 -> p5)
   main: [(sum [1 2 3] 10) (f [5] 1)]

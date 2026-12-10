@@ -4,7 +4,7 @@ project {
 }
 
 ns Main {
-  f: \(m Maybe (List Num)) -> case m
+  f: \(m Maybe (List Num)). case m
       | None -> 0
       | Some (Cons x _) -> x
   main: 1

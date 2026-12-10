@@ -3,5 +3,5 @@
 project { entry: Main.main }
 ns Main {
  
-  main: x: 1 , #deprecated(x "a") , x
+  main: x: 1  #deprecated(x "a")  x
 }

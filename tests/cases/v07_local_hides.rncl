@@ -6,8 +6,8 @@ project {
 }
 
 ns Main {
-  f: \p1 -> {
-      show: \p2 -> "x"
+  f: \p1. {
+      show: \p2. "x"
       show p1
     }
   main: f 1

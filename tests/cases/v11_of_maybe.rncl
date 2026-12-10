@@ -4,5 +4,5 @@ project {
 }
 
 ns Main {
-  main: [(Result.of-maybe "e" (Some 1)) (Result.of-maybe "e" None)]
+  main: [(Maybe.to-result "e" (Some 1)) (Maybe.to-result "e" None)]
 }

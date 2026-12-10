@@ -5,5 +5,5 @@ project {
 }
 
 ns Main {
-  main: then (\p1 -> Io.println (show p1)) (Io.list-dir "cases/v15_io_list_dir_file.rncl")
+  main: then (\p1. Io.println (show p1)) (Fail.to-result (Io.list-dir "cases/v15_io_list_dir_file.rncl"))
 }

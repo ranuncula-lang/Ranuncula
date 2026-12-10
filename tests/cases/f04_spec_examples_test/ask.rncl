@@ -1,0 +1,16 @@
+; ask.rncl (a user effect)
+ns Greet {
+  effect Ask a {
+    ask: Unit -> a
+  }
+
+  greet: do {
+    name <- Ask.ask Unit
+    pure "hello, {name}"
+  }
+
+  with-name: \v c. handle c
+    | Ask.ask _ -> resume v
+
+  r: Eff.run (with-name "rei" greet)     ; "hello, rei"
+}

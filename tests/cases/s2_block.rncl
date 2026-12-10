@@ -5,9 +5,9 @@ project {
 }
 
 type Three: Three Num Num Num
-len2: \p -> {
+len2: \p. {
   total: + (sq x) (+ (sq y) (sq z))
-  sq: \n -> * n n
+  sq: \n. * n n
   (Three x y z): p
   total
 }

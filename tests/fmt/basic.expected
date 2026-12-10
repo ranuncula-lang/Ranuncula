@@ -3,7 +3,7 @@
 ;;; doc
 project {
   entry: Main.main
-  spec: 0.2
+  spec: 0.4
 }
 type Color:
   | Red
@@ -11,15 +11,15 @@ type Color:
   derive show =
 xs: [1 2 ; c
      3]
-m: %{"a" 1,
+m: %{"a" 1
      "b" 2}
-f: \x -> case x
+f: \x. case x
   | 0 -> "zero"   ; trailing
   | n -> (case n
     | 1 -> "one"
     | _ -> "many")
 ns Util {
-  fold: \(x Num) y -> {
+  fold: \(x Num) y. {
     a: 1
     b: 2
     ; inner comment
@@ -29,7 +29,7 @@ ns Util {
     deprecated "x"
 }
 total: xs
-  |> List.map (+ 1)
+  |> map (+ 1)
   |> List.sum
 
 main: do {

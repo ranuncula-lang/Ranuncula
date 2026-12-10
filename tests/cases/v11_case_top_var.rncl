@@ -5,7 +5,7 @@ project {
 }
 
 ns Main {
-  f: \p1 -> case p1
+  f: \p1. case p1
       | v -> 1
   main: 1
 }

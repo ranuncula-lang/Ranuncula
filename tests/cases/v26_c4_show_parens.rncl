@@ -9,8 +9,8 @@ project {
 
 ns Main {
   type T: T Text
-  show @T: \t -> case t
+  show @T: \t. case t
     | T s -> s
   ts: ["a" "a b" "x , y" "" "[1] 2" "[1]" "-inf" "\"s\"" "("]
-  main: Io.all [(Io.println (show (List.map T ts))) (Io.println (Text.join " " (List.map (\(p3 Text) -> show (Some (T p3))) ["a" "a b" "x , y" "" "#record(X (a 1))"])))]
+  main: Io.all [(Io.println (show (map T ts))) (Io.println (Text.join " " (map (\(p3 Text). show (Some (T p3))) ["a" "a b" "x , y" "" "#record(X (a 1))"])))]
 }

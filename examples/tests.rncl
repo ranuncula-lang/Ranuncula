@@ -4,7 +4,7 @@ project {
 }
 
 fact: Num -> Num
-fact: \n -> case n
+fact: \n. case n
   | 0 -> 1
   | n -> * n (fact (- n 1))
 

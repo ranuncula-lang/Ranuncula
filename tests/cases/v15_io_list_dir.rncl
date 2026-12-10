@@ -6,5 +6,5 @@ project {
 }
 
 ns Main {
-  main: then (\p1 -> Io.println (show p1)) (then (\p2 -> Io.list-dir "no_such_dir_15") (then (\p3 -> Io.println (show p3)) (Io.list-dir "cases/wasm_modules")))
+  main: then (\p1. Io.println (show p1)) (then (\p2. Fail.to-result (Io.list-dir "no_such_dir_15")) (then (\p3. Io.println (show p3)) (Fail.to-result (Io.list-dir "cases/wasm_modules"))))
 }

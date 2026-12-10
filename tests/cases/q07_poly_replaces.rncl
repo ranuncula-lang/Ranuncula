@@ -6,7 +6,7 @@ project {
 
 ns Main {
   f: _a -> Text
-  f @Num: \p1 -> "int"
-  f: \p2 -> "any"
+  f @Num: \p1. "int"
+  f: \p2. "any"
   main: f 1
 }

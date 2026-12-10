@@ -5,7 +5,7 @@ project {
 
 ns Main {
   type T: C (x Num) (y Num)
-  f: \p1 -> case p1
+  f: \p1. case p1
       | C (x) z -> x
   main: 1
 }

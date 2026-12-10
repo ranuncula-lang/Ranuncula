@@ -7,5 +7,5 @@ project {
 
 ns Main {
   email: #re("([a-z]+)@([a-z0-9.]+)")
-  main: then (\p1 -> Io.println (show (Regex.find email "to: rei@rei78.cc"))) (Io.println (show (Regex.matches? email "rei@rei78.cc")))
+  main: then (\p1. Io.println (show (Regex.find email "to: rei@rei78.cc"))) (Io.println (show (Regex.matches? email "rei@rei78.cc")))
 }

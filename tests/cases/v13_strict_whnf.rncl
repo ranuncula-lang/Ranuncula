@@ -5,6 +5,6 @@ project {
 }
 
 ns Main {
-  bad: \(p1 Num) -> bad p1
+  bad: \(p1 Num). bad p1
   main: strict (Some (bad 1)) 5
 }

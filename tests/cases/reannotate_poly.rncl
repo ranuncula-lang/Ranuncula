@@ -6,7 +6,7 @@ project {
 
 ns Main {
   f: a -> Text
-  f: \p1 -> "old"
-  f: \p2 -> "new"
+  f: \p1. "old"
+  f: \p2. "new"
   main: f 1
 }

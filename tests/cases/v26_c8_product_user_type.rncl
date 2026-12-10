@@ -6,7 +6,7 @@ project {
 
 ns Main {
   type V: V Num
-  * @V: \p1 p2 -> case p1
+  * @V: \p1 p2. case p1
       | V a -> (case p2
           | V b -> V (* a b))
   main: List.product [(V 2)]

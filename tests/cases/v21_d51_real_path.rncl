@@ -6,12 +6,12 @@ project {
 
 ns Main {
   absolute?: Result Error Text -> Bool
-  absolute?: \p1 -> case p1
+  absolute?: \p1. case p1
       | Ok p -> Text.starts-with? "/" p
       | Err _ -> False
   report: List (Result Error Text) -> Io Unit
-  report: \p2 -> case p2
+  report: \p2. case p2
       | Cons a (Cons b (Cons c Nil)) -> Io.println (show [(show (= a b)) (show (absolute? a)) (show c)])
       | _ -> Io.println "?"
-  main: then (\p3 -> report p3) (Io.all [(Io.real-path "cases/wasm_modules/../wasm_modules/./ext_pure.wasm") (Io.real-path "cases/wasm_modules/ext_pure.wasm") (Io.real-path "_no_such_v21/x")])
+  main: then (\p3. report p3) (Io.all [(Fail.to-result (Io.real-path "cases/wasm_modules/../wasm_modules/./ext_pure.wasm")) (Fail.to-result (Io.real-path "cases/wasm_modules/ext_pure.wasm")) (Fail.to-result (Io.real-path "_no_such_v21/x"))])
 }

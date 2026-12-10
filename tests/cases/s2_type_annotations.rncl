@@ -5,10 +5,10 @@ project {
 }
 
 id: a -> a
-id: \x -> x
+id: \x. x
 show-all: List a -> Text where a has show
-show-all: \xs -> show xs
+show-all: \xs. show xs
 eq-show: a -> a -> Text
   where a has show =
-eq-show: \x y -> "{show x} {show y} {show (= x y)}"
+eq-show: \x y. "{show x} {show y} {show (= x y)}"
 main: [(show (id 1)) (show-all [1 2]) (eq-show 1 1)]

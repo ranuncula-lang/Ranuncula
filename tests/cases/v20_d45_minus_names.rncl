@@ -7,6 +7,6 @@ project {
 ns Main {
   -x: 1
   f: Num -> Num
-  f: \(p1 Num) -> - p1 1
+  f: \(p1 Num). - p1 1
   main: [-x (f 3) (- 10 1)]
 }

@@ -6,7 +6,7 @@ project {
 
 ns Main {
   h: a -> Text where a has show
-  h: \p1 -> case = (show p1) "[1]"
+  h: \p1. case = (show p1) "[1]"
       | True -> ""
       | False -> + (show p1) (h [p1])
   main: h 1

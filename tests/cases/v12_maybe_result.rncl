@@ -4,7 +4,7 @@ project {
 }
 
 ns Main {
-  r: \(p1 Result Num Num) -> p1
-  main: [(show (then (\p2 -> Some (+ p2 1)) (Some 1))) (show (then (\(p3 Num) -> Some p3) None)) (show (Maybe.flatten (Some (Some 1)))) (show (Maybe.map (\(p4 Num) -> p4) (Maybe.flatten (Some None)))) (show (Result.map-err Num.to-text (r (Err 3)))) (show (Result.flatten (Ok (r (Ok 1))))) (show (Result.flatten (r2 (Err 2))))]
-  r2: \(p5 Result Num (Result Num Num)) -> p5
+  r: \(p1 Result Num Num). p1
+  main: [(show (then (\p2. Some (+ p2 1)) (Some 1))) (show (then (\(p3 Num). Some p3) None)) (show (Maybe.flatten (Some (Some 1)))) (show (map (\(p4 Num). p4) (Maybe.flatten (Some None)))) (show (Result.map-err Num.to-text (r (Err 3)))) (show (Result.flatten (Ok (r (Ok 1))))) (show (Result.flatten (r2 (Err 2))))]
+  r2: \(p5 Result Num (Result Num Num)). p5
 }

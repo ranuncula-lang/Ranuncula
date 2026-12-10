@@ -8,5 +8,5 @@ project {
 ns Main {
   freed: Unit -> Io Num
   freed: extern "wasm_modules/ext_init.wasm" "freed"
-  main: then (\(a Num) -> then (\(b Num) -> then (\(c Num) -> Io.println (show [a b c])) (freed Unit)) (freed Unit)) (freed Unit)
+  main: then (\(a Num). then (\(b Num). then (\(c Num). Io.println (show [a b c])) (freed Unit)) (freed Unit)) (freed Unit)
 }

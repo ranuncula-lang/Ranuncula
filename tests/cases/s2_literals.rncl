@@ -1,6 +1,6 @@
 ;; out: [1 2 3]
 ;; out: []
-;; out: %{"a" 1, "b" 2}
+;; out: %{"a" 1 "b" 2}
 ;; out: Set.of [1 2 3]
 ;; out: Array.of [1 2 3]
 ;; out: Bytes.of [0 255]
@@ -13,7 +13,7 @@ project {
 xs: [1 2 3]                 ; List
 e: List Num
 e: []                       ; empty List
-m: %{"a" 1, "b" 2}          ; Map: keys and values alternate
+m: %{"a" 1 "b" 2}          ; Map: keys and values alternate
 s: Set.of [1 2 3]
 a: Array.of [1 2 3]
 b: Bytes.of [0 255]

@@ -7,10 +7,10 @@ project {
 
 ns Main {
   describe: _a -> Text
-  describe @Bool: \p1 -> "b"
+  describe @Bool: \p1. "b"
   main: M.x
   ns M {
-    describe: \p2 -> Num.to-text p2
+    describe: \p2. Num.to-text p2
     x: describe 3
   }
 }

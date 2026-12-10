@@ -5,6 +5,6 @@ project {
 
 ns Main {
   describe: _a -> Text
-  describe @Num: \p1 -> Num.to-text p1
+  describe @Num: \p1. Num.to-text p1
   main: describe True
 }

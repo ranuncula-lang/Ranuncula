@@ -5,7 +5,7 @@ project {
 
 ns Main {
   type Pair a b: Pair a b
-  f: \p1 -> {
+  f: \p1. {
       q: Pair Num Text
       q: (Pair 1 "x")
       (Pair a b): q

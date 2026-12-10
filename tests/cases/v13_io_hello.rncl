@@ -6,7 +6,7 @@ project {
 }
 
 ns Main {
-  main: then (\p1 -> case p1
+  main: then (\p1. case p1
       | Some name -> Io.println (Text.concat "hello, " name)
       | None -> Io.exit 1) Io.read-line
 }

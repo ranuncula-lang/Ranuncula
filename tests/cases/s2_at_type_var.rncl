@@ -5,5 +5,5 @@ project {
 }
 
 d: _a -> Text
-d @a: \x -> "x"
+d @a: \x. "x"
 main: 1

@@ -3,7 +3,7 @@
 ;; spec 0.2 "project { }" (A14-5): entry and spec
 project {
   entry: Main.main
-  spec: 0.2
+  spec: 0.4
 }
 
 main: 1

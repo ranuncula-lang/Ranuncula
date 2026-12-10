@@ -1,6 +1,7 @@
-(* Surface syntax of Ranuncula 0.2 and its parser
+(* Surface syntax of Ranuncula 0.4 and its parser
 
-   The parser works on the token list of Lexer. Newline tokens separate bindings directly inside a file, ns { }, { } and do { }.
+   The parser works on the token list of Lexer. Newline tokens separate the items of a block (the file, ns { }, { }, do { },
+   project { } and effect { }); the lexer emits them by the indentation rule (A44).
    The right side of a binding is classified as a type annotation or a value by the rules of "Classifying the right side" (A13-2);
    for rule 4 the parser needs the set of defined type names, which a pre-pass collects from all sources (type_names). *)
 open Errors
@@ -13,6 +14,7 @@ type ty =
   | TVar of string * pos (* lowercase type variable, or a hole _a *)
   | TApp of ty * ty list * pos
   | TArrow of ty * ty * pos
+  | TRow of ty list * (string * pos) option * pos (* effect row {E1 a, E2 ..r} (A43) *)
 
 type pat =
   | PWild of pos
@@ -42,14 +44,19 @@ type expr =
   | EAt of expr * ty * pos (* use-site type for a hole: parse @Num *)
   | EExtern of string * string * pos
   | EParen of expr * pos
+  | ERange of expr * expr * bool * pos (* [a .. b] (false) and [a ..= b] (true) *)
+  | EHandle of expr * harm list * pos
+  | EResume of expr * pos
 
 and ipart = IText of string | ICode of item list * expr * pos
 and param = QName of string * pos | QWild of pos | QTyped of string * pos * ty | QPat of pat
 and arm = { apats : pat list; guard : expr option; abody : expr; apos : pos }
+and harm = { hop : string; hop_pos : pos; hpats : pat list; hbody : expr; hpos : pos } (* `| Eff.op pats -> body`; hop = "pure" for `| pure x -> body` *)
 
 and stmt =
   | SBind of string * pos * expr (* x <- e *)
   | SLet of string * pos * expr (* x: e *)
+  | SAnn of string * pos * ty (* x: Type *)
   | SDestr of pat * expr * pos
   | SExpr of expr
 
@@ -64,6 +71,7 @@ and item =
   | INsAlias of string * pos * string * pos
   | IProject of (string * pos * string * pos) list * pos (* key, value text *)
   | IExpr of expr
+  | IEffect of edef
 
 and deprec = (string * pos) option
 
@@ -76,41 +84,48 @@ and tdef = {
   tdep : deprec;
 }
 
+and edef = { ename : string; epos : pos; eparams : (string * pos) list; eops : (string * pos * ty) list }
+
 and ctor = { cname : string; cpos : pos; cfields : field list }
 and field = FPos of ty | FNamed of string * pos * ty
 
 let pos_of = function
   | EVar (_, p) | ENum (_, p) | EStr (_, p) | EInterp (_, p) | EApp (_, _, p) | ELam (_, _, p) | EBlock (_, _, p) | ECase (_, _, p)
   | EDo (_, p) | EList (_, p) | EMap (_, p) | ERecord (_, _, _, p) | ECopy (_, _, _, _, p) | ERe (_, _, p) | EAt (_, _, p)
-  | EExtern (_, _, p) | EParen (_, p) ->
+  | EExtern (_, _, p) | EParen (_, p) | ERange (_, _, _, p) | EHandle (_, _, p) | EResume (_, p) ->
       p
 
 let item_pos = function
   | IValue (_, p, _, _) | IAnn (_, p, _, _, _) | IImpl (_, p, _, _) | IDestr (_, _, p) | INs (_, p, _) | INsAlias (_, p, _, _) | IProject (_, p) | IAlias (_, p, _, _, _) -> p
   | IType t -> t.tpos
+  | IEffect e -> e.epos
   | IExpr e -> pos_of e
 
-let ty_pos = function TName (_, p) | TVar (_, p) | TApp (_, _, p) | TArrow (_, _, p) -> p
+let ty_pos = function TName (_, p) | TVar (_, p) | TApp (_, _, p) | TArrow (_, _, p) | TRow (_, _, p) -> p
 
 let pat_pos = function PWild p | PVar (_, p) | PNum (_, p) | PStr (_, p) | PCon (_, p, _) | PList (_, _, _, p) -> p
 
 let is_upper_name n =
   let last = match String.rindex_opt n '.' with Some k -> String.sub n (k + 1) (String.length n - k - 1) | None -> n in
-  last <> "" && last.[0] >= 'A' && last.[0] <= 'Z'
+  last <> "" && ((last.[0] >= 'A' && last.[0] <= 'Z') || (String.length last > 1 && last.[0] = '_' && last.[1] >= 'A' && last.[1] <= 'Z'))
 
-let is_lower_start n = n <> "" && ((n.[0] >= 'a' && n.[0] <= 'z') || n.[0] = '_' || Char.code n.[0] >= 0x80)
+(* lowercase names start with a-z, `_` (not followed by an uppercase letter) or a non-ASCII character (N93) *)
+let is_lower_start n =
+  n <> ""
+  && ((n.[0] >= 'a' && n.[0] <= 'z') || Char.code n.[0] >= 0x80
+     || (n.[0] = '_' && not (String.length n > 1 && n.[1] >= 'A' && n.[1] <= 'Z')))
 
 (* type names of the language core, the built-ins and the prelude (classification rule 4) *)
 let builtin_types =
   [ "Num"; "Float"; "Text"; "Bytes"; "Array"; "Io"; "Regex"; "Seed"; "Map"; "Set"; "Type"; "Bool"; "Maybe"; "Result"; "List"; "Order";
-    "Unit"; "Error"; "Run"; "Pair"; "Test" ]
+    "Unit"; "Error"; "Run"; "Pair"; "Test"; "Eff" ]
 
 (* short names of the types defined in the program (filled by collect_types before parsing) *)
 let type_names : (string, unit) Hashtbl.t = Hashtbl.create 32
 
 let collect_types toks =
   let rec go = function
-    | { tok = Kw ("type" | "alias"); _ } :: { tok = Name n; _ } :: rest -> Hashtbl.replace type_names n (); go rest
+    | { tok = Kw ("type" | "alias" | "effect"); _ } :: { tok = Name n; _ } :: rest -> Hashtbl.replace type_names n (); go rest
     | { tok = Interp parts; _ } :: rest ->
         List.iter (function PCode (ts, _) -> go ts | PText _ -> ()) parts;
         go rest
@@ -186,7 +201,7 @@ and parse_tapp s =
   while tatom_start s do args := parse_tatom s :: !args done;
   if !args = [] then head else TApp (head, List.rev !args, ty_pos head)
 
-and tatom_start s = match (peek s).tok with Name n -> n <> "|>" && n <> ">>" | Sym "(" -> true | _ -> false
+and tatom_start s = match (peek s).tok with Name n -> n <> "|>" && n <> ">>" | Sym ("(" | "{") -> true | _ -> false
 
 and parse_tatom s =
   let t = peek s in
@@ -198,6 +213,27 @@ and parse_tatom s =
       let ty = with_nest s 0 (fun () -> parse_type s) in
       ignore (expect_sym s ")" "`)`");
       ty
+  | Sym "{" ->
+      (* an effect row: {Io, Fail Error}, {Fail e ..r}, {..r}, {} *)
+      advance s;
+      let effs = ref [] and tail = ref None in
+      let rec go () =
+        skip_newlines s;
+        match (peek s).tok with
+        | Sym "}" -> advance s
+        | Sym ".." -> (
+            let dt = next s in
+            if !tail <> None then syntax_err dt.pos (Msg.p "E0370" "an effect row can have only one `..`");
+            match peek s with
+            | { tok = Name v; pos; _ } when is_lower_start v -> advance s; tail := Some (v, pos); go ()
+            | _ -> syntax_err dt.pos (Msg.p "E0371" "write a type variable after `..` in an effect row"))
+        | _ ->
+            if !tail <> None then syntax_err (peek s).pos (Msg.p "E0372" "`..r` must be the last part of an effect row");
+            effs := with_nest s 0 (fun () -> parse_tapp s) :: !effs;
+            go ()
+      in
+      go ();
+      TRow (List.rev !effs, !tail, t.pos)
   | Num _ | Float _ | Str _ | Interp _ ->
       syntax_err t.pos
         (Msg.p "E0263" "a literal cannot appear in a type (if this is a value, wrap the whole right side in parentheses, like `p: (Point 0 0)`)")
@@ -268,7 +304,7 @@ and parse_patom s =
   | _ -> expected s "a pattern"
 
 (* ---- expressions ---- *)
-let prefix_start s = match (peek s).tok with Sym "\\" | Kw ("case" | "do" | "extern") -> true | _ -> false
+let prefix_start s = match (peek s).tok with Sym "\\" | Kw ("case" | "do" | "extern" | "handle") -> true | _ -> false
 
 let atom_start s =
   match (peek s).tok with
@@ -313,6 +349,10 @@ and parse_app s =
     let head =
       match (peek s).tok with
       | Name ("|>" | ">>" as n) -> let t = next s in EVar (n, t.pos)
+      | Kw "resume" ->
+          let t = next s in
+          if not (atom_start s) then syntax_err t.pos (Msg.p "E0374" "write the value to resume with after `resume` (`resume v`)");
+          EResume (parse_atom s, t.pos)
       | _ -> if atom_start s then parse_atom s else expected s "an expression"
     in
     let head = ref head and args = ref [] in
@@ -341,7 +381,8 @@ and parse_prefix s =
       let params = ref [] in
       let rec go () =
         match (peek s).tok with
-        | Sym "->" -> advance s
+        | Sym "." -> advance s
+        | Sym "->" -> syntax_err (peek s).pos (Msg.p "E0373" "write `.` after the parameters of a lambda (`\\x y. body`); `->` is used in types and `case` arms")
         | Name "_" -> let p = next s in params := QWild p.pos :: !params; go ()
         | Name n when is_lower_start n && not (String.contains n '.') -> let p = next s in params := QName (n, p.pos) :: !params; go ()
         | Sym "(" -> (
@@ -359,7 +400,7 @@ and parse_prefix s =
                 go ())
         | Name n when is_upper_name n ->
             syntax_err (peek s).pos (Msg.p "E0269" "a lambda parameter cannot be the constructor `%s` (destructure with `\\(%s ...)`)" n n)
-        | _ -> expected s "a parameter or `->`"
+        | _ -> expected s "a parameter or `.`"
       in
       go ();
       if !params = [] then syntax_err t.pos (Msg.p "E0270" "a lambda needs at least one parameter");
@@ -393,6 +434,32 @@ and parse_prefix s =
       let stmts = with_nest s 0 (fun () -> parse_lines s (fun () -> parse_stmt s)) in
       if stmts = [] then syntax_err t.pos (Msg.p "E0272" "`do { }` is empty");
       EDo (stmts, t.pos)
+  | Kw "handle" ->
+      advance s;
+      let comp = with_nest s 0 (fun () -> parse_expr s) in
+      let my_nest = s.nest in
+      let arms = ref [] in
+      let rec go () =
+        let tk = peek s in
+        match tk.tok with
+        | Sym "|" when my_nest = 0 || not tk.line_start ->
+            advance s;
+            let op, op_pos =
+              match peek s with
+              | { tok = Name n; pos; _ } when n = "pure" || (String.contains n '.' && not (is_upper_name n)) -> advance s; (n, pos)
+              | t2 -> syntax_err t2.pos (Msg.p "E0375" "an arm of `handle` starts with an operation `Effect.op` or `pure`")
+            in
+            let pats = ref [] in
+            while pat_start s do pats := parse_patom s :: !pats done;
+            ignore (expect_sym s "->" "`->` after the patterns");
+            let body = with_nest s (my_nest + 1) (fun () -> parse_expr s) in
+            arms := { hop = op; hop_pos = op_pos; hpats = List.rev !pats; hbody = body; hpos = tk.pos } :: !arms;
+            go ()
+        | _ -> ()
+      in
+      go ();
+      if !arms = [] then syntax_err t.pos (Msg.p "E0376" "`handle` needs at least one arm `| Effect.op patterns -> expression`");
+      EHandle (comp, List.rev !arms, t.pos)
   | Kw "extern" -> (
       advance s;
       match ((next s).tok, (next s).tok) with
@@ -423,10 +490,12 @@ and parse_stmt s =
       let t = next s in
       advance s;
       SBind (n, t.pos, parse_expr s)
-  | Name n, Sym ":" when is_lower_start n ->
+  | Name n, Sym ":" when is_lower_start n -> (
       let t = next s in
       advance s;
-      SLet (n, t.pos, parse_expr s)
+      match classify s s.i with
+      | `Ann -> SAnn (n, t.pos, parse_type s)
+      | `Value -> SLet (n, t.pos, parse_expr s))
   | Sym "(", _ when destr_ahead s ->
       let t = peek s in
       let p = parse_patom s in
@@ -467,7 +536,7 @@ and parse_atom s =
   | Sym "[" ->
       advance s;
       let items = with_nest s 0 (fun () -> elems s "]") in
-      EList (items, t.pos)
+      (match items with [ (ERange _ as r) ] -> r | _ -> EList (items, t.pos))
   | Sym "%{" ->
       advance s;
       let items = with_nest s 0 (fun () -> elems s "}") in
@@ -503,13 +572,24 @@ and elems s close =
   let rec go () =
     match (peek s).tok with
     | Sym c when c = close -> advance s
+    | Sym (".." | "..=" as r) when close = "]" -> (
+        let rt = next s in
+        match !out with
+        | [ a ] ->
+            if not (atom_start s) then syntax_err rt.pos (Msg.p "E0377" "a range needs its end: `[a .. b]` or `[a ..= b]`");
+            let b = parse_atom s in
+            if (peek s).tok <> Sym "]" then syntax_err (peek s).pos (Msg.p "E0378" "a range `[a .. b]` has exactly two ends");
+            advance s;
+            out := [ ERange (a, b, r = "..=", rt.pos) ];
+            raise Exit
+        | _ -> syntax_err rt.pos (Msg.p "E0378" "a range `[a .. b]` has exactly two ends"))
     | _ ->
         if prefix_start s then out := parse_prefix s :: !out
         else if atom_start s then out := parse_atom s :: !out
         else expected s (Printf.sprintf "an element or `%s`" close);
         go ()
   in
-  go ();
+  (try go () with Exit -> ());
   List.rev !out
 
 and ctor_name s what =
@@ -573,7 +653,7 @@ and classify s k =
   let e = rhs_end s k in
   if e = k then syntax_err s.toks.(k).pos (Msg.p "E0281" "the right side of the binding is empty");
   match s.toks.(k).tok with
-  | Sym "\\" | Kw ("case" | "do" | "extern") | Sym "{" -> `Value
+  | Sym "\\" | Kw ("case" | "do" | "extern" | "handle") | Sym "{" -> `Value
   | Sym "(" when matching s k = Some (e - 1) -> `Value
   | _ ->
       let rec arrow j depth =
@@ -659,6 +739,30 @@ and parse_item ?(block = false) s =
       in
       IProject (entries, t.pos)
   | Kw "type", _ -> IType (parse_typedef s)
+  | Kw "effect", _ ->
+      advance s;
+      let nt = next s in
+      let name =
+        match nt.tok with
+        | Name n when is_upper_name n && not (String.contains n '.') -> n
+        | _ -> syntax_err nt.pos (Msg.p "E0379" "an effect name starts with an uppercase letter and has no `.`")
+      in
+      let params = ref [] in
+      while (match (peek s).tok with Name v -> is_lower_start v | _ -> false) do
+        let v = next s in
+        params := ((match v.tok with Name v -> v | _ -> ""), v.pos) :: !params
+      done;
+      ignore (expect_sym s "{" "`{` after the effect name");
+      let ops =
+        parse_lines s (fun () ->
+            match ((peek s).tok, (peek_at s 1).tok) with
+            | Name op, Sym ":" when is_lower_start op && not (String.contains op '.') ->
+                let ot = next s in
+                advance s;
+                (op, ot.pos, parse_type s)
+            | _ -> expected s "an operation `name: type` in `effect { }`")
+      in
+      IEffect { ename = name; epos = nt.pos; eparams = List.rev !params; eops = ops }
   | Kw "alias", _ ->
       advance s;
       let nt = next s in

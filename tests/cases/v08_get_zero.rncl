@@ -5,6 +5,6 @@ project {
 }
 
 ns Main {
-  get-zero: \p1 -> p1 0 (\p2 -> p2)
+  get-zero: \p1. p1 0 (\p2. p2)
   main: get-zero (Some 1)
 }

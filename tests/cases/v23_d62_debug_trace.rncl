@@ -9,7 +9,7 @@ project {
 }
 
 ns Main {
-  fact: \(p1 Num) -> Debug.trace "fact {p1}" (case = p1 0
+  fact: \(p1 Num). Debug.trace "fact {p1}" (case = p1 0
       | True -> 1
       | False -> * p1 (fact (- p1 1)))
   main: Io.println (show (fact 3))

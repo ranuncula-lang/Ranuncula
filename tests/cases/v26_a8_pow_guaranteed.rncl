@@ -7,5 +7,5 @@ project {
 }
 
 ns Main {
-  main: then (\p1 -> Io.println (show (= (Num.denominator (^ -3/2 600000)) (^ 2 600000)))) (Io.println (show (= (* (^ 2 -1048574) (^ 2 1048574)) 1)))
+  main: then (\p1. Io.println (show (= (Num.denominator (^ -3/2 600000)) (^ 2 600000)))) (Io.println (show (= (* (^ 2 -1048574) (^ 2 1048574)) 1)))
 }

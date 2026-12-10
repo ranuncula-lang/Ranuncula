@@ -5,5 +5,5 @@ project {
 }
 
 ns Main {
-  main: Set.fold (\(p1 Text) (p2 Text) -> + p1 p2) "" (Set.of ["b" "c" "a"])
+  main: fold (\(p2 Text) (p1 Text). + p1 p2) "" (Set.of ["b" "c" "a"])
 }

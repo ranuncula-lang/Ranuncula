@@ -6,7 +6,7 @@ project {
 
 ns Main {
   f: _a -> _a
-  f @Num: \p1 -> p1
-  g: \p2 -> f p2
+  f @Num: \p1. p1
+  g: \p2. f p2
   main: g 5
 }

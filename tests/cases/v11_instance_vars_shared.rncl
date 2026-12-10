@@ -6,10 +6,10 @@ project {
 
 ns Main {
   d: _a -> Text
-  d @Num: \p1 -> "i"
-  d @(List b): \p2 -> {
+  d @Num: \p1. "i"
+  d @(List b): \p2. {
       go: List b -> Text
-      go: \p3 -> "l"
+      go: \p3. "l"
       go p2
     }
   main: d [1]

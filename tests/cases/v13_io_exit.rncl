@@ -6,5 +6,5 @@ project {
 }
 
 ns Main {
-  main: then (\p1 -> Io.println "after") (then (\p2 -> Io.exit 3) (Io.println "before"))
+  main: then (\p1. Io.println "after") (then (\p2. Io.exit 3) (Io.println "before"))
 }

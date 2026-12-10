@@ -7,5 +7,5 @@ project {
 ns Main {
   quit: Unit -> Io Unit
   quit: extern "wasm_modules/ext_wasi.wasm" "quit_mid"
-  main: then (\p1 -> Io.println "not reached") (quit Unit)
+  main: then (\p1. Io.println "not reached") (quit Unit)
 }

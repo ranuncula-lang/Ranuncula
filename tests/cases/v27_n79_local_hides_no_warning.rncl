@@ -6,11 +6,11 @@ project {
 }
 
 ns Main {
-  f: \(not Bool) -> not
-  g: \(p1 Maybe Num) -> case p1
+  f: \(not Bool). not
+  g: \(p1 Maybe Num). case p1
       | Some id -> id
       | None -> 0
-  h: \p2 -> {
+  h: \p2. {
       max: p2
       max
     }

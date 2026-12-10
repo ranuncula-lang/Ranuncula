@@ -5,7 +5,7 @@ project {
 }
 
 ns Map {
-  of: \p1 -> 0
+  of: \p1. 0
 }
 
 ns Main {

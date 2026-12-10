@@ -5,7 +5,7 @@ project {
 
 ns Main {
   d: _a -> Text
-  d @Num: \p1 -> "i"
-  d: \p2 -> "x"
+  d @Num: \p1. "i"
+  d: \p2. "x"
   main: 1
 }

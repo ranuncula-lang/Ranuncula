@@ -9,7 +9,7 @@ ns Colors {
 
 ns Main {
   ns C: Colors
-  f: \p1 -> case p1
+  f: \p1. case p1
       | Colors.Red -> "r"
       | C.Green -> "g"
   main: [(f Colors.Red) (f Colors.Green)]

@@ -12,7 +12,7 @@ ns Shape {
 }
 
 ns Main {
-  f: \(p1 Shape.Old) -> case p1
+  f: \(p1 Shape.Old). case p1
       | Shape.OldC n -> n
   main: f (Shape.OldC 1)
 }

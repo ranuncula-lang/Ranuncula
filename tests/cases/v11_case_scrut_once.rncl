@@ -4,7 +4,7 @@ project {
 }
 
 ns Main {
-  f: \p1 -> case Some p1
+  f: \p1. case Some p1
       | Some 0 -> "z"
       | Some x -> show x
       | None -> "n"

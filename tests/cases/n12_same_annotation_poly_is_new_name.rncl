@@ -8,6 +8,6 @@ project {
 
 ns Main {
   show: a -> Text
-  show: \p1 -> "x"
+  show: \p1. "x"
   main: show 1
 }

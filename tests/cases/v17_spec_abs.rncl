@@ -5,7 +5,7 @@ project {
 }
 
 ns Main {
-  abs: \(p1 Num) -> case < p1 0
+  abs: \(p1 Num). case < p1 0
       | True -> ~ p1
       | False -> p1
   main: [(abs -3) (abs 0) (abs 4)]

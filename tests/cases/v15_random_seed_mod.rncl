@@ -5,6 +5,6 @@ project {
 }
 
 ns Main {
-  f: \(p1 Num) -> Pair.fst (Random.int 0 1000000 (Random.seed-of p1))
+  f: \(p1 Num). Pair.fst (Random.int 0 1000000 (Random.seed-of p1))
   main: = (f -1) (f 18446744073709551615)
 }

@@ -5,5 +5,5 @@ project {
 }
 
 show-all: List a -> Text
-show-all: \xs -> show xs
+show-all: \xs. show xs
 main: show-all [1]

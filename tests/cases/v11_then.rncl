@@ -5,6 +5,6 @@ project {
 }
 
 ns Main {
-  per-month: \(s Text) -> then (\p1 -> Ok (* p1 2)) (then (Num.checked-div 1200) (Text.to-num s))
+  per-month: \(s Text). then (\p1. Ok (* p1 2)) (then (Num.checked-div 1200) (Text.to-num s))
   main: [(per-month "12") (per-month "abc") (per-month "0")]
 }

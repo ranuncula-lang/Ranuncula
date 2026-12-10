@@ -5,6 +5,6 @@ project {
 }
 
 ns Math {
-  _half: \x -> / x 2
+  _half: \x. / x 2
 }
 main: Math._half 4

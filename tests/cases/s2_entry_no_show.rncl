@@ -4,4 +4,4 @@ project {
   entry: Main.main
 }
 
-main: \x -> x
+main: \x. x

@@ -7,8 +7,8 @@ project {
 
 ns Main {
   describe: _a -> Text
-  describe @Num: \p1 -> "int"
-  describe @Bool: \p2 -> "bool"
-  f: \p3 -> describe p3
+  describe @Num: \p1. "int"
+  describe @Bool: \p2. "bool"
+  f: \p3. describe p3
   main: f True
 }

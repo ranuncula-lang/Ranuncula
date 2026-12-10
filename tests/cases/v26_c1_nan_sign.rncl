@@ -7,6 +7,6 @@ project {
 }
 
 ns Main {
-  t: \(p1 Float) -> Float.total-compare p1 inf
-  main: then (\p2 -> Io.println (show [(Float.total-compare (~ nan) (~ inf)) (t (Math.abs (~ nan)))])) (Io.println (show [(t (- inf inf)) (t (/ 0.0f 0.0f)) (t (* 0.0f inf)) (t (Math.sqrt -1.0f)) (t (mod inf 1.0f)) (t nan)]))
+  t: \(p1 Float). Float.total-compare p1 inf
+  main: then (\p2. Io.println (show [(Float.total-compare (~ nan) (~ inf)) (t (Math.abs (~ nan)))])) (Io.println (show [(t (- inf inf)) (t (/ 0.0f 0.0f)) (t (* 0.0f inf)) (t (Math.sqrt -1.0f)) (t (mod inf 1.0f)) (t nan)]))
 }

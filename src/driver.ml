@@ -56,7 +56,7 @@ let run_tests codes =
   String.concat "\n" (lines @ [ Printf.sprintf ";; tests: %d, passed: %d" (List.length lines) passed ])
 
 (* the version shared by Ranuncula and Rana (Major.Patch.Fix; reference "Versioning") *)
-let version = "0.2.0"
+let version = "0.4.0"
 
 (* Major.Patch of the running Rana; the #project spec item is compared with it *)
 let version_mp = match String.split_on_char '.' version with a :: b :: _ -> a ^ "." ^ b | _ -> version
@@ -88,7 +88,7 @@ let check_project (p : project) =
         raise (Errors.Error (Errors.Syntax, Msg.p "E0609" "`entry` is the full name of a definition, such as `Main.main`", Some vp));
       if n = "spec" then (
         let ok = match String.split_on_char '.' v with [ _; _ ] | [ _; _; _ ] as l -> List.for_all (fun x -> x <> "" && String.for_all (fun c -> c >= '0' && c <= '9') x) l | _ -> false in
-        if not ok then raise (Errors.Error (Errors.Syntax, Msg.p "E0610" "`spec` is a version such as `0.2` or `0.2.1`", Some vp))))
+        if not ok then raise (Errors.Error (Errors.Syntax, Msg.p "E0610" "`spec` is a version such as `0.4` or `0.4.1`", Some vp))))
     p.entries
 
 let project_warnings (p : project) =
@@ -127,13 +127,15 @@ let run_sources ?(mode = Run) ?(single = false) (sources : (string * string) lis
           let prelude = Desugar.lower_prelude prelude_items in
           Checker.check_prelude prelude;
           Desugar.warnings := [];
-          let single = single || List.length sources = 1 in
+          ignore single;
           let toks = List.map (fun (n, t) -> Lexer.tokenize (Errors.make_source n t)) sources in
           List.iter Syntax.collect_types toks;
           let parsed = List.map (fun t -> Syntax.parse_source t) toks in
           let projects = ref [] and nss = ref [] in
+          (* bindings outside `ns` are the namespace Main; only one file may have them (spec "Files", N92) *)
+          let loose_file = ref None in
           List.iter2
-            (fun _ items ->
+            (fun (fname, _) items ->
               let loose = ref [] in
               List.iter
                 (function
@@ -141,11 +143,18 @@ let run_sources ?(mode = Run) ?(single = false) (sources : (string * string) lis
                   | Syntax.INs (name, p, items) -> nss := (name, p, items) :: !nss
                   | it -> loose := it :: !loose)
                 items;
-              if !loose <> [] then
-                if single then nss := ("Main", { (Syntax.item_pos (List.hd (List.rev !loose))) with off = 0 }, List.rev !loose) :: !nss
-                else
-                  let p = Syntax.item_pos (List.hd (List.rev !loose)) in
-                  raise (Errors.Error (Errors.Syntax, Msg.p "E0612" "in a program of several files, a file holds only `ns Name { }` and `project { }`", Some p)))
+              if !loose <> [] then begin
+                let p = Syntax.item_pos (List.hd (List.rev !loose)) in
+                (match !loose_file with
+                | Some other ->
+                    raise
+                      (Errors.Error
+                         ( Errors.Syntax,
+                           Msg.p "E0615" "bindings outside `ns` are written in two files, `%s` and `%s` (only one file of a program can have them; wrap the bindings of the other file in `ns Name { }`)" other fname,
+                           Some p ))
+                | None -> loose_file := Some fname);
+                nss := ("Main", { p with off = 0 }, List.rev !loose) :: !nss
+              end)
             sources parsed;
           let nss = List.rev !nss in
           let seen = Hashtbl.create 16 in
@@ -153,7 +162,7 @@ let run_sources ?(mode = Run) ?(single = false) (sources : (string * string) lis
             (fun (n, (p : Errors.pos), _) ->
               match Hashtbl.find_opt seen n with
               | Some (q : Errors.pos) when q.src == p.src ->
-                  raise (Errors.Error (Errors.Syntax, Msg.p "E0613" "the namespace `%s` is written twice in this file (loose bindings of a single source are the namespace `Main`)" n, Some p))
+                  raise (Errors.Error (Errors.Syntax, Msg.p "E0613" "the namespace `%s` is written twice in this file (bindings outside `ns` are the namespace `Main`)" n, Some p))
               | Some _ -> raise (Errors.Error (Errors.Syntax, duplicate_ns_msg n, Some p))
               | None -> Hashtbl.add seen n p)
             nss;
@@ -171,13 +180,13 @@ let run_sources ?(mode = Run) ?(single = false) (sources : (string * string) lis
   in
   match mode with
   | Check ->
-      let lines = List.rev_map (fun (n, d) -> n ^ " : " ^ d) !Checker.report in
+      let lines = List.rev_map (fun (n, d) -> n ^ ": " ^ d) !Checker.report in
       String.concat "\n" lines
   | Test -> !Runtime.eval_start (); run_tests result.all_codes
   | Run -> (
       Runtime.load_globals result.all_codes;
       !Runtime.eval_start ();
-      let is_io = match result.main_ty with Some t -> (match Types.prune t with Types.TCon (d, _) -> d == Checker.d_io | _ -> false) | None -> false in
+      let is_io = match result.main_ty with Some t -> (match Types.prune t with Types.TCon (d, _) -> d == Checker.d_eff | _ -> false) | None -> false in
       try
         match (result.show_code, result.main_code, result.main_ty) with
         | _, Some code, Some _ when is_io ->

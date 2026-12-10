@@ -4,11 +4,11 @@
 project {
   entry: Main.main
 }
-f: \(全 Num) (𝒳 Num) -> + 全 𝒳
-g: \xs -> case xs
+f: \(全 Num) (𝒳 Num). + 全 𝒳
+g: \xs. case xs
   | [名前 .._] -> 名前
   | [] -> ""
-h: \p -> {
+h: \p. {
   (Pair ä ö): p
   * ä ö
 }

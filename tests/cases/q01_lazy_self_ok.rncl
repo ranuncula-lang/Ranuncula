@@ -1,5 +1,5 @@
-;; error: E0421
-;; 0.2 (A1): a lazy self-referential list is a non-function value that refers to itself, a type error
+;; expect: 1
+;; 0.4 (A35): a lazy self-referential list is allowed (the right side is a constructor application and the reference is in its arguments)
 project {
   entry: Main.main
 }

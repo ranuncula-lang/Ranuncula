@@ -6,11 +6,11 @@ project {
 
 ns Main {
   =: a -> a -> Bool
-  =: \p1 p2 -> True
-  f: \(p3 Num) -> case p3
+  =: \p1 p2. True
+  f: \(p3 Num). case p3
       | 0 -> "zero"
       | _ -> "other"
-  g: \(p4 Text) -> case p4
+  g: \(p4 Text). case p4
       | "help" -> "help"
       | _ -> "other"
   main: [(f 0) (f 5) (g "help") (g "x")]

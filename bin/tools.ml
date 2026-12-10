@@ -91,6 +91,7 @@ let defined_names input =
               (function
                 | Syntax.IValue (n, _, _, _) | Syntax.IAnn (n, _, _, _, _) | Syntax.IImpl (n, _, _, _) -> Some [ n ]
                 | Syntax.IType d -> Some (d.tname :: List.map (fun (c : Syntax.ctor) -> c.cname) d.tctors)
+                | Syntax.IEffect d -> Some (d.ename :: List.map (fun (o, _, _) -> o) d.eops)
                 | Syntax.IAlias (n, _, _, _, _) | Syntax.INs (n, _, _) | Syntax.INsAlias (n, _, _, _) -> Some [ n ]
                 | Syntax.IDestr _ -> Some []
                 | Syntax.IProject _ | Syntax.IExpr _ -> None)
@@ -98,7 +99,10 @@ let defined_names input =
           in
           if items = [] || List.mem None names then None else Some (List.sort_uniq compare (List.concat_map Option.get names)))
 
-let repl _args =
+(* one REPL session: eval takes one input and returns whether it succeeded (raises Exit for :quit) *)
+let last_error_kind : Errors.kind option ref = ref None
+
+let session () =
   let defs : (string list * string) list ref = ref [] in
   let shown = Hashtbl.create 16 in
   let program body =
@@ -115,54 +119,66 @@ let repl _args =
     match Driver.run_sources ~mode ~single:true [ ("<repl>", src) ] with
     | out -> warn (); Ok out
     | exception Prims.Exit_code c -> warn (); Driver.io_ran := false; Ok (Printf.sprintf "[exit %d]" c)
-    | exception Errors.Error (k, msg, pos) -> warn (); Error (Errors.render k msg pos)
-    | exception (Stack_overflow | Out_of_memory) -> Error (Errors.render Errors.Runtime (Msg.p "R0001" "out of memory") None)
+    | exception Errors.Error (k, msg, pos) -> warn (); last_error_kind := Some k; Error (Errors.render k msg pos)
+    | exception (Stack_overflow | Out_of_memory) -> last_error_kind := Some Errors.Runtime; Error (Errors.render Errors.Runtime (Msg.p "R0001" "out of memory") None)
   in
   let eval input =
     let t = String.trim input in
-    if t = "" then ()
+    if t = "" then true
     else if t = ":quit" || t = ":q" then raise Exit
-    else if t = ":defs" then List.iter (fun (_, d) -> print_endline d) !defs
-    else if t = ":reset" then (defs := []; print_endline ";; definitions cleared")
-    else if t = ":help" then print_endline ";; expr: evaluate and print (run it if Io) / name: expr: define / :type expr / :defs / :reset / :quit"
+    else if t = ":defs" then (List.iter (fun (_, d) -> print_endline d) !defs; true)
+    else if t = ":reset" then (defs := []; print_endline ";; definitions cleared"; true)
+    else if t = ":help" then (print_endline ";; expr: evaluate and print (run it if Io) / name: expr: define / :type expr / :defs / :reset / :quit"; true)
     else if String.length t > 6 && String.sub t 0 6 = ":type " then (
       match run Driver.Check (program (`Type (String.sub t 6 (String.length t - 6)))) with
       | Ok out ->
-          let key = "Main." ^ entry_name ^ " : " in
+          let key = "Main." ^ entry_name ^ ": " in
           let k = String.length key in
           let line = List.find_opt (fun l -> String.length l > k && String.sub l 0 k = key) (String.split_on_char '\n' out) in
-          print_endline (match line with Some l -> String.sub l k (String.length l - k) | None -> out)
-      | Error e -> prerr_endline e)
+          print_endline (match line with Some l -> String.sub l k (String.length l - k) | None -> out);
+          true
+      | Error e -> prerr_endline e; false)
     else
       match defined_names input with
       | Some names -> (
           let old = !defs in
           defs := List.filter (fun (ns, _) -> not (List.exists (fun n -> List.mem n names) ns)) old @ [ (names, input) ];
           match run Driver.Check (program `Defs) with
-          | Ok _ -> print_endline (";; " ^ String.concat " " names)
-          | Error e -> defs := old; prerr_endline e)
+          | Ok _ -> print_endline (";; " ^ String.concat " " names); true
+          | Error e -> defs := old; prerr_endline e; false)
       | None -> (
           Driver.io_ran := false;
           match run Driver.Run (program (`Run input)) with
-          | Ok out -> if not !Driver.io_ran then print_endline out else flush stdout
-          | Error e -> prerr_endline e)
+          | Ok out -> (if not !Driver.io_ran then print_endline out else flush stdout); true
+          | Error e -> prerr_endline e; false)
   in
+  eval
+
+(* rana -e SOURCE: the same as one REPL input (an expression is evaluated and shown, bindings are defined; N92) *)
+let eval_once src =
+  match (session ()) src with
+  | true -> exit 0
+  | false -> exit (match !last_error_kind with Some Errors.Runtime -> 3 | _ -> 2)
+  | exception Exit -> exit 0
+
+let repl _args =
+  let eval = session () in
   print_endline (Printf.sprintf ";; Rana %s (%s) REPL. :help for help, :quit to exit" Driver.version Driver.language_label);
   let last = ref "" in
-  let continues t = match String.split_on_char ' ' t with w :: _ -> List.mem w [ "|"; "|>"; ">>"; "where"; "derive"; "deprecated" ] | [] -> false in
+  (* a line indented deeper than column 1 continues the previous input (A44) *)
+  let continues line = String.length line > 0 && line.[0] = ' ' in
   let rec loop buf =
     print_string (if buf = "" then "rana> " else "....> ");
     flush stdout;
     match In_channel.input_line stdin with
-    | None -> if buf <> "" then (try eval buf with Exit -> ())
+    | None -> if buf <> "" then (try ignore (eval buf) with Exit -> ())
     | Some line ->
         let text = if buf = "" then line else buf ^ "\n" ^ line in
-        let t = String.trim text in
         if open_depth text > 0 then loop text
         else begin
-          let text = if continues t && !last <> "" then !last ^ "\n" ^ text else text in
+          let text = if buf = "" && continues line && !last <> "" then !last ^ "\n" ^ text else text in
           if String.trim text <> "" && String.trim text <> ":defs" then last := text;
-          match eval text with () -> loop "" | exception Exit -> ()
+          match eval text with _ -> loop "" | exception Exit -> ()
         end
   in
   loop "";

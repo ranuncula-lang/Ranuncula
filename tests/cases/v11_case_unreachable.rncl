@@ -5,7 +5,7 @@ project {
 }
 
 ns Main {
-  count: \(xs List Num) -> case xs
+  count: \(xs List Num). case xs
       | Cons _ _ -> "many"
       | Cons _ Nil -> "one"
       | Nil -> "none"

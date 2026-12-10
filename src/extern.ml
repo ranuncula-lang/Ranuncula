@@ -169,7 +169,7 @@ let call_module (m : Wasm.t) ~io what fname (args : (thunk * xty) list) ret =
 (* value of a function declared with #extern. Called when all arguments are present (if it returns Io, called when that Io runs) *)
 let extern_value (m : Wasm.t) what fname (arg_tys : xty list) (ret : xty) ~io =
   let run args = call_module m ~io what fname (List.combine args arg_tys) ret in
-  let pfn args = if io then VIo (IoAct ({ aname = what; arun = run }, args)) else run args in
+  let pfn args = if io then VIo (IoAct ({ aname = what; arun = run; afails = false }, args)) else run args in
   if arg_tys = [] then pfn [] (* Io a that is not a function *)
   else VPrim ({ pname = what; parity = List.length arg_tys; pstrict = []; pfn }, [])
 

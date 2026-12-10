@@ -5,8 +5,8 @@ project {
 }
 
 ns Main {
-  loop: \(n Num) (acc Num) -> case = n 0
+  loop: \(n Num) (acc Num). case = n 0
       | True -> Io.println (show acc)
-      | False -> then (\p1 -> loop (- n 1) (strict acc (+ acc p1))) (pure 1)
+      | False -> then (\p1. loop (- n 1) (strict acc (+ acc p1))) (pure 1)
   main: loop 100000 0
 }

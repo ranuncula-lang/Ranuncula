@@ -5,7 +5,7 @@ project {
 }
 
 ns Main {
-  pick: \b -> case b
+  pick: \b. case b
     | True -> "yes"
     | False -> "no"
   main: [(pick (= 1 1)) (pick (= 1 2))]

@@ -10,16 +10,16 @@ project {
 ns Main {
   ns U: People.User
 
-  prices: %{"apple" 120, "pear" 90}
+  prices: %{"apple" 120 "pear" 90}
 
   add-texts: Text -> Text -> Result Error Num
-  add-texts: \a b -> do {
+  add-texts: \a b. do {
     x <- Text.to-num a
     y <- Text.to-num b
     Ok (+ x y)
   }
 
-  report: \r -> case r
+  report: \r. case r
     | Ok n -> Io.println "sum: {n}"
     | Err e -> Io.println "error: {e}"
 

@@ -5,6 +5,6 @@ project {
 }
 
 ns Main {
-  x: \(p1 Num) -> p1
+  x: \(p1 Num). p1
   main: x 3
 }

@@ -1,4 +1,4 @@
-;; expect: [Pass (Fail "x: actual 1, expected 2")]
+;; expect: [Pass (Failure "x: actual 1, expected 2")]
 ;; spec 0.17.0: test.eq returns the same results without if
 project {
   entry: Main.main

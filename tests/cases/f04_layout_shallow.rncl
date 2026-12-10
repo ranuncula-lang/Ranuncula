@@ -1,0 +1,8 @@
+;; error: E0118
+;; 0.4 (A44): a line starting left of the column of its block is an error
+project { entry: Main.main }
+
+ns Main {
+    a: 1
+  b: 2
+}

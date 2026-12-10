@@ -8,7 +8,7 @@ project {
 }
 
 ns Main {
-  fact: \n -> case n
+  fact: \n. case n
     | 0 -> 1
     | n -> * n (fact (- n 1))
   fact-5: Test.eq "fact 5" (fact 5) 120

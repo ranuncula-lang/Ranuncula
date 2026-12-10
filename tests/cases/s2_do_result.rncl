@@ -4,7 +4,7 @@ project {
   entry: Main.main
 }
 
-add-texts: \a b -> do {
+add-texts: \a b. do {
   x <- Text.to-num a
   y <- Text.to-num b
   Ok (+ x y)

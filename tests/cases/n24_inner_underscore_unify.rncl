@@ -6,6 +6,6 @@ project {
 
 ns Main {
   same: _a -> _a -> Text
-  same @(List _): \p1 p2 -> "ll"
+  same @(List _): \p1 p2. "ll"
   main: same [1] [2]
 }

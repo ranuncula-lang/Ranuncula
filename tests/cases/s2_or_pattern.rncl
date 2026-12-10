@@ -4,7 +4,7 @@ project {
   entry: Main.main
 }
 
-f: \m -> case m
+f: \m. case m
   | Pair 0 x | Pair y 0 -> 1
   | _ -> 0
 main: f (Pair 0 1)

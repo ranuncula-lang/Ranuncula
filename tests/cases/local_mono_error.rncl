@@ -5,8 +5,8 @@ project {
 }
 
 ns Main {
-  f: \p1 -> {
-      twice: \p2 -> + p2 p2
+  f: \p1. {
+      twice: \p2. + p2 p2
       Cons (Num.to-text (twice 3)) (Cons (twice "ab") Nil)
     }
   main: f 0

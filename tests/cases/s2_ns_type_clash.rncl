@@ -7,7 +7,7 @@ project {
 ns People {
   type User: User (name Text) (age Num)
   ns User {
-    name: \u -> "x"
+    name: \u. "x"
   }
 }
 main: 1

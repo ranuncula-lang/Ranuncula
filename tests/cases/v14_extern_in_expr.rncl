@@ -3,5 +3,5 @@
 project { entry: Main.main }
 ns Main {
  
-  main: x: 1 , #extern(f (-> Num Num) "wasm_modules/ext_pure.wasm" "echo") , x
+  main: x: 1  #extern(f (-> Num Num) "wasm_modules/ext_pure.wasm" "echo")  x
 }

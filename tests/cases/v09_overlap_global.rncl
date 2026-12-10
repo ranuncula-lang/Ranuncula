@@ -6,9 +6,9 @@ project {
 
 ns A {
   describe: _x -> Text
-  describe @(List Num): \p1 -> "ints"
+  describe @(List Num): \p1. "ints"
   ns B {
-    describe @(List y): \p2 -> "list"
+    describe @(List y): \p2. "list"
   }
 }
 

@@ -7,6 +7,6 @@ project {
 ns Main {
   alias IntFn: Num -> Num
   f: IntFn
-  f: \p1 -> p1
+  f: \p1. p1
   main: f 1
 }

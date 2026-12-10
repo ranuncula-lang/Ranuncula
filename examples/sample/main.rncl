@@ -7,7 +7,7 @@ ns Main {
   ns U: Util
 
   fact: Num -> Num
-  fact: \n -> case n
+  fact: \n. case n
     | 0 -> 1
     | n -> * n (fact (- n 1))
 
@@ -15,7 +15,7 @@ ns Main {
   p: #record(Geo.Three-d (x 1) (y 2) (z 3))
   q: #copy(Geo.Three-d p (z 0))          ; x 1, y 2, z 0
 
-  twice: \(s Text) -> do {
+  twice: \(s Text). do {
     n <- Text.to-num s
     pure (* n 2)
   }

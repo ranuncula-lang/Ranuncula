@@ -5,7 +5,7 @@ project {
 }
 
 ns Main {
-  draws: \(p1 Num) (p2 Seed) -> case p1
+  draws: \(p1 Num) (p2 Seed). case p1
       | 0 -> Nil
       | _ -> (case Random.int 0 1000000000 p2
           | Pair v s -> Cons v (draws (- p1 1) s))

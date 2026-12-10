@@ -7,6 +7,6 @@ project {
 ns Main {
   type Box a: Box a
   f: Maybe Num -> Num
-  f: \p1 -> p1 0 (\p2 -> p2)
+  f: \p1. p1 0 (\p2. p2)
   main: f (Box 1)
 }

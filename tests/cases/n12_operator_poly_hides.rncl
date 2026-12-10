@@ -7,6 +7,6 @@ project {
 
 ns Main {
   +: a -> a -> a
-  +: \p1 p2 -> p1
+  +: \p1 p2. p1
   main: + 1 2
 }

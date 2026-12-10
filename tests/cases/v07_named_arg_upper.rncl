@@ -5,6 +5,6 @@ project {
 }
 
 ns Main {
-  f: \(Xs Num) -> 1
+  f: \(Xs Num). 1
   main: 0
 }

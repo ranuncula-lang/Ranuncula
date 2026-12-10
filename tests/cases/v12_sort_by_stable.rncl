@@ -7,9 +7,9 @@ project {
 ns Main {
   type P: Pair Num Text
     derive show
-  key: \(p P) -> {
+  key: \(p P). {
       (Pair k _): p
       k
     }
-  main: List.sort-by (\p1 p2 -> compare (key p1) (key p2)) [(Pair 2 "b") (Pair 1 "a") (Pair 1 "c")]
+  main: List.sort-by (\p1 p2. compare (key p1) (key p2)) [(Pair 2 "b") (Pair 1 "a") (Pair 1 "c")]
 }

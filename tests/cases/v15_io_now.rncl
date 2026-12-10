@@ -5,5 +5,5 @@ project {
 }
 
 ns Main {
-  main: then (\p1 -> Io.println (show (> p1 1700000000000))) Io.now
+  main: then (\p1. Io.println (show (> p1 1700000000000))) Io.now
 }

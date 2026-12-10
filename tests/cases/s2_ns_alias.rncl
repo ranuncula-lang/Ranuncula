@@ -7,7 +7,7 @@ project {
 ns Geo {
   ns Shapes {
     type Rect: Rect Num Num
-    area: \(Rect w h) -> * w h
+    area: \(Rect w h). * w h
   }
 }
 ns Main {

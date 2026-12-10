@@ -3,5 +3,5 @@
 project { entry: Main.main }
 ns Main {
  
-  main: (\ Num , %foo) 1
+  main: (\ Num  %foo) 1
 }

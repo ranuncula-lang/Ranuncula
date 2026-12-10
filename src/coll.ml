@@ -182,7 +182,7 @@ let table : (string * (string * int * (thunk list -> value) * int list)) list =
     ("Map.to-list", ("Map k v -> List (Pair k v)", 1, (fun l -> list_of_thunks (List.map (fun (k, v) -> ready (pair_v k v)) (to_list (tree (arg l 0))))), []));
     ("Map.keys", ("Map k v -> List k", 1, (fun l -> list_of_thunks (List.map fst (to_list (tree (arg l 0))))), []));
     ("Map.values", ("Map k v -> List v", 1, (fun l -> list_of_thunks (List.map snd (to_list (tree (arg l 0))))), []));
-    ( "Map.map",
+    ( "#Map.map",
       ( "(v -> w) -> Map k v -> Map k w", 2,
         (fun l -> let f = arg l 0 in
           let rec go = function Tip -> Tip | Bin (s, k, v, a, b) -> Bin (s, k, lazy_app f [ v ], go a, go b) in
@@ -193,11 +193,6 @@ let table : (string * (string * int * (thunk list -> value) * int list)) list =
         (fun l -> let p = force (arg l 0) in
           tv (of_sorted (Array.of_list (List.filter (fun (k, v) -> to_bool (apply p [ k; v ])) (to_list (tree (arg l 1))))))),
         [] ) );
-    ( "Map.fold",
-      ( "(k -> v -> a -> a) -> a -> Map k v -> a", 3,
-        (fun l -> let f = arg l 0 in
-          strict_fold (fun (k, v) acc -> lazy_app f [ k; v; acc ]) (arg l 1) (to_list (tree (arg l 2)))),
-        [ 0; 1 ] ) );
     ( "#Map.from-list-with",
       ( "(k -> k -> Order) -> (v -> v -> v) -> List (Pair k v) -> Map k v", 3,
         (fun l -> let c = arg l 0 and f = arg l 1 in
@@ -242,9 +237,9 @@ let table : (string * (string * int * (thunk list -> value) * int list)) list =
         (fun l -> let p = force (arg l 1) in
           tv (of_sorted (Array.of_list (List.filter (fun (k, _) -> to_bool (apply p [ k ])) (to_list (tree (arg l 2))))))),
         [ 0 ] ) );
-    ( "Set.fold",
-      ( "(a -> b -> b) -> b -> Set a -> b", 3,
-        (fun l -> let f = arg l 0 in strict_fold (fun (k, _) acc -> lazy_app f [ k; acc ]) (arg l 1) (to_list (tree (arg l 2)))),
+    ( "#Set.fold",
+      ( "(b -> a -> b) -> b -> Set a -> b", 3,
+        (fun l -> let f = arg l 0 in strict_fold (fun (k, _) acc -> lazy_app f [ acc; k ]) (arg l 1) (to_list (tree (arg l 2)))),
         [ 0; 1 ] ) );
   ]
 
@@ -261,7 +256,7 @@ let range_fn l =
 
 let map_fn l =
   let f = arg l 0 in
-  match uncons (arg l 1) with None -> nil_v | Some (h, t) -> cons_v (lazy_app f [ h ]) (lazy_app (self "List.map") [ f; t ])
+  match uncons (arg l 1) with None -> nil_v | Some (h, t) -> cons_v (lazy_app f [ h ]) (lazy_app (self "#List.map") [ f; t ])
 
 let filter_fn l =
   let p = arg l 0 in
@@ -308,7 +303,7 @@ let back_info l =
 let list_table : (string * (string * int * (thunk list -> value) * int list)) list =
   [
     ("List.range", ("Num -> Num -> List Num", 2, range_fn, []));
-    ("List.map", ("(a -> b) -> List a -> List b", 2, map_fn, [ 0 ]));
+    ("#List.map", ("(a -> b) -> List a -> List b", 2, map_fn, [ 0 ]));
     ("List.filter", ("(a -> Bool) -> List a -> List a", 2, filter_fn, []));
     ("#List.unique", ("(a -> a -> Order) -> Set a -> List a -> List a", 3, unique_fn, []));
     ("#List.back-info", ("Num -> List a -> Pair Num (List a)", 2, back_info, []));
@@ -317,11 +312,11 @@ let list_table : (string * (string * int * (thunk list -> value) * int list)) li
       ( "List a -> List a", 1,
         (fun l -> let rec go th acc = match uncons th with None -> acc | Some (h, t) -> go t (cons_v h (ready acc)) in go (arg l 0) nil_v),
         [] ) );
-    ( "List.fold",
-      ( "(a -> b -> b) -> b -> List a -> b", 3,
+    ( "#List.fold",
+      ( "(b -> a -> b) -> b -> List a -> b", 3,
         (fun l -> let f = arg l 0 in
           (* at each step, evaluate the intermediate value to weak head normal form (N53) *)
-          let rec go th acc = match uncons th with None -> acc | Some (h, t) -> go t (whnf (lazy_app f [ h; acc ])) in
+          let rec go th acc = match uncons th with None -> acc | Some (h, t) -> go t (whnf (lazy_app f [ acc; h ])) in
           VTail (go (arg l 2) (arg l 1))),
         [ 0; 1 ] ) );
     ( "List.sort-by",

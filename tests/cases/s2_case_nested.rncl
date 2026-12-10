@@ -4,7 +4,7 @@ project {
   entry: Main.main
 }
 
-f: \m n -> case m
+f: \m n. case m
   | 0 -> (case n
     | 0 -> "a"
     | _ -> "b")

@@ -6,5 +6,5 @@ project {
 
 ns Main {
   k: 1
-  main: show %{k "a", 1 "b"}
+  main: show %{k "a" 1 "b"}
 }

@@ -8,5 +8,5 @@ ns Main {
   count: Unit -> Io Num
   count: extern "wasm_modules/ext_wasi.wasm" "count"
   unused: count Unit
-  main: then (\p1 -> Io.println "done") (count Unit)
+  main: then (\p1. Io.println "done") (count Unit)
 }

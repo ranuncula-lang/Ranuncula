@@ -11,5 +11,5 @@ ns Main {
   ef: []
   et: List Text
   et: []
-  main: [(show (List.fold (\(p1 Num) (p2 List Num) -> Cons p1 p2) Nil [1 2 3])) (show (List.fold-right (\(p3 Num) (p4 List Num) -> Cons p3 p4) Nil [1 2 3])) (show (List.sum [1 2 3])) (show (List.sum ei)) (show (List.sum ef)) (show (List.sum et)) (show (List.sum ["a" "b"])) (show (List.product [2 3 4])) (show (List.product ei)) (show (List.product ef)) (show (List.maximum [3 9 2])) (show (List.maximum ei)) (show (List.minimum ["b" "a"])) (show (List.sort [3 1 2]))]
+  main: [(show (fold (\(p2 List Num) (p1 Num). Cons p1 p2) Nil [1 2 3])) (show (List.fold-right (\(p3 Num) (p4 List Num). Cons p3 p4) Nil [1 2 3])) (show (List.sum [1 2 3])) (show (List.sum ei)) (show (List.sum ef)) (show (List.sum et)) (show (List.sum ["a" "b"])) (show (List.product [2 3 4])) (show (List.product ei)) (show (List.product ef)) (show (List.maximum [3 9 2])) (show (List.maximum ei)) (show (List.minimum ["b" "a"])) (show (List.sort [3 1 2]))]
 }

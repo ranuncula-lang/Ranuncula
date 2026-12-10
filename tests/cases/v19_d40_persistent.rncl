@@ -5,7 +5,7 @@ project {
 }
 
 ns Main {
-  m: %{1 1, 2 2}
+  m: %{1 1 2 2}
   n: Map.insert 3 3 m
   main: [(Map.size m) (Map.size n)]
 }

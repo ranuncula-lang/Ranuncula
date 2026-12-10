@@ -12,6 +12,8 @@ type ty =
   | TFun of ty * ty
   | TParam of int (* %n inside a type definition (0-based) *)
   | TApp of ty * ty (* application of a type variable to a type: `_m a` (A18-2). Once the head is a type name, it becomes TCon *)
+  | TEmpty (* the empty effect row {} (A43) *)
+  | TExt of ty * ty (* an effect row: one effect (TCon of an effect declaration) and the rest of the row (TEmpty, TExt or a variable) *)
 
 and tvar = { vid : int; mutable link : ty option; mutable level : int; hint : string option }
 and rigid = { rid : int; rname : string }
@@ -46,6 +48,7 @@ let rec subst_params t args =
   | TCon (d, a) -> TCon (d, List.map (fun x -> subst_params x args) a)
   | TFun (a, b) -> TFun (subst_params a args, subst_params b args)
   | TApp (f, x) -> TApp (subst_params f args, subst_params x args)
+  | TExt (l, r) -> TExt (subst_params l args, subst_params r args)
   | t -> t
 
 let unfold d args level =
@@ -79,7 +82,7 @@ let rec occurs_adjust v t =
         push_undo (fun () -> u.level <- old);
         u.level <- v.level
       end
-  | TFun (a, b) | TApp (a, b) -> occurs_adjust v a; occurs_adjust v b
+  | TFun (a, b) | TApp (a, b) | TExt (a, b) -> occurs_adjust v a; occurs_adjust v b
   | TCon (_, args) -> List.iter (occurs_adjust v) args
   | _ -> ()
 
@@ -102,7 +105,36 @@ let rec unify a b =
       match List.rev args with
       | last :: rest -> unify f (TCon (d, List.rev rest)); unify x last
       | [] -> raise Unify_fail)
+  | TEmpty, TEmpty -> ()
+  | TExt (l, r), other | other, TExt (l, r) -> unify_ext l r other
   | _ -> raise Unify_fail
+
+(* rows (A43): the order of effects does not matter. Find the effect of l in the other row (extending its tail variable if needed) *)
+and unify_ext l r other =
+  let d = match prune l with TCon (d, _) -> d | _ -> raise Unify_fail in
+  let tail = row_tail r in
+  let l2, rest2 = rewrite d other in
+  (match tail with TVar v when v.link <> None -> raise Unify_fail | _ -> ());
+  unify l l2;
+  unify r rest2
+
+and rewrite d row =
+  match prune row with
+  | TExt (l, rest) -> (
+      match prune l with
+      | TCon (d2, _) when d2 == d -> (l, rest)
+      | _ -> let lf, rest' = rewrite d rest in (lf, TExt (l, rest')))
+  | TVar v ->
+      let lf = TCon (d, List.init d.arity (fun _ -> new_var v.level)) in
+      let beta = new_var ~hint:"r" v.level in
+      bind v (TExt (lf, beta));
+      (lf, beta)
+  | _ -> raise Unify_fail
+
+and row_tail r = match prune r with TExt (_, rest) -> row_tail rest | t -> t
+
+(* the effects of a row and its tail *)
+let rec row_items r = match prune r with TExt (l, rest) -> let ls, t = row_items rest in (l :: ls, t) | t -> ([], t)
 
 (* Place a value (actual) at a position whose type is expected (such as an argument to a function).
    Spec "Checking value definitions": a function-typed value is treated as a sum-type value only when checked against a sum-type annotation.
@@ -134,7 +166,7 @@ let free_vars t =
   let rec go t =
     match prune t with
     | TVar v -> if not (List.memq v !acc) then acc := v :: !acc
-    | TFun (a, b) | TApp (a, b) -> go a; go b
+    | TFun (a, b) | TApp (a, b) | TExt (a, b) -> go a; go b
     | TCon (_, args) -> List.iter go args
     | _ -> ()
   in
@@ -146,7 +178,7 @@ let rigids t =
   let rec go t =
     match prune t with
     | TRigid r -> if not (List.memq r !acc) then acc := r :: !acc
-    | TFun (a, b) | TApp (a, b) -> go a; go b
+    | TFun (a, b) | TApp (a, b) | TExt (a, b) -> go a; go b
     | TCon (_, args) -> List.iter go args
     | _ -> ()
   in
@@ -163,6 +195,7 @@ let rec copy_type f t =
       | TFun (a, b) -> TFun (copy_type f a, copy_type f b)
       | TCon (d, args) -> TCon (d, List.map (copy_type f) args)
       | TApp (a, b) -> (match copy_type f a with TCon (d, args) -> TCon (d, args @ [ copy_type f b ]) | a' -> TApp (a', copy_type f b))
+      | TExt (a, b) -> TExt (copy_type f a, copy_type f b)
       | t -> t)
 
 let generalize t level = List.iter (fun v -> if v.level > level then v.level <- generic) (free_vars t)
@@ -177,9 +210,10 @@ let alpha_eq a b =
         match List.assq_opt x !m with
         | Some y' -> y' == y
         | None -> if List.exists (fun (_, y') -> y' == y) !m then false else (m := (x, y) :: !m; true))
-    | TFun (a1, b1), TFun (a2, b2) | TApp (a1, b1), TApp (a2, b2) -> go a1 a2 && go b1 b2
+    | TFun (a1, b1), TFun (a2, b2) | TApp (a1, b1), TApp (a2, b2) | TExt (a1, b1), TExt (a2, b2) -> go a1 a2 && go b1 b2
     | TCon (d1, x), TCon (d2, y) -> d1 == d2 && List.compare_lengths x y = 0 && List.for_all2 go x y
     | TRigid r1, TRigid r2 -> r1 == r2
+    | TEmpty, TEmpty -> true
     | _ -> false
   in
   go a b
@@ -187,9 +221,10 @@ let alpha_eq a b =
 let rec same_type a b =
   match (prune a, prune b) with
   | TVar x, TVar y -> x == y
-  | TFun (a1, b1), TFun (a2, b2) | TApp (a1, b1), TApp (a2, b2) -> same_type a1 a2 && same_type b1 b2
+  | TFun (a1, b1), TFun (a2, b2) | TApp (a1, b1), TApp (a2, b2) | TExt (a1, b1), TExt (a2, b2) -> same_type a1 a2 && same_type b1 b2
   | TCon (d1, x), TCon (d2, y) -> d1 == d2 && List.compare_lengths x y = 0 && List.for_all2 same_type x y
   | TRigid r1, TRigid r2 -> r1 == r2
+  | TEmpty, TEmpty -> true
   | _ -> false
 
 (* ---- printing (in Ranuncula syntax) ---- *)
@@ -203,7 +238,8 @@ let show_type ?(names = Hashtbl.create 8) t =
         let used = Hashtbl.fold (fun _ s acc -> s :: acc) names [] in
         let ok h = String.length h > 0 && ((h.[0] >= 'a' && h.[0] <= 'z') || h.[0] = '_') && not (List.mem h used) in
         let cand =
-          match v.hint with
+          let hint = Option.map (fun h -> String.concat "" (String.split_on_char '#' h)) v.hint in
+          match hint with
           | Some h when ok h -> h
           | _ ->
               let k = ref 0 in
@@ -220,6 +256,10 @@ let show_type ?(names = Hashtbl.create 8) t =
     | TRigid r -> r.rname
     | TParam i -> "%" ^ string_of_int (i + 1)
     | TCon (d, []) -> d.dname
+    | TCon ({ dname = "Eff"; dns = None; _ }, [ row; a ]) ->
+        let r = match prune row with (TEmpty | TExt _) as r -> go r 2 | t -> "{.." ^ go t 2 ^ "}" in
+        let s = "Eff " ^ r ^ " " ^ go a 2 in
+        if prec >= 2 then "(" ^ s ^ ")" else s
     | TCon (d, args) ->
         let s = d.dname ^ " " ^ String.concat " " (List.map (fun a -> go a 2) args) in
         if prec >= 2 then "(" ^ s ^ ")" else s
@@ -229,5 +269,13 @@ let show_type ?(names = Hashtbl.create 8) t =
     | TFun (a, b) ->
         let s = go a 1 ^ " -> " ^ go b 0 in
         if prec >= 1 then "(" ^ s ^ ")" else s
+    | (TEmpty | TExt _) as r ->
+        let ls, tail = row_items r in
+        let items = List.map (fun l -> go l 1) ls in
+        (* Io first, as the reference writes `{Io, Fail Error}` *)
+        let items = List.filter (( = ) "Io") items @ List.filter (( <> ) "Io") items in
+        let tail = match prune tail with TEmpty -> [] | t -> [ ".." ^ go t 2 ] in
+        let effs = String.concat ", " items in
+        "{" ^ (match tail with [] -> effs | [ t ] -> if effs = "" then t else effs ^ " " ^ t | _ -> effs) ^ "}"
   in
   go t 0

@@ -6,7 +6,7 @@ project {
 }
 
 ns Num {
-  add: \p1 p2 -> 0
+  add: \p1 p2. 0
 }
 
 ns Main {

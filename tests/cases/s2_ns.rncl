@@ -6,10 +6,10 @@ project {
 }
 
 ns Math {
-  sq: \x -> * x x
-  _half: \x -> / x 2       ; not visible outside
+  sq: \x. * x x
+  _half: \x. / x 2       ; not visible outside
   ns Stats {
-    mean: \xs -> / (List.sum xs) (List.length xs)
+    mean: \xs. / (List.sum xs) (List.length xs)
   }
 }
 a: Math.sq 3

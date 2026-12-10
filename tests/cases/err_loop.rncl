@@ -1,4 +1,4 @@
-;; error: E0421
+;; error: E0530
 project {
   entry: Main.main
 }

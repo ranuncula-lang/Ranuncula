@@ -5,5 +5,5 @@ project {
 }
 
 ns Main {
-  main: %{1 "a", 0x1 "b"}
+  main: %{1 "a" 0x1 "b"}
 }

@@ -6,5 +6,5 @@ project {
 }
 
 ns Main {
-  main: then (\p1 -> then (\p2 -> then (\p3 -> Io.println (show p3)) (Io.glob "./cases/./glob_fixture/a.txt")) (Io.println (show p1))) (Io.glob "./cases/glob_fixture/*.txt")
+  main: then (\p1. then (\p2. then (\p3. Io.println (show p3)) (Fail.to-result (Io.glob "./cases/./glob_fixture/a.txt"))) (Io.println (show p1))) (Fail.to-result (Io.glob "./cases/glob_fixture/*.txt"))
 }

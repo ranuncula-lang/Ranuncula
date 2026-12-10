@@ -5,9 +5,9 @@ project {
 }
 
 ns Main {
-  pick: \p1 p2 -> case p1
+  pick: \p1 p2. case p1
       | True -> p2
       | False -> again p1 p2
-  again: \p3 p4 -> pick True p4
+  again: \p3 p4. pick True p4
   main: [(show (pick False 1)) (pick True "a")]
 }

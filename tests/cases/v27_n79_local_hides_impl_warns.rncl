@@ -6,8 +6,8 @@ project {
 }
 
 ns Main {
-  f: \(p1 Num) -> {
-      show: \p2 -> + p2 1
+  f: \(p1 Num). {
+      show: \p2. + p2 1
       show p1
     }
   main: Io.println (Num.to-text (f 2))

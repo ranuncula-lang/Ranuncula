@@ -7,5 +7,5 @@ project {
 ns Main {
   arglen: Io Num
   arglen: extern "wasm_modules/ext_wasi.wasm" "arglen"
-  main: then (\p1 -> Io.println (show p1)) arglen
+  main: then (\p1. Io.println (show p1)) arglen
 }

@@ -7,7 +7,7 @@ project {
 
 ns Main {
   bad: Debug.trace "forced" 0
-  main: Io.println (show ((Array.of [1 2]) |> Array.fold (\(p1 Num) (p2 Num) -> case = p1 1
+  main: Io.println (show ((Array.of [1 2]) |> fold (\(p2 Num) (p1 Num). case = p1 1
       | True -> bad
       | False -> 7) 0))
 }

@@ -6,7 +6,7 @@ project {
 }
 
 ns Main {
-  main: then (\p1 -> Io.println (show (case p1
+  main: then (\p1. Io.println (show (case p1
       | Err (IoError _) -> True
-      | _ -> False))) (Io.list-dir "bad_utf8_dir")
+      | _ -> False))) (Fail.to-result (Io.list-dir "bad_utf8_dir"))
 }

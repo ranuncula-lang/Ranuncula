@@ -6,5 +6,5 @@ project {
 }
 
 ns Main {
-  main: then (\p1 -> Io.println (show p1)) (Io.env "RANA_TEST_BAD_UTF8")
+  main: then (\p1. Io.println (show p1)) (Io.env "RANA_TEST_BAD_UTF8")
 }

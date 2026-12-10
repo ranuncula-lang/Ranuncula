@@ -5,5 +5,5 @@ project {
 }
 
 ns Main {
-  main: [(Some 1) (\p1 p2 -> 5)]
+  main: [(Some 1) (\p1 p2. 5)]
 }

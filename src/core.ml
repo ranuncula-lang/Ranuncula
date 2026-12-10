@@ -2,7 +2,8 @@
 
    Type expressions are written as core expressions too: Var "Num", App (Var "List", [a]), App (Var "->", [a; b]),
    type variables Var "a", holes Var "_a" and App (Var "_m", [a]). A type annotation used as the right side of a binding
-   is wrapped as App (Var "#ann", [type]). *)
+   is wrapped as App (Var "#ann", [type]). An effect row is App (Var "#row", [effect...; tail]) where the tail is
+   Var "#closed" for a closed row or a type variable. *)
 open Errors
 
 type num = Syntax.num = NNum of Rat.t | NFloat of float
@@ -20,6 +21,9 @@ type expr =
   | Destr of pat * expr * expr * pos (* destructuring: the value of the pattern's variables, in the body *)
   | LetRec of (string * pos * expr option * expr) list * expr * pos (* unordered group: name, annotation type, right side *)
   | At of expr * expr * pos (* name @Type *)
+  | Handle of expr * harm list * pos (* handle c | E.op pats -> body ...: each arm is a lambda taking the operation's arguments and `#resume` *)
+
+and harm = { hop : string; hop_pos : pos; hfn : expr (* for hop = "pure": a lambda of one parameter *) }
 
 and pat =
   | PWild of pos
@@ -33,7 +37,7 @@ and arm = { pats : pat list (* alternatives *); guard : expr option; body : expr
 
 let pos_of = function
   | Var (_, p) | Num (_, p) | Str (_, p) | App (_, _, p) | Lam (_, _, p) | Bind (_, _, _, p) | SLam (_, _, p) | Sugar (_, _, p)
-  | Case (_, _, p) | Destr (_, _, _, p) | LetRec (_, _, p) | At (_, _, p) ->
+  | Case (_, _, p) | Destr (_, _, _, p) | LetRec (_, _, p) | At (_, _, p) | Handle (_, _, p) ->
       p
 
 let pat_pos = function PWild p | PVar (_, p) | PCon (_, p, _) | PList (_, _, _, p) -> p | PLit e -> pos_of e

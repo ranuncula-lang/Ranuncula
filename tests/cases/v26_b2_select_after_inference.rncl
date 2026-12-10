@@ -8,25 +8,25 @@ project {
 ns Main {
   type Box a: Box a
   describe: _a -> Text
-  describe @(Box Num): \p1 -> "num box"
-  f1: \p2 -> {
+  describe @(Box Num): \p1. "num box"
+  f1: \p2. {
       d: describe p2
       n: case p2
         | Box x -> + x 1
       d
     }
-  f2: \p3 -> {
+  f2: \p3. {
       n: case p3
         | Box x -> + x 1
       d: describe p3
       d
     }
-  g1: \p4 -> {
+  g1: \p4. {
       x: show p4
       y: + p4 1
       x
     }
-  g2: \p5 -> {
+  g2: \p5. {
       y: + p5 1
       x: show p5
       x

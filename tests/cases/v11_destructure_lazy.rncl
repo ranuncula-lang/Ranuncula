@@ -7,8 +7,8 @@ project {
 ns Main {
   type P: Pair Num Num
   loop: Num -> Num
-  loop: \p1 -> loop p1
-  g: \p2 -> {
+  loop: \p1. loop p1
+  g: \p2. {
       (Pair a b): Pair 1 (loop 0)
       a
     }

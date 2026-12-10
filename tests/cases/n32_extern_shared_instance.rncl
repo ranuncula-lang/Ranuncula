@@ -9,5 +9,5 @@ ns Main {
   a: extern "wasm_modules/ext_wasi.wasm" "count"
   b: Unit -> Io Num
   b: extern "wasm_modules/ext_wasi.wasm" "count"
-  main: then (\p1 -> Io.println (show p1)) (then (\p2 -> b Unit) (a Unit))
+  main: then (\p1. Io.println (show p1)) (then (\p2. b Unit) (a Unit))
 }

@@ -6,7 +6,7 @@ project {
 
 ns Main {
   map: (a -> b) -> List a -> List b
-  map: \p1 p2 -> {
+  map: \p1 p2. {
       f: p1
       case p2
         | Nil -> Nil
@@ -14,7 +14,7 @@ ns Main {
     }
   ms: List (Maybe Num)
   ms: [(Some 5) None]
-  main: map (\p5 -> case p5
+  main: map (\p5. case p5
     | None -> 0
     | Some p6 -> p6) ms
 }

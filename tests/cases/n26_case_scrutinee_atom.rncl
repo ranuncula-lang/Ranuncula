@@ -3,5 +3,5 @@
 project { entry: Main.main }
 ns Main {
  
-  main: #case(partial-compare 1 2 (some lt , true) (_ , false))
+  main: #case(partial-compare 1 2 (some lt  true) (_  false))
 }

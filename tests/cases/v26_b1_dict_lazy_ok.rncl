@@ -7,6 +7,6 @@ project {
 }
 
 ns Main {
-  zeros: \u -> Cons (List.sum []) (zeros u)
-  main: Io.all [(Io.println (show (List.take 3 (List.map (\(p1 Num) -> p1) (zeros 0))))) (Io.println (show (List.take 2 (List.map (\(p2 Float) -> p2) (zeros 0)))))]
+  zeros: \u. Cons (List.sum []) (zeros u)
+  main: Io.all [(Io.println (show (List.take 3 (map (\(p1 Num). p1) (zeros 0))))) (Io.println (show (List.take 2 (map (\(p2 Float). p2) (zeros 0)))))]
 }

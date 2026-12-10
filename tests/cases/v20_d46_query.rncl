@@ -8,5 +8,5 @@ ns Main {
   xs: [1 2 3]
   e: List Num
   e: []
-  main: [(show (List.length xs)) (show (List.empty? e)) (show (List.empty? xs)) (show (List.head xs)) (show (List.head e)) (show (List.last xs)) (show (List.get 1 xs)) (show (List.get 3 xs)) (show (List.get -1 xs)) (show (List.find (\(p1 Num) -> > p1 3) [1 4 5])) (show (List.has? 2 xs)) (show (List.has? 9 xs)) (show (List.any? (\(p2 Num) -> > p2 2) xs)) (show (List.all? (\(p3 Num) -> > p3 0) xs)) (show (List.all? (\(p4 Num) -> > p4 1) xs)) (show (List.count (\(p5 Num) -> > p5 1) xs))]
+  main: [(show (List.length xs)) (show (List.empty? e)) (show (List.empty? xs)) (show (List.head xs)) (show (List.head e)) (show (List.last xs)) (show (List.get 1 xs)) (show (List.get 3 xs)) (show (List.get -1 xs)) (show (List.find (\(p1 Num). > p1 3) [1 4 5])) (show (List.has? 2 xs)) (show (List.has? 9 xs)) (show (List.any? (\(p2 Num). > p2 2) xs)) (show (List.all? (\(p3 Num). > p3 0) xs)) (show (List.all? (\(p4 Num). > p4 1) xs)) (show (List.count (\(p5 Num). > p5 1) xs))]
 }

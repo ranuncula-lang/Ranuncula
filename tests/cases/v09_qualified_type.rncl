@@ -11,6 +11,6 @@ ns Colors {
 
 ns Main {
   f: Colors.Color -> Text
-  f: \p1 -> show p1
+  f: \p1. show p1
   main: f Colors.Red
 }

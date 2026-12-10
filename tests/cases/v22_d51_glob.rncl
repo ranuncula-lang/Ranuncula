@@ -11,5 +11,5 @@ project {
 }
 
 ns Main {
-  main: then (\p1 -> Io.all (List.map (\(p2 Result Error (List Text)) -> Io.println (show p2)) p1)) (Io.all [(Io.glob "cases/glob_fixture/*.txt") (Io.glob "cases/glob_fixture/**/*.txt") (Io.glob "cases/glob_fixture/sub/*") (Io.glob "cases/glob_fixture/b.rncl") (Io.glob "cases/glob_fixture/none.txt") (Io.glob "cases/no_such_v22/*")])
+  main: then (\p1. Io.all (map (\(p2 Result Error (List Text)). Io.println (show p2)) p1)) (Io.all [(Fail.to-result (Io.glob "cases/glob_fixture/*.txt")) (Fail.to-result (Io.glob "cases/glob_fixture/**/*.txt")) (Fail.to-result (Io.glob "cases/glob_fixture/sub/*")) (Fail.to-result (Io.glob "cases/glob_fixture/b.rncl")) (Fail.to-result (Io.glob "cases/glob_fixture/none.txt")) (Fail.to-result (Io.glob "cases/no_such_v22/*"))])
 }

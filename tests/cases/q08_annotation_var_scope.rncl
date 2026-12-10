@@ -6,9 +6,9 @@ project {
 
 ns Main {
   sum-all: List a -> a -> a where a has +
-  sum-all: \p1 p2 -> {
+  sum-all: \p1 p2. {
       go: List a -> a -> a
-      go: \p3 p4 -> {
+      go: \p3 p4. {
         acc: p4
         case p3
           | Nil -> acc

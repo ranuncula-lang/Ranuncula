@@ -6,6 +6,6 @@ project {
 
 ns Main {
   bad: Maybe Num
-  bad: \p1 p2 -> 5
+  bad: \p1 p2. 5
   main: 0
 }

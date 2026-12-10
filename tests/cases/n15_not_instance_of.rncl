@@ -7,7 +7,7 @@ project {
 ns Main {
   type P a b: P a b
   describe: _a -> Text
-  describe @(P Num b): \p1 -> "pair"
-  f: \(p2 P _ _) -> describe p2
+  describe @(P Num b): \p1. "pair"
+  f: \(p2 P _ _). describe p2
   main: f (P 1 2)
 }

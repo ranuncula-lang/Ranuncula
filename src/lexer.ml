@@ -1,16 +1,19 @@
-(* Lexical analysis (Ranuncula 0.2, "Lexical rules" and "Lines and continuation")
+(* Lexical analysis (Ranuncula 0.4, "Lexical rules" and "Separating items" (A44))
 
-   - `;` starts a comment up to the end of the line; `,` outside strings is whitespace.
-   - Inside ( ) [ ] %{ } #record( #copy( #re( a line break is whitespace. Directly inside { }, ns, do { } and the file,
-     a line break separates bindings: the lexer emits a Newline token there.
-   - A line starting with where, derive, deprecated, |>, >> or | continues the previous line (no Newline is emitted).
+   - `;` starts a comment up to the end of the line.
+   - Blocks are { } (also ns, do, project, effect) and the file itself. The column where the first item of a block starts
+     is the column of the block. A line starting deeper continues the previous item; a line starting at the column of the
+     block starts a new item (the lexer emits a Newline token there); a line starting shallower is an error (except a closing bracket).
+   - `,` directly inside a block is the same as a line break at the column of the block (a Newline token).
+   - Inside ( ) [ ] %{ } #record( #copy( #re( line breaks and indentation are whitespace, and `,` is an error.
+   - A tab in the indentation at the start of a line is an error.
    - Strings may contain interpolations { ... }: the code inside is lexed as a block (Interp parts). *)
 open Errors
 
 type tok =
   | Name of string (* lowercase, uppercase, symbol and full names; `_` alone *)
   | Kw of string (* reserved words *)
-  | Sym of string (* \ -> <- | .. @ : ( ) { } [ ] %{ #record( #copy( #re( *)
+  | Sym of string (* \ . -> <- | .. ..= @ : , ( ) { } [ ] %{ #record( #copy( #re( *)
   | Num of Rat.t
   | Float of float
   | Str of string
@@ -22,7 +25,7 @@ and part = PText of string | PCode of token list * int (* tokens of the code and
 
 and token = { tok : tok; pos : pos; line_start : bool (* first token on its physical line *); stop : int (* offset after the token *) }
 
-let keywords = [ "type"; "alias"; "case"; "if"; "where"; "has"; "derive"; "deprecated"; "do"; "ns"; "project"; "extern" ]
+let keywords = [ "type"; "alias"; "case"; "if"; "where"; "has"; "derive"; "deprecated"; "do"; "ns"; "project"; "extern"; "effect"; "handle"; "resume" ]
 
 let is_space c = c = ' ' || c = '\t' || c = '\n' || c = '\r'
 let is_digit c = c >= '0' && c <= '9'
@@ -114,7 +117,6 @@ let removed_sugars =
     ("#then", "do { }"); ("#io", "do { }"); ("#as", "ns Alias: Full.Name"); ("#new", "#record( )"); ("#derive", "a `derive` line");
     ("#deprecated", "a `deprecated` line"); ("#extern", "extern"); ("#project", "project { }") ]
 
-let continues = function Kw ("where" | "derive" | "deprecated") | Name ("|>" | ">>") | Sym "|" -> true | _ -> false
 let closes = function Sym (")" | "]" | "}") -> true | _ -> false
 
 (* Lex from offset start. With interp = true, stop at the `}` that closes the interpolation and return its offset *)
@@ -122,33 +124,68 @@ let rec lex ?(internal = false) ~interp src start =
   let t = src.text in
   let n = String.length t in
   let toks = ref [] in
-  (* bracket stack: true for { } (line breaks separate), false for brackets where line breaks are whitespace *)
-  let stack = ref [ true ] in
-  let pending_nl = ref false in
+  (* bracket stack: Some column for blocks (None until the first item), None-like Br for brackets where line breaks are whitespace *)
+  let stack : [ `Block of int option ref | `Br ] list ref = ref [ `Block (ref None) ] in
   let line_has_tok = ref false in
+  (* column of offset off: code points since the start of its line *)
+  let col off =
+    let lb = if off = 0 then 0 else match String.rindex_from_opt t (off - 1) '\n' with Some k -> k + 1 | None -> 0 in
+    let c = ref 0 in
+    for k = lb to off - 1 do if Char.code t.[k] land 0xC0 <> 0x80 then incr c done;
+    !c
+  in
+  let newline off =
+    match !toks with
+    | { tok = Sym "{" | Newline; _ } :: _ | [] -> ()
+    | _ -> toks := { tok = Newline; pos = { src; off }; line_start = false; stop = off } :: !toks
+  in
   let push tok off stop =
-    if !pending_nl then begin
-      pending_nl := false;
-      match !toks with
-      | { tok = Sym "{" | Newline; _ } :: _ | [] -> ()
-      (* `|>: ...` at the start of a line defines |> (it is not a continuation) *)
-      | _ -> if not ((continues tok && not (stop < n && t.[stop] = ':')) || closes tok) then toks := { tok = Newline; pos = { src; off }; line_start = false; stop = off } :: !toks
-    end;
+    (match !stack with
+    | `Block cell :: _ when not (closes tok) && tok <> Eof -> (
+        match !cell with
+        | None -> cell := Some (col off)
+        | Some c ->
+            if not !line_has_tok then begin
+              let k = col off in
+              if k = c then newline off
+              else if k < c then
+                syntax_err { src; off }
+                  (Msg.p "E0118" "this line starts left of the block it is in (the items of the block start at column %d; indent the line to that column or deeper)" (c + 1))
+            end)
+    | _ -> ());
     toks := { tok; pos = { src; off }; line_start = not !line_has_tok; stop } :: !toks;
     line_has_tok := true
   in
-  let open_ brace = stack := brace :: !stack in
+  let open_ brace = stack := (if brace then `Block (ref None) else `Br) :: !stack in
   let close () = match !stack with _ :: (_ :: _ as r) -> stack := r | _ -> () in
   let i = ref start in
   let finished = ref None in
   let rec word_tokens w off =
     let pos = { src; off } in
     let len = String.length w in
-    if w = "->" || w = "<-" || w = "|" || w = ".." then push (Sym w) off (off + len)
+    let upper_start s = s <> "" && ((s.[0] >= 'A' && s.[0] <= 'Z') || (String.length s > 1 && s.[0] = '_' && s.[1] >= 'A' && s.[1] <= 'Z')) in
+    if w = "->" || w = "<-" || w = "|" || w = ".." || w = "..=" || w = "." then push (Sym w) off (off + len)
+    else if len > 3 && String.sub w 0 3 = "..=" then (push (Sym "..=") off (off + 3); word_tokens (String.sub w 3 (len - 3)) (off + 3))
     else if len > 2 && String.sub w 0 2 = ".." then (push (Sym "..") off (off + 2); word_tokens (String.sub w 2 (len - 2)) (off + 2))
+    else if (is_digit w.[0] || (w.[0] = '-' && len > 1 && is_digit w.[1])) && (match String.index_opt w '.' with Some k -> k + 1 < len && w.[k + 1] = '.' | None -> false) then begin
+      (* 1..5 is 1, .., 5 *)
+      let k = String.index w '.' in
+      word_tokens (String.sub w 0 k) off;
+      word_tokens (String.sub w k (len - k)) (off + k)
+    end
+    else if w.[len - 1] = '.' && len > 1 && w.[0] <> '#' && not (is_digit w.[0] || w.[0] = '-') then (
+      (* `\x y. body`: a `.` right after the last parameter ends the parameters *)
+      word_tokens (String.sub w 0 (len - 1)) off; push (Sym ".") (off + len - 1) (off + len))
+    else if w.[0] = '.' then (push (Sym ".") off (off + 1); word_tokens (String.sub w 1 (len - 1)) (off + 1))
+    else if (not (is_digit w.[0])) && w.[0] <> '-' && w.[0] <> '#' && String.contains w '.' && not (upper_start w) then begin
+      (* `\x.body`: a lowercase name followed by `.` *)
+      let k = String.index w '.' in
+      word_tokens (String.sub w 0 k) off;
+      word_tokens (String.sub w k (len - k)) (off + k)
+    end
     else if len > 1 && w.[0] = '~' then (push (Name "~") off (off + 1); word_tokens (String.sub w 1 (len - 1)) (off + 1))
     else if is_digit w.[0] && (match String.split_on_char '.' w with [ _; _; _ ] as l -> List.for_all (fun x -> x <> "" && String.for_all is_digit x) l | _ -> false) then
-      (* the version form 0.2.1: only the value of `spec` in project { } (checked by the parser) *)
+      (* the version form 0.4.1: only the value of `spec` in project { } (checked by the parser) *)
       push (Name w) off (off + len)
     else if is_digit w.[0] || (w.[0] = '-' && len > 1 && is_digit w.[1]) then begin
       match Numlit.parse_full w with
@@ -164,10 +201,10 @@ let rec lex ?(internal = false) ~interp src start =
     else begin
       check_invisible src off (off + len);
       if w.[0] = '%' && not internal then
-        syntax_err pos (Msg.p "E0114" "`%s`: positional references `%%n` are not part of Ranuncula 0.2 (name the parameters)" w);
+        syntax_err pos (Msg.p "E0114" "`%s`: positional references `%%n` are not part of Ranuncula 0.4 (name the parameters)" w);
       if w.[0] = '#' && not internal then begin
         match List.assoc_opt w removed_sugars with
-        | Some repl -> syntax_err pos (Msg.p "E0110" "`%s` is not part of Ranuncula 0.2 (use %s)" w repl)
+        | Some repl -> syntax_err pos (Msg.p "E0110" "`%s` is not part of Ranuncula 0.4 (use %s)" w repl)
         | None -> syntax_err pos (Msg.p "E0111" "`%s`: `#` can only start `#record(`, `#copy(` and `#re(`" w)
       end;
       if String.contains w '.' && w.[0] <> '#' && List.exists (fun s -> s = "") (String.split_on_char '.' w) then
@@ -178,11 +215,24 @@ let rec lex ?(internal = false) ~interp src start =
   while !finished = None && !i < n do
     let c = t.[!i] in
     if c = '\n' then begin
-      if List.hd !stack then pending_nl := true;
       line_has_tok := false;
       incr i
     end
-    else if is_space c || c = ',' then incr i
+    else if c = '\t' && not !line_has_tok then begin
+      let e = match String.index_from_opt t !i '\n' with Some k -> k | None -> n in
+      if String.exists (fun ch -> not (is_space ch)) (String.sub t !i (e - !i)) then
+        syntax_err { src; off = !i } (Msg.p "E0116" "a tab cannot be used to indent a line (indent with spaces)");
+      i := e
+    end
+    else if is_space c then incr i
+    else if c = ',' then begin
+      (match !stack with
+      | `Block _ :: _ -> newline !i
+      | _ ->
+          syntax_err { src; off = !i }
+            (Msg.p "E0117" "`,` cannot be used inside brackets (separate elements with spaces, and wrap applications in parentheses)"));
+      incr i
+    end
     else if unicode_space_at t !i <> None then begin
       let cp = Option.get (unicode_space_at t !i) in
       syntax_err { src; off = !i }

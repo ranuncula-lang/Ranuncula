@@ -6,7 +6,7 @@ project {
 ns Main {
   type Expr: Num Num | Add Expr Expr | Mul Expr Expr
     derive = show
-  simplify: \(e Expr) -> case e
+  simplify: \(e Expr). case e
       | Add (Num 0) x -> simplify x
       | Add x (Num 0) -> simplify x
       | Mul (Num 1) x -> simplify x

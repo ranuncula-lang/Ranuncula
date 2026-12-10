@@ -1,4 +1,4 @@
-;; error: E0403
+;; error: E0402
 ;; spec 0.2 "do" (A18-5): in a Result do, the failure types agree
 project {
   entry: Main.main

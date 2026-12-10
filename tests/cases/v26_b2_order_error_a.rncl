@@ -8,8 +8,8 @@ project {
 ns Main {
   type Box a: Box a
   describe: _a -> Text
-  describe @(Box Num): \p1 -> "num box"
-  f: \p2 -> {
+  describe @(Box Num): \p1. "num box"
+  f: \p2. {
       d: describe p2
       n: case p2
         | Box x -> x

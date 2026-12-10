@@ -5,6 +5,6 @@ project {
 }
 
 ns Main {
-  total: \(p1 List a) -> List.sum p1
+  total: \(p1 List a). List.sum p1
   main: Io.println (Text.join " " [(show (total [1 2 3])) (show (total [1.0f 2.0f 3.0f])) (show (total ["a" "b" "c"]))])
 }

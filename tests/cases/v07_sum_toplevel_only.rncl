@@ -3,6 +3,6 @@
 project { entry: Main.main }
 ns Main {
  
-  f: \x -> #sum(X: (a)) , 1
+  f: \x. #sum(X: (a))  1
   main: 0
 }

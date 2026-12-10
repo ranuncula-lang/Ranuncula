@@ -5,11 +5,11 @@ project {
 }
 
 ns Main {
-  f: \(s Text) -> case Text.to-num s
+  f: \(s Text). case Text.to-num s
       | Ok n -> n
       | Err InvalidNumber -> 0
       | Err _ -> -1
-  g: \(r Result Error Num) -> case r
+  g: \(r Result Error Num). case r
       | Ok n -> n
       | Err InvalidNumber -> 0
       | Err _ -> -1

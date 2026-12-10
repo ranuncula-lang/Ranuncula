@@ -12,6 +12,6 @@ ns Main {
     derive = show
   type Opt: Some Num
     derive = show
-  not: \(p1 Bool) -> p1
+  not: \(p1 Bool). p1
   main: Io.println (show [(show Mine) (show (Some 1)) (show (not True))])
 }

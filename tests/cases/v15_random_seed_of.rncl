@@ -6,7 +6,7 @@ project {
 }
 
 ns Main {
-  raw: \(p1 Seed) -> Random.int 0 18446744073709551614 p1
+  raw: \(p1 Seed). Random.int 0 18446744073709551614 p1
   a: raw (Random.seed-of 0)
   b: raw (Pair.snd a)
   c: raw (Pair.snd b)

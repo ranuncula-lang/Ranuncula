@@ -4,7 +4,7 @@ project {
 }
 
 ns Main {
-  describe: \(n Num) -> case n
+  describe: \(n Num). case n
       | 0 -> "zero"
       | 1 -> "one"
       | _ -> "many"

@@ -6,6 +6,6 @@ project {
 
 ns Main {
   report: Text -> Result Error Text -> Io Unit
-  report: \p1 p2 -> Io.println (show [(Path.absolute? p1) (= (Ok p1) p2)])
-  main: then (\p3 -> then (report p3) (Io.real-path ".")) Io.current-dir
+  report: \p1 p2. Io.println (show [(Path.absolute? p1) (= (Ok p1) p2)])
+  main: then (\p3. then (report p3) (Fail.to-result (Io.real-path "."))) Io.current-dir
 }

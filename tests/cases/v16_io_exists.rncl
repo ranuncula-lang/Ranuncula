@@ -5,5 +5,5 @@ project {
 }
 
 ns Main {
-  main: then (\p1 -> Io.println (show p1)) (Io.all [(Io.exists? "cases/v16_io_exists.rncl") (Io.exists? "no_such_file_16")])
+  main: then (\p1. Io.println (show p1)) (Io.all [(Io.exists? "cases/v16_io_exists.rncl") (Io.exists? "no_such_file_16")])
 }

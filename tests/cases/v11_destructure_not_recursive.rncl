@@ -1,12 +1,12 @@
-;; error: E0429
-;; 0.2 (A1): bindings in { } see each other, so a pattern binding whose right side uses its own names (non-functions) is an error
+;; expect: 1
+;; 0.4 (A35): bindings in { } see each other; a destructuring whose right side is a constructor application may refer to its own names
 project {
   entry: Main.main
 }
 
 ns Main {
   type P: Pair Num Num
-  g: \p1 -> {
+  g: \p1. {
       (Pair a b): Pair 1 a
       b
     }

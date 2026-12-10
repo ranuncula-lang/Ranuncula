@@ -6,7 +6,7 @@ project {
 }
 
 ns Util {
-  fold-left: \(f a -> b -> a) (z a) (l List b) -> case l
+  fold-left: \(f a -> b -> a) (z a) (l List b). case l
       | Nil -> z
       | Cons x r -> fold-left f (f z x) r
   fold: fold-left

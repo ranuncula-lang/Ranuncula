@@ -6,5 +6,5 @@ project {
 }
 
 ns Main {
-  main: then (\p1 -> Io.println (show p1)) Io.args
+  main: then (\p1. Io.println (show p1)) Io.args
 }

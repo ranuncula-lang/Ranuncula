@@ -49,16 +49,33 @@ and value =
 (* node of a weight-balanced tree: size, key (evaluated to weak head normal form), value, left, right *)
 and tree = Tip | Bin of int * thunk * thunk * tree * tree
 
-(* Description of I/O (reference "Io and input/output"). Io_exec performs it.
-   IoAct holds "what to do" as an action, so new kinds of operations (such as calling external functions)
-   can be added in the same form as the built-in I/O *)
+(* A computation of type Eff (A43; reference "Io and input/output"). Prims.run_eff performs it.
+   IoAct is an operation of the effect Io: it holds "what to do" as an action, so new kinds of operations (such as calling
+   external functions) can be added in the same form as the built-in I/O. IoOp is an operation of another effect.
+   IoHandle runs a computation under a handler; IoResume continues a computation stopped at an operation (resume) *)
 and io =
   | IoPure of thunk
   | IoThen of thunk * thunk
   | IoAll of thunk
   | IoAct of action * thunk list
+  | IoOp of string * thunk list
+  | IoHandle of thunk * handler
+  | IoResume of resumption * thunk
 
-and action = { aname : string; arun : thunk list -> value }
+(* afails: the action returns a Result value; Err e becomes the operation Fail.fail e (A43-2) *)
+and action = { aname : string; arun : thunk list -> value; afails : bool }
+
+(* arms of a handler: operation name, arm function (taking the arguments and resume), whether its value is wrapped in pure *)
+and handler = { hops : (string * thunk * bool) list; hpure : (thunk * bool) option }
+
+(* frames of a running computation (top first) *)
+and kframe =
+  | KThen of thunk (* function that receives the result *)
+  | KAll of thunk list * thunk list (* remaining computations and collected results (reversed) *)
+  | KHandle of handler
+
+(* the frames from an operation up to (and including) its handler; usable once *)
+and resumption = { kframes : kframe list; mutable used : bool }
 
 (* pstrict: positions of arguments evaluated to weak head normal form before the call *)
 and prim = { pname : string; parity : int; pstrict : int list; pfn : thunk list -> value }

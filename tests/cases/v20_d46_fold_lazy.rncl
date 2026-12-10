@@ -6,5 +6,5 @@ project {
 
 ns Main {
   bad: Debug.trace "forced" 0
-  main: Io.println (show ([(List.fold (\(p1 Num) (p2 Num) -> p1) bad [1 2 3]) (List.fold-right (\(p3 Num) (p4 Num) -> p3) bad [1 2 3])]))
+  main: Io.println (show ([(fold (\(p2 Num) (p1 Num). p1) bad [1 2 3]) (List.fold-right (\(p3 Num) (p4 Num). p3) bad [1 2 3])]))
 }

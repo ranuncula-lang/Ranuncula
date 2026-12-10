@@ -11,5 +11,5 @@ project {
 
 ns Main {
   path: "_v23_bytes.tmp"
-  main: then (\p1 -> Io.println (show p1)) (then (\p2 -> Io.remove-file path) (then (\p3 -> Io.println (show p3)) (then (\p4 -> Io.write-bytes "_no_such_dir/x.bin" (Bytes.of [])) (then (\p5 -> Io.println (show p5)) (then (\p6 -> Io.read-bytes "_no_such_dir/x.bin") (then (\p7 -> Io.println (show p7)) (then (\p8 -> Io.read-file path) (then (\p9 -> Io.println (show p9)) (then (\p10 -> Io.read-bytes path) (then (\p11 -> Io.println (show p11)) (Io.write-bytes path (Bytes.of [0 255 10 128]))))))))))))
+  main: then (\p1. Io.println (show p1)) (then (\p2. Fail.to-result (Io.remove-file path)) (then (\p3. Io.println (show p3)) (then (\p4. Fail.to-result (Io.write-bytes "_no_such_dir/x.bin" (Bytes.of []))) (then (\p5. Io.println (show p5)) (then (\p6. Fail.to-result (Io.read-bytes "_no_such_dir/x.bin")) (then (\p7. Io.println (show p7)) (then (\p8. Fail.to-result (Io.read-file path)) (then (\p9. Io.println (show p9)) (then (\p10. Fail.to-result (Io.read-bytes path)) (then (\p11. Io.println (show p11)) (Fail.to-result (Io.write-bytes path (Bytes.of [0 255 10 128])))))))))))))
 }

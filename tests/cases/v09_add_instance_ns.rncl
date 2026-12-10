@@ -6,7 +6,7 @@ project {
 
 ns Colors {
   type Color: Red | Green
-  show @Color: \p1 -> case p1
+  show @Color: \p1. case p1
     | Red -> "red"
     | Green -> "green"
 }

@@ -8,5 +8,5 @@ project {
 ns Main {
   tick: Io Num
   tick: extern "wasm_modules/ext_wasi.wasm" "count"
-  main: then (\p1 -> Io.println (show p1)) (then (\p2 -> tick) (then (\p3 -> Io.println (show p3)) tick))
+  main: then (\p1. Io.println (show p1)) (then (\p2. tick) (then (\p3. Io.println (show p3)) tick))
 }

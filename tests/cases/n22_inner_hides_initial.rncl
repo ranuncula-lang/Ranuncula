@@ -7,6 +7,6 @@ project {
 ns Main {
   main: Num.add 1 2
   ns Num {
-    add: \p1 p2 -> 7
+    add: \p1 p2. 7
   }
 }

@@ -6,6 +6,6 @@ project {
 }
 
 ns Main {
-  not: \(p1 Bool) -> p1
+  not: \(p1 Bool). p1
   main: nothing
 }

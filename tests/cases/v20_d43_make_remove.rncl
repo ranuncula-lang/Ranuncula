@@ -15,5 +15,5 @@ project {
 ns Main {
   d: "_v20_dir.tmp"
   f: "_v20_file.tmp"
-  main: then (\p1 -> Io.println (show p1)) (then (\p2 -> Io.remove-file d) (then (\p3 -> Io.println (show p3)) (then (\p4 -> Io.remove-file f) (then (\p5 -> Io.println (show p5)) (then (\p6 -> Io.remove-file f) (then (\p7 -> Io.println (show p7)) (then (\p8 -> Io.make-dir f) (then (\p9 -> Io.println (show p9)) (then (\p10 -> Io.write-file f "a") (then (\p11 -> Io.println (show p11)) (then (\p12 -> Io.make-dir "_v20_no_such/x") (then (\p13 -> Io.println (show p13)) (then (\p14 -> Io.make-dir d) (then (\p15 -> Io.println (show p15)) (Io.make-dir d)))))))))))))))
+  main: then (\p1. Io.println (show p1)) (then (\p2. Fail.to-result (Io.remove-file d)) (then (\p3. Io.println (show p3)) (then (\p4. Fail.to-result (Io.remove-file f)) (then (\p5. Io.println (show p5)) (then (\p6. Fail.to-result (Io.remove-file f)) (then (\p7. Io.println (show p7)) (then (\p8. Fail.to-result (Io.make-dir f)) (then (\p9. Io.println (show p9)) (then (\p10. Fail.to-result (Io.write-file f "a")) (then (\p11. Io.println (show p11)) (then (\p12. Fail.to-result (Io.make-dir "_v20_no_such/x")) (then (\p13. Io.println (show p13)) (then (\p14. Fail.to-result (Io.make-dir d)) (then (\p15. Io.println (show p15)) (Fail.to-result (Io.make-dir d))))))))))))))))
 }

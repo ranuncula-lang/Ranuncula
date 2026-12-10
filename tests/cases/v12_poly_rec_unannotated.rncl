@@ -5,7 +5,7 @@ project {
 }
 
 ns Main {
-  f: \p1 -> case True
+  f: \p1. case True
       | True -> 0
       | False -> f (Some p1)
   main: f 1

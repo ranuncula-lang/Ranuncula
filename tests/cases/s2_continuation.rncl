@@ -6,10 +6,10 @@ project {
 
 xs: [1 2 3]
 total: xs
-  |> List.map (+ 1)
+  |> map (+ 1)
   |> List.sum
 
-describe: \n -> case n
+describe: \n. case n
   | 0 -> "zero"
   | n -> "other"
 

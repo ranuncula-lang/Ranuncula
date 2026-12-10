@@ -6,6 +6,6 @@ project {
 }
 
 ns Main {
-  not: \p1 -> "mine"
+  not: \p1. "mine"
   main: not 1
 }

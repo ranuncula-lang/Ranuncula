@@ -8,5 +8,5 @@ project {
 
 ns Main {
   tiny: ^ 2 -1074
-  main: then (\p1 -> then (\p2 -> Io.println (show (Num.to-float (- 0 (* tiny 1/4))))) (Io.println (show (Num.to-float (* tiny (+ 3/2 (^ 2 -60))))))) (Io.println (show (Num.to-float (* tiny (- 3/2 (^ 2 -60))))))
+  main: then (\p1. then (\p2. Io.println (show (Num.to-float (- 0 (* tiny 1/4))))) (Io.println (show (Num.to-float (* tiny (+ 3/2 (^ 2 -60))))))) (Io.println (show (Num.to-float (* tiny (- 3/2 (^ 2 -60))))))
 }

@@ -35,8 +35,8 @@ let run_case path =
   let first =
     match List.find_opt (fun l -> starts_with ";; expect: " l || starts_with ";; error: " l) lines with Some l -> l | None -> List.hd lines
   in
-  (* ;; mode: test runs as the test command *)
-  let mode = if List.mem ";; mode: test" lines then Driver.Test else Driver.Run in
+  (* ;; mode: test runs as the test command, ;; mode: check as the check command *)
+  let mode = if List.mem ";; mode: test" lines then Driver.Test else if List.mem ";; mode: check" lines then Driver.Check else Driver.Run in
   (* the ;; out: lines together are the expected multi-line output *)
   let outs =
     List.filter_map
@@ -123,6 +123,8 @@ let () =
   Out_channel.with_open_bin "cases/glob_fixture/.hdir/x.txt" (fun oc -> output_string oc "x\n");
   let dir = "cases" in
   let files = Sys.readdir dir |> Array.to_list |> List.filter (fun f -> Filename.check_suffix f ".rncl" || Sys.file_exists (Filename.concat (Filename.concat dir f) "main.rncl")) |> List.sort compare in
+  (* an optional argument keeps only the cases whose names start with it *)
+  let files = if Array.length Sys.argv > 1 then List.filter (fun f -> starts_with Sys.argv.(1) f) files else files in
   let failed = ref 0 in
   List.iter
     (fun f ->

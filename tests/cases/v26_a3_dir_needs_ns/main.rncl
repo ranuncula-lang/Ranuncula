@@ -1,5 +1,5 @@
-;; error: E0612
-;; 0.2 (A14-4): in a program of several files, a file holds only ns { } and project { }
+;; error: E0615
+;; 0.4 (A14-4, N92): bindings outside `ns` can be written in only one file of a program
 project {
   entry: Main.main
 }

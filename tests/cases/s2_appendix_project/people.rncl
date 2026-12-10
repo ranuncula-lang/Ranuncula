@@ -4,15 +4,15 @@ ns People {
     derive =
 
   ns User {
-    adult?: \(User (age a)) -> <= 20 a
-    greet: \u -> "hello, {User.name u}"
+    adult?: \(User (age a)). <= 20 a
+    greet: \u. "hello, {User.name u}"
     hello: greet
       deprecated "use People.User.greet"
   }
 
-  show @User: \(User (name n) (age a)) -> "{n} ({a})"
+  show @User: \(User (name n) (age a)). "{n} ({a})"
 
   _default-age: 20
-  make: \n -> #record(User (name n) (age _default-age))
-  birthday: \u -> #copy(User u (age (+ (User.age u) 1)))
+  make: \n. #record(User (name n) (age _default-age))
+  birthday: \u. #copy(User u (age (+ (User.age u) 1)))
 }

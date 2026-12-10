@@ -10,7 +10,7 @@ ns Geo {
 ns Main {
   ns G: Geo
   f: G.P -> Num
-  f: \p1 -> case p1
+  f: \p1. case p1
       | G.Pt x -> x
   main: f (G.Pt 4)
 }

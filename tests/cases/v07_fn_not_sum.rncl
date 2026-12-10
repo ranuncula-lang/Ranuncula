@@ -6,6 +6,6 @@ project {
 
 ns Main {
   f: Maybe Num -> Num
-  f: \p1 -> p1 0 (\p2 -> p2)
-  main: f (\p3 p4 -> 5)
+  f: \p1. p1 0 (\p2. p2)
+  main: f (\p3 p4. 5)
 }

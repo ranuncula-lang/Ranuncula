@@ -6,6 +6,6 @@ project {
 
 ns Main {
   sh: _a -> Text
-  sh @Num: \n -> Num.to-text n
+  sh @Num: \n. Num.to-text n
   main: sh 5
 }

@@ -5,7 +5,7 @@ project {
 
 ns Main {
   type User: User (name Text) (age Num) (lang Text)
-  f: \(u User) -> {
+  f: \(u User). {
       (User (name) (lang)): u
       + name (+ ":" lang)
     }

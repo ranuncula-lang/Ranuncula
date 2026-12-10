@@ -3,6 +3,6 @@
 project { entry: Main.main }
 ns Main {
  
-  #sum(Box: \ Type , (box %1_0))
+  #sum(Box: \ Type  (box %1_0))
   main: 1
 }

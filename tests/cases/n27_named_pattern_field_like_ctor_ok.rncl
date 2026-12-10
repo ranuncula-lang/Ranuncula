@@ -6,7 +6,7 @@ project {
 
 ns Main {
   type T: C (c Num) (y Num)
-  f: \p1 -> case p1
+  f: \p1. case p1
       | C (c x) -> x
   main: f (C 4 5)
 }

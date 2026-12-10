@@ -5,7 +5,7 @@ project {
 }
 
 ns Main {
-  f: \p1 -> + p1 1
+  f: \p1. + p1 1
   x: 5
   main: [[1 2 3] [] [(f x) 2 x]]
 }

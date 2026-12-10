@@ -4,7 +4,7 @@ project {
 }
 
 ns Main {
-  g: \(m Maybe Num) -> {
+  g: \(m Maybe Num). {
       (Some x): m
       x
     }

@@ -5,8 +5,8 @@ project {
 }
 
 parse: Text -> Maybe _a
-parse @Num: \s -> Result.to-maybe (Text.to-num s)
-parse @Text: \s -> Some s
+parse @Num: \s. Result.to-maybe (Text.to-num s)
+parse @Text: \s. Some s
 main: case parse "1"
   | None -> 0
   | Some _ -> 1

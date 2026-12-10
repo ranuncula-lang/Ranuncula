@@ -5,11 +5,11 @@ project {
 }
 
 ns Main {
-  m: %{3 "c", 1 "a", 2 "b"}
-  m2: Map.update (\(p1 Maybe Text) -> case p1
+  m: %{3 "c" 1 "a" 2 "b"}
+  m2: Map.update (\(p1 Maybe Text). case p1
       | Some _ -> Some "B"
       | None -> None) 2 m
-  m3: Map.update (\(p2 Maybe Text) -> None) 2 m
-  u: Map.union-with + %{1 10, 3 30} %{1 1, 2 2, 3 3, 4 4}
-  main: [(show (Map.size m)) (show (Map.keys m)) (show (Map.values m)) (show (Map.has? 2 m3)) (show (Map.get 9 m)) (show (Map.get 2 m2)) (show (Map.size (Map.remove 9 (Map.remove 1 m)))) (show (Map.fold (\(p3 Num) (p4 Text) (p5 Text) -> + p5 p4) "" m)) (show (Map.keys (Map.filter (\(p6 Num) (p7 Text) -> not (= p7 "b")) m))) (show (Map.keys u)) (show (Map.values (Map.map (\(p8 Num) -> p8) u)))]
+  m3: Map.update (\(p2 Maybe Text). None) 2 m
+  u: Map.union-with + %{1 10 3 30} %{1 1 2 2 3 3 4 4}
+  main: [(show (Map.size m)) (show (Map.keys m)) (show (Map.values m)) (show (Map.has? 2 m3)) (show (Map.get 9 m)) (show (Map.get 2 m2)) (show (Map.size (Map.remove 9 (Map.remove 1 m)))) (show (fold (\(p5 Text) (p4 Text). + p5 p4) "" m)) (show (Map.keys (Map.filter (\(p6 Num) (p7 Text). not (= p7 "b")) m))) (show (Map.keys u)) (show (Map.values (map (\(p8 Num). p8) u)))]
 }

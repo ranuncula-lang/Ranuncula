@@ -5,8 +5,8 @@ project {
 }
 
 ns Main {
-  main: then (\p1 -> {
+  main: then (\p1. {
       t: p1
-      then (\p2 -> Io.println (show (>= p2 t))) Io.monotonic
+      then (\p2. Io.println (show (>= p2 t))) Io.monotonic
     }) Io.monotonic
 }

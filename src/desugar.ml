@@ -28,6 +28,7 @@ type xitem =
   | XImpl of string * expr * expr * pos * sum_info option (* name @Type: rhs (the info is set for derived implementations) *)
   | XNs of xns
   | XDeprecated of string * pos * string
+  | XEffect of string * int * pos (* effect declaration: name, number of type parameters *)
 
 and xns = { xname : string; xpath : string list; xpos : pos; xitems : xitem list }
 
@@ -53,13 +54,17 @@ let derived_compare : expr list ref = ref []
 (* extern declarations: index -> (type, module file, function name, full name, position) *)
 let externs : (int * (expr * string * string * string * pos)) list ref = ref []
 
+(* operations of effects (A43): full name of the operation -> number of arguments; full name of the effect -> its operations *)
+let op_keys : (string, int) Hashtbl.t = Hashtbl.create 16
+let effect_ops : (string, string list) Hashtbl.t = Hashtbl.create 8
+
 let initial_namespaces =
   [ "Num"; "Float"; "Text"; "Bytes"; "Array"; "List"; "Map"; "Set"; "Maybe"; "Result"; "Math"; "Io"; "Path"; "Random"; "Regex"; "Debug"; "Test";
     "Run"; "Pair"; "Rana" ]
 
 let reset () =
   externs := []; sum_ctors := []; generated := []; derived_compare := []; warnings := []; uncommon_fields := []; user_namespaces := [];
-  Hashtbl.reset sum_table
+  Hashtbl.reset sum_table; Hashtbl.reset op_keys; Hashtbl.reset effect_ops
 
 let counter = ref 0
 let fresh base = incr counter; Printf.sprintf "#%s%d" base !counter
@@ -124,12 +129,16 @@ let rec lower_ty al params t =
       match idx 1 params with Some k -> pct k p | None -> Var (v, p))
   | S.TApp (h, args, p) -> App (lower_ty al params h, List.map (lower_ty al params) args, p)
   | S.TArrow (a, b, p) -> App (Var ("->", p), [ lower_ty al params a; lower_ty al params b ], p)
+  | S.TRow (effs, tail, p) ->
+      let tail = match tail with Some (v, vp) -> lower_ty al params (S.TVar (v, vp)) | None -> Var ("#closed", p) in
+      App (Var ("#row", p), List.map (lower_ty al params) effs @ [ tail ], p)
 
 let rec has_hole = function
   | S.TVar (v, _) -> String.length v > 1 && v.[0] = '_'
   | S.TName _ -> false
   | S.TApp (h, args, _) -> has_hole h || List.exists has_hole args
   | S.TArrow (a, b, _) -> has_hole a || has_hole b
+  | S.TRow (effs, _, _) -> List.exists has_hole effs
 
 (* ---- literals ---- *)
 let num_text = function NNum q -> Rat.to_string q | NFloat f -> Printf.sprintf "%h" f
@@ -158,6 +167,9 @@ let rec pat_vars = function
   | _ -> []
 
 (* ---- expressions ---- *)
+(* inside an arm of `handle` that can use `resume` *)
+let in_arm = ref false
+
 let rec lower al e =
   let lo = lower al in
   match e with
@@ -210,6 +222,31 @@ let rec lower al e =
       | Some m -> syntax_err xp (Msg.p "E0323" "invalid regular expression (InvalidRegex): %s" m)
       | None -> App (prelude "#Regex.checked" p, [ Str (x, xp) ], p))
   | S.EAt (e, ty, p) -> At (lo e, lower_ty al [] ty, p)
+  | S.ERange (a, b, incl, p) -> App (prelude (if incl then "List.range" else "List.range-until") p, [ lo a; lo b ], p)
+  | S.EResume (v, p) ->
+      if not !in_arm then syntax_err p (Msg.p "E0380" "`resume` can only be used in an arm of `handle` for an operation");
+      App (Var ("#resume", p), [ lo v ], p)
+  | S.EHandle (c, arms, p) ->
+      let seen = Hashtbl.create 4 in
+      let arms =
+        List.map
+          (fun (a : S.harm) ->
+            let op = if a.hop = "pure" then "pure" else apply_alias al a.hop in
+            if Hashtbl.mem seen op then syntax_err a.hpos (Msg.p "E0381" "`%s` has two arms in the same `handle`" a.hop);
+            Hashtbl.replace seen op ();
+            let params = List.map (function S.PVar (n, np) -> S.QName (n, np) | S.PWild wp -> S.QWild wp | q -> S.QPat q) a.hpats in
+            let is_pure = a.hop = "pure" in
+            if is_pure && List.length params <> 1 then syntax_err a.hpos (Msg.p "E0382" "the `pure` arm of `handle` takes exactly one pattern (`| pure x -> body`)");
+            let saved = !in_arm in
+            in_arm := not is_pure;
+            let fn =
+              Fun.protect ~finally:(fun () -> in_arm := saved) (fun () ->
+                  lower_lambda al (if is_pure then params else params @ [ S.QName ("#resume", a.hop_pos) ]) a.hbody a.hpos)
+            in
+            { hop = op; hop_pos = a.hop_pos; hfn = fn })
+          arms
+      in
+      Handle (lo c, arms, p)
   | S.EExtern (_, _, p) ->
       syntax_err p (Msg.p "E0346" "`extern` can only be the whole right side of a binding directly inside a namespace (with a type annotation)")
 
@@ -274,6 +311,7 @@ and lower_block al items last p =
       | S.INsAlias _ -> ()
       | S.IImpl (_, ip, _, _) -> syntax_err ip (Msg.p "E0353" "per-type implementations can only be written directly inside a namespace")
       | S.IType d -> syntax_err d.tpos (Msg.p "E0354" "type definitions can only be written directly inside a namespace (not inside `{ }`)")
+      | S.IEffect d -> syntax_err d.epos (Msg.p "E0383" "effect declarations can only be written directly inside a namespace (not inside `{ }`)")
       | S.IAlias (_, ap, _, _, _) -> syntax_err ap (Msg.p "E0354" "type definitions can only be written directly inside a namespace (not inside `{ }`)")
       | S.INs (_, np, _) -> syntax_err np (Msg.p "E0355" "`ns` can only be written directly inside a file or a namespace")
       | S.IProject (_, pp) -> syntax_err pp (Msg.p "E0356" "`project { }` can only be written directly inside a file"))
@@ -287,17 +325,34 @@ and lower_block al items last p =
 
 (* do (A18): x <- e; rest is `then (\x -> rest) e` *)
 and lower_do al stmts p =
+  (* type annotations in do (A40) apply to the next binding of the same name *)
+  let anns = Hashtbl.create 4 in
+  let annotate x xp e =
+    match Hashtbl.find_opt anns x with
+    | Some ty -> Hashtbl.remove anns x; App (Lam ([ ty ], pct 1 xp, xp), [ e ], xp)
+    | None -> e
+  in
   let rec go = function
     | [] -> syntax_err p (Msg.p "E0358" "`do { }` is empty")
-    | [ S.SExpr e ] -> lower al e
-    | [ (S.SBind (_, sp, _) | S.SLet (_, sp, _) | S.SDestr (_, _, sp)) ] ->
+    | [ S.SExpr e ] ->
+        Hashtbl.iter (fun x (_ : expr) -> syntax_err p (Msg.p "E0357" "the type annotation of `%s` has no definition" x)) anns;
+        lower al e
+    | [ (S.SBind (_, sp, _) | S.SLet (_, sp, _) | S.SDestr (_, _, sp) | S.SAnn (_, sp, _)) ] ->
         syntax_err sp (Msg.p "E0359" "the last line of `do { }` must be an expression, not a binding")
+    | S.SAnn (x, xp, ty) :: rest ->
+        if Hashtbl.mem anns x then syntax_err xp (Msg.p "E0350" "`%s` has two type annotations" x);
+        Hashtbl.replace anns x (lower_ty al [] ty);
+        go rest
     | S.SBind (x, xp, e) :: rest ->
-        let k = Lam ([ Var ("_", xp) ], (if x = "_" then go rest else Bind (x, pct 1 xp, go rest, xp)), xp) in
-        App (prelude "then" xp, [ k; lower al e ], xp)
+        let ty = Hashtbl.find_opt anns x in
+        Hashtbl.remove anns x;
+        let k = Lam ([ Option.value ty ~default:(Var ("_", xp)) ], (if x = "_" then go rest else Bind (x, pct 1 xp, go rest, xp)), xp) in
+        (* `<-` on a Result inside an Eff do is a Fail operation (A43-8): decided by the checker *)
+        App (prelude "then" xp, [ k; App (Var ("#dobind", xp), [ lower al e ], xp) ], xp)
     | S.SLet (x, xp, e) :: rest ->
         let tmp = fresh "t" in
-        Bind (tmp, lower al e, Bind (x, Var (tmp, xp), go rest, xp), xp)
+        let e = annotate x xp (lower al e) in
+        Bind (tmp, e, Bind (x, Var (tmp, xp), go rest, xp), xp)
     | S.SDestr (pat, e, dp) :: rest ->
         let tmp = fresh "t" in
         Bind (tmp, lower al e, Destr (lower_pat al pat, Var (tmp, dp), go rest, dp), dp)
@@ -505,6 +560,7 @@ let rec collect_namespaces path items =
     (function
       | S.INs (n, _, sub) -> user_namespaces := String.concat "." (path @ [ n ]) :: !user_namespaces; collect_namespaces (path @ [ n ]) sub
       | S.IType d -> user_namespaces := String.concat "." (path @ [ d.tname ]) :: !user_namespaces
+      | S.IEffect d -> user_namespaces := String.concat "." (path @ [ d.ename ]) :: !user_namespaces
       | _ -> ())
     items
 
@@ -524,12 +580,41 @@ let rec lower_items ~al ~path items =
           let own, accs = expand_type ~al ~path d in
           List.iter emit own;
           Hashtbl.replace type_ns d.tname (d.tpos, accs)
+      | S.IEffect d ->
+          if Hashtbl.mem type_ns d.ename then syntax_err d.epos (Msg.p "E0384" "`%s` is defined twice in the same place" d.ename);
+          emit (XEffect (d.ename, List.length d.eparams, d.epos));
+          let p = d.epos in
+          let label =
+            let h = Var (d.ename, p) in
+            if d.eparams = [] then h else App (h, List.map (fun (v, vp) -> Var (v, vp)) d.eparams, p)
+          in
+          let seen = Hashtbl.create 4 in
+          let ops =
+            List.concat_map
+              (fun (op, op_pos, ty) ->
+                if Hashtbl.mem seen op then syntax_err op_pos (Msg.p "E0385" "the operation `%s` is declared twice" op);
+                Hashtbl.replace seen op ();
+                (* op: A1 -> ... -> An -> R  becomes  A1 -> ... -> An -> Eff {E params ..r} R *)
+                let rec split = function S.TArrow (a, b, _) -> let args, r = split b in (a :: args, r) | t -> ([], t) in
+                let args, res = split ty in
+                let row = App (Var ("#row", op_pos), [ label; Var ("r#", op_pos) ], op_pos) in
+                let eff = App (Var ("Eff", op_pos), [ row; lower_ty al [] res ], op_pos) in
+                let full = List.fold_right (fun a acc -> App (Var ("->", op_pos), [ lower_ty al [] a; acc ], op_pos)) args eff in
+                let key = String.concat "." (path_l @ [ d.ename; op ]) in
+                Hashtbl.replace op_keys key (List.length args);
+                let ekey = String.concat "." (path_l @ [ d.ename ]) in
+                Hashtbl.replace effect_ops ekey (key :: Option.value (Hashtbl.find_opt effect_ops ekey) ~default:[]);
+                let perform = Var (Printf.sprintf "#perform:%d:%s" (List.length args) key, op_pos) in
+                [ XAnn (op, full, op_pos, []); XDef (op, perform, op_pos) ])
+              d.eops
+          in
+          Hashtbl.replace type_ns d.ename (d.epos, ops)
       | _ -> ())
     items;
   let ns_seen = Hashtbl.create 4 in
   List.iter
     (function
-      | S.IType _ | S.INsAlias _ -> ()
+      | S.IType _ | S.INsAlias _ | S.IEffect _ -> ()
       | S.IAlias (n, p, params, ty, dep) ->
           let body = lower_ty al (List.map fst params) ty in
           emit (XType (n, (if params = [] then body else Lam (List.map (fun (_, vp) -> Var ("Type", vp)) params, body, p)), p));
@@ -600,7 +685,7 @@ let lower_prelude items =
   (* keep the written order: each type definition is lowered where it stands *)
   let rec chunks acc cur = function
     | [] -> List.rev (if cur = [] then acc else List.rev cur :: acc)
-    | (S.IType _ as t) :: rest -> chunks ([ t ] :: (if cur = [] then acc else List.rev cur :: acc)) [] rest
+    | ((S.IType _ | S.IEffect _) as t) :: rest -> chunks ([ t ] :: (if cur = [] then acc else List.rev cur :: acc)) [] rest
     | x :: rest -> chunks acc (x :: cur) rest
   in
   List.concat_map (fun c -> List.concat_map (flatten "") (lower_items ~al:[] ~path:None c)) (chunks [] [] items)

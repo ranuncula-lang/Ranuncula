@@ -6,6 +6,6 @@ project {
 
 ns Main {
   f: List a -> Text where a has show
-  f: \p1 -> show p1
+  f: \p1. show p1
   main: f [1 2]
 }

@@ -6,7 +6,7 @@ project {
 
 ns Main {
   f: (Num -> Maybe Num) -> Num
-  f: \p1 -> case p1 3
+  f: \p1. case p1 3
     | None -> 0
     | Some p2 -> p2
   main: f Some

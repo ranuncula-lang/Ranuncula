@@ -1,4 +1,4 @@
-;; error: E0421
+;; error: E0530
 ;; 0.2 (A1): `x: x` is a non-function value that refers to itself, a type error (0.1: R0004 at run time)
 project {
   entry: Main.main

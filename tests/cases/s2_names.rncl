@@ -4,6 +4,6 @@ project {
   entry: Main.main
 }
 
-even?: \n -> = (mod n 2) 0
+even?: \n. = (mod n 2) 0
 fact-5: 120
 main: [(show (even? 4)) (show fact-5)]

@@ -6,9 +6,9 @@ project {
 
 ns Main {
   g: _a -> Num
-  g @Num: \p1 -> case = p1 0
+  g @Num: \p1. case = p1 0
       | True -> 0
       | False -> g "x"
-  g @Text: \p2 -> g 0
+  g @Text: \p2. g 0
   main: g 5
 }

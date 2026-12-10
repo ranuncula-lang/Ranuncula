@@ -5,5 +5,5 @@ project {
 }
 
 ns Main {
-  main: then (\p1 -> Io.println (show p1)) (Io.real-path "bad_utf8_link")
+  main: then (\p1. Io.println (show p1)) (Fail.to-result (Io.real-path "bad_utf8_link"))
 }

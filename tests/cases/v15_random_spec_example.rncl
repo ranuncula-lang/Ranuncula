@@ -5,7 +5,7 @@ project {
 }
 
 ns Main {
-  main: then (\p1 -> {
+  main: then (\p1. {
       r: Random.int 1 6 p1
       v: Pair.fst r
       Io.println (case and (>= v 1) (<= v 6)

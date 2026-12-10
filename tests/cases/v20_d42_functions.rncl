@@ -6,5 +6,5 @@ project {
 
 ns Main {
   s: Set.of [3 1 2]
-  main: [(show (Set.union s (Set.of [5 1]))) (show (Set.intersection s (Set.of [2 3 9]))) (show (Set.difference s (Set.of [2]))) (show (Set.subset? (Set.of [1 2]) s)) (show (Set.subset? (Set.of [1 4]) s)) (show (Set.filter (\(p1 Num) -> Num.gt? p1 1) s)) (show (Set.fold (\(p2 Num) (p3 Num) -> Num.add p2 p3) 0 s)) (show (Set.remove 1 s)) (show (Set.singleton 4)) (show (Set.size s)) (show (Set.remove 1 (Set.singleton 1))) (show (= (Set.to-list (Set.fold (\(p4 Num) (p5 Set Num) -> Set.insert p4 p5) Set.empty s)) [1 2 3]))]
+  main: [(show (Set.union s (Set.of [5 1]))) (show (Set.intersection s (Set.of [2 3 9]))) (show (Set.difference s (Set.of [2]))) (show (Set.subset? (Set.of [1 2]) s)) (show (Set.subset? (Set.of [1 4]) s)) (show (Set.filter (\(p1 Num). Num.gt? p1 1) s)) (show (fold (\(p3 Num) (p2 Num). Num.add p2 p3) 0 s)) (show (Set.remove 1 s)) (show (Set.singleton 4)) (show (Set.size s)) (show (Set.remove 1 (Set.singleton 1))) (show (= (Set.to-list (fold (\(p5 Set Num) (p4 Num). Set.insert p4 p5) Set.empty s)) [1 2 3]))]
 }

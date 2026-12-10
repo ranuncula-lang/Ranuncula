@@ -5,7 +5,7 @@ project {
 }
 
 ns Main {
-  lt?: \p1 p2 -> case partial-compare p1 p2
+  lt?: \p1 p2. case partial-compare p1 p2
       | Some Lt -> True
       | _ -> False
   main: lt? 1 2

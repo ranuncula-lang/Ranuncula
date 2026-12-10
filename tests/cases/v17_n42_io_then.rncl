@@ -8,13 +8,13 @@ project {
 }
 
 ns Out {
-  say: \(p1 Text) -> Io.println p1
-  ret: \p2 -> pure p2
+  say: \(p1 Text). Io.println p1
+  ret: \p2. pure p2
 }
 
 ns Main {
-  main: then (\p3 -> Out.say (show p3)) (then (\p4 -> Out.ret 3) (then (\p5 -> Out.say "b") (Out.say "a")))
+  main: then (\p3. Out.say (show p3)) (then (\p4. Out.ret 3) (then (\p5. Out.say "b") (Out.say "a")))
   ns Io {
-    then: \p6 p7 -> Out.ret 999
+    then: \p6 p7. Out.ret 999
   }
 }

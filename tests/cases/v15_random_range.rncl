@@ -5,7 +5,7 @@ project {
 }
 
 ns Main {
-  go: \(p1 Num) (p2 Seed) (p3 Bool) -> case = p1 0
+  go: \(p1 Num) (p2 Seed) (p3 Bool). case = p1 0
       | True -> p3
       | False -> {
           r: Random.int 1 6 p2

@@ -3,6 +3,6 @@
 project { entry: Main.main }
 ns Main {
  
-  f: \ , 1
+  f: \  1
   main: 0
 }

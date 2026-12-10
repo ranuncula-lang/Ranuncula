@@ -5,5 +5,5 @@ project {
 }
 
 ns Main {
-  main: [(= %{1 "a", 2 "b"} (Map.insert 1 "a" (Map.singleton 2 "b"))) (= %{1 "a"} %{1 "b"})]
+  main: [(= %{1 "a" 2 "b"} (Map.insert 1 "a" (Map.singleton 2 "b"))) (= %{1 "a"} %{1 "b"})]
 }

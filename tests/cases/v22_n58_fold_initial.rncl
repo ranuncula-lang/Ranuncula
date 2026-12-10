@@ -6,6 +6,6 @@ project {
 
 ns Main {
   bad: Debug.trace "forced" 0
-  main: Io.println (show ([(List.fold (\(p1 Num) (p2 Num) -> p1) bad [1 2 3]) (Array.fold (\(p3 Num) (p4 Num) -> p3) bad (Array.of [1 2 3])) (Map.fold (\(p5 Num) (p6 Num) (p7 Num) -> p6) bad %{1 1, 2 2}) (Set.fold (\(p8 Num) (p9 Num) -> p8) bad (Set.of [1 2])) (case List.fold (\(p10 Num) (p11 Num) -> p10) bad []
+  main: Io.println (show ([(fold (\(p2 Num) (p1 Num). p1) bad [1 2 3]) (fold (\(p4 Num) (p3 Num). p3) bad (Array.of [1 2 3])) (fold (\(p7 Num) (p6 Num). p6) bad %{1 1 2 2}) (fold (\(p9 Num) (p8 Num). p8) bad (Set.of [1 2])) (case fold (\(p11 Num) (p10 Num). p10) bad []
       | _ -> 7)]))
 }

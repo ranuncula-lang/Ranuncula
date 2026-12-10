@@ -6,7 +6,7 @@ project {
 
 ns Main {
   describe: _a -> Text
-  describe @Num: \p1 -> "a"
-  describe @Num: \p2 -> "b"
+  describe @Num: \p1. "a"
+  describe @Num: \p2. "b"
   main: describe 0
 }

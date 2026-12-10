@@ -6,9 +6,9 @@ project {
 }
 
 ns Main {
-  f: \p1 -> {
+  f: \p1. {
       show: a -> Text
-      show: \(p2 Num) -> "i"
+      show: \(p2 Num). "i"
       show p1
     }
   main: f 1

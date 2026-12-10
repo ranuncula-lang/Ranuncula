@@ -5,7 +5,7 @@ project {
 
 ns Main {
   type Three-d: ThreeD (x Num) (y Num) (z Num)
-  len2: \(p Three-d) -> {
+  len2: \(p Three-d). {
       (ThreeD x y z): p
       + (* x x) (+ (* y y) (* z z))
     }

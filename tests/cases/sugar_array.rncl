@@ -7,6 +7,6 @@ project {
 ns Main {
   xs: Array.of [1 2 3]
   e: Array Num -> Array Num
-  e: \p1 -> p1
+  e: \p1. p1
   main: [xs (e (Array.of []))]
 }

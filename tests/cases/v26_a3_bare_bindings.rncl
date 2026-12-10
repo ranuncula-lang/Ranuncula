@@ -9,6 +9,6 @@ ns Main {
   type T: T Num
     derive = show
   x: 1
-  f: \(p1 Num) -> + p1 x
+  f: \(p1 Num). + p1 x
   main: Io.println (show (f 2))
 }

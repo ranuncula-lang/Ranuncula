@@ -6,5 +6,5 @@ project {
 
 ns Main {
   m: Map.singleton 1.5f 1
-  main: [(show (Map.size (Map.filter (\(p1 Float) (p2 Num) -> True) m))) (show (Map.keys m)) (show (Map.values (Map.map (\(p3 Num) -> Num.add p3 1) m))) (show (Set.singleton 1.5f))]
+  main: [(show (Map.size (Map.filter (\(p1 Float) (p2 Num). True) m))) (show (Map.keys m)) (show (Map.values (map (\(p3 Num). Num.add p3 1) m))) (show (Set.singleton 1.5f))]
 }

@@ -6,6 +6,6 @@ project {
 
 ns Main {
   kind: _a -> Text
-  kind @(List a): \xs -> "list"
+  kind @(List a): \xs. "list"
   main: kind [1]
 }

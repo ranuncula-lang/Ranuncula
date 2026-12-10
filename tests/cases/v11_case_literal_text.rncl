@@ -4,7 +4,7 @@ project {
 }
 
 ns Main {
-  cmd: \(s Text) -> case s
+  cmd: \(s Text). case s
       | "quit" -> 1
       | "help" -> 2
       | _ -> 0

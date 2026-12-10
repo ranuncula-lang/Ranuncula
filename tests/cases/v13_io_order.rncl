@@ -10,5 +10,5 @@ project {
 ns Main {
   b: Io.println "b"
   unused: Io.println "never"
-  main: then (\p1 -> Io.println (show p1)) (then (\p2 -> Io.all [(pure 1) (pure 2)]) (then (\p3 -> Io.println "c") (then (\p4 -> b) (Io.println "a"))))
+  main: then (\p1. Io.println (show p1)) (then (\p2. Io.all [(pure 1) (pure 2)]) (then (\p3. Io.println "c") (then (\p4. b) (Io.println "a"))))
 }

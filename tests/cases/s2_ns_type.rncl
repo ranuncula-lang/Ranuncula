@@ -7,8 +7,8 @@ project {
 ns People {
   type User: User (name Text) (age Num)
   ns User {
-    adult?: \(User (age a)) -> <= 20 a
-    show @User: \u -> "{User.name u} ({User.age u})"
+    adult?: \(User (age a)). <= 20 a
+    show @User: \u. "{User.name u} ({User.age u})"
   }
 }
 u: (People.User "rei" 20)

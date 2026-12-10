@@ -6,7 +6,7 @@ project {
 }
 
 ns Main {
-  main: then (\r -> then (\p1 -> case r
+  main: then (\r. then (\p1. case r
       | Ok (Run (code c)) -> Io.println (show c)
-      | Err _ -> Io.exit 1) (Io.println (show r))) (Io.run "sh" ["-c" "cat; echo e >&2; exit 3"] "in")
+      | Err _ -> Io.exit 1) (Io.println (show r))) (Fail.to-result (Io.run "sh" ["-c" "cat; echo e >&2; exit 3"] "in"))
 }

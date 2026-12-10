@@ -6,7 +6,7 @@ project {
 
 ns Main {
   bad: Debug.trace "forced" 0
-  main: Io.println (show ([(show (List.fold-right (\(p1 Num) (p2 Bool) -> or (= p1 3) p2) False (List.iterate (\(p3 Num) -> + p3 1) 1))) (show (List.fold-right (\(p4 Num) (p5 Num) -> case = p4 1
+  main: Io.println (show ([(show (List.fold-right (\(p1 Num) (p2 Bool). or (= p1 3) p2) False (List.iterate (\(p3 Num). + p3 1) 1))) (show (List.fold-right (\(p4 Num) (p5 Num). case = p4 1
       | True -> 3
       | False -> bad) 0 [1 2 3]))]))
 }

@@ -5,14 +5,14 @@ project {
 }
 
 ns Main {
-  build: \(i Num) (m Map Num Num) -> case = i 1000
+  build: \(i Num) (m Map Num Num). case = i 1000
       | True -> m
       | False -> build (+ i 1) (Map.insert (mod (* i 7919) 1000) (mod (* i 7919) 1000) m)
-  drop: \(i Num) (m Map Num Num) -> case = i 1000
+  drop: \(i Num) (m Map Num Num). case = i 1000
       | True -> m
       | False -> drop (+ i 2) (Map.remove i m)
   m: build 0 Map.empty
-  main: [(show (Map.size m)) (show (Map.fold (\(p1 Num) (p2 Num) (p3 Num) -> + p2 p3) 0 m)) (show (case Map.keys m
+  main: [(show (Map.size m)) (show (fold (\(p3 Num) (p2 Num). + p2 p3) 0 m)) (show (case Map.keys m
       | Cons a (Cons b (Cons c _)) -> [a b c]
       | _ -> [])) (show (Map.size (drop 0 m)))]
 }

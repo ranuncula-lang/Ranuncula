@@ -26,13 +26,13 @@ let main_src =
   \  main: case (Some (G.area (G.sq 3)))\n\
   \    | Some n -> + n (helper 1)\n\
   \    | None -> 0\n\
-  \  helper: \\(x Num) -> {\n\
+  \  helper: \\(x Num) . {\n\
   \    total: + x 1\n\
   \    * total 2\n\
   \  }\n\
    }\n"
 
-let geo_src = "ns Geo {\n  ;;; a square\n  sq: \\(x Num) -> x\n  ;;; area of a square\n  area: \\(x Num) -> * x x\n}\n"
+let geo_src = "ns Geo {\n  ;;; a square\n  sq: \\(x Num) . x\n  ;;; area of a square\n  area: \\(x Num) . * x x\n}\n"
 
 (* line l (from 0) of text, and the byte offset of the k-th (from 0) occurrence of needle in it *)
 let line_of text l = List.nth (String.split_on_char '\n' text) l
@@ -101,7 +101,7 @@ let labels m = match Json.path m [ "result"; "items" ] with Json.List l -> List.
 (* ---- positions in lines with emoji, full-width characters and characters outside the BMP ---- *)
 
 (* line 0 a comment, lines 1-3 definitions, line 4 main. 😀 and 𝒳 are outside the BMP (4 bytes, 2 UTF-16 units), 全 and 角 are full-width (3 bytes, 1 unit) *)
-let uni_src body = ";; 😀 全角 𝒳\na😀: 1\n全角: \"😀𝒳\"\nf: \\(全 Num) (𝒳 Num) -> + 𝒳 (+ 全 a😀)\nmain: + (f (Text.length 全角) 1) " ^ body ^ "\n"
+let uni_src body = ";; 😀 全角 𝒳\na😀: 1\n全角: \"😀𝒳\"\nf: \\(全 Num) (𝒳 Num) . + 𝒳 (+ 全 a😀)\nmain: + (f (Text.length 全角) 1) " ^ body ^ "\n"
 
 (* UTF-16 code units of the first b bytes of s *)
 let units16 s b =
@@ -131,7 +131,7 @@ let unicode_session ~id offered =
   report (name "unicode: no diagnostics") (diagnostics_for u = []) "";
   (* hover on a😀 in line 3 (after 全 and 𝒳) *)
   let h = hover_text (request (id + 1) "textDocument/hover" (at u 3 (c src 3 (col src 3 "a😀")))) in
-  report (name "unicode: hover after non-ASCII characters") (contains h "a😀 : Num") h;
+  report (name "unicode: hover after non-ASCII characters") (contains h "a😀: Num") h;
   (* the use of 𝒳 in line 3 goes to its parameter in the same line *)
   let rd = def_at (request (id + 2) "textDocument/definition" (at u 3 (c src 3 (col ~k:1 src 3 "𝒳")))) in
   report (name "unicode: definition in the same line") (rd = (u, Some 3, Some (c src 3 (col src 3 "𝒳")))) "";
@@ -203,22 +203,22 @@ let () =
   report "diagnostics: cleared after the fix" (diagnostics_for mu = []) "";
   ignore (diagnostics_for gu);
   (* warnings carry codes too. Single-source mode *)
-  open_doc su "not: \\(b Bool) -> b\nmain: not True\n";
+  open_doc su "not: \\(b Bool) . b\nmain: not True\n";
   let d = diagnostics_for su in
   report "diagnostics: warning W0004 in a single source (severity 2)"
     (List.exists (fun d -> code_of d = "W0004" && Json.member "severity" d = Json.Int 2) d)
     (Json.to_string (Json.List d));
   (* hover *)
   let h = hover_text (request 2 "textDocument/hover" (at mu 3 (col m 3 "area"))) in
-  report "hover: type and docs of a name through a namespace alias" (contains h "Geo.area : Num -> Num" && contains h "area of a square") h;
+  report "hover: type and docs of a name through a namespace alias" (contains h "Geo.area: Num -> Num" && contains h "area of a square") h;
   let h = hover_text (request 3 "textDocument/hover" (at mu 8 (col m 8 "total"))) in
-  report "hover: type of a binding inside an expression" (contains h "total : Num") h;
+  report "hover: type of a binding inside an expression" (contains h "total: Num") h;
   let h = hover_text (request 4 "textDocument/hover" (at mu 4 (col m 4 "n ("))) in
-  report "hover: pattern variable" (contains h "n : Num") h;
+  report "hover: pattern variable" (contains h "n: Num") h;
   let h = hover_text (request 5 "textDocument/hover" (at mu 3 2)) in
-  report "hover: type and ;;; docs of a defined name" (contains h "Main.main : Num" && contains h "the entry point") h;
+  report "hover: type and ;;; docs of a defined name" (contains h "Main.main: Num" && contains h "the entry point") h;
   let h = hover_text (request 6 "textDocument/hover" (at mu 4 (col m 4 "+"))) in
-  report "hover: initial-environment name" (contains h "+ : _a -> _a -> _a") h;
+  report "hover: initial-environment name" (contains h "+: _a -> _a -> _a") h;
   (* go to definition *)
   let rd = def_at (request 7 "textDocument/definition" (at mu 3 (col m 3 "area"))) in
   report "definition: namespace name in another file (through a namespace alias)" (rd = (gu, Some 4, Some 2)) "";
@@ -234,7 +234,7 @@ let () =
   change mu 4 typing;
   let ls = labels (request 12 "textDocument/completion" (at mu 8 11)) in
   report "completion: List. lists List.* with types"
-    (List.mem ("List.map", "(a -> b) -> List a -> List b") ls && List.for_all (fun (l, _) -> String.length l > 5 && String.sub l 0 5 = "List.") ls)
+    (List.mem ("List.map-index", "(Num -> a -> b) -> List a -> List b") ls && List.for_all (fun (l, _) -> String.length l > 5 && String.sub l 0 5 = "List.") ls)
     (String.concat " " (List.map (fun (a, b) -> a ^ "=" ^ b) ls));
   let ls = labels (request 13 "textDocument/completion" (at mu 8 4)) in
   report "completion: names visible at the position (local bindings, same namespace, initial environment, namespaces)"
@@ -255,15 +255,17 @@ let () =
   open_doc sub "main: + y 1\ny: 2\n";
   report "program: a file in a subfolder is not read with the folder above, so it is a single source" (diagnostics_for sub = []) "";
   let h = hover_text (request 30 "textDocument/hover" (at sub 0 9)) in
-  report "program: hover in that single source" (contains h "Main.y : Num") h;
+  report "program: hover in that single source" (contains h "Main.y: Num") h;
   let pa = write "proj2/a.rncl" "ns Main {\n  main: 1\n}\n" in
   let _ = write "proj2/b.rncl" "ns Lib {\n  z: 2\n}\n" in
   let pc = write "proj2/_c.rncl" "main: + z 1\nz: 2\n" in
   open_doc (uri pc) "main: + z 1\nz: 2\n";
   report "program: a file whose name starts with `_` is a single source" (diagnostics_for (uri pc) = []) "";
   open_doc (uri pa) "ns Main {\n  main: 1\n}\n";
-  report "program: the files of a folder are checked together (loose bindings there are an error)"
-    (diagnostics_for (uri pa) = [] && (change (uri pa) 2 "main: 1\n"; List.exists (fun d -> code_of d = "E0612") (diagnostics_for (uri pa))))
+  report "program: the files of a folder are checked together (loose bindings in two files are an error)"
+    (diagnostics_for (uri pa) = []
+    && (change (uri pa) 2 "main: 1\n"; diagnostics_for (uri pa) = [])
+    && (ignore (write "proj2/0.rncl" "y: 2\n"); change (uri pa) 3 "main: y\n"; List.exists (fun d -> code_of d = "E0615") (diagnostics_for (uri pa))))
     "";
   (* unknown requests are errors; exit *)
   report "unknown request gives -32601" (Json.path (request 17 "foo/bar" Json.Null) [ "error"; "code" ] = Json.Int (-32601)) "";

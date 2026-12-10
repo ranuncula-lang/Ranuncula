@@ -1513,7 +1513,7 @@ let scheme_text s =
   if s.cons = [] then t
   else
     t ^ ("   ;; required implementations: ")
-    ^ String.concat ", " (List.map (fun (g, ct) -> g.gname ^ " : " ^ show_type ~names ct) s.cons)
+    ^ String.concat ", " (List.map (fun (g, ct) -> g.gname ^ ": " ^ show_type ~names ct) s.cons)
 
 (* types of prelude names (for rana doc) *)
 let prelude_type name =
@@ -2321,7 +2321,7 @@ let head_ns t = match prune t with TCon (d, _) -> d.dns | _ -> None
 let cons_text s =
   let names = Hashtbl.create 8 in
   ignore (show_type ~names s.sty);
-  String.concat ", " (List.map (fun (g, ct) -> g.gname ^ " : " ^ show_type ~names ct) s.cons)
+  String.concat ", " (List.map (fun (g, ct) -> g.gname ^ ": " ^ show_type ~names ct) s.cons)
 
 type result = {
   main_ty : ty option;

@@ -49,7 +49,7 @@ let () =
       let sa, ta = parse false "a" a and sb, tb = parse false "b" b in
       report (not (same_tree sa ta sb tb)) (a ^ " / " ^ b) "different syntax trees were judged the same")
     [ ("main: 1", "main: 2"); ("main: f x y", "main: f (x y)"); ("main: [1 2]", "main: Array.of [1 2]");
-      ("f: \\x -> + x 1", "f: \\x y -> + x 1") ];
+      ("f: \\x. + x 1", "f: \\x y. + x 1") ];
   (* 1. expected results *)
   let dir = "fmt" in
   Sys.readdir dir |> Array.to_list |> List.filter (fun f -> Filename.check_suffix f ".rncl") |> List.sort compare

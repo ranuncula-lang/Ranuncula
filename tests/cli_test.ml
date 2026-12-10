@@ -45,39 +45,42 @@ let lines l = String.concat "\n" l
 (* a program with the entry Main.main (rana run needs an entry; A14-5) *)
 let prog body = "project {\n  entry: Main.main\n}\n" ^ body
 
-let loop_src = prog @@ lines [ "f: Num -> Num"; "f: Maybe.get-or (\\x -> x) (Some f)"; "main: f 1" ]
+(* passes the check (A35: a constructor application) but needs its own result when evaluated *)
+let loop_expr = "{ xs: Cons (+ 1 (List.sum xs)) Nil, xs }"
 let repl_cmd inputs = Printf.sprintf "printf '%%s\\n' %s | %s repl 2>&1 | tail -n +2" (String.concat " " (List.map Filename.quote inputs)) (Filename.quote rana)
 
 let () =
   (* exit codes: 0 for success, 2 for errors of the check stage, 3 for runtime failures, n for Io.exit n (1 outside 0-255) *)
-  check "--version" (r "--version") 0 (Some "rana 0.2.0 (Ranuncula 0.2 Beta)");
-  check "normal exit" (r ("-e " ^ src (prog "main: 1"))) 0 (Some "1");
-  check "syntax error is 2" (r ("-e " ^ src (prog "main: (1"))) 2 None;
-  check "type error is 2" (r ("-e " ^ src (prog "main: + 1 \"a\""))) 2 None;
-  check "missing case arm is 2" (r ("-e " ^ src (prog "main: case (Some 1)\n  | None -> 0"))) 2 None;
-  check "A1: a value that is not a function and refers to itself is 2" (r ("-e " ^ src (prog "x: + x 1\nmain: x"))) 2 None;
-  check "runtime failure (value needing its own result) is 3" (r ("-e " ^ src loop_src)) 3 None;
-  check "out of memory is 3" (r ("--max-memory 64M -e " ^ src (prog "main: List.length (List.reverse (List.range 1 100000000))"))) 3 None;
-  check "Io.exit 5 is 5" (r ("-e " ^ src (prog "main: Io.exit 5"))) 5 None;
-  check "Io.exit 300 is 1" (r ("-e " ^ src (prog "main: Io.exit 300"))) 1 None;
-  (* -e and REPL input are single sources: loose bindings are the namespace Main *)
-  check "loose bindings with -e" (r ("-e " ^ src (prog "x: 20\nmain: + x 1"))) 0 (Some "21");
-  check "loose bindings and ns in one source" (r ("-e " ^ src (prog "x: 20\nns A {\n  y: 1\n}\nmain: + x A.y"))) 0 (Some "21");
+  check "--version" (r "--version") 0 (Some "rana 0.4.0 (Ranuncula 0.4 Beta)");
+  (* -e is one REPL input (N92): an expression is evaluated and shown, bindings are defined; no entry is needed *)
+  check "normal exit" (r ("-e " ^ src "+ 1 2")) 0 (Some "3");
+  check "syntax error is 2" (r ("-e " ^ src "(1")) 2 None;
+  check "type error is 2" (r ("-e " ^ src "+ 1 \"a\"")) 2 None;
+  check "missing case arm is 2" (r ("-e " ^ src "case (Some 1)\n  | None -> 0")) 2 None;
+  check "A35: a value that is not a function and refers to itself is 2" (r ("-e " ^ src "x: + x 1")) 2 None;
+  check "runtime failure (value needing its own result) is 3" (r ("-e " ^ src loop_expr)) 3 None;
+  check "out of memory is 3" (r ("--max-memory 64M -e " ^ src "List.length (List.reverse (List.range 1 100000000))")) 3 None;
+  check "Io.exit 5 is 5" (r ("-e " ^ src "Io.exit 5")) 5 None;
+  check "Io.exit 300 is 1" (r ("-e " ^ src "Io.exit 300")) 1 None;
+  check "bindings with -e are defined" (r ("-e " ^ src "x: 20\ny: 1")) 0 (Some ";; x y");
+  check "bindings and ns in one -e" (r ("-e " ^ src "x: 20\nns A {\n  y: 1\n}")) 0 (Some ";; A x");
+  check "an expression with a block" (r ("-e " ^ src "{ x: 20, + x 1 }")) 0 (Some "21");
+  check "an Io expression runs" (r ("-e " ^ src "Io.println \"hi\"")) 0 (Some "hi");
   check "REPL: loose bindings" (repl_cmd [ "x: 20"; "y: 1"; "+ x y" ]) 0 (Some "rana> ;; x\nrana> ;; y\nrana> 21\nrana>");
   (* A14-5: rana run needs an entry; rana check and rana test do not *)
-  check_err "A14-5: rana run without an entry is an error" (r ("-e " ^ src "main: 1")) 2 "" "[E0457]";
-  check "A14-5: rana check works without an entry" (r ("check -e " ^ src "main: 1")) 0 (Some "Main.main : Num");
+  check_err "A14-5: rana run without an entry is an error" (r "run cli/prog/lib.rncl") 2 "" "[E0457]";
+  check "A14-5: rana check works without an entry" (r ("check -e " ^ src "main: 1")) 0 (Some "Main.main: Num");
   (* a folder: the direct .rncl files except those starting with `_` *)
   check "folder: the direct .rncl files are read (not `_` files, not subfolders)" (r "cli/prog") 0 (Some "42");
-  check "folder: rana check works" (r "check cli/prog | grep Lib.x") 0 (Some "Lib.x : Num");
+  check "folder: rana check works" (r "check cli/prog | grep Lib.x") 0 (Some "Lib.x: Num");
   check_err "folder: rana run without project { } is an error" (r "run cli/prog/lib.rncl") 2 "" "[E0457]";
-  check "folder: rana check of a file without project { }" (r "check cli/prog/lib.rncl") 0 (Some "Lib.x : Num");
+  check "folder: rana check of a file without project { }" (r "check cli/prog/lib.rncl") 0 (Some "Lib.x: Num");
   (* exit codes of rana test (D57): 0 if all succeed (including no tests), 1 on failure, 2 for check errors, 3 for a runtime failure during evaluation *)
   check "test: all succeed is 0" (r ("test -e " ^ src "t: Test.eq \"a\" 1 1")) 0 None;
   check "test: no tests is 0" (r ("test -e " ^ src "main: 0")) 0 None;
   check "test: a failed test is 1" (r ("test -e " ^ src "t: Test.eq \"b\" 1 2\nu: Test.eq \"a\" 1 1")) 1 None;
   check "test: check error is 2" (r ("test -e " ^ src "t: Test.eq \"c\" 1 \"a\"")) 2 None;
-  let loop_test extra = lines ([ "f: Num -> Num"; "f: Maybe.get-or (\\x -> x) (Some f)"; "t: Test.eq \"d\" (f 1) 1" ] @ extra) in
+  let loop_test extra = lines ([ "xs: Cons (+ 1 (List.sum xs)) Nil"; "t: Test.eq \"d\" xs [1]" ] @ extra) in
   check "test: runtime failure during evaluation is 3" (r ("test -e " ^ src (loop_test []))) 3 None;
   check "test: both a failure and a runtime failure is 3" (r ("test -e " ^ src (loop_test [ "a: Test.eq \"b\" 1 2" ]))) 3 None;
   (* N68: the remaining tests are still evaluated and reported after a runtime failure *)
@@ -86,7 +89,7 @@ let () =
   let bad = Filename.concat tmp (Printf.sprintf "rana_cli_x\xff_%d" (Unix.getpid ())) in
   (try Unix.mkdir bad 0o755 with Unix.Unix_error (Unix.EEXIST, _, _) -> ());
   check "N67: invalid bytes of Io.current-dir become U+FFFD"
-    (Printf.sprintf "cd %s && %s -e %s | sed 's|.*/||'" (Filename.quote bad) (Filename.quote rana) (src (prog "main: do {\n  d <- Io.current-dir\n  Io.println d\n}")))
+    (Printf.sprintf "cd %s && %s -e %s | sed 's|.*/||'" (Filename.quote bad) (Filename.quote rana) (src "do {\n  d <- Io.current-dir\n  Io.println d\n}"))
     0
     (Some (Printf.sprintf "rana_cli_x\xef\xbf\xbd_%d" (Unix.getpid ())));
   Unix.rmdir bad;
@@ -97,18 +100,18 @@ let () =
   check "fmt: formats standard input" ("printf 'main : [1\\n2]\\n' | " ^ r "fmt") 0 (Some "main: [1\n       2]");
   check_err "fmt: --no-break is an unknown option" ("echo 'main: 1' | " ^ r "fmt --no-break") 2 "" "error [E0801]: unknown option: --no-break";
   (* D65: texts are English only. RANA_LANG is ignored and --lang is an unknown option *)
-  let bad = src (prog "main: nothing") in
+  let bad = src "nothing" in
   check_err "D65: texts are English" (r ("-e " ^ bad)) 2 "" "type error [E0447]: the name `nothing` is not defined";
   check_err "D65: RANA_LANG is ignored" ("RANA_LANG=ja " ^ r ("-e " ^ bad)) 2 "" "type error [E0447]: the name `nothing` is not defined";
   check_err "D65: --lang is an unknown option" (r ("--lang ja -e " ^ bad)) 2 "" "error [E0801]: unknown option: --lang";
-  check_err "D65: runtime failure" (r ("-e " ^ src loop_src)) 3 "" "runtime error [R0004]";
+  check_err "D65: runtime failure" (r ("-e " ^ src loop_expr)) 3 "" "runtime error [R0004]";
   check_err "D65: syntax error in fmt" ("echo 'main: (1' | " ^ r "fmt") 2 "" "syntax error [E0";
   check "D65: failure reason of test" (r ("test -e " ^ src "t: Test.eq \"a\" 1 2")) 1 (Some "FAIL Main.t: a: actual 1, expected 2\n;; tests: 1, passed: 0");
   (* rana repl (tool): remembering definitions, multi-line input, continuation lines, :type, running Io *)
   check "repl: Num and Bytes" (repl_cmd [ "/ 1 3"; "0.5f"; "Bytes.of [1 2]"; ":type Bytes.of []"; "Debug.trace \"t\" 1" ]) 0
     (Some "rana> 1/3\nrana> 0.5f\nrana> Bytes.of [1 2]\nrana> Bytes\nrana> t\n1\nrana>");
   check "repl"
-    (repl_cmd [ "f: \\(n Num) -> {"; "  + n 1"; "}"; "f 41"; ":type f"; "[1 (f 2)"; " 3]"; "Io.println \"hi\""; "f: \\(n Num) -> * n 10"; "f 4"; "g 1"; "Io.exit 3" ])
+    (repl_cmd [ "f: \\(n Num). {"; "  + n 1"; "}"; "f 41"; ":type f"; "[1 (f 2)"; " 3]"; "Io.println \"hi\""; "f: \\(n Num). * n 10"; "f 4"; "g 1"; "Io.exit 3" ])
     0
     (Some
        "rana> ....> ....> ;; f\nrana> 42\nrana> Num -> Num\nrana> ....> [1 3 3]\nrana> hi\nrana> ;; f\nrana> 40\nrana> <repl>:5:13: type error [E0447]: the name `g` is not defined\n  repl-input: g 1\n              ^\nrana> [exit 3]\nrana>");
@@ -117,12 +120,12 @@ let () =
   (* rana doc (tool): prints ;;; docs, names and types as Markdown. Also for the prelude *)
   check "doc" (r "doc cli/doc/geo.rncl") 0 (Some (String.trim (read "cli/doc/geo.md")));
   check "doc --prelude" (r "doc --prelude | grep -c '^### '") 0 None;
-  check "doc --prelude types" (r "doc --prelude | grep -A3 '^### `then`' | tail -1") 0 (Some "then : (a -> _m b) -> _m a -> _m b");
+  check "doc --prelude types" (r "doc --prelude | grep -A3 '^### `then`' | tail -1") 0 (Some "then: (a -> _m b) -> _m a -> _m b");
   (* Io.args: everything after the file becomes the program's arguments in order. Options for rana and the file name are not included *)
   check "Io.args is what follows the file" (r "run --max-memory 1G cli/args.rncl a \"b c\" --x -- --max-memory") 0
     (Some "[\"a\" \"b c\" \"--x\" \"--\" \"--max-memory\"]");
   check "Io.args (no arguments)" (r "cli/args.rncl") 0 (Some "[]");
-  check "Io.args (-e)" (r ("-e " ^ src (prog "main: do {\n  a <- Io.args\n  Io.println (show a)\n}") ^ " 1 2")) 0 (Some "[\"1\" \"2\"]");
+  check "Io.args (-e)" (r ("-e " ^ src "do {\n  a <- Io.args\n  Io.println (show a)\n}" ^ " 1 2")) 0 (Some "[\"1\" \"2\"]");
   (* the program folder: extern paths are relative to the given file's folder; Io.read-file is relative to the current folder *)
   check "extern relative to the file's folder, Io.read-file relative to the current folder" (r "run cli/sub/ext.rncl") 0
     (Some "[\"a\" \"Ok \\\"hello\\\"\"]");
@@ -138,7 +141,7 @@ let () =
   Unix.chmod script 0o755;
   check "run a file with a #! line directly" (Printf.sprintf "PATH=%s:$PATH %s x y" (Filename.quote bin) (Filename.quote script)) 0 (Some "shebang\n[\"x\" \"y\"]");
   check "run a file with a #! line with rana run" (r "run cli/shebang.rncl") 0 (Some "shebang\n[]");
-  check "#! not at the start is a syntax error" (r ("-e " ^ src (prog "\n#!x\nmain: 1"))) 2 None;
+  check "#! not at the start is a syntax error" (r ("check -e " ^ src (prog "\n#!x\nmain: 1"))) 2 None;
   Sys.remove script;
   Sys.remove link;
   Unix.rmdir bin;

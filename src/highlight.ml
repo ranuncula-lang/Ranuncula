@@ -18,7 +18,7 @@ let word_kind w =
   let c = w.[0] in
   if Lexer.is_digit c || (c = '-' && String.length w > 1 && Lexer.is_digit w.[1]) then "number"
   else if List.mem w Lexer.keywords then "keyword"
-  else if w = "->" || w = "<-" || w = "|" || w = ".." then "symbol"
+  else if w = "->" || w = "<-" || w = "|" || w = ".." || w = "..=" || w = "." then "symbol"
   else if w = "_" then "wildcard"
   else if c = '_' then "private"
   else if is_type_name w then "type"
@@ -32,6 +32,24 @@ let tokenize t =
   let toks = ref [] in
   let push a b k = if b > a then toks := (a, b, k) :: !toks in
   let word_end i = let j = ref i in while !j < n && not (Lexer.is_delim t !j) do incr j done; !j in
+  (* a word split as Lexer does: `..`, `..=`, the `.` of a lambda (`\x.`, `\x.body`) and `1..5` *)
+  let rec words w off =
+    let len = String.length w in
+    let digit c = Lexer.is_digit c in
+    let upper_start s = s <> "" && (is_upper s.[0] || (String.length s > 1 && s.[0] = '_' && is_upper s.[1])) in
+    let split k = words (String.sub w 0 k) off; words (String.sub w k (len - k)) (off + k) in
+    if len = 0 then ()
+    else if w = "." || w = ".." || w = "..=" then push off (off + len) "symbol"
+    else if len > 3 && String.sub w 0 3 = "..=" then (push off (off + 3) "symbol"; words (String.sub w 3 (len - 3)) (off + 3))
+    else if len > 2 && String.sub w 0 2 = ".." then (push off (off + 2) "symbol"; words (String.sub w 2 (len - 2)) (off + 2))
+    else if (digit w.[0] || (w.[0] = '-' && len > 1 && digit w.[1])) && (match String.index_opt w '.' with Some k -> k + 1 < len && w.[k + 1] = '.' | None -> false) then
+      split (String.index w '.')
+    else if w.[len - 1] = '.' && len > 1 && w.[0] <> '#' && not (digit w.[0] || w.[0] = '-') then (
+      words (String.sub w 0 (len - 1)) off; push (off + len - 1) (off + len) "symbol")
+    else if w.[0] = '.' then (push off (off + 1) "symbol"; words (String.sub w 1 (len - 1)) (off + 1))
+    else if (not (digit w.[0])) && w.[0] <> '-' && w.[0] <> '#' && String.contains w '.' && not (upper_start w) then split (String.index w '.')
+    else push off (off + len) (word_kind w)
+  in
   (* code from i; with interp, stop at the `}` that closes an interpolation (depth 0) and return its offset *)
   let rec code i ~interp =
     let i = ref i and depth = ref 0 and stop = ref None in
@@ -56,8 +74,7 @@ let tokenize t =
         let w = String.sub t !i (e - !i) in
         if w = "%" && e < n && t.[e] = '{' then (push !i (e + 1) "sugar"; incr depth; i := e + 1)
         else if (w = "#record" || w = "#copy" || w = "#re") && e < n && t.[e] = '(' then (push !i (e + 1) "sugar"; i := e + 1)
-        else if String.length w > 2 && String.sub w 0 2 = ".." then (push !i (!i + 2) "symbol"; i := !i + 2)
-        else (push !i e (word_kind w); i := e)
+        else (words w !i; i := e)
       end
     done;
     match !stop with Some k -> k | None -> n

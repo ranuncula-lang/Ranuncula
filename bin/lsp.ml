@@ -356,9 +356,9 @@ let hover path off =
   | Some (u, f) ->
       let sig_, docs =
         match f with
-        | FLocal (n, o, p, t) -> ([ Option.value (local_name p o n) ~default:n ^ " : " ^ Types.show_type t ], [])
+        | FLocal (n, o, p, t) -> ([ Option.value (local_name p o n) ~default:n ^ ": " ^ Types.show_type t ], [])
         | FGlobal full ->
-            let ts = List.filter_map (fun (n, t) -> if n = full then Some (full ^ " : " ^ t) else None) u.report in
+            let ts = List.filter_map (fun (n, t) -> if n = full then Some (full ^ ": " ^ t) else None) u.report in
             let docs =
               match List.find_opt (fun (n, _, _) -> n = full) u.defs with
               | Some (_, p, o) -> Tools.doc_above (read_text p) o
@@ -366,7 +366,7 @@ let hover path off =
             in
             ((if ts = [] then [ full ] else ts), docs)
         | FPrelude n ->
-            let t = match prelude_type n with Some t -> n ^ " : " ^ t | None -> n in
+            let t = match prelude_type n with Some t -> n ^ ": " ^ t | None -> n in
             ([ t ], Option.value (Hashtbl.find_opt (Lazy.force prelude_index) n) ~default:[])
       in
       let value = code_block sig_ ^ if docs = [] then "" else "\n\n" ^ String.concat "\n" docs in
@@ -414,7 +414,9 @@ let completion path off =
   let seen = Hashtbl.create 256 in
   let items = ref [] in
   let add ?detail ~kind label = if not (Hashtbl.mem seen label) then (Hashtbl.replace seen label (); items := item ?detail ~kind label :: !items) in
-  let initial = prelude_names () in
+  (* private names of the prelude (the last part starts with `_`) are not visible from programs *)
+  let last n = match String.rindex_opt n '.' with Some k -> String.sub n (k + 1) (String.length n - k - 1) | None -> n in
+  let initial = List.filter (fun n -> let l = last n in l = "" || l.[0] <> '_') (prelude_names ()) in
   let is_lam t = String.length t >= 2 && String.sub t 0 2 = "->" in
   let kind_of t = match t with Some t when is_lam t -> kind_function | _ -> kind_variable in
   (match String.rindex_opt prefix '.' with

@@ -101,6 +101,7 @@ let defined_names input =
 
 (* one REPL session: eval takes one input and returns whether it succeeded (raises Exit for :quit) *)
 let last_error_kind : Errors.kind option ref = ref None
+let once = ref false (* rana -e: Io.exit ends rana with its code *)
 
 let session () =
   let defs : (string list * string) list ref = ref [] in
@@ -115,10 +116,9 @@ let session () =
   in
   let warn () = List.iter (fun w -> if not (Hashtbl.mem shown w) then (Hashtbl.replace shown w (); prerr_endline w)) !Driver.warnings in
   let run mode src =
-    Prims.program_args := [];
     match Driver.run_sources ~mode ~single:true [ ("<repl>", src) ] with
     | out -> warn (); Ok out
-    | exception Prims.Exit_code c -> warn (); Driver.io_ran := false; Ok (Printf.sprintf "[exit %d]" c)
+    | exception Prims.Exit_code c -> warn (); Driver.io_ran := false; if !once then (flush stdout; exit c); Ok (Printf.sprintf "[exit %d]" c)
     | exception Errors.Error (k, msg, pos) -> warn (); last_error_kind := Some k; Error (Errors.render k msg pos)
     | exception (Stack_overflow | Out_of_memory) -> last_error_kind := Some Errors.Runtime; Error (Errors.render Errors.Runtime (Msg.p "R0001" "out of memory") None)
   in
@@ -156,12 +156,14 @@ let session () =
 
 (* rana -e SOURCE: the same as one REPL input (an expression is evaluated and shown, bindings are defined; N92) *)
 let eval_once src =
+  once := true;
   match (session ()) src with
   | true -> exit 0
   | false -> exit (match !last_error_kind with Some Errors.Runtime -> 3 | _ -> 2)
   | exception Exit -> exit 0
 
 let repl _args =
+  Prims.program_args := [];
   let eval = session () in
   print_endline (Printf.sprintf ";; Rana %s (%s) REPL. :help for help, :quit to exit" Driver.version Driver.language_label);
   let last = ref "" in
@@ -273,9 +275,9 @@ let doc args =
               if path <> [] && !cur_ns <> Some path then (cur_ns := Some path; pr "\n## Namespace `%s`\n" (String.concat "." path));
               (* the description is filled in later (it may be written before either the annotation or the definition) *)
               pr "\n### `%s`\n\n```\n" n;
-              let show full = match types full with [] -> pr "%s\n" full | ts -> List.iter (fun t -> pr "%s : %s\n" full t) ts in
+              let show full = match types full with [] -> pr "%s\n" full | ts -> List.iter (fun t -> pr "%s: %s\n" full t) ts in
               (match ctor_names with
-              | Some cs -> pr "%s : Type\n" full; List.iter (fun c -> show (String.concat "." (path @ [ c ]))) cs
+              | Some cs -> pr "%s: Type\n" full; List.iter (fun c -> show (String.concat "." (path @ [ c ]))) cs
               | None -> show full);
               pr "```\n\x00%s\x00" full)
         defs;

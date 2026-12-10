@@ -6,6 +6,6 @@ project {
 first: Text -> Text -> Text
 first: extern "../../cases/wasm_modules/ext_pure.wasm" "first"
 main: do {
-  r <- Io.read-file "cli/data.txt"
+  r <- Fail.to-result (Io.read-file "cli/data.txt")
   Io.println (show [(first "a" "b") (show r)])
 }

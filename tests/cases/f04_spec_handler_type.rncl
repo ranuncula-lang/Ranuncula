@@ -1,4 +1,4 @@
-;; out: H.greet: Eff {H.Ask a} Text   ;; required implementations: display : a -> Text
+;; out: H.greet: Eff {H.Ask a} Text   ;; required implementations: display: a -> Text
 ;; out: H.r: Text
 ;; out: H.catch: (e -> a) -> Eff {Fail e ..r} a -> Eff {..r} a
 ;; out: H.Ask.ask: Unit -> Eff {H.Ask a ..r} a

@@ -1,5 +1,5 @@
 # Build the browser version (wasm_of_ocaml) and test it with Node.js.
-# When a release tag (of the form v0.2.0; see "Versions" in the README) is pushed, attach the outputs to the GitHub release.
+# When a release tag (of the form v0.4.0; see "Versions" in the README) is pushed, attach the outputs to the GitHub release.
 # Tags of the Draft period (draft/rana-v0.22.0 etc.) do not match v* and do not trigger a release.
 name: browser
 

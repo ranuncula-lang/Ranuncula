@@ -5,15 +5,15 @@ ns Util {
     | None -> d
     | Some x -> x
 
-  fold: (b -> a -> b) -> b -> List a -> b
-  fold: \f acc xs. case xs
+  fold-left: (b -> a -> b) -> b -> List a -> b
+  fold-left: \f acc xs. case xs
     | [] -> acc
-    | [x ..rest] -> fold f (f acc x) rest
+    | [x ..rest] -> fold-left f (f acc x) rest
 
   reduce: (a -> a -> a) -> List a -> Maybe a
   reduce: \f xs. case xs
     | [] -> None
-    | [x ..rest] -> Some (fold f x rest)
+    | [x ..rest] -> Some (fold-left f x rest)
 }
 
 ns Colors {

@@ -13,9 +13,9 @@ const check = (name, ok, got) => {
   console.log(`${ok ? "ok  " : "FAIL"} ${name}${ok ? "" : ` (${JSON.stringify(got)})`}`);
 };
 const keys = (d) => Object.keys(d).sort().join(",");
-check("version and languageVersion", rana.version === "0.2.0" && rana.languageVersion === "Ranuncula 0.2 Beta" && rana.specVersion === undefined, [rana.version, rana.languageVersion]);
+check("version and languageVersion", rana.version === "0.4.0" && rana.languageVersion === "Ranuncula 0.4 Beta" && rana.specVersion === undefined, [rana.version, rana.languageVersion]);
 const prog = (body) => "project {\n  entry: Main.main\n}\n" + body;
-const bad = prog("not: \\(b Bool) -> b\nmain: nothing");
+const bad = prog("not: \\(b Bool). b\nmain: nothing");
 
 let r = rana.run(bad);
 let e = r.diagnostics.find((d) => d.severity === "error"), w = r.diagnostics.find((d) => d.severity === "warning");
@@ -26,7 +26,7 @@ r = rana.check(bad);
 check("check diagnostics", r.diagnostics.find((d) => d.severity === "error").message.startsWith("type error [E0447]"), r);
 r = rana.test('t: Test.eq "a" 1 2');
 check("reason for a test failure", r.results[0].message === "a: actual 1, expected 2", r.results);
-r = rana.run(prog("f: Num -> Num\nf: Maybe.get-or (\\x -> x) (Some f)\nmain: f 1"));
+r = rana.run(prog("xs: Cons (+ 1 (List.sum xs)) Nil\nmain: xs"));
 e = r.diagnostics.find((d) => d.severity === "error");
 check("runtime failure code", r.exitCode === 3 && e.code === "R0004" && e.message.startsWith("runtime error [R0004]"), e);
 r = rana.run(prog("main: 1"), { lang: "ja" });

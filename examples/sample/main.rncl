@@ -15,7 +15,8 @@ ns Main {
   p: #record(Geo.Three-d (x 1) (y 2) (z 3))
   q: #copy(Geo.Three-d p (z 0))          ; x 1, y 2, z 0
 
-  twice: \(s Text). do {
+  twice: Text -> Result Error Num
+  twice: \s. do {
     n <- Text.to-num s
     pure (* n 2)
   }
@@ -27,6 +28,13 @@ ns Main {
   twice-ok: Test.eq "twice" (twice "21") (Ok 42)
   twice-err: Test.eq "twice err" (twice "a") (Err InvalidNumber)
 
+  ; the same do without the annotation is an Eff with the effect Fail Error (A43-8)
+  twice-eff: \(s Text). do {
+    n <- Text.to-num s
+    pure (* n 2)
+  }
+  twice-eff-ok: Test.eq "twice eff" (Eff.run (Fail.to-result (twice-eff "21"))) (Ok 42)
+
   ; 120 + 110 + 10 + 5 = 245
-  main: + (fact 5) (+ (U.fold + 100 xs) (+ (U.get-or (U.reduce + xs) 0) (Geo.len2 q)))
+  main: + (fact 5) (+ (U.fold-left + 100 xs) (+ (U.get-or (U.reduce + xs) 0) (Geo.len2 q)))
 }

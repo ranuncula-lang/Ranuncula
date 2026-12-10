@@ -37,6 +37,9 @@ for (const f of files) {
   const pick = (p) => lines.filter((l) => l.startsWith(p)).map((l) => l.slice(p.length));
   const stdin = pick(";; stdin: ");
   const isTest = lines.includes(";; mode: test");
+  // ;; mode: check (0.4): check of rana.js returns only diagnostics (no `Name: Type` lines), so these tests check that
+  // there is no error (or the expected error) and the expected warnings
+  const isCheck = lines.includes(";; mode: check");
   let outs = ov.out ?? pick(";; out: ");
   let expect = ov.expect ?? (first.startsWith(";; expect: ") ? first.slice(11) : null);
   let error = ov.error ?? (first.startsWith(";; error: ") ? first.slice(10) : null);
@@ -52,7 +55,13 @@ for (const f of files) {
   const isCode = (w) => /^[EWR]\d{4}$/.test(w);
 
   let result, warns;
-  if (isTest) {
+  if (isCheck) {
+    const r = rana.check(text);
+    warns = r.diagnostics.filter((d) => d.severity === "warning");
+    const errs = r.diagnostics.filter((d) => d.severity === "error");
+    if (errs.length) result = { err: errs[0].message, code: errs[0].code, from: errs[0].from };
+    else { result = { ok: "" }; if (error === null) { outs = []; expect = ""; } }
+  } else if (isTest) {
     const r = rana.test(text);
     warns = r.diagnostics.filter((d) => d.severity === "warning");
     const errs = r.diagnostics.filter((d) => d.severity === "error");

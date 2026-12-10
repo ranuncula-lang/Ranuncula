@@ -8,14 +8,15 @@ const dist = resolve(process.argv[2] ?? "_build/browser-dist");
 const { default: rana } = await import(pathToFileURL(resolve(dist, "rana.js")).href);
 let fails = 0, total = 0;
 const prog = (body) => "project {\n  entry: Main.main\n}\n" + body;
-const loop = 'f: Num -> Num\nf: Maybe.get-or (\\x -> x) (Some f)\n';
+// passes the check (A35: a constructor application) but needs its own result when evaluated
+const loop = 'xs: Cons (+ 1 (List.sum xs)) Nil\n';
 const TEST_CASES = [
   ["all passed gives 0", 't: Test.eq "a" 1 1', 0],
   ["no tests gives 0", "main: 0", 0],
   ["a failed test gives 1", 't: Test.eq "b" 1 2\nu: Test.eq "a" 1 1', 1],
   ["a check error gives 2", 't: Test.eq "c" 1 "a"', 2],
-  ["a runtime failure during evaluation gives 3", loop + 't: Test.eq "d" (f 1) 1', 3],
-  ["both a failure and a runtime failure give 3", loop + 'a: Test.eq "b" 1 2\nt: Test.eq "d" (f 1) 1', 3],
+  ["a runtime failure during evaluation gives 3", loop + 't: Test.eq "d" xs [1]', 3],
+  ["both a failure and a runtime failure give 3", loop + 'a: Test.eq "b" 1 2\nt: Test.eq "d" xs [1]', 3],
 ];
 for (const [name, src, want] of [
   ["normal exit", prog("main: 1"), 0],
@@ -24,8 +25,8 @@ for (const [name, src, want] of [
   ["a type error gives 2", prog('main: + 1 "a"'), 2],
   ["a non-exhaustive case gives 2", prog("main: case (Some 1)\n  | None -> 0"), 2],
   ["an unreadable extension module gives 2", prog('f: Num -> Num\nf: extern "no_such.wasm" "f"\nmain: f 1'), 2],
-  ["a value that is not a function and refers to itself gives 2 (A1)", prog("x: + x 1\nmain: x"), 2],
-  ["a runtime failure (a value that needs its own result) gives 3", prog(loop + "main: f 1"), 3],
+  ["a value that refers to itself without a constructor or a lambda gives 2 (A35)", prog("x: + x 1\nmain: x"), 2],
+  ["a runtime failure (a value that needs its own result) gives 3", prog(loop + "main: xs"), 3],
   ["Io.exit 5 gives 5", prog("main: Io.exit 5"), 5],
   ["Io.exit 300 gives 1", prog("main: Io.exit 300"), 1],
 ]) {

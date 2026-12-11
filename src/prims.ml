@@ -617,7 +617,7 @@ let pad f l =
 
 let in_range i n = Z.sign i >= 0 && Z.lt i (Z.of_int n)
 
-let bin f = fun l -> f (arg l 0) (arg l 1)
+let bin f = function [ a; b ] -> f a b | l -> f (arg l 0) (arg l 1)
 (* if the result is NaN, make it a NaN with positive sign (0.26, C-1; e.g. 0/0 on x86 produces a negative NaN) *)
 let canon x = if Float.is_nan x then Float.copy_sign Float.nan 1.0 else x
 let ff f = bin (fun a b -> VFloat (canon (f (flt a) (flt b))))

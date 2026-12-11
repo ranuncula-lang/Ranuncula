@@ -132,6 +132,7 @@ type frame =
   | KNone
   | KUpdate of thunk * code * env (* store the thunk's value. Holds code and env to restore it on failure *)
   | KApply of thunk list (* apply the remaining arguments to the value *)
+  | KArgs of code list * env (* apply arguments not yet made into thunks (see app_codes) *)
   | KPrim of prim * thunk list * int (* evaluating the i-th argument of a built-in *)
   | KGuard of int * thunk array (* binding/dictionary pair being evaluated; unmarked when the value is known *)
 
@@ -160,10 +161,21 @@ let push f =
 
 let steps = ref 0
 
+(* ret does not clear the frames it pops (a write into the large stack array costs a write barrier each time).
+   The popped frames above sp are cleared here every 65536 steps, so they keep values alive only for a short while.
+   Frames above sp up to the highest one used are all filled, and the rest are KNone, so clearing stops at the first KNone *)
+let clear_popped () =
+  let a = !stk in
+  let n = Array.length a in
+  let rec go k = if k < n then match Array.unsafe_get a k with KNone -> () | _ -> Array.unsafe_set a k KNone; go (k + 1) in
+  go !sp
+
+let periodic () = clear_popped (); check_memory ()
+
 (* built-ins that loop for a long time without the evaluator (list.* etc.) also check memory usage at the same interval *)
 let tick () =
   incr steps;
-  if !steps land 0xFFFF = 0 then check_memory ()
+  if !steps land 0xFFFF = 0 then periodic ()
 
 let rec is_ready th = match th.st with Done _ -> true | Ind t -> is_ready t | _ -> false
 
@@ -180,6 +192,20 @@ let delay c env =
   | Lam (n, body) -> ready (VClo (n, body, env, []))
   | _ -> { st = Delayed (c, env) }
 
+(* the argument thunks of an application. The list is as long as the arguments written in one application, so plain recursion
+   (no reversal, unlike the tail-recursive List.map this library uses) is safe *)
+let rec delay_args args env = match args with [] -> [] | a :: r -> let t = delay a env in t :: delay_args r env
+
+(* The position of the first strict argument at or after i that is not yet evaluated (for primk).
+   ps (a built-in's pstrict) is in ascending order, so it is walked together with the arguments *)
+let rec next_strict i j ps l =
+  match ps with
+  | [] -> None
+  | k :: r -> (
+      match l with
+      | [] -> None
+      | th :: l' -> if k > j then next_strict i (j + 1) ps l' else if j >= i && not (is_ready th) then Some j else next_strict i (j + 1) r l')
+
 (* binding/dictionary pairs being evaluated (0.26, B-1). The same thunk (physically) is treated as the same dictionary *)
 let guards : (int * thunk array) list ref = ref []
 let same_dicts a b = Array.length a = Array.length b && Array.for_all2 ( == ) a b
@@ -187,9 +213,17 @@ let remove_guard slot vals =
   let rec rm = function [] -> [] | ((s, v) as g) :: r -> if s = slot && v == vals then r else g :: rm r in
   guards := rm !guards
 
+(* The frame of a call with n parameters: the arguments already held, then new ones up to n. Also returns the arguments left over *)
+let frame_of n have args =
+  let a = Array.make n dummy_thunk in
+  let rec fill i l = match l with x :: r when i < n -> Array.unsafe_set a i x; fill (i + 1) r | _ -> (i, l) in
+  let i, _ = fill 0 have in
+  let _, rest = fill i args in
+  (a, rest)
+
 let rec ev c env =
   incr steps;
-  if !steps land 0xFFFF = 0 then check_memory ();
+  if !steps land 0xFFFF = 0 then periodic ();
   match c with
   | Lit l -> ret l.v
   | Ref (h, i) -> fth (lookup env h).(i)
@@ -208,11 +242,17 @@ let rec ev c env =
       let fr = Fr (vals, env) in
       List.iteri (fun j rhs -> vals.(j) <- (match rhs with Ref (0, _) -> { st = Delayed (rhs, fr) } | _ -> delay rhs fr)) rhss;
       ev body fr
-  | App (f, args) ->
-      let ths = List.map (fun a -> delay a env) args in
-      (match f with
-      | Global s -> (match !globals.(s).st with Done fv -> app fv ths | _ -> push (KApply ths); ev f env)
-      | _ -> push (KApply ths); ev f env)
+  | App (f, args) -> (
+      match f with
+      | Global s -> (
+          match !globals.(s).st with
+          | Done fv ->
+              (* arguments beyond the function's arity are applied to its result: keep them as code (see app_codes) *)
+              let m = match fv with VClo (n, _, _, have) -> n - List.length have | VPrim (p, have) -> p.parity - List.length have | _ -> max_int in
+              let rec take i l = match l with a :: r when i < m -> delay a env :: take (i + 1) r | _ -> (match l with [] -> () | _ -> push (KArgs (l, env))); [] in
+              app fv (take 0 args)
+          | _ -> push (KArgs (args, env)); ev f env)
+      | _ -> push (KArgs (args, env)); ev f env)
   | Hole h -> ev (target h) env
   | Guard (slot, body) ->
       let vals = match env with Fr (v, _) -> v | Nil -> [||] in
@@ -240,10 +280,10 @@ and ret v =
   else begin
     decr sp;
     let f = Array.unsafe_get !stk !sp in
-    Array.unsafe_set !stk !sp KNone;
     match f with
     | KUpdate (t, _, _) -> t.st <- Done v; ret v
     | KApply args -> app v args
+    | KArgs (cs, e) -> app_codes v cs e
     | KPrim (p, args, i) -> primk p args (i + 1)
     | KGuard (slot, vals) -> remove_guard slot vals; ret v
     | KNone -> Errors.internal "empty continuation"
@@ -257,28 +297,36 @@ and app f args =
       | VClo (n, body, cenv, have) ->
           let nh = List.length have and na = List.length args in
           if nh + na < n then ret (VClo (n, body, cenv, have @ args))
-          else if nh + na = n then ev body (Fr (Array.of_list (have @ args), cenv))
           else
-            let now, rest = split (n - nh) args in
-            push (KApply rest);
-            ev body (Fr (Array.of_list (have @ now), cenv))
+            let vals, rest = frame_of n have args in
+            (match rest with [] -> () | _ -> push (KApply rest));
+            ev body (Fr (vals, cenv))
       | VPrim (p, have) ->
           let nh = List.length have and na = List.length args in
           if nh + na < p.parity then ret (VPrim (p, have @ args))
-          else if nh + na = p.parity then primk p (have @ args) 0
+          else if nh + na = p.parity then primk p (match have with [] -> args | _ -> have @ args) 0
           else
             let now, rest = split (p.parity - nh) args in
             push (KApply rest);
             primk p (have @ now) 0
       | _ -> not_fn ())
 
-(* built-ins: evaluate strict arguments in order from the i-th, then call *)
+(* Apply a value to arguments given as code in environment e. If the value is a sum-type value in the form constructors build
+   and is given exactly one argument per arm, evaluate the chosen arm directly: the other arms never become thunks.
+   This is the same as making every argument a thunk and applying (the chosen arm's thunk would be used only here) *)
+and app_codes v cs e =
+  match v with
+  | VClo (n, Ref (0, k), _, []) when List.compare_length_with cs n = 0 -> ev (List.nth cs k) e
+  | VClo (n, App (Ref (0, k), fargs), cenv, []) when List.compare_length_with cs n = 0 && List.for_all (function Ref (h, _) -> h >= 1 | _ -> false) fargs ->
+      let fields = List.map (function Ref (h, i) -> (lookup cenv (h - 1)).(i) | _ -> assert false) fargs in
+      (match fields with [] -> () | _ -> push (KApply fields));
+      ev (List.nth cs k) e
+  | _ -> app v (delay_args cs e)
+
+(* built-ins: evaluate strict arguments in order from the i-th, then call.
+   pstrict is in ascending order, so it is walked together with the arguments *)
 and primk p args i =
-  let rec next = function
-    | [] -> None
-    | j :: r -> if j >= i && not (is_ready (List.nth args j)) then Some j else next r
-  in
-  match next p.pstrict with
+  match next_strict i 0 p.pstrict args with
   | Some j -> push (KPrim (p, args, j)); fth (List.nth args j)
   | None -> (match p.pfn args with VTail th -> fth th | v -> ret v)
 
@@ -294,10 +342,10 @@ let run_from f =
         (match Array.unsafe_get !stk k with
          | KUpdate (t, c, en) -> t.st <- Delayed (c, en)
          | KGuard (slot, vals) -> remove_guard slot vals
-         | _ -> ());
-        Array.unsafe_set !stk k KNone
+         | _ -> ())
       done;
       sp := !base;
+      clear_popped ();
       base := saved;
       let e = match e with Out_of_memory -> (try out_of_memory () with e' -> e') | e -> e in
       raise e

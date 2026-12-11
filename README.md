@@ -2,14 +2,14 @@
 
 Ranuncula is a programming language. Rana is the name of its implementation and tools (this repository), and is also used as a short name for the language. The command is `rana` and source files use the extension `.rncl`.
 
-This is version 0.5.0 (Ranuncula 0.5 Beta). The language is defined by two documents:
+This is version 0.6.0 (Ranuncula 0.6 Beta). The language is defined by two documents:
 
-- [docs/ranuncula-0.5-spec.typ](docs/ranuncula-0.5-spec.typ): the Ranuncula 0.5 specification (every item of a block ends with `,` and line breaks and indentation have no meaning, namespaces bound with `Name: { }`, `|` before every constructor, effect rows separated by spaces, interpolation `\(expr)`, `inspect`, lambdas `\x. body`, effects with `effect`, `handle` and `resume`, `project { }`, the standard library names). It replaces the 0.4 specification, which is kept as a record in [docs/draft/ranuncula-0.4-spec.typ](docs/draft/ranuncula-0.4-spec.typ) (the 0.2 specification is in [docs/draft/ranuncula-0.2-syntax.typ](docs/draft/ranuncula-0.2-syntax.typ); there is no 0.3).
-- [docs/reference.typ](docs/reference.typ): the Ranuncula 0.1 reference. Everything the 0.5 specification does not change follows it (the meaning of types and values, arithmetic, extensions, the built-in functions under their 0.1 names).
+- [docs/ranuncula-0.6-spec.typ](docs/ranuncula-0.6-spec.typ): the Ranuncula 0.6 specification. 0.6 keeps the syntax of 0.5 and adds `strict-deep` (N108); a namespace bound directly in a file is a top-level namespace and only value bindings go into `Main` (N105); `rana test -e` runs the tests of its input (N106). The 0.5 specification is kept in [docs/draft/ranuncula-0.5-spec.typ](docs/draft/ranuncula-0.5-spec.typ). The syntax that 0.5 introduced: (every item of a block ends with `,` and line breaks and indentation have no meaning, namespaces bound with `Name: { }`, `|` before every constructor, effect rows separated by spaces, interpolation `\(expr)`, `inspect`, lambdas `\x. body`, effects with `effect`, `handle` and `resume`, `project { }`, the standard library names). The 0.4 specification is kept as a record in [docs/draft/ranuncula-0.4-spec.typ](docs/draft/ranuncula-0.4-spec.typ) (the 0.2 specification is in [docs/draft/ranuncula-0.2-syntax.typ](docs/draft/ranuncula-0.2-syntax.typ); there is no 0.3).
+- [docs/reference.typ](docs/reference.typ): the Ranuncula 0.1 reference. Everything the 0.6 specification does not change follows it (the meaning of types and values, arithmetic, extensions, the built-in functions under their 0.1 names).
 
 To learn the language, start with [docs/tutorial.md](docs/tutorial.md): small complete programs from the first `main` to effects, tests and error messages.
 
-0.5 does not read the 0.4 syntax (items separated by layout, `ns`, `show`, interpolation with `{ }`), and there is no conversion tool. `rana fmt` does not add a missing `,`; the language server offers a quickfix that inserts it.
+0.5 and 0.6 do not read the 0.4 syntax (items separated by layout, `ns`, `show`, interpolation with `{ }`), and there is no conversion tool. `rana fmt` does not add a missing `,`; the language server offers a quickfix that inserts it.
 
 ```
 project { entry: Main.main, },
@@ -36,7 +36,7 @@ main: do {
 
 ## Versions
 
-Ranuncula and Rana share one version, `0.n.x` until 1.0. `n` goes up with a release that changes the language, and `x` goes back to 0. `x` goes up with a release that fixes only Rana and leaves the language unchanged. `rana --version` prints both, as in `rana 0.5.0 (Ranuncula 0.5 Beta)`. The `spec` item of `project { }` (`spec: 0.5`) is compared with the first two numbers of the running Rana's version, and a different value gives the warning W0010. Releases are tagged `v0.1.0`, `v0.2.0`, `v0.4.0`, `v0.5.0` and so on (there is no 0.3); a `v*` tag runs the release workflow.
+Ranuncula and Rana share one version, `0.n.x` until 1.0. `n` goes up with a release that changes the language, and `x` goes back to 0. `x` goes up with a release that fixes only Rana and leaves the language unchanged. `rana --version` prints both, as in `rana 0.6.0 (Ranuncula 0.6 Beta)`. The `spec` item of `project { }` (`spec: 0.6`) is compared with the first two numbers of the running Rana's version, and a different value gives the warning W0010. Releases are tagged `v0.1.0`, `v0.2.0`, `v0.4.0`, `v0.5.0`, `v0.6.0` and so on (there is no 0.3); a `v*` tag runs the release workflow.
 
 Before 0.1 (Beta), the language specification and Rana had separate documents and versions; that period is called Draft. The Draft-period specifications are kept in [docs/draft/](docs/draft/), and the Draft-period Rana tags are renamed with the prefix `draft/`. In this README, `Dnn`, `Nnn` and `A-n` are the numbers of design decisions and questions, counted through all periods; `Ann` (such as A14-5) refers to the decisions cited in the specifications.
 
@@ -84,9 +84,9 @@ dune test
 ### Sources to load (A14-4, A14-5, N92)
 
 - `rana` with a folder (or no argument, for the current folder) reads every `.rncl` file directly in that folder. Subfolders and files whose names start with `_` are not read. File names and locations have no meaning in the program, and the same namespace written in two files is an error.
-- Directly in a file, namespaces (`Name: { ... },`), `project { },` and bindings may appear. Bindings outside a namespace are the contents of the namespace `Main`. Only one file of a program may have them; two such files are the error E0615, which names both files.
+- Directly in a file, namespaces (`Name: { ... },`), `project { },` and bindings may appear. A namespace bound directly in a file is a top-level namespace (`Geo: { },` is `Geo`, not `Main.Geo`; N105). Value bindings outside a namespace are the contents of the namespace `Main`. Only one file of a program may have them; two such files are the error E0615, which names both files. Such bindings together with an explicit `Main: { },` (in the same file or another) bind `Main` twice: the error E0616, at the explicit `Main`.
 - `rana FILE` reads only that file.
-- `project { }` appears at most once in the whole program. Its items are `entry` (a full name such as `Main.main`) and `spec` (a version written without quotes, `0.5` or `0.5.1`).
+- `project { }` appears at most once in the whole program. Its items are `entry` (a full name such as `Main.main`) and `spec` (a version written without quotes, `0.6` or `0.6.1`).
 
 ### The entry (A14-5, A20-1, A43-13, N102)
 
@@ -98,7 +98,7 @@ dune test
 
 - `rana [run] [FOLDER]`: loads the sources (above), evaluates the entry and prints it, or executes it if it is `Io`.
 - `rana [run] FILE [ARG...]`: loads only the given file. The project folder (the base of `extern` paths) is the folder that contains the file.
-- `rana [run|check|test] -e SOURCE [ARG...]`: the same as one input of the REPL for every subcommand (N92, N101): an expression is evaluated and printed in the `inspect` form (executed if it is `Eff {Io}`), and bindings are defined (`;; x y`). No entry is needed. The project folder is the current folder. To check or test a source as a file, pass the file.
+- `rana [run|check|test] -e SOURCE [ARG...]`: the same as one input of the REPL for every subcommand (N92, N101): an expression is evaluated and printed in the `inspect` form (executed if it is `Eff {Io}`), and bindings are defined (`;; x y`). No entry is needed. With `rana test -e`, the `Test` bindings defined in the input are run and reported as by `rana test`, with the same exit codes (N106). The project folder is the current folder. To check or test a source as a file, pass the file.
 - `rana [run] -- ARG...`: passes arguments to the program without giving a file.
 - `rana [run] --max-memory SIZE ...`: memory limit (`512M`, `2G`, etc.; `0` means no limit). Can also be set with the environment variable `RANA_MAX_MEMORY`. The default is half of physical memory.
 - `rana check ...`: does not execute; prints the types of the definitions with their full names in the form `Name: Type` (`Main.fact: Num -> Num`), including implementations.
@@ -114,7 +114,7 @@ In this example `Io.args` is `["input.txt" "--verbose"]`. A `#!` line at the sta
 
 Errors and warnings go to standard error in the form `file:line:col: kind [code]: text` (example: `main.rncl:3:8: type error [E0447]: the name \`nothing\` is not defined`).
 
-**Diagnostic codes**: every diagnostic and every runtime failure has a code. `E` is a check error (exit code 2), `W` a warning, `R` a runtime failure (exit code 3); the 4 digits are a serial number per category (`E01xx` lexical, `E02xx` syntax, `E03xx` lowering, `E04xx`-`E05xx` types, names, implementations and patterns, `E06xx` loading, `E07xx` extension modules, `E08xx` command line, `E0999` and `R0999` internal errors). A code never changes meaning once assigned; codes no longer used are kept as retired. Codes whose meaning changed were given new numbers, and their old numbers are retired (for example, the syntax errors of 0.1, E0201-E0236, are now E0262-E0297; in 0.4 the self-reference errors E0421 and E0429 became E0530 and E0531, and E0612 became E0615). All text Rana prints is English. The list (code, text, category) is [docs/errors.md](docs/errors.md). The table of codes and texts is `src/msg/messages.tsv`; `python3 tools/gen_messages.py` generates `docs/errors.md`, checks that the `Msg.p "code" "text"` calls in the sources match the table, and that string literals in the sources contain no non-ASCII characters.
+**Diagnostic codes**: every diagnostic and every runtime failure has a code. `E` is a check error (exit code 2), `W` a warning, `R` a runtime failure (exit code 3); the 4 digits are a serial number per category (`E01xx` and `E02xx` lexical and syntax, `E03xx` lowering, `E04xx`-`E05xx` types, names, implementations and patterns, `E06xx` loading, `E07xx` extension modules, `E08xx` command line, `E0999` and `R0999` internal errors; N107). When a range is full, new codes of that category take an unused hundred. A code never changes meaning once assigned; codes no longer used are kept as retired and are never given to another message. Codes whose meaning changed were given new numbers, and their old numbers are retired (for example, the syntax errors of 0.1, E0201-E0236, are now E0262-E0297; in 0.4 the self-reference errors E0421 and E0429 became E0530 and E0531, and E0612 became E0615). All text Rana prints is English. The list (code, text, category) is [docs/errors.md](docs/errors.md). The table of codes and texts is `src/msg/messages.tsv`; `python3 tools/gen_messages.py` generates `docs/errors.md`, checks that the `Msg.p "code" "text"` calls in the sources match the table, and that string literals in the sources contain no non-ASCII characters.
 
 **Exit codes**
 
@@ -147,7 +147,7 @@ Rules (`src/fmt.ml`):
 - Indentation is only for the eye (A48) and is 2 per level. Inside a block (the file, a namespace, `{ }`, `do { }`, `project { }`, `effect { }`), a line that starts an item is indented 2 more than the line with the `{` (0 directly in the file), and a line that continues an item 2 more than that. Inside `( )` and an effect row, a line is indented 2 more than the line with the opening bracket. Inside `[ ]` and `%{ }`, when the first element is on the line of the opening bracket, the following lines align with it. A closing bracket at the start of a line aligns with the line that opened it.
 - A comment line takes the indentation of the next code line. All comments are kept, as are strings (also multi-line ones, and their `\( )` interpolations), a leading BOM and a `#!` line.
 - Column widths are counted per grapheme cluster; a cluster containing a character whose East_Asian_Width is W or F counts as 2.
-- The syntax tree does not change. `tests/fmt_test.ml` checks, for all test sources, examples, the prelude and the code examples of the 0.5 specification, that the syntax tree does not change and that formatting twice gives the same result.
+- The syntax tree does not change. `tests/fmt_test.ml` checks, for all test sources, examples, the prelude and the code examples of the 0.6 specification, that the syntax tree does not change and that formatting twice gives the same result.
 - Line endings become LF. Tabs become spaces.
 
 From an editor (such as Helix's `formatter`), call it without a file name. A source with a syntax error is not formatted: nothing is written to standard output and the exit code is 2.
@@ -212,7 +212,7 @@ Writes, as Markdown, the `;;;` comments on the lines directly before each defini
 
 ### Editors
 
-The tree-sitter grammar and queries (highlighting, indentation, text objects, locals) are in [rei78-4e/tree-sitter-ranuncula](https://github.com/rei78-4e/tree-sitter-ranuncula) (version 0.5.0 for Ranuncula 0.5). Put `rana` on your `PATH`.
+The tree-sitter grammar and queries (highlighting, indentation, text objects, locals) are in [rei78-4e/tree-sitter-ranuncula](https://github.com/rei78-4e/tree-sitter-ranuncula) (version 0.6.0 for Ranuncula 0.6). Put `rana` on your `PATH`.
 
 #### Helix
 
@@ -270,7 +270,7 @@ npx @vscode/vsce package --allow-missing-repository
 ```
 
 ```bash
-code --install-extension rana-ranuncula-0.5.0.vsix
+code --install-extension rana-ranuncula-0.6.0.vsix
 ```
 
 If `rana` is not on your `PATH`, set `ranuncula.ranaPath` to the location of the executable. Format with "Format Document"; the quickfix for a missing `,` is in "Quick Fix". There is no highlighting (the extension has no TextMate grammar).
@@ -289,7 +289,7 @@ const r = rana.run(source, { stdin: "", args: [], maxMemoryBytes: 256 * 1024 * 1
 - `check(source)`: `{ diagnostics }`.
 - `test(source)`: `{ results: [{ name, pass, message }], exitCode, diagnostics }`.
 - `tokenize(source)`: `[{ from, to, kind }]`. kind is one of comment, doc-comment, string, escape, interpolation (the `\(` and `)` of a string interpolation), number, keyword (the 14 reserved words), type (names starting with an upper-case letter, also after `Name.`), sugar (`#record(`, `#copy(`, `#re(`, `%{`), wildcard (`_`), private (names starting with `_`), identifier, symbol (brackets, `:`, `,`, `\`, `@`, `->`, `<-`, `|`, `.`, `..`, `..=`). Negative number literals (`-3`) are number.
-- `version`, `languageVersion`: `"0.5.0"`, `"Ranuncula 0.5 Beta"`.
+- `version`, `languageVersion`: `"0.6.0"`, `"Ranuncula 0.6 Beta"`.
 
 - A diagnostic is `{ severity: "error" | "warning", message, from, to, code }`. `message` has the form `kind [code]: text`. Positions are UTF-16 code units from the start of the source. Diagnostics without a position (runtime errors) have `from` and `to` set to 0.
 - There is only one source (`main.rncl`), read in the same way as a file, so `run` needs `project { entry: ..., },`.
@@ -389,7 +389,7 @@ Lazy evaluation (call-by-need) where arguments are passed as thunks. The evaluat
 
 - A function application moves into the body without pushing a frame.
 - Evaluating a thunk pushes an update frame that stores the value. If the frame on top is already an update frame, the new thunk is made a forwarder to the previous thunk instead of pushing. The evaluation of the arm chosen by `case`, or by case analysis with a sum-typed value such as `Bool` at the head, is the value of the outer thunk itself, so tail positions are evaluated in constant space without changing the meaning.
-- For built-in functions, the evaluator evaluates the strict arguments first and then calls them. `strict a b` evaluates `a` and then evaluates `b` in tail position.
+- For built-in functions, the evaluator evaluates the strict arguments first and then calls them. `strict a b` evaluates `a` and then evaluates `b` in tail position. `strict` evaluates `a` to weak head normal form; `strict-deep a` (N108) evaluates the whole value, the fields inside constructors and the elements of `Array`, `Map` and `Set` included, and returns it. It does not evaluate function bodies, and it does not finish on infinite data. `strict (strict-deep acc) next` keeps an accumulator of records from holding unevaluated fields.
 - `List.sum` and `List.product` are names with implementations, for `Num`, `Float` and `Text` (`sum` only) (0.26 C-8).
 - When evaluation fails, the thunks being evaluated are restored (so that in test execution a failed test does not affect later tests).
 
@@ -479,7 +479,7 @@ Lengths and positions are counted in grapheme clusters (UAX #29, Unicode 18.0). 
 
 ## Questions to the specification
 
-Things the specification does not say, or that can be read two ways, are reported to the specification side as "questions to the specification" with a reproducing program (N104 onwards for 0.5; N95-N103 were for 0.4, N88-N94 for 0.2, N84-N87 for 0.1). Those with a decision are added as tests to `tests/cases/`. The command-line tests (exit codes, the entry requirement, `Io.args`, the project folder, files starting with `_`, running a file with a `#!` line) are in `tests/cli_test.ml`.
+Things the specification does not say, or that can be read two ways, are reported to the specification side as "questions to the specification" with a reproducing program (N110 onwards for 0.6; N104-N109 were for 0.5, N95-N103 were for 0.4, N88-N94 for 0.2, N84-N87 for 0.1). Those with a decision are added as tests to `tests/cases/`. The command-line tests (exit codes, the entry requirement, `Io.args`, the project folder, files starting with `_`, running a file with a `#!` line) are in `tests/cli_test.ml`.
 
 Writing tests (`tests/cases/`):
 - A single file, or a folder (loaded as a program; the expected result is written in `main.rncl`).
@@ -489,7 +489,7 @@ Writing tests (`tests/cases/`):
 - `;; stdin-noeol` (no line break at the end of standard input).
 - `;; mode: test` and a sequence of `;; out: line` (the output of the test command). `;; mode: check` likewise compares the output of the check command (`Name: Type` lines).
 - A sequence of `;; out: line` is also used for standard output when the entry is `Io`. A sequence of `;; stdin: line` becomes standard input, and when it ends with `Io.exit` a final line `[exit N]` is added.
-- The tests of the examples of the 0.2 specification are named `s2_*` (rewritten in 0.5 syntax). The tests of the 0.4 specification are named `f04_*` (`f04_eff_*` hold the rules of effects). The tests of the 0.5 specification are named `f05_*`; `f05_spec_*` hold its examples.
+- The tests of the examples of the 0.2 specification are named `s2_*` (rewritten in 0.5 syntax). The tests of the 0.4 specification are named `f04_*` (`f04_eff_*` hold the rules of effects). The tests of the 0.5 specification are named `f05_*`; `f05_spec_*` hold its examples. The tests added for 0.6 are named `v30_*`.
 
 ## Out of scope or not supported
 
@@ -498,7 +498,7 @@ Writing tests (`tests/cases/`):
 
 ## Built-in functions (private API)
 
-The built-in functions of the 0.1 reference, under the namespaces of 0.2 through 0.5. The target of the operation (a string or an array) is the last argument.
+The built-in functions of the 0.1 reference, under the namespaces of 0.2 through 0.6. The target of the operation (a string or an array) is the last argument.
 
 - `Num.add sub mul div quot mod pow neg eq? lt? gt? le? ge? to-text to-float to-fixed checked-div checked-mod integer? numerator denominator`
 - `Float.add sub mul div mod pow neg eq? lt? gt? le? ge? to-text to-num total-compare to-fixed`

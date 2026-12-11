@@ -1,4 +1,4 @@
-(* Surface syntax of Ranuncula 0.5 and its parser
+(* Surface syntax of Ranuncula 0.6 and its parser
 
    The parser works on the token list of Lexer. Every item of a block (the file, a namespace `Name: { }`, `{ }`, `do { }`,
    `project { }` and `effect Name { }`) ends with a Comma token (A48); line breaks and indentation have no meaning.
@@ -753,7 +753,7 @@ and parse_item ?(block = false) s =
   let t = peek s in
   match (t.tok, (peek_at s 1).tok) with
   | Name "ns", Name n when is_upper_name n ->
-      syntax_err t.pos (Msg.p "E0299" "`ns` is not part of Ranuncula 0.5 (bind a namespace with `%s: { ... },`)" n)
+      syntax_err t.pos (Msg.p "E0299" "`ns` is not part of Ranuncula 0.6 (bind a namespace with `%s: { ... },`)" n)
   | Name name, Sym ":" when is_upper_name name && not (String.contains name '.') -> (
       (* a namespace `Name: { ... }` or an alias of a namespace `Name: Full.Name` (A50) *)
       advance s;

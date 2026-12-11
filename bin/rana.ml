@@ -51,7 +51,7 @@ let () =
   let target, prog_args =
     match opts args with
     (* N101: with every subcommand, -e SOURCE is one REPL input *)
-    | "-e" :: e :: r -> ignore mode; Prims.program_args := r; Tools.eval_once e
+    | "-e" :: e :: r -> Prims.program_args := r; if mode = Driver.Test then Tools.test_once e else Tools.eval_once e
     | "--" :: r -> (`Dir, r)
     | [] -> (`Dir, [])
     | f :: _ when String.length f > 0 && f.[0] = '-' && f <> "-" -> Tools.cli_error ~usage:(usage ()) (Msg.p "E0801" "unknown option: %s" f)

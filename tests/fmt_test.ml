@@ -65,8 +65,8 @@ let () =
   let files = cases @ List.concat_map rncl dirs @ rncl "fmt" @ rncl "../examples" @ rncl "../examples/sample" in
   List.iter (fun f -> check_source f (read f)) (List.sort compare files);
   check_source ~internal:true "prelude.rncl" Prelude_src.text;
-  (* 3. code examples of the specification (docs/ranuncula-0.5-spec.typ). Fragments that cannot be parsed (parts of expressions etc.) are only counted *)
-  let spec = String.split_on_char '\n' (read "../docs/ranuncula-0.5-spec.typ") in
+  (* 3. code examples of the specification (docs/ranuncula-0.6-spec.typ). Fragments that cannot be parsed (parts of expressions etc.) are only counted *)
+  let spec = String.split_on_char '\n' (read "../docs/ranuncula-0.6-spec.typ") in
   let blocks = ref [] and cur = ref None in
   List.iter
     (fun l ->
@@ -75,7 +75,7 @@ let () =
       else match !cur with Some ls -> cur := Some (l :: ls) | None -> ())
     spec;
   let before = !skipped in
-  List.iteri (fun i b -> check_source (Printf.sprintf "ranuncula-0.5-spec.typ example %d" (i + 1)) (b ^ "\n")) (List.rev !blocks);
+  List.iteri (fun i b -> check_source (Printf.sprintf "ranuncula-0.6-spec.typ example %d" (i + 1)) (b ^ "\n")) (List.rev !blocks);
   Printf.printf "fmt: %d specification examples (%d unparsable fragments skipped)\n" (List.length !blocks) (!skipped - before);
   Printf.printf "fmt: %d/%d passed (%d sources)\n" (!total - !fails) !total (List.length files + 1);
   if !fails > 0 then exit 1

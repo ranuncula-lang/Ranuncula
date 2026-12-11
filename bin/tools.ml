@@ -176,6 +176,28 @@ let eval_once src =
   | false -> exit (match !last_error_kind with Some Errors.Runtime -> 3 | _ -> 2)
   | exception Exit -> exit 0
 
+(* rana test -e SOURCE (N106): definitions are defined as in the REPL, and the Test bindings among them are run
+   and reported as by rana test; an expression is evaluated and shown as by -e *)
+let test_once src =
+  once := true;
+  match defined_names src with
+  | None -> eval_once src
+  | Some _ -> (
+      match Driver.run_sources ~mode:Driver.Test ~single:true [ ("<repl>", with_comma src ^ "\n") ] with
+      | out ->
+          List.iter prerr_endline !Driver.warnings;
+          print_endline out;
+          if !Driver.test_runtime_failed then exit 3;
+          if !Driver.test_failed then exit 1;
+          exit 0
+      | exception Errors.Error (k, msg, pos) ->
+          List.iter prerr_endline !Driver.warnings;
+          prerr_endline (Errors.render k msg pos);
+          exit (match k with Errors.Runtime -> 3 | _ -> 2)
+      | exception (Stack_overflow | Out_of_memory) ->
+          prerr_endline (Errors.render Errors.Runtime (Msg.p "R0001" "out of memory") None);
+          exit 3)
+
 let repl _args =
   Prims.program_args := [];
   let eval = session () in

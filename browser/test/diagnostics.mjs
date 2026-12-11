@@ -13,7 +13,7 @@ const check = (name, ok, got) => {
   console.log(`${ok ? "ok  " : "FAIL"} ${name}${ok ? "" : ` (${JSON.stringify(got)})`}`);
 };
 const keys = (d) => Object.keys(d).sort().join(",");
-check("version and languageVersion", rana.version === "0.5.0" && rana.languageVersion === "Ranuncula 0.5 Beta" && rana.specVersion === undefined, [rana.version, rana.languageVersion]);
+check("version and languageVersion", rana.version === "0.6.0" && rana.languageVersion === "Ranuncula 0.6 Beta" && rana.specVersion === undefined, [rana.version, rana.languageVersion]);
 const prog = (body) => "project {\n  entry: Main.main,\n},\n" + body;
 const bad = prog("not: \\(b Bool). b,\nmain: nothing,");
 

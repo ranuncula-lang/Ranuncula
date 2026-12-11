@@ -56,7 +56,7 @@ let run_tests codes =
   String.concat "\n" (lines @ [ Printf.sprintf ";; tests: %d, passed: %d" (List.length lines) passed ])
 
 (* the version shared by Ranuncula and Rana (Major.Patch.Fix; reference "Versioning") *)
-let version = "0.5.0"
+let version = "0.6.0"
 
 (* Major.Patch of the running Rana; the #project spec item is compared with it *)
 let version_mp = match String.split_on_char '.' version with a :: b :: _ -> a ^ "." ^ b | _ -> version
@@ -88,7 +88,7 @@ let check_project (p : project) =
         raise (Errors.Error (Errors.Syntax, Msg.p "E0609" "`entry` is the full name of a definition, such as `Main.main`", Some vp));
       if n = "spec" then (
         let ok = match String.split_on_char '.' v with [ _; _ ] | [ _; _; _ ] as l -> List.for_all (fun x -> x <> "" && String.for_all (fun c -> c >= '0' && c <= '9') x) l | _ -> false in
-        if not ok then raise (Errors.Error (Errors.Syntax, Msg.p "E0610" "`spec` is a version such as `0.5` or `0.5.1`", Some vp))))
+        if not ok then raise (Errors.Error (Errors.Syntax, Msg.p "E0610" "`spec` is a version such as `0.6` or `0.6.1`", Some vp))))
     p.entries
 
 let project_warnings (p : project) =
@@ -133,7 +133,7 @@ let run_sources ?(mode = Run) ?(single = false) (sources : (string * string) lis
           let parsed = List.map (fun t -> Syntax.parse_source t) toks in
           let projects = ref [] and nss = ref [] in
           (* bindings outside `ns` are the namespace Main; only one file may have them (spec "Files", N92) *)
-          let loose_file = ref None in
+          let loose_file = ref None and loose_main = ref None in
           List.iter2
             (fun (fname, _) items ->
               let loose = ref [] in
@@ -153,10 +153,25 @@ let run_sources ?(mode = Run) ?(single = false) (sources : (string * string) lis
                            Msg.p "E0615" "bindings outside a namespace are written in two files, `%s` and `%s` (only one file of a program can have them; wrap the bindings of the other file in `Name: { },`)" other fname,
                            Some p ))
                 | None -> loose_file := Some fname);
-                nss := ("Main", { p with off = 0 }, List.rev !loose) :: !nss
+                let items = List.rev !loose in
+                nss := ("Main", { p with off = 0 }, items) :: !nss;
+                loose_main := Some (fname, items)
               end)
             sources parsed;
           let nss = List.rev !nss in
+          (* bindings outside a namespace and an explicit `Main: { }` both bind Main (spec "Files", N105):
+             reported at the explicit Main, wherever the loose bindings are *)
+          (match !loose_main with
+          | Some (lf, loose_items) -> (
+              match List.find_opt (fun (n, _, items) -> n = "Main" && items != loose_items) nss with
+              | Some (_, p, _) ->
+                  raise
+                    (Errors.Error
+                       ( Errors.Syntax,
+                         Msg.p "E0616" "`Main: { }` binds the namespace `Main`, which already holds the bindings outside a namespace in `%s` (move those bindings into `Main: { }`, or use another name)" lf,
+                         Some p ))
+              | None -> ())
+          | None -> ());
           let seen = Hashtbl.create 16 in
           List.iter
             (fun (n, (p : Errors.pos), _) ->

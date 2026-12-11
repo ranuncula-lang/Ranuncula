@@ -1,5 +1,5 @@
-;; error: E0611
-;; 0.4 (A14-4): bindings outside `ns` are the namespace Main, so `ns Main { }` in another file is a second Main
+;; error: E0616
+;; N105: bindings outside a namespace are the namespace Main, so `Main: { }` in another file binds Main a second time
 project {
   entry: Main.main,
 },

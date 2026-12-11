@@ -1,6 +1,6 @@
-# Learning Ranuncula 0.5
+# Learning Ranuncula 0.6
 
-This tutorial walks through Ranuncula 0.5 with small complete programs. Every program here runs as shown with this version of Rana; the output is under each program. The full definition of the language is [the 0.5 specification](ranuncula-0.5-spec.typ) and [the reference](reference.typ); this text only shows how the pieces are used.
+This tutorial walks through Ranuncula 0.6 with small complete programs. Every program here runs as shown with this version of Rana; the output is under each program. The full definition of the language is [the 0.6 specification](ranuncula-0.6-spec.typ) and [the reference](reference.typ); this text only shows how the pieces are used.
 
 1. [Running a program](#1-running-a-program)
 2. [Values and names](#2-values-and-names)
@@ -426,7 +426,17 @@ Rana evaluates lazily: an argument is computed when it is first needed, and only
      | _ -> sum-to (- n 1) (+ acc n)),
    ```
 
-2. Prefer the library functions (`fold`, `List.sum`, `List.length`, `List.sort`, `map`, `List.filter`) to hand-written recursion: many of them are built into Rana.
-3. A recursive call in the last position of a function (or of a `case` arm) does not use stack.
-4. `case` with constructor patterns such as `| [] ->` and `| [x ..rest] ->` inspects the value once, however many arms there are.
-5. `rana check` shows when a function takes an implementation as a hidden argument (`;; required implementations`). Giving the function a type annotation with concrete types removes that cost.
+2. `strict` evaluates a value only as far as its outermost constructor. When the accumulator is a record, a list or another constructor whose fields keep growing, use `strict-deep`: it evaluates the whole value, including the fields inside constructors, and gives it back. It does not evaluate the bodies of functions.
+
+   ```
+   type P: | P Num Num,
+   step: \n p. strict (strict-deep p) (case n
+     | 0 -> p
+     | _ -> case p | P x y -> step (- n 1) (P (+ x y) (- y 1))),
+   ```
+
+   `strict-deep` never finishes on data without an end, such as `List.iterate (+ 1) 0`: use it only on values that you know are finite.
+3. Prefer the library functions (`fold`, `List.sum`, `List.length`, `List.sort`, `map`, `List.filter`) to hand-written recursion: many of them are built into Rana.
+4. A recursive call in the last position of a function (or of a `case` arm) does not use stack.
+5. `case` with constructor patterns such as `| [] ->` and `| [x ..rest] ->` inspects the value once, however many arms there are.
+6. `rana check` shows when a function takes an implementation as a hidden argument (`;; required implementations`). Giving the function a type annotation with concrete types removes that cost.

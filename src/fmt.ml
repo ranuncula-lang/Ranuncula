@@ -2,7 +2,7 @@
 
    The tokens and the line breaks of the source are kept (no line break is added or removed, except blank lines); only the
    spaces between tokens and the indentation change. A source with a syntax error, such as a missing `,`, is not formatted.
-   Rules (reference 0.5 "Tools"):
+   Rules (specification 0.6 "Tools"):
    - One space between tokens on a line. No space right after an opening bracket (`(` `[` `%{` `#record(` `#copy(` `#re(`),
      right before a closing bracket, right after `\` and `@`, and before `:`, `,` and the `.` that ends the parameters of a
      lambda. One space after `:`, `,` and that `.` (`\x. body`). A `{ }` of a block has one space inside (`{ a: 1, + a 1, }`);

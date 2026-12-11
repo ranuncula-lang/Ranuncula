@@ -57,7 +57,7 @@ let repl_cmd inputs = Printf.sprintf "printf '%%s\\n' %s | %s repl 2>&1 | tail -
 
 let () =
   (* exit codes: 0 for success, 2 for errors of the check stage, 3 for runtime failures, n for Io.exit n (1 outside 0-255) *)
-  check "--version" (r "--version") 0 (Some "rana 0.5.0 (Ranuncula 0.5 Beta)");
+  check "--version" (r "--version") 0 (Some "rana 0.6.0 (Ranuncula 0.6 Beta)");
   (* -e is one REPL input for every subcommand (N92, N101): an expression is evaluated and shown, bindings are defined; no entry is needed *)
   check "normal exit" (r ("-e " ^ src "+ 1 2")) 0 (Some "3");
   check "syntax error is 2" (r ("-e " ^ src "(1")) 2 None;
@@ -112,6 +112,11 @@ let () =
   check_err "D65: --lang is an unknown option" (r ("--lang ja -e " ^ bad)) 2 "" "error [E0801]: unknown option: --lang";
   check_err "D65: runtime failure" (r ("-e " ^ src loop_expr)) 3 "" "runtime error [R0004]";
   check_err "D65: syntax error in fmt" ("echo 'main: (1' | " ^ r "fmt") 2 "" "syntax error [E0";
+  (* N106: rana test -e runs the Test bindings defined in the input *)
+  check "N106: test -e runs the tests of the input" (r ("test -e " ^ src "t: Test.eq \"a\" 1 1,")) 0 (Some "ok   Main.t\n;; tests: 1, passed: 1");
+  check "N106: test -e with a failed test is 1" (r ("test -e " ^ src "t: Test.eq \"a\" 1 1, u: Test.eq \"b\" 1 2,")) 1
+    (Some "ok   Main.t\nFAIL Main.u: b: actual 1, expected 2\n;; tests: 2, passed: 1");
+  check "N106: test -e with an expression evaluates it" (r ("test -e " ^ src "+ 1 2")) 0 (Some "3");
   check "D65: failure reason of test" (r ("test " ^ file "t: Test.eq \"a\" 1 2,")) 1 (Some "FAIL Main.t: a: actual 1, expected 2\n;; tests: 1, passed: 0");
   (* rana repl (tool): remembering definitions, multi-line input, continuation lines, :type, running Io *)
   check "repl: Num and Bytes" (repl_cmd [ "/ 1 3"; "0.5f"; "Bytes.of [1 2]"; ":type Bytes.of []"; "Debug.trace \"t\" 1" ]) 0

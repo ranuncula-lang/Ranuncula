@@ -624,6 +624,28 @@ let ff f = bin (fun a b -> VFloat (canon (f (flt a) (flt b))))
 let fu f = fun l -> VFloat (canon (f (flt (arg l 0))))
 let cmp conv f = bin (fun a b -> boolean (f (conv a) (conv b)))
 
+(* strict-deep v (N108): evaluate v and everything inside it (the fields of constructors, the elements of arrays, the keys
+   and values of maps and sets), then return v. Functions and Eff computations are values whose insides are not evaluated.
+   A work stack instead of recursion, so long lists use no OCaml stack. Data without an end (ones: Cons 1 ones) never finishes *)
+let strict_deep l =
+  let v0 = arg l 0 in
+  let work = Stack.create () in
+  Stack.push v0 work;
+  while not (Stack.is_empty work) do
+    tick ();
+    let v = force (Stack.pop work) in
+    match v with
+    | VArray a -> for i = Array.length a - 1 downto 0 do Stack.push a.(i) work done
+    | VTree t ->
+        let rec walk = function Tip -> () | Bin (_, k, x, a, b) -> walk b; Stack.push x work; Stack.push k work; walk a in
+        walk t
+    | VClo _ -> (
+        (* the form constructors build; any other closure is a function *)
+        match select_fast v with Some (_, fields) -> List.iter (fun f -> Stack.push f work) (List.rev fields) | None -> ())
+    | _ -> ()
+  done;
+  VTail v0
+
 (* name: (type, number of arguments, implementation). 0 arguments means a constant (the implementation ignores its arguments) *)
 let table : (string * (string * int * (thunk list -> value))) list =
   [
@@ -801,6 +823,7 @@ let table : (string * (string * int * (thunk list -> value))) list =
     ("Array.of", ("List a -> Array a", 1, fun l -> VArray (Array.of_list (list_items (arg l 0)))));
     (* strict a b: evaluate a to weak head normal form, then return b (b is evaluated in tail position) *)
     ("strict", ("a -> b -> b", 2, fun l -> VTail (arg l 1)));
+    ("strict-deep", ("a -> a", 1, strict_deep));
     ("Random.seed-of", ("Num -> Seed", 1, fun l -> seed_v (Xoshiro.seed_of (int (arg l 0)))));
     ( "Random.int",
       ( "Num -> Num -> Seed -> Pair Num Seed", 3,

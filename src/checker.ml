@@ -2939,6 +2939,15 @@ let check_sources ?(need_main = true) ?(entry : (string * pos) option) (nss : De
           type_err epos
             (Msg.p "E0459" "type variables remain in the entry `%s`, so implementations cannot be selected (required: %s)" entry (cons_text g.gsch));
         let t, _, _ = instantiate 0 g.gsch in
+        (* the definition of the entry, where errors about its effects point (not at `entry:` in project { }) *)
+        let dpos =
+          match List.find_opt (fun p -> match p.pl_def with Some g' -> g' == g | None -> false) plains with
+          | Some p -> p.pl_pos
+          | None -> (
+              match List.find_opt (fun p -> match p.po_def with Some g' -> g' == g | None -> false) polys with
+              | Some p -> A.pos_of p.po_rhs
+              | None -> epos)
+        in
         (* an Eff entry: effects other than Io must be handled (A43-13) *)
         let is_io =
           match prune t with
@@ -2947,10 +2956,10 @@ let check_sources ?(need_main = true) ?(entry : (string * pos) option) (nss : De
               (match prune tail with TVar _ -> (try unify tail TEmpty with Unify_fail -> ()) | _ -> ());
               (match List.find_opt (fun l -> match prune l with TCon (e, _) -> e != d_io_eff | _ -> true) labels with
               | Some l ->
-                  type_err epos
+                  type_err dpos
                     (Msg.p "E0540" "the entry `%s` can raise the effect `%s`, which is not handled (handle it with `handle`, such as `Fail.catch`)" entry (show_type l))
               | None -> ());
-              (match prune tail with TEmpty -> () | _ -> type_err epos (Msg.p "E0541" "the effects of the entry `%s` are not known (write its type, like `%s: Io Unit`)" entry entry));
+              (match prune tail with TEmpty -> () | _ -> type_err dpos (Msg.p "E0541" "the effects of the entry `%s` are not known (write its type, like `%s: Io Unit`)" entry entry));
               true
           | _ -> false
         in

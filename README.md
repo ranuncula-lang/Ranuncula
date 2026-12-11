@@ -360,6 +360,8 @@ It is built from the same sources as the native version; only the environment-de
 
 ## Implementation notes
 
+A guided tour of the implementation (the pipeline, the intermediate code, the optimizer, the evaluator, debugging and measuring) is [docs/implementation.md](docs/implementation.md).
+
 ### From the 0.5 syntax to the core
 The lexer (`src/lexer.ml`) and the parser (`src/syntax.ml`) read the 0.5 syntax. Line breaks and indentation have no meaning (A48): the lexer emits `,` as a token in a block, and the parser requires one after every item, also the last one. When an item does not end where it should, the parser reports E0119 at the end of the item, before the line break that starts the next item: inside an item that fails to parse, it looks for the first line, at the item's own bracket depth, that starts like an item (`name:`, `name <-`, `name@`, `type`, `alias`, `effect`, `project`). `src/desugar.ml` lowers it to the same core that the checker and the evaluator of 0.1 used: lists, maps, `|>` and `>>`, string interpolation, `do` (into `then` and `pure`, chosen by type), blocks, lambda parameters with types and patterns, type definitions with `derive`, `deprecated`, `extern` and `#re(`. `case`, `#record(`, `#copy(` and destructuring bindings are expanded by the checker, which needs the types to do so.
 

@@ -15,7 +15,7 @@ const na = (p) => `Err (IoError "${p}: not available in the browser version")`;
 
 export const overrides = {
   // The position is returned in the diagnostic's from and to, not in the message
-  "err_sugar_pos.rncl": { error: "E0403", errorAt: [8, 14] },
+  "err_sugar_pos.rncl": { error: "E0548", errorAt: [8, 14] },
 
   // Extensions with WASI or other imports
   "n32_extern_shared_instance.rncl": wasi,

@@ -345,6 +345,8 @@ E0546	the name `%s` is not defined (%s)	name
 E0547	`%s` takes %d argument%s, but %d are given (its value with %d is `%s`, not a function)	type
 E0548	the elements of a list must have the same type: this element has the type `%s`, but the one before it has the type `%s`	type
 E0549	`case` does not handle every value: add a last arm `| _ -> ...` for the values not listed	pattern
+E0550	`%s` is written before its arguments: `%s a b`, not `a %s b`	type
+E0551	a value of type `%s` is not a function (to get an element, write `%s`)	type
 E0601	implementation limit: the expression is nested too deeply to check (split deeply nested parentheses, long `|>` chains or `do` blocks, or `case` with many arms)	project and loading
 E0602	there are two `project { }`s (a program has at most one)	project and loading
 E0603	both proj.rncl and main.rncl contain `#project`	retired (0.2.0; was: project and loading)

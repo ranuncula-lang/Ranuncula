@@ -763,6 +763,7 @@ type app = {
   internal : bool;
   fname : string option; (* the name at the head, for messages *)
   nargs : int; (* the number of arguments written *)
+  arg_vars : (int * string) list; (* arguments that are names, by offset, for messages *)
 }
 
 let pending_apps : app list ref = ref []
@@ -794,7 +795,16 @@ let rec try_app app =
               type_err pos
                 (Msg.p "E0547" "`%s` takes %d argument%s, but %d are given (its value with %d is `%s`, not a function)" f taken
                    (if taken = 1 then "" else "s") app.nargs taken (show_type t))
-          | _ -> type_err pos (Msg.p "E0420" "applying arguments to a value that is not a function (type `%s`)" (show_type t))))
+          | _ -> (
+              let is_op n = n <> "" && n <> "|>" && n <> ">>" && String.for_all (fun c -> String.contains "+-*/=<>!&|^%~" c) n in
+              match List.assoc_opt pos.off app.arg_vars with
+              | Some op when is_op op ->
+                  type_err pos (Msg.p "E0550" "`%s` is written before its arguments: `%s a b`, not `a %s b`" op op op)
+              | _ -> (
+                  let get = match t with TCon (d, _) when d.dns = None -> (match d.dname with "List" | "Array" -> Some (d.dname ^ ".get i x") | "Map" -> Some "Map.get key m" | _ -> None) | _ -> None in
+                  match get with
+                  | Some g -> type_err pos (Msg.p "E0551" "a value of type `%s` is not a function (to get an element, write `%s`)" (show_type t) g)
+                  | None -> type_err pos (Msg.p "E0420" "applying arguments to a value that is not a function (type `%s`)" (show_type t))))))
 
 (* non-function values that refer to themselves (A1): checked once the types of a definition are known *)
 let self_checks : (pos * string * A.expr) list ref = ref []
@@ -942,7 +952,8 @@ let rec infer e =
       let targs = List.map (fun a -> let ta, ca = infer a in ((ta, A.pos_of a), ca)) args in
       let internal = match f with A.Var (n, _) -> n <> "" && (n.[0] = '#' || n.[0] = '%') && not (has_prefix prelude_prefix n) && not (has_prefix root_prefix n) | _ -> false in
       let fname = match f with A.Var (n, _) when not internal -> Some (if has_prefix root_prefix n then drop_prefix root_prefix n else if has_prefix prelude_prefix n then drop_prefix prelude_prefix n else n) | _ -> None in
-      let app = { head = tf; args = List.map fst targs; result = new_var !level; alevel = !level; apos = A.pos_of f; internal; fname; nargs = List.length args } in
+      let app = { head = tf; args = List.map fst targs; result = new_var !level; alevel = !level; apos = A.pos_of f; internal; fname; nargs = List.length args;
+                  arg_vars = List.filter_map (function A.Var (n, vp) -> Some (vp.off, n) | _ -> None) args } in
       (* a list literal [a b ...] is Cons a (Cons b ...) with the head at the element (Desugar.list_of) *)
       let list_literal =
         match (f, args, targs) with

@@ -1,4 +1,4 @@
-;; error: E0447
+;; error: E0553
 ;; spec 0.16.0: the old name float.le is not kept (renamed to float.le?)
 project {
   entry: Main.main,

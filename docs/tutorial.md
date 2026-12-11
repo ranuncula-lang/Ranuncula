@@ -411,6 +411,8 @@ Errors have the form `file:line:col: kind [code]: text`, followed by the line an
 5. `` `case` does not handle the case `B` `` (E0497): add an arm for `B`, or a last arm `| _ ->`.
 6. `` `inspect` has no implementation for the type `Eff ...` `` (E0552): an effect computation is not its result. Take the result with `<-` inside a `do`.
 7. Words from other languages such as `let`, `return` or `true` give a hint about what to write instead (E0546).
+8. `` the name `fatc` is not defined (did you mean `fact`?) `` (E0553): a misspelled name; the suggestion is the closest defined name.
+9. `` `inspect` has no implementation for the function type `Num -> Num` `` (E0554): an argument is missing, so the value is still a function.
 
 ## 14. Writing fast programs
 

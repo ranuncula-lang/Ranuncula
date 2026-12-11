@@ -357,6 +357,8 @@ The list of diagnostics (check errors and warnings) and runtime failures that Ra
 | E0550 | `%s` is written before its arguments: `%s a b`, not `a %s b` | type |
 | E0551 | a value of type `%s` is not a function (to get an element, write `%s`) | type |
 | E0552 | `%s` has no implementation for the type `%s` (an `Eff` value is a computation, not its result: take its result with `<-` in a `do`) | instance |
+| E0553 | the name `%s` is not defined (did you mean `%s`?) | name |
+| E0554 | `%s` has no implementation for the function type `%s` (is an argument missing?) | instance |
 | E0601 | implementation limit: the expression is nested too deeply to check (split deeply nested parentheses, long `\|>` chains or `do` blocks, or `case` with many arms) | project and loading |
 | E0602 | there are two `project { }`s (a program has at most one) | project and loading |
 | E0603 | both proj.rncl and main.rncl contain `#project` | retired (0.2.0; was: project and loading) |

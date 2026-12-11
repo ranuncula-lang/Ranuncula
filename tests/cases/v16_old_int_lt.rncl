@@ -1,4 +1,4 @@
-;; error: E0447
+;; error: E0553
 ;; spec 0.16.0: the old name num.lt is not kept (renamed to num.lt?)
 project {
   entry: Main.main,

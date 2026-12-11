@@ -318,6 +318,55 @@ let check_pct name pos =
   if pct_invalid name then
     type_err pos (Msg.p "E0401" "`%s`: `%%` must be followed by a decimal number without a leading 0" name)
 
+(* the edit distance of two strings (insertions, deletions, substitutions, and swaps of neighbours) *)
+let edit_distance a b =
+  let la = String.length a and lb = String.length b in
+  let d = Array.make_matrix (la + 1) (lb + 1) 0 in
+  for i = 0 to la do d.(i).(0) <- i done;
+  for j = 0 to lb do d.(0).(j) <- j done;
+  for i = 1 to la do
+    for j = 1 to lb do
+      let c = if a.[i - 1] = b.[j - 1] then 0 else 1 in
+      d.(i).(j) <- min (min (d.(i - 1).(j) + 1) (d.(i).(j - 1) + 1)) (d.(i - 1).(j - 1) + c);
+      if i > 1 && j > 1 && a.[i - 1] = b.[j - 2] && a.[i - 2] = b.[j - 1] then d.(i).(j) <- min d.(i).(j) (d.(i - 2).(j - 2) + 1)
+    done
+  done;
+  d.(la).(lb)
+
+(* a defined name close to the undefined name n (for E0553): names of the prelude, the built-ins and the program,
+   with their namespaces, and the names of the current namespace and its parents without them *)
+let similar_name n =
+  let cands = Hashtbl.create 256 in
+  let add c = if c <> "" && c.[0] <> '#' && not (String.contains c '#') && c <> n then Hashtbl.replace cands c () in
+  Hashtbl.iter (fun k _ -> add k) globals;
+  List.iter (fun (k, _) -> add k) (Prims.table @ !Prims.extra);
+  let rec walk (ns : nsenv) =
+    Hashtbl.iter (fun k _ -> if k <> "" && k.[0] <> '_' then add (String.concat "." (ns.npath @ [ k ]))) ns.ndefs;
+    Hashtbl.iter (fun _ c -> walk c) ns.nchildren
+  in
+  walk !root;
+  let rec up = function Some (ns : nsenv) -> Hashtbl.iter (fun k _ -> add k) ns.ndefs; up ns.nparent | None -> () in
+  up !cur_ns;
+  let last = match String.rindex_opt n '.' with Some k -> String.sub n (k + 1) (String.length n - k - 1) | None -> n in
+  let limit = if String.length last <= 4 then 1 else 2 in
+  let word c = c <> "" && match c.[0] with 'a' .. 'z' | 'A' .. 'Z' | '_' -> true | _ -> false in
+  let ns_of c = match String.rindex_opt c '.' with Some k -> String.sub c 0 k | None -> "" in
+  (* a dotted name whose namespace exists is compared only with the names of that namespace *)
+  let same_ns = Hashtbl.fold (fun c () acc -> acc || (ns_of n <> "" && ns_of c = ns_of n)) cands false in
+  let starts c = String.length c > String.length n && String.sub c 0 (String.length n) = n in
+  if String.length n < 3 || not (word n) then None
+  else
+  Hashtbl.fold
+    (fun c () best ->
+      if abs (String.length c - String.length n) > limit || (not (word c)) || hidden_initial c || (same_ns && ns_of c <> ns_of n) then best
+      else
+        let d = edit_distance n c in
+        (* among equally close names, one that only adds to what was written (`eq` -> `eq?`) comes first *)
+        let key = (d, not (starts c), c) in
+        if d > limit then best else match best with Some (bk, _) when bk <= key -> best | _ -> Some (key, c))
+    cands None
+  |> Option.map snd
+
 (* what to write instead of words from other languages that are not names in Rana (for E0546) *)
 let foreign_hint = function
   | "let" | "var" | "val" | "const" -> Some "to bind a name, use a block: `{ x: 1, + x x, }`"
@@ -1114,7 +1163,10 @@ and infer_entry ?(user = false) entry name pos =
                     let shown = if has_prefix prelude_prefix key then drop_prefix prelude_prefix key else key in
                     match if user then foreign_hint shown else None with
                     | Some hint -> type_err pos (Msg.p "E0546" "the name `%s` is not defined (%s)" shown hint)
-                    | None -> type_err pos (Msg.p "E0447" "the name `%s` is not defined" shown))
+                    | None -> (
+                        match if user then similar_name shown else None with
+                        | Some s -> type_err pos (Msg.p "E0553" "the name `%s` is not defined (did you mean `%s`?)" shown s)
+                        | None -> type_err pos (Msg.p "E0447" "the name `%s` is not defined" shown)))
 
 (* `x <- e` in do: a Result in an Eff do is a Fail operation (A43-8). Decided when the definition's types are known *)
 and infer_dobind x =
@@ -1518,9 +1570,9 @@ and solve phs deferable owner =
         try
           unify a t;
           match List.filter (fun (v, _) -> is_hole_var v) mapping with
-          | [ (_, h) ] -> ((match prune h with TCon (d, _) -> d == d_eff | _ -> false), show_type h)
-          | _ -> (false, ty ())
-        with Unify_fail -> (false, ty ())
+          | [ (_, h) ] -> ((match prune h with TCon (d, _) when d == d_eff -> `Eff | TFun _ -> `Fun | _ -> `Other), show_type h)
+          | _ -> (`Other, ty ())
+        with Unify_fail -> (`Other, ty ())
       in
       rollback m;
       r
@@ -1569,10 +1621,12 @@ and solve phs deferable owner =
                   (Msg.p "E0465" "`%s`: the type `%s` is not an instance of any implementation type, so no implementation can be selected" g.gname (ty ()))
               else (
                 match hole_ty () with
-                | true, h ->
+                | `Eff, h ->
                     type_err p.ppos
                       (Msg.p "E0552" "`%s` has no implementation for the type `%s` (an `Eff` value is a computation, not its result: take its result with `<-` in a `do`)" g.gname h)
-                | false, h -> type_err p.ppos (Msg.p "E0466" "`%s` has no implementation for the type `%s`" g.gname h))
+                | `Fun, h when g.gname = "inspect" || g.gname = "display" ->
+                    type_err p.ppos (Msg.p "E0554" "`%s` has no implementation for the function type `%s` (is an argument missing?)" g.gname h)
+                | _, h -> type_err p.ppos (Msg.p "E0466" "`%s` has no implementation for the type `%s`" g.gname h))
           | cs ->
               type_err p.ppos
                 (Msg.p "E0467" "`%s`: the type `%s` matches %d implementations, and one cannot be chosen" g.gname (ty ()) (List.length cs))

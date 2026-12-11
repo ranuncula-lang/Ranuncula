@@ -138,7 +138,7 @@ let float_mod a b =
   let m = Float.abs b in
   a -. (m *. Float.floor (a /. m))
 
-(* Write a finite non-negative value with the fewest digits that round-trip (reference "show format").
+(* Write a finite non-negative value with the fewest digits that round-trip (reference "inspect format").
    1e21 or more, or less than 1e-7 (except 0), uses exponent notation (the mantissa includes a decimal point); otherwise decimal form *)
 let float_repr x =
   if x = 0.0 then "0.0"
@@ -224,7 +224,7 @@ let float_text x =
   else if Float.sign_bit x then "-" ^ float_repr (Float.neg x)
   else float_repr x
 
-(* show for Float (reference "show format"): finite values end with f. nan, inf, -inf *)
+(* inspect for Float (reference "inspect format"): finite values end with f. nan, inf, -inf *)
 let float_show x = if x = Float.neg_infinity then "-inf" else if Float.is_finite x then float_text x ^ "f" else float_text x
 
 let _utf8_length s =
@@ -272,8 +272,8 @@ let text_to_num th =
   | Error Numlit.Too_big -> err_e out_of_range_e
   | _ -> invalid_number ()
 
-(* helpers for the show format (reference "show format") *)
-(* show form of Text (reference "show format", 0.26 C-3): quotes, backslashes, line feeds, tabs and carriage returns are escaped. Other control characters and
+(* helpers for the inspect format (reference "inspect format") *)
+(* inspect form of Text (reference "inspect format", 0.26 C-3): quotes, backslashes, line feeds, tabs and carriage returns are escaped. Other control characters and
    invisible characters (except U+0020) become \u{uppercase hex}. Parts of emoji sequences (U+200D, U+FE0F, tag characters) are kept *)
 let quote_text s =
   let b = Buffer.create (String.length s + 2) in
@@ -287,7 +287,6 @@ let quote_text s =
     (match cp with
     | 0x22 -> Buffer.add_string b "\\\""
     | 0x5C -> Buffer.add_string b "\\\\"
-    | 0x7B -> Buffer.add_string b "\\{"
     | 0x0A -> Buffer.add_string b "\\n"
     | 0x09 -> Buffer.add_string b "\\t"
     | 0x0D -> Buffer.add_string b "\\r"
@@ -300,12 +299,12 @@ let quote_text s =
   Buffer.add_char b '"';
   Buffer.contents b
 
-(* Bracket rule of reference "show format" (0.26, C-4): read the result of show with the lexical and grammar rules; if it reads as
+(* Bracket rule of reference "inspect format" (0.26, C-4): read the result of inspect with the lexical and grammar rules; if it reads as
    one atom, it is not bracketed (an empty string too). Everything else (an application of 2 or more atoms, anything containing `,`,
    anything syntactically invalid) is bracketed *)
 let is_one_atom s =
   let open Lexer in
-  let src = Errors.make_source "show" s in
+  let src = Errors.make_source "inspect" s in
   match (try Some (Array.of_list (tokenize src)) with _ -> None) with
   | None -> false
   | Some toks -> (
@@ -557,25 +556,25 @@ let io_table : (string * (string * (int * (thunk list -> value)))) list =
       ("Io (Maybe Text)", action "Io.read-line" 0 (fun _ -> match !read_line_fn () with Some s -> some_v (ready (VText (utf8_lossy (strip_cr s)))) | None -> none_v)) );
     (* if standard input is not valid UTF-8, invalid parts become U+FFFD (N44, 0.18.0) *)
     ("Io.read-all", ("Io Text", action "Io.read-all" 0 (fun _ -> VText (utf8_lossy (!read_all_fn ())))));
-    ( "Io.read-file", ( "Text -> Eff {Io, Fail Error} Text", action ~fails:true "Io.read-file" 1 (fun l -> read_file (txt (arg l 0)))));
+    ( "Io.read-file", ( "Text -> Eff {Io (Fail Error)} Text", action ~fails:true "Io.read-file" 1 (fun l -> read_file (txt (arg l 0)))));
     (* D64: read and write the content as raw bytes (not checked as UTF-8) *)
     ("Io.read-all-bytes", ("Io Bytes", action "Io.read-all-bytes" 0 (fun _ -> VBytes (!read_all_fn ()))));
     ( "Io.read-bytes",
-      ( "Text -> Eff {Io, Fail Error} Bytes",
+      ( "Text -> Eff {Io (Fail Error)} Bytes",
         action ~fails:true "Io.read-bytes" 1 (fun l ->
             let p = txt (arg l 0) in
             match Sysio.read_file p with Ok s -> ok_v (ready (VBytes s)) | Error e -> err_e (sys_error_e p e)) ) );
     ( "Io.write-bytes",
-      ( "Text -> Bytes -> Eff {Io, Fail Error} Unit", action ~fails:true "Io.write-bytes" 2 (fun l -> write_file (txt (arg l 0)) (byt (arg l 1)))) );
+      ( "Text -> Bytes -> Eff {Io (Fail Error)} Unit", action ~fails:true "Io.write-bytes" 2 (fun l -> write_file (txt (arg l 0)) (byt (arg l 1)))) );
     ( "Io.write-file",
-      ( "Text -> Text -> Eff {Io, Fail Error} Unit", action ~fails:true "Io.write-file" 2 (fun l -> write_file (txt (arg l 0)) (txt (arg l 1)))) );
+      ( "Text -> Text -> Eff {Io (Fail Error)} Unit", action ~fails:true "Io.write-file" 2 (fun l -> write_file (txt (arg l 0)) (txt (arg l 1)))) );
     ( "Io.args",
       ("Io (List Text)", action "Io.args" 0 (fun _ -> list_of_thunks (List.map (fun a -> ready (VText a)) (visible_args ())))) );
     ( "Io.exit",
       ( "Num -> Io a",
         action "Io.exit" 1 (fun l -> raise (Exit_code (match force (arg l 0) with VInt c -> exit_code c | _ -> 1))) ) );
     ( "Io.run",
-      ( "Text -> List Text -> Text -> Eff {Io, Fail Error} Run",
+      ( "Text -> List Text -> Text -> Eff {Io (Fail Error)} Run",
         action ~fails:true "Io.run" 3 (fun l ->
             let args = List.map txt (list_items (arg l 1)) in
             run_program (txt (arg l 0)) args (txt (arg l 2))) ) );
@@ -587,18 +586,18 @@ let io_table : (string * (string * (int * (thunk list -> value)))) list =
         action "Io.env" 1 (fun l ->
             (* values that are not valid UTF-8 are treated as absent (N40, stated in 0.17.0) *)
             match Sysio.getenv (txt (arg l 0)) with Some v when String.is_valid_utf_8 v -> some_v (ready (VText v)) | _ -> none_v) ) );
-    ( "Io.list-dir", ( "Text -> Eff {Io, Fail Error} (List Text)", action ~fails:true "Io.list-dir" 1 (fun l -> list_dir (txt (arg l 0)))));
+    ( "Io.list-dir", ( "Text -> Eff {Io (Fail Error)} (List Text)", action ~fails:true "Io.list-dir" 1 (fun l -> list_dir (txt (arg l 0)))));
     ( "Io.remove-file",
-      ( "Text -> Eff {Io, Fail Error} Unit", action ~fails:true "Io.remove-file" 1 (fun l -> let p = txt (arg l 0) in match Sysio.remove_file p with Ok () -> ok_v (ready unit_v) | Error e -> err_e (sys_error_e p e))) );
+      ( "Text -> Eff {Io (Fail Error)} Unit", action ~fails:true "Io.remove-file" 1 (fun l -> let p = txt (arg l 0) in match Sysio.remove_file p with Ok () -> ok_v (ready unit_v) | Error e -> err_e (sys_error_e p e))) );
     ( "Io.make-dir",
-      ( "Text -> Eff {Io, Fail Error} Unit", action ~fails:true "Io.make-dir" 1 (fun l -> let p = txt (arg l 0) in match Sysio.make_dir p with Ok () -> ok_v (ready unit_v) | Error e -> err_e (sys_error_e p e))) );
+      ( "Text -> Eff {Io (Fail Error)} Unit", action ~fails:true "Io.make-dir" 1 (fun l -> let p = txt (arg l 0) in match Sysio.make_dir p with Ok () -> ok_v (ready unit_v) | Error e -> err_e (sys_error_e p e))) );
     ("Io.exists?", ("Text -> Io Bool", action "Io.exists?" 1 (fun l -> boolean (Sysio.exists (txt (arg l 0))))));
     ("Io.file?", ("Text -> Io Bool", action "Io.file?" 1 (fun l -> boolean (Sysio.is_file (txt (arg l 0))))));
     ("Io.dir?", ("Text -> Io Bool", action "Io.dir?" 1 (fun l -> boolean (Sysio.is_dir (txt (arg l 0))))));
     ("Io.current-dir", ("Io Text", action "Io.current-dir" 0 (fun _ -> VText (utf8_lossy (Sysio.current_dir ())))));
-    ( "Io.glob", ( "Text -> Eff {Io, Fail Error} (List Text)", action ~fails:true "Io.glob" 1 (fun l -> glob (txt (arg l 0)))));
+    ( "Io.glob", ( "Text -> Eff {Io (Fail Error)} (List Text)", action ~fails:true "Io.glob" 1 (fun l -> glob (txt (arg l 0)))));
     ( "Io.real-path",
-      ( "Text -> Eff {Io, Fail Error} Text", action ~fails:true "Io.real-path" 1 (fun l -> let p = txt (arg l 0) in match Sysio.real_path p with Ok r when String.is_valid_utf_8 r -> ok_v (ready (VText r)) | Ok _ -> err_e (io_error_e (p ^ (": contains a name that is not valid UTF-8"))) | Error e -> err_e (sys_error_e p e))) );
+      ( "Text -> Eff {Io (Fail Error)} Text", action ~fails:true "Io.real-path" 1 (fun l -> let p = txt (arg l 0) in match Sysio.real_path p with Ok r when String.is_valid_utf_8 r -> ok_v (ready (VText r)) | Ok _ -> err_e (io_error_e (p ^ (": contains a name that is not valid UTF-8"))) | Error e -> err_e (sys_error_e p e))) );
     ("#Eff.pure", ("a -> Eff r a", (1, fun l -> VIo (IoPure (arg l 0)))));
     ("#Eff.then", ("Eff r a -> (a -> Eff r b) -> Eff r b", (2, fun l -> VIo (IoThen (arg l 0, arg l 1)))));
     ("Io.all", ("List (Eff r a) -> Eff r (List a)", (1, fun l -> VIo (IoAll (arg l 0)))));
@@ -674,7 +673,7 @@ let table : (string * (string * int * (thunk list -> value))) list =
     ("Float.le?", ("Float -> Float -> Bool", 2, cmp flt (fun a b -> a <= b)));
     ("Float.ge?", ("Float -> Float -> Bool", 2, cmp flt (fun a b -> a >= b)));
     ("Float.to-text", ("Float -> Text", 1, fun l -> VText (float_text (flt (arg l 0)))));
-    ("#Float.show", ("Float -> Text", 1, fun l -> VText (float_show (flt (arg l 0)))));
+    ("#Float.inspect", ("Float -> Text", 1, fun l -> VText (float_show (flt (arg l 0)))));
     ("Float.to-fixed", ("Num -> Float -> Text", 2, bin (fun n x -> VText (to_fixed (int n) (flt x)))));
     ("Float.to-num", ("Float -> Num", 1, fun l -> float_to_num (flt (arg l 0))));
     ("#Float.nan", ("Float", 0, fun _ -> VFloat (canon Float.nan)));
@@ -791,9 +790,9 @@ let table : (string * (string * int * (thunk list -> value))) list =
     ("Math.pow", ("Float -> Float -> Float", 2, ff Float.pow));
     (* internal name: used by the Float instance of the prelude's math.abs *)
     ("#Float.abs", ("Float -> Float", 1, fun l -> VFloat (Float.abs (flt (arg l 0)))));
-    (* internal name: used only by the prelude's show instances (users cannot write #name) *)
+    (* internal name: used only by the prelude's inspect instances (users cannot write #name) *)
     ("#Text.quote", ("Text -> Text", 1, fun l -> VText (quote_text (txt (arg l 0)))));
-    ("#show-field", ("Text -> Text", 1, fun l -> VText (show_field (txt (arg l 0)))));
+    ("#inspect-field", ("Text -> Text", 1, fun l -> VText (show_field (txt (arg l 0)))));
     (* used to expand long #list (list_of in desugar.ml). Evaluates only the outer list and the skeleton (cons and nil) of each chunk,
        not the elements. Chunks are literals of cons and nil, so evaluating the skeleton cannot fail *)
     ( "#List.concat",
@@ -857,10 +856,10 @@ let table : (string * (string * int * (thunk list -> value))) list =
           let n = String.length t in
           if n mod 2 <> 0 || String.exists (fun c -> hex c < 0) t then invalid_number ()
           else ok_v (ready (VBytes (String.init (n / 2) (fun i -> Char.chr ((hex t.[2 * i] * 16) + hex t.[(2 * i) + 1])))))) );
-    (* internal name: used by the prelude's =, compare and show instances for Bytes *)
+    (* internal name: used by the prelude's =, compare and inspect instances for Bytes *)
     ("#Bytes.eq?", ("Bytes -> Bytes -> Bool", 2, cmp byt String.equal));
     ("#Bytes.compare", ("Bytes -> Bytes -> Order", 2, bin (fun a b -> order_v (1 + Int.min 1 (Int.max (-1) (String.compare (byt a) (byt b)))))));
-    ( "#Bytes.show",
+    ( "#Bytes.inspect",
       ( "Bytes -> Text", 1,
         fun l -> let b = byt (arg l 0) in VText ("Bytes.of [" ^ String.concat " " (List.init (String.length b) (fun i -> string_of_int (Char.code b.[i]))) ^ "]") ) );
     (* debugging (reference "Debugging", D62): when evaluated, write msg to standard error and return x *)

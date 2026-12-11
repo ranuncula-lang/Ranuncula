@@ -7,21 +7,21 @@
 ;; spec "Running tests": top-level definitions of type Test in every namespace (including nested ones) are reported by full name.
 ;; constructors and definitions not of type Test are not collected. main.main is not evaluated
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
-  fact: Num -> Num
+Main: {
+  fact: Num -> Num,
   fact: \p1. case = p1 0
       | True -> 1
-      | False -> * p1 (fact (- p1 1))
-  fact-5: Test.eq "fact 5" (fact 5) 120
-  wrong: Test.eq "2 + 2" (+ 2 2) 5
-  empty: Test.check "empty" (= (Text.length "") 0)
-  not-a-test: 1
-  type Mine: Mine
-  main: 1
-  ns Inner {
-    nested: Test.check "nested" True
-  }
-}
+      | False -> * p1 (fact (- p1 1)),
+  fact-5: Test.eq "fact 5" (fact 5) 120,
+  wrong: Test.eq "2 + 2" (+ 2 2) 5,
+  empty: Test.check "empty" (= (Text.length "") 0),
+  not-a-test: 1,
+  type Mine: | Mine,
+  main: 1,
+  Inner: {
+    nested: Test.check "nested" True,
+  },
+},

@@ -1,14 +1,14 @@
 ;; error: E0344
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Util {
-  x: 5
-}
+Util: {
+  x: 5,
+},
 
-ns Main {
-  ns U: Util
-  ns U: Util
-  main: 1
-}
+Main: {
+  U: Util,
+  U: Util,
+  main: 1,
+},

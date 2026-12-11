@@ -1,8 +1,8 @@
 ;; expect: ["hello, world" "あ\n\"q\""]
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
-  main: Cons (+ "hello, " "world") (Cons "あ\n\"q\"" Nil)
-}
+Main: {
+  main: Cons (+ "hello, " "world") (Cons "あ\n\"q\"" Nil),
+},

@@ -3,13 +3,13 @@
 ;; (_initialize only once at creation; state persists between calls). Functions declared without Io use another instance that is reset
 ;; every time, and do not see or change the state of functions declared with Io
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
-  count-io: Unit -> Io Num
-  count-io: extern "wasm_modules/ext_init.wasm" "count"
-  count: Unit -> Num
-  count: extern "wasm_modules/ext_init.wasm" "count"
-  main: then (\(a Num). then (\(b Num). then (\(c Num). Io.println (show [a b (count Unit) c (count Unit)])) (count-io Unit)) (count-io Unit)) (count-io Unit)
-}
+Main: {
+  count-io: Unit -> Io Num,
+  count-io: extern "wasm_modules/ext_init.wasm" "count",
+  count: Unit -> Num,
+  count: extern "wasm_modules/ext_init.wasm" "count",
+  main: then (\(a Num). then (\(b Num). then (\(c Num). Io.println (inspect [a b (count Unit) c (count Unit)])) (count-io Unit)) (count-io Unit)) (count-io Unit),
+},

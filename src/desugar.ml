@@ -180,6 +180,7 @@ let rec lower al e =
   | S.EInterp (parts, p) -> (
       let piece = function
         | S.IText x -> Str (x, p)
+        | S.ICode ([], last, cp) -> App (prelude "display" cp, [ lo last ], cp)
         | S.ICode (items, last, cp) -> App (prelude "display" cp, [ lower_block al items last cp ], cp)
       in
       match List.map piece parts with
@@ -187,6 +188,9 @@ let rec lower al e =
       | first :: rest -> List.fold_left (fun acc x -> App (prelude "Text.concat" p, [ acc; x ], p)) first rest)
   | S.EApp (f, args, p) -> App (lo f, List.map lo args, p)
   | S.ELam (params, body, p) -> lower_lambda al params body p
+  | S.EBlock ([], last, p) ->
+      warnings := (p, Msg.p "W0014" "this `{ }` has no bindings, so it is the same as `( )` (write `( )`)") :: !warnings;
+      lo last
   | S.EBlock (items, last, p) -> lower_block al items last p
   | S.ECase (v, arms, p) ->
       Case
@@ -237,6 +241,8 @@ let rec lower al e =
             let params = List.map (function S.PVar (n, np) -> S.QName (n, np) | S.PWild wp -> S.QWild wp | q -> S.QPat q) a.hpats in
             let is_pure = a.hop = "pure" in
             if is_pure && List.length params <> 1 then syntax_err a.hpos (Msg.p "E0382" "the `pure` arm of `handle` takes exactly one pattern (`| pure x -> body`)");
+            if (not is_pure) && count_resume a.hbody >= 2 then
+              warnings := (a.hpos, Msg.p "W0015" "`resume` is used twice in this arm (a resumption can be used once; the second use is a runtime error)") :: !warnings;
             let saved = !in_arm in
             in_arm := not is_pure;
             let fn =
@@ -249,6 +255,30 @@ let rec lower al e =
       Handle (lo c, arms, p)
   | S.EExtern (_, _, p) ->
       syntax_err p (Msg.p "E0346" "`extern` can only be the whole right side of a binding directly inside a namespace (with a type annotation)")
+
+(* the number of `resume` an arm surely runs (N97): branches of `case` count as their maximum; lambdas and inner `handle`
+   arms are not counted *)
+and count_resume (e : S.expr) =
+  let c = count_resume in
+  let sum l = List.fold_left (fun acc x -> acc + c x) 0 l in
+  let item_sum items = List.fold_left (fun acc it -> acc + match it with S.IValue (_, _, e, _) | S.IDestr (_, e, _) | S.IExpr e -> c e | _ -> 0) 0 items in
+  match e with
+  | S.EResume (v, _) -> 1 + c v
+  | S.ECase (sc, arms, _) ->
+      c sc + List.fold_left (fun acc (a : S.arm) -> max acc ((match a.guard with Some g -> c g | None -> 0) + c a.abody)) 0 arms
+  | S.EHandle (comp, _, _) -> c comp
+  | S.ELam _ -> 0
+  | S.EApp (f, args, _) -> c f + sum args
+  | S.EBlock (items, last, _) -> item_sum items + c last
+  | S.EDo (stmts, _) ->
+      List.fold_left (fun acc st -> acc + match st with S.SBind (_, _, e) | S.SLet (_, _, e) | S.SDestr (_, e, _) | S.SExpr e -> c e | S.SAnn _ -> 0) 0 stmts
+  | S.EParen (e, _) | S.EAt (e, _, _) -> c e
+  | S.EList (l, _) | S.EMap (l, _) -> sum l
+  | S.ERecord (_, _, fs, _) -> sum (List.map (fun (_, _, e) -> e) fs)
+  | S.ECopy (_, _, v, fs, _) -> c v + sum (List.map (fun (_, _, e) -> e) fs)
+  | S.EInterp (parts, _) -> List.fold_left (fun acc p -> acc + match p with S.ICode (items, e, _) -> item_sum items + c e | S.IText _ -> 0) 0 parts
+  | S.ERange (a, b, _, _) -> c a + c b
+  | S.EVar _ | S.ENum _ | S.EStr _ | S.ERe _ | S.EExtern _ -> 0
 
 and lower_lambda al params body p =
   let types, binds =
@@ -306,14 +336,14 @@ and lower_block al items last p =
           List.iter (fun (v, vp) -> def v vp (Destr (core, Var (tmp, dp), Var (v, vp), dp))) (pat_vars pat)
       | S.IExpr e ->
           let ep = S.pos_of e in
-          warnings := (ep, Msg.p "W0013" "this line has no name and is not evaluated (to run steps in order, use `do { }`)") :: !warnings;
+          warnings := (ep, Msg.p "W0013" "this item has no name and is not evaluated (to run steps in order, use `do { }`)") :: !warnings;
           def (fresh "u") ep (lower al e)
       | S.INsAlias _ -> ()
       | S.IImpl (_, ip, _, _) -> syntax_err ip (Msg.p "E0353" "per-type implementations can only be written directly inside a namespace")
       | S.IType d -> syntax_err d.tpos (Msg.p "E0354" "type definitions can only be written directly inside a namespace (not inside `{ }`)")
       | S.IEffect d -> syntax_err d.epos (Msg.p "E0383" "effect declarations can only be written directly inside a namespace (not inside `{ }`)")
       | S.IAlias (_, ap, _, _, _) -> syntax_err ap (Msg.p "E0354" "type definitions can only be written directly inside a namespace (not inside `{ }`)")
-      | S.INs (_, np, _) -> syntax_err np (Msg.p "E0355" "`ns` can only be written directly inside a file or a namespace")
+      | S.INs (_, np, _) -> syntax_err np (Msg.p "E0355" "a namespace can only be bound directly inside a file or a namespace (not inside `{ }` or `do { }`)")
       | S.IProject (_, pp) -> syntax_err pp (Msg.p "E0356" "`project { }` can only be written directly inside a file"))
     items;
   Hashtbl.iter
@@ -338,7 +368,7 @@ and lower_do al stmts p =
         Hashtbl.iter (fun x (_ : expr) -> syntax_err p (Msg.p "E0357" "the type annotation of `%s` has no definition" x)) anns;
         lower al e
     | [ (S.SBind (_, sp, _) | S.SLet (_, sp, _) | S.SDestr (_, _, sp) | S.SAnn (_, sp, _)) ] ->
-        syntax_err sp (Msg.p "E0359" "the last line of `do { }` must be an expression, not a binding")
+        syntax_err sp (Msg.p "E0359" "the last item of `do { }` must be an expression, not a binding")
     | S.SAnn (x, xp, ty) :: rest ->
         if Hashtbl.mem anns x then syntax_err xp (Msg.p "E0350" "`%s` has two type annotations" x);
         Hashtbl.replace anns x (lower_ty al [] ty);
@@ -396,8 +426,8 @@ let derive_impls (info : sum_info) self_ty (name, np) p =
   in
   let const k c = if k = 0 then c else Lam (holes k p, c, p) in
   match name with
-  | "show" ->
-      let field j = app (v "#show-field") [ app (v "show") [ pct (j + 1) p ] ] in
+  | "inspect" ->
+      let field j = app (v "#inspect-field") [ app (v "inspect") [ pct (j + 1) p ] ] in
       let arm (c, fs, names) =
         let n = List.length fs in
         let c = short c in
@@ -406,11 +436,11 @@ let derive_impls (info : sum_info) self_ty (name, np) p =
           match names with
           | Some names ->
               (* constructors with named fields: #record(C (f value) ...) *)
-              let parts = List.mapi (fun j f -> concat (str (" (" ^ f ^ " ")) (concat (app (v "show") [ pct (j + 1) p ]) (str ")"))) names in
+              let parts = List.mapi (fun j f -> concat (str (" (" ^ f ^ " ")) (concat (app (v "inspect") [ pct (j + 1) p ]) (str ")"))) names in
               Lam (holes n p, concat (List.fold_left concat (str ("#record(" ^ c)) parts) (str ")"), p)
           | None -> Lam (holes n p, List.fold_left (fun acc x -> concat acc (concat (str " ") x)) (str c) (List.init n field), p)
       in
-      [ ("show", Lam ([ self_ty ], app (pct 1 p) (List.map arm ctors), p)) ]
+      [ ("inspect", Lam ([ self_ty ], app (pct 1 p) (List.map arm ctors), p)) ]
   | "=" ->
       let def =
         two_arms (fun i j k fields ->
@@ -433,8 +463,8 @@ let derive_impls (info : sum_info) self_ty (name, np) p =
       let cdef = gen "compare" (v "Lt") (v "Gt") (v "Eq") "#c-then" in
       derived_compare := cdef :: !derived_compare;
       [ ("partial-compare", gen "partial-compare" (some (v "Lt")) (some (v "Gt")) (some (v "Eq")) "#pc-then"); ("compare", cdef) ]
-  | "display" -> [ ("display", Lam ([ self_ty ], app (v "show") [ pct 1 p ], p)) ]
-  | other -> syntax_err np (Msg.p "E0343" "`derive` can only create `=`, `show`, `display` and `<` (not `%s`)" other)
+  | "display" -> [ ("display", Lam ([ self_ty ], app (v "inspect") [ pct 1 p ], p)) ]
+  | other -> syntax_err np (Msg.p "E0343" "`derive` can only create `=`, `inspect`, `display` and `<` (not `%s`)" other)
 
 (* expand a type definition. Returns the items for the namespace and the accessor items for the namespace of the type's name *)
 let expand_type ~al ~path (d : S.tdef) =

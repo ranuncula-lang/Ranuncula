@@ -2,11 +2,11 @@
 ;; out: None
 ;; spec "Io and input/output": io.env returns an environment variable as Maybe Text
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
-  main: then (\p1. Io.println (show p1)) (then (\p2. Io.env "RANA_NO_SUCH_VARIABLE_15") (then (\p3. Io.println (show (case p3
+Main: {
+  main: then (\p1. Io.println (inspect p1)) (then (\p2. Io.env "RANA_NO_SUCH_VARIABLE_15") (then (\p3. Io.println (inspect (case p3
       | Some _ -> True
-      | None -> False))) (Io.env "PATH")))
-}
+      | None -> False))) (Io.env "PATH"))),
+},

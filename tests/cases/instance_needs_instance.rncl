@@ -1,23 +1,23 @@
 ;; expect: "[1, 2, 3] / [true]"
 ;; using another implementation inside an implementation (A8)
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
-  sh: _a -> Text
-  sh @Num: \n. Num.to-text n
+Main: {
+  sh: _a -> Text,
+  sh @Num: \n. Num.to-text n,
   sh @Bool: \b. case b
     | True -> "true"
-    | False -> "false"
+    | False -> "false",
   sh @(List a): \xs. {
     rest: \ys. case ys
       | [] -> ""
-      | [y ..r] -> + ", " (+ (sh y) (rest r))
+      | [y ..r] -> + ", " (+ (sh y) (rest r)),
     body: case xs
       | [] -> ""
-      | [x ..r] -> + (sh x) (rest r)
-    + "[" (+ body "]")
-  }
-  main: + (sh [1 2 3]) (+ " / " (sh [True]))
-}
+      | [x ..r] -> + (sh x) (rest r),
+    + "[" (+ body "]"),
+  },
+  main: + (sh [1 2 3]) (+ " / " (sh [True])),
+},

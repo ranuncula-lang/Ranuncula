@@ -1,7 +1,7 @@
 ;; error: E0114
 ;; 0.2: the 0.1 form below is not read (0.1 test: spec "Lexical rules": tokens starting with `%` must be %n (a decimal not starting with 0). Anything else is an error wherever it is)
-project { entry: Main.main }
-ns Main {
+project { entry: Main.main, },
+Main: {
  
-  main: (\ Num  %01) 1
-}
+  main: (\ Num  %01) 1,
+},

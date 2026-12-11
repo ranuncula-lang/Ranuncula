@@ -37,7 +37,7 @@ for (const f of files) {
   const pick = (p) => lines.filter((l) => l.startsWith(p)).map((l) => l.slice(p.length));
   const stdin = pick(";; stdin: ");
   const isTest = lines.includes(";; mode: test");
-  // ;; mode: check (0.4): check of rana.js returns only diagnostics (no `Name: Type` lines), so these tests check that
+  // ;; mode: check (since 0.4): check of rana.js returns only diagnostics (no `Name: Type` lines), so these tests check that
   // there is no error (or the expected error) and the expected warnings
   const isCheck = lines.includes(";; mode: check");
   let outs = ov.out ?? pick(";; out: ");

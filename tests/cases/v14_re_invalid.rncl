@@ -1,10 +1,10 @@
 ;; error: E0323
 ;; spec "#re": checked at the syntax stage; if invalid, an error at that position
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
-  bad: #re("[a-z")
-  main: 1
-}
+Main: {
+  bad: #re("[a-z"),
+  main: 1,
+},

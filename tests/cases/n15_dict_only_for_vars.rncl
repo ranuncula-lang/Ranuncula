@@ -1,11 +1,11 @@
 ;; expect: "[1 2]"
 ;; spec "Instance selection": show (List a) chooses the List instance right away and receives only the dictionary of show a
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
-  f: List a -> Text where a has show
-  f: \p1. show p1
-  main: f [1 2]
-}
+Main: {
+  f: List a -> Text where a has inspect,
+  f: \p1. inspect p1,
+  main: f [1 2],
+},

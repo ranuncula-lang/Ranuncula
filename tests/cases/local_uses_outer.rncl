@@ -1,16 +1,16 @@
 ;; expect: ["10" "abc"]
 ;; a helper can use the outer type variables and the implementations the outer function received
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
-  sum-all: List a -> a -> a where a has +
+Main: {
+  sum-all: List a -> a -> a where a has +,
   sum-all: \xs init. {
     go: \ys acc. case ys
       | [] -> acc
-      | [y ..r] -> go r (+ acc y)
-    go xs init
-  }
-  main: [(show (sum-all [1 2 3 4] 0)) (sum-all ["b" "c"] "a")]
-}
+      | [y ..r] -> go r (+ acc y),
+    go xs init,
+  },
+  main: [(inspect (sum-all [1 2 3 4] 0)) (sum-all ["b" "c"] "a")],
+},

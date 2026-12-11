@@ -1,11 +1,11 @@
 ;; expect: [2 3]
 ;; D40 / spec "Map": adding a value does not change the original Map
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
-  m: %{1 1 2 2}
-  n: Map.insert 3 3 m
-  main: [(Map.size m) (Map.size n)]
-}
+Main: {
+  m: %{1 1 2 2},
+  n: Map.insert 3 3 m,
+  main: [(Map.size m) (Map.size n)],
+},

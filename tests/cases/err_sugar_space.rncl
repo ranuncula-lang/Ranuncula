@@ -1,6 +1,6 @@
 ;; error: E0110
 project { entry: Main.main })
-ns Main {
+Main: {
  
-  main: #list (1 2)
-}
+  main: #list (1 2),
+},

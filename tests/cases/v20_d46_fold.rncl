@@ -1,15 +1,15 @@
 ;; expect: ["[3 2 1]" "[1 2 3]" "6" "0" "0.0f" "\"\"" "\"ab\"" "24" "1" "1.0f" "Some 9" "None" "Some \"a\"" "[1 2 3]"]
 ;; D46 / spec "List": fold (from the front, f element acc), fold-right, sum and product (identity if empty), maximum, minimum, sort
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
-  ei: List Num
-  ei: []
-  ef: List Float
-  ef: []
-  et: List Text
-  et: []
-  main: [(show (fold (\(p2 List Num) (p1 Num). Cons p1 p2) Nil [1 2 3])) (show (List.fold-right (\(p3 Num) (p4 List Num). Cons p3 p4) Nil [1 2 3])) (show (List.sum [1 2 3])) (show (List.sum ei)) (show (List.sum ef)) (show (List.sum et)) (show (List.sum ["a" "b"])) (show (List.product [2 3 4])) (show (List.product ei)) (show (List.product ef)) (show (List.maximum [3 9 2])) (show (List.maximum ei)) (show (List.minimum ["b" "a"])) (show (List.sort [3 1 2]))]
-}
+Main: {
+  ei: List Num,
+  ei: [],
+  ef: List Float,
+  ef: [],
+  et: List Text,
+  et: [],
+  main: [(inspect (fold (\(p2 List Num) (p1 Num). Cons p1 p2) Nil [1 2 3])) (inspect (List.fold-right (\(p3 Num) (p4 List Num). Cons p3 p4) Nil [1 2 3])) (inspect (List.sum [1 2 3])) (inspect (List.sum ei)) (inspect (List.sum ef)) (inspect (List.sum et)) (inspect (List.sum ["a" "b"])) (inspect (List.product [2 3 4])) (inspect (List.product ei)) (inspect (List.product ef)) (inspect (List.maximum [3 9 2])) (inspect (List.maximum ei)) (inspect (List.minimum ["b" "a"])) (inspect (List.sort [3 1 2]))],
+},

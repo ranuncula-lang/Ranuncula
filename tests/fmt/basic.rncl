@@ -3,39 +3,39 @@
 
 ;;; doc
 project {
-entry : Main.main
-spec:0.4
-}
+entry : Main.main,
+spec:0.5,
+},
 type Color:
   | Red
      | Green
-  derive show =
+  derive inspect =,
 xs : [ 1 2 ; c
- 3 ]
+ 3 ],
 m: %{"a" 1 
-"b" 2}
+"b" 2},
 f : \ x. case x
   | 0 -> "zero"   ; trailing
       | n -> ( case n
  | 1 -> "one"
- | _ -> "many" )
-ns Util {
+ | _ -> "many" ),
+Util: {
 fold: \ (x Num) y. {
-a:1
-b :2
+a:1,
+b :2,
 ; inner comment
-+ a b
-  }
++ a b,
+  },
 hello : fold
-  deprecated "x"
-}
+  deprecated "x",
+},
 total: xs
   |> map ( + 1 )
-     |> List.sum
+     |> List.sum,
 
 
 
 main: do {
-  x <- Io.read-line
-  Io.println "hi {x}"
-}
+  x <- Io.read-line,
+  Io.println "hi \(x)",
+},

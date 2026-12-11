@@ -1,18 +1,18 @@
 ;; expect: ["inner" "outer"]
 ;; spec "Handlers": in nested handle, the inner one receives first; ops not in the arms go outward
-project { entry: Main.main }
+project { entry: Main.main, },
 
 effect Ask a {
-  ask: Unit -> a
-}
+  ask: Unit -> a,
+},
 effect Log {
-  log: Text -> Unit
-}
+  log: Text -> Unit,
+},
 c: do {
-  x <- Ask.ask Unit
+  x <- Ask.ask Unit,
   y <- handle (Ask.ask Unit)
-    | Ask.ask _ -> resume "inner"
-  pure [y x]
-}
+    | Ask.ask _ -> resume "inner",
+  pure [y x],
+},
 main: Eff.run (handle c
-  | Ask.ask _ -> resume "outer")
+  | Ask.ask _ -> resume "outer"),

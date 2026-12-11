@@ -50,8 +50,8 @@ let () =
   (* target to run: FILE, -e SOURCE, or the current folder if neither. Everything after it is arguments for the program *)
   let target, prog_args =
     match opts args with
-    | "-e" :: e :: r when mode = Driver.Run -> Prims.program_args := r; Tools.eval_once e
-    | "-e" :: e :: r -> (`Source e, r)
+    (* N101: with every subcommand, -e SOURCE is one REPL input *)
+    | "-e" :: e :: r -> ignore mode; Prims.program_args := r; Tools.eval_once e
     | "--" :: r -> (`Dir, r)
     | [] -> (`Dir, [])
     | f :: _ when String.length f > 0 && f.[0] = '-' && f <> "-" -> Tools.cli_error ~usage:(usage ()) (Msg.p "E0801" "unknown option: %s" f)
@@ -64,7 +64,6 @@ let () =
   match
     let sources =
       match target with
-      | `Source e -> [ ("<-e>", e) ]
       | `Dir -> Driver.current_dir_sources ()
       | `Folder d -> Extern.base_dir := d; Driver.project_sources d
       | `File f -> (
@@ -79,7 +78,6 @@ let () =
     | `Dir | `Folder _ -> Driver.run_sources ~mode sources
     (* when a file is given, read only that file and ignore its #project with a warning (N56) *)
     | `File _ -> Driver.run_sources ~mode ~single:true sources
-    | `Source _ -> Driver.run_sources ~mode ~single:true sources
   with
   | out ->
       show_warnings ();

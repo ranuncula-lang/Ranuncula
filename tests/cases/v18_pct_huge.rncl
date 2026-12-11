@@ -4,6 +4,6 @@ project {
   entry: Main.main
 }
 
-ns Main {
-  main: (\(p1 Num). %99999999999999999999) 1
-}
+Main: {
+  main: (\(p1 Num). %99999999999999999999) 1,
+},

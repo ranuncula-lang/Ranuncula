@@ -1,14 +1,14 @@
 ;; expect: "5"
 ;; spec "Type-directed instance selection": in an instance body, the same name can be used at types containing the instance type's type variables
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
-  describe: _a -> Text
-  describe @Num: \p1. Num.to-text p1
+Main: {
+  describe: _a -> Text,
+  describe @Num: \p1. Num.to-text p1,
   describe @(List a): \p2. case p2
     | Nil -> ""
-    | Cons p3 p4 -> describe p3
-  main: describe [5]
-}
+    | Cons p3 p4 -> describe p3,
+  main: describe [5],
+},

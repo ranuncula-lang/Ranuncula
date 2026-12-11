@@ -1,9 +1,9 @@
 ;; expect: 3
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
-  ns I: Num
-  main: I.add 1 2
-}
+Main: {
+  I: Num,
+  main: I.add 1 2,
+},

@@ -1,16 +1,16 @@
 ;; expect: ["r" "g"]
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Colors {
-  type Color: Red | Green
-}
+Colors: {
+  type Color: | Red | Green,
+},
 
-ns Main {
-  ns C: Colors
+Main: {
+  C: Colors,
   f: \p1. case p1
       | Colors.Red -> "r"
-      | C.Green -> "g"
-  main: [(f Colors.Red) (f Colors.Green)]
-}
+      | C.Green -> "g",
+  main: [(f Colors.Red) (f Colors.Green)],
+},

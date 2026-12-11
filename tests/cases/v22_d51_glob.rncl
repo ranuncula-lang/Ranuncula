@@ -7,9 +7,9 @@
 ;; D51: io.glob (* is a run of characters without a separator, ** between separators is zero or more folders. Results in code point order.
 ;; patterns with relative paths return relative paths. err if the folder of the fixed part cannot be read). Since 0.23, names starting with . do not match (N63)
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
-  main: then (\p1. Io.all (map (\(p2 Result Error (List Text)). Io.println (show p2)) p1)) (Io.all [(Fail.to-result (Io.glob "cases/glob_fixture/*.txt")) (Fail.to-result (Io.glob "cases/glob_fixture/**/*.txt")) (Fail.to-result (Io.glob "cases/glob_fixture/sub/*")) (Fail.to-result (Io.glob "cases/glob_fixture/b.rncl")) (Fail.to-result (Io.glob "cases/glob_fixture/none.txt")) (Fail.to-result (Io.glob "cases/no_such_v22/*"))])
-}
+Main: {
+  main: then (\p1. Io.all (map (\(p2 Result Error (List Text)). Io.println (inspect p2)) p1)) (Io.all [(Fail.to-result (Io.glob "cases/glob_fixture/*.txt")) (Fail.to-result (Io.glob "cases/glob_fixture/**/*.txt")) (Fail.to-result (Io.glob "cases/glob_fixture/sub/*")) (Fail.to-result (Io.glob "cases/glob_fixture/b.rncl")) (Fail.to-result (Io.glob "cases/glob_fixture/none.txt")) (Fail.to-result (Io.glob "cases/no_such_v22/*"))]),
+},

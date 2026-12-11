@@ -1,11 +1,11 @@
 ;; error: E0497
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
+Main: {
   f: \(m Maybe (List Num)). case m
       | None -> 0
-      | Some (Cons x _) -> x
-  main: 1
-}
+      | Some (Cons x _) -> x,
+  main: 1,
+},

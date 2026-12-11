@@ -2,10 +2,10 @@
 ;; 0.27 (D65, 0.27.1): text of runtime failures (English only)
 ;; 0.4 (A35): a constructor application may refer to itself, but this one needs its own result
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
-  xs: Cons (+ 1 (List.sum xs)) Nil
-  main: List.sum xs
-}
+Main: {
+  xs: Cons (+ 1 (List.sum xs)) Nil,
+  main: List.sum xs,
+},

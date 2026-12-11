@@ -1,13 +1,13 @@
 ;; expect: 1
 ;; 0.2 (A1): bindings in { } see each other regardless of their order
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
+Main: {
   main: {
-      a: b
-      b: 1
-      a
-    }
-}
+      a: b,
+      b: 1,
+      a,
+    },
+},

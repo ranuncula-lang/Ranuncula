@@ -52,9 +52,11 @@ let fmt args =
 
 (* ---- rana repl ----
    Each input is read as a single source (loose bindings are the namespace Main).
-   - An input of definitions (bindings, type definitions, `ns`) is remembered for later inputs.
+   - An input of definitions (bindings, type definitions, namespaces) is remembered for later inputs. The `,` after the last
+     definition may be left out (the REPL adds it).
      Redefining a name drops the previous input that defined it
-   - Anything else is an expression. It becomes the entry `Main.repl-input`, is evaluated and printed (run if its type is Io)
+   - Anything else is an expression (a `,` after it may be left out). It becomes the entry `Main.repl-input`, is evaluated and
+     printed with inspect (run if its type is Io)
    - Several lines are read as one input while a bracket or a string is open.
      An input that starts with a continuation word (`|`, `|>`, `>>`, `where`, `derive`, `deprecated`) continues the previous input,
      which is read again with it
@@ -77,8 +79,20 @@ let open_depth text =
   done;
   if !in_str then max_int else !d
 
+(* the input with `,` after its last item (the REPL accepts an input without it) *)
+let with_comma input =
+  let t = String.trim input in
+  let ends_comma = t <> "" && t.[String.length t - 1] = ',' in
+  if ends_comma then input else input ^ ","
+
+(* an expression input without its final `,` *)
+let without_comma input =
+  let t = String.trim input in
+  if t <> "" && t.[String.length t - 1] = ',' then String.sub t 0 (String.length t - 1) else input
+
 (* names defined by the input (None if it is not a sequence of definitions) *)
 let defined_names input =
+  let input = with_comma input in
   match parse_check "<input>" input with
   | exception Errors.Error _ -> None
   | () -> (
@@ -111,8 +125,8 @@ let session () =
     ^
     match body with
     | `Defs -> "\n"
-    | `Type e -> Printf.sprintf "\n%s: %s\n" entry_name e
-    | `Run e -> Printf.sprintf "\nproject {\n  entry: Main.%s\n}\n%s: %s\n" entry_name entry_name e
+    | `Type e -> Printf.sprintf "\n%s: (\n%s\n),\n" entry_name (without_comma e)
+    | `Run e -> Printf.sprintf "\nproject { entry: Main.%s, },\n%s: (\n%s\n),\n" entry_name entry_name (without_comma e)
   in
   let warn () = List.iter (fun w -> if not (Hashtbl.mem shown w) then (Hashtbl.replace shown w (); prerr_endline w)) !Driver.warnings in
   let run mode src =
@@ -142,7 +156,7 @@ let session () =
       match defined_names input with
       | Some names -> (
           let old = !defs in
-          defs := List.filter (fun (ns, _) -> not (List.exists (fun n -> List.mem n names) ns)) old @ [ (names, input) ];
+          defs := List.filter (fun (ns, _) -> not (List.exists (fun n -> List.mem n names) ns)) old @ [ (names, with_comma input) ];
           match run Driver.Check (program `Defs) with
           | Ok _ -> print_endline (";; " ^ String.concat " " names); true
           | Error e -> defs := old; prerr_endline e; false)
@@ -241,7 +255,7 @@ let doc args =
   (* types: check and collect the same output as rana check *)
   let check program = ignore (Driver.run_sources ~mode:Driver.Check ~single:(List.length program = 1) program); List.rev !Checker.report in
   let report =
-    if prelude then (try ignore (check [ ("<doc>", "main: 0\n") ]); [] with Errors.Error (k, m, p) -> fail k m p)
+    if prelude then (try ignore (check [ ("<doc>", "main: 0,\n") ]); [] with Errors.Error (k, m, p) -> fail k m p)
     else match check sources with r -> r | exception Errors.Error (k, m, p) -> fail k m p
   in
   let types full =

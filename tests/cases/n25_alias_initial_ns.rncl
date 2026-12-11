@@ -2,14 +2,14 @@
 ;; warning: W0006
 ;; N25 (decided in 0.12.0): an alias with the same name as an initial-environment namespace also takes precedence, with a warning
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Util {
-  x: 5
-}
+Util: {
+  x: 5,
+},
 
-ns Main {
-  ns Num: Util
-  main: Num.x
-}
+Main: {
+  Num: Util,
+  main: Num.x,
+},

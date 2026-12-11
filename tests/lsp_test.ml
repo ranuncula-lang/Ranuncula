@@ -20,19 +20,19 @@ let write rel text =
   p
 
 let main_src =
-  "ns Main {\n\
-  \  ns G: Geo\n\
+  "Main: {\n\
+  \  G: Geo,\n\
   \  ;;; the entry point\n\
   \  main: case (Some (G.area (G.sq 3)))\n\
   \    | Some n -> + n (helper 1)\n\
-  \    | None -> 0\n\
+  \    | None -> 0,\n\
   \  helper: \\(x Num) . {\n\
-  \    total: + x 1\n\
-  \    * total 2\n\
-  \  }\n\
-   }\n"
+  \    total: + x 1,\n\
+  \    * total 2,\n\
+  \  },\n\
+   },\n"
 
-let geo_src = "ns Geo {\n  ;;; a square\n  sq: \\(x Num) . x\n  ;;; area of a square\n  area: \\(x Num) . * x x\n}\n"
+let geo_src = "Geo: {\n  ;;; a square\n  sq: \\(x Num) . x,\n  ;;; area of a square\n  area: \\(x Num) . * x x,\n},\n"
 
 (* line l (from 0) of text, and the byte offset of the k-th (from 0) occurrence of needle in it *)
 let line_of text l = List.nth (String.split_on_char '\n' text) l
@@ -101,7 +101,7 @@ let labels m = match Json.path m [ "result"; "items" ] with Json.List l -> List.
 (* ---- positions in lines with emoji, full-width characters and characters outside the BMP ---- *)
 
 (* line 0 a comment, lines 1-3 definitions, line 4 main. 😀 and 𝒳 are outside the BMP (4 bytes, 2 UTF-16 units), 全 and 角 are full-width (3 bytes, 1 unit) *)
-let uni_src body = ";; 😀 全角 𝒳\na😀: 1\n全角: \"😀𝒳\"\nf: \\(全 Num) (𝒳 Num) . + 𝒳 (+ 全 a😀)\nmain: + (f (Text.length 全角) 1) " ^ body ^ "\n"
+let uni_src body = ";; 😀 全角 𝒳\na😀: 1,\n全角: \"😀𝒳\",\nf: \\(全 Num) (𝒳 Num) . + 𝒳 (+ 全 a😀),\nmain: + (f (Text.length 全角) 1) " ^ body ^ ",\n"
 
 (* UTF-16 code units of the first b bytes of s *)
 let units16 s b =
@@ -158,12 +158,12 @@ let unicode_session ~id offered =
     (match it with Some i -> range_is (Json.member "textEdit" i) (4, c typing 4 (col typing 4 "a😀")) (4, c typing 4 e) | None -> false)
     (Json.to_string m);
   (* formatting: the edit covers the whole document; the last line has no line break *)
-  let ugly = "main  :  (Text.length  \"全角😀\")" in
+  let ugly = "main  :  (Text.length  \"全角😀\") ," in
   change u 4 ugly;
   let r = request (id + 5) "textDocument/formatting" (Json.Assoc [ ("textDocument", doc u) ]) in
   report (name "unicode: formatting range and text")
     (match result r with
-    | Json.List [ e ] -> range_is e (0, 0) (0, c ugly 0 (String.length ugly)) && str (Json.member "newText" e) = "main: (Text.length \"全角😀\")\n"
+    | Json.List [ e ] -> range_is e (0, 0) (0, c ugly 0 (String.length ugly)) && str (Json.member "newText" e) = "main: (Text.length \"全角😀\"),\n"
     | _ -> false)
     (Json.to_string r);
   ignore (request (id + 6) "shutdown" Json.Null);
@@ -173,14 +173,14 @@ let unicode_session ~id offered =
 let () =
   start_server ();
   let main_p = write "proj/main.rncl" main_src and geo_p = write "proj/geo.rncl" geo_src in
-  let single_p = write "single/a.rncl" "x: 1\nmain: + x 1\n" in
+  let single_p = write "single/a.rncl" "x: 1,\nmain: + x 1,\n" in
   let mu = uri main_p and gu = uri geo_p and su = uri single_p in
   let m = main_src in
   (* initialization *)
   let r = request 1 "initialize" (Json.Assoc [ ("capabilities", Json.Assoc []) ]) in
   let caps = Json.path r [ "result"; "capabilities" ] in
-  report "initialize: has hover, definition, completion and formatting"
-    (List.for_all (fun k -> Json.member k caps <> Json.Null) [ "hoverProvider"; "definitionProvider"; "completionProvider"; "documentFormattingProvider" ])
+  report "initialize: has hover, definition, completion, formatting and code actions"
+    (List.for_all (fun k -> Json.member k caps <> Json.Null) [ "hoverProvider"; "definitionProvider"; "completionProvider"; "documentFormattingProvider"; "codeActionProvider" ])
     (Json.to_string r);
   report "initialize: positionEncoding is utf-16 when the client offers none" (Json.path caps [ "positionEncoding" ] = Json.String "utf-16") (Json.to_string r);
   report "initialize: serverInfo name" (Json.path r [ "result"; "serverInfo"; "name" ] = Json.String "rana") (Json.to_string r);
@@ -190,7 +190,7 @@ let () =
   let dm = diagnostics_for mu and dg = diagnostics_for gu in
   report "diagnostics: program without errors" (dm = [] && dg = []) (Json.to_string (Json.List (dm @ dg)));
   (* unsaved changes are checked too. The code is in code *)
-  let broken = String.concat "\n" (List.mapi (fun i l -> if i = 8 then "    * total nothing" else l) (String.split_on_char '\n' main_src)) in
+  let broken = String.concat "\n" (List.mapi (fun i l -> if i = 8 then "    * total nothing," else l) (String.split_on_char '\n' main_src)) in
   change mu 2 broken;
   let d = diagnostics_for mu in
   let code_of d = str (Json.member "code" d) in
@@ -203,11 +203,33 @@ let () =
   report "diagnostics: cleared after the fix" (diagnostics_for mu = []) "";
   ignore (diagnostics_for gu);
   (* warnings carry codes too. Single-source mode *)
-  open_doc su "not: \\(b Bool) . b\nmain: not True\n";
+  open_doc su "not: \\(b Bool) . b,\nmain: not True,\n";
   let d = diagnostics_for su in
   report "diagnostics: warning W0004 in a single source (severity 2)"
     (List.exists (fun d -> code_of d = "W0004" && Json.member "severity" d = Json.Int 2) d)
     (Json.to_string (Json.List d));
+  (* quickfix for a missing `,` (E0119): insert `,` at the end of the item, before the line break *)
+  change su 10 "x: 1\nmain: + x 1,\n";
+  let d = diagnostics_for su in
+  let fix = request 19 "textDocument/codeAction" (Json.Assoc [ ("textDocument", doc su); ("range", Json.Assoc [ ("start", Json.Assoc [ ("line", Json.Int 0); ("character", Json.Int 0) ]); ("end", Json.Assoc [ ("line", Json.Int 0); ("character", Json.Int 0) ]) ]); ("context", Json.Assoc [ ("diagnostics", Json.List d) ]) ]) in
+  report "code action: E0119 gives a quickfix that inserts `,` after the item"
+    (List.exists (fun d -> code_of d = "E0119") d
+    &&
+    match result fix with
+    | Json.List [ a ] -> (
+        Json.member "kind" a = Json.String "quickfix"
+        &&
+        match Json.path a [ "edit"; "changes"; su ] with
+        | Json.List [ e ] ->
+            str (Json.member "newText" e) = ","
+            && Json.path e [ "range"; "start" ] = Json.Assoc [ ("line", Json.Int 0); ("character", Json.Int 4) ]
+            && Json.path e [ "range"; "end" ] = Json.Assoc [ ("line", Json.Int 0); ("character", Json.Int 4) ]
+        | _ -> false)
+    | _ -> false)
+    (Json.to_string fix);
+  report "code action: no quickfix for other diagnostics"
+    (result (request 20 "textDocument/codeAction" (Json.Assoc [ ("textDocument", doc su); ("context", Json.Assoc [ ("diagnostics", Json.List [ Json.Assoc [ ("code", Json.String "E0447") ] ]) ]) ])) = Json.List [])
+    "";
   (* hover *)
   let h = hover_text (request 2 "textDocument/hover" (at mu 3 (col m 3 "area"))) in
   report "hover: type and docs of a name through a namespace alias" (contains h "Geo.area: Num -> Num" && contains h "area of a square") h;
@@ -244,28 +266,28 @@ let () =
   report "completion: namespace alias G." (List.mem ("G.area", "Num -> Num") ls && List.mem_assoc "G.sq" ls) (String.concat " " (List.map fst ls));
   change mu 5 main_src;
   (* formatting *)
-  let ugly = "x  :   1\nmain :  (+ x  1)\n" in
+  let ugly = "x  :   1,\nmain :  (+ x  1)  ,\n" in
   change su 2 ugly;
   let r = request 15 "textDocument/formatting" (Json.Assoc [ ("textDocument", doc su); ("options", Json.Assoc [ ("tabSize", Json.Int 2); ("insertSpaces", Json.Bool true) ]) ]) in
   let edits = match result r with Json.List l -> l | _ -> [] in
-  report "formatting: same result as rana fmt" (match edits with [ e ] -> str (Json.member "newText" e) = "x: 1\nmain: (+ x 1)\n" | _ -> false) (Json.to_string r);
+  report "formatting: same result as rana fmt" (match edits with [ e ] -> str (Json.member "newText" e) = "x: 1,\nmain: (+ x 1),\n" | _ -> false) (Json.to_string r);
   report "formatting: null on a syntax error" (change su 3 "main: (1"; result (request 16 "textDocument/formatting" (Json.Assoc [ ("textDocument", doc su) ])) = Json.Null) "";
   (* program detection: a file in a subfolder, a file whose name starts with `_` and a file alone in its folder are single sources *)
-  let sub = uri (write "proj/sub/x.rncl" "main: + y 1\ny: 2\n") in
-  open_doc sub "main: + y 1\ny: 2\n";
+  let sub = uri (write "proj/sub/x.rncl" "main: + y 1,\ny: 2,\n") in
+  open_doc sub "main: + y 1,\ny: 2,\n";
   report "program: a file in a subfolder is not read with the folder above, so it is a single source" (diagnostics_for sub = []) "";
   let h = hover_text (request 30 "textDocument/hover" (at sub 0 9)) in
   report "program: hover in that single source" (contains h "Main.y: Num") h;
-  let pa = write "proj2/a.rncl" "ns Main {\n  main: 1\n}\n" in
-  let _ = write "proj2/b.rncl" "ns Lib {\n  z: 2\n}\n" in
-  let pc = write "proj2/_c.rncl" "main: + z 1\nz: 2\n" in
-  open_doc (uri pc) "main: + z 1\nz: 2\n";
+  let pa = write "proj2/a.rncl" "Main: {\n  main: 1,\n},\n" in
+  let _ = write "proj2/b.rncl" "Lib: {\n  z: 2,\n},\n" in
+  let pc = write "proj2/_c.rncl" "main: + z 1,\nz: 2,\n" in
+  open_doc (uri pc) "main: + z 1,\nz: 2,\n";
   report "program: a file whose name starts with `_` is a single source" (diagnostics_for (uri pc) = []) "";
-  open_doc (uri pa) "ns Main {\n  main: 1\n}\n";
+  open_doc (uri pa) "Main: {\n  main: 1,\n},\n";
   report "program: the files of a folder are checked together (loose bindings in two files are an error)"
     (diagnostics_for (uri pa) = []
-    && (change (uri pa) 2 "main: 1\n"; diagnostics_for (uri pa) = [])
-    && (ignore (write "proj2/0.rncl" "y: 2\n"); change (uri pa) 3 "main: y\n"; List.exists (fun d -> code_of d = "E0615") (diagnostics_for (uri pa))))
+    && (change (uri pa) 2 "main: 1,\n"; diagnostics_for (uri pa) = [])
+    && (ignore (write "proj2/0.rncl" "y: 2,\n"); change (uri pa) 3 "main: y,\n"; List.exists (fun d -> code_of d = "E0615") (diagnostics_for (uri pa))))
     "";
   (* unknown requests are errors; exit *)
   report "unknown request gives -32601" (Json.path (request 17 "foo/bar" Json.Null) [ "error"; "code" ] = Json.Int (-32601)) "";

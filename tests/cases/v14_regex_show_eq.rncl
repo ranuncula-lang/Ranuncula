@@ -1,9 +1,9 @@
 ;; expect: ["#re(\"[0-9]+\")" "True" "False" "Ok #re(\"a\")"]
 ;; spec "Regular expressions": = of Regex compares the pattern strings, show gives the form #re("...")
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
-  main: [(show #re("[0-9]+")) (show (= #re("a") #re("a"))) (show (= #re("a") #re("(?:a)"))) (show (Regex.compile "a"))]
-}
+Main: {
+  main: [(inspect #re("[0-9]+")) (inspect (= #re("a") #re("a"))) (inspect (= #re("a") #re("(?:a)"))) (inspect (Regex.compile "a"))],
+},

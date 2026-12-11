@@ -66,7 +66,7 @@ export const overrides = {
   // A source that is invalid UTF-8 (N43): Node reads it as U+FFFD, so turn that back into an unpaired surrogate.
   // The browser version receives the source as UTF-16, so an unpaired surrogate is an error in the same way
   "v18_n43_invalid_in_string.rncl": { source: lone, error: "syntax error [E0607]: the source contains an unpaired surrogate (U+D800)", errorAt: [6, 11] },
-  "v18_n43_invalid_in_comment.rncl": { source: lone, error: "syntax error [E0607]: the source contains an unpaired surrogate (U+D800)", errorAt: [6, 14] },
+  "v18_n43_invalid_in_comment.rncl": { source: lone, error: "syntax error [E0607]: the source contains an unpaired surrogate (U+D800)", errorAt: [6, 15] },
   "v18_n43_invalid_surrogate.rncl": { source: lone, error: "syntax error [E0607]: the source contains an unpaired surrogate (U+D800)", errorAt: [3, 9] },
   "v18_n43_first_invalid.rncl": { source: lone, error: "syntax error [E0607]: the source contains an unpaired surrogate (U+D800)", errorAt: [6, 3] },
   // Standard input (N44): it is received as a JS string, so one unpaired surrogate becomes one U+FFFD

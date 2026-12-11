@@ -1,10 +1,10 @@
 ;; error: E0291
 ;; spec "#sum: defining sum types": 0.2: constructor names start with an uppercase letter (A15-1)
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
-  type X: a
-  main: 0
-}
+Main: {
+  type X: | a,
+  main: 0,
+},

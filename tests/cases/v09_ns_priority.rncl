@@ -2,10 +2,10 @@
 ;; warning: W0004
 ;; spec "Inside namespaces": names in a namespace take precedence over the same names in the initial environment
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
-  not: \p1. "mine"
-  main: not 1
-}
+Main: {
+  not: \p1. "mine",
+  main: not 1,
+},

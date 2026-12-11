@@ -4,33 +4,33 @@
 ;; spec 0.2 appendix: a project of four files (rana run on the folder)
 ; main.rncl
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
-  ns U: People.User
+Main: {
+  U: People.User,
 
-  prices: %{"apple" 120 "pear" 90}
+  prices: %{"apple" 120 "pear" 90},
 
-  add-texts: Text -> Text -> Result Error Num
+  add-texts: Text -> Text -> Result Error Num,
   add-texts: \a b. do {
-    x <- Text.to-num a
-    y <- Text.to-num b
-    Ok (+ x y)
-  }
+    x <- Text.to-num a,
+    y <- Text.to-num b,
+    Ok (+ x y),
+  },
 
   report: \r. case r
-    | Ok n -> Io.println "sum: {n}"
-    | Err e -> Io.println "error: {e}"
+    | Ok n -> Io.println "sum: \(n)"
+    | Err e -> Io.println "error: \(e)",
 
   main: do {
-    rei: People.make "rei"
-    Io.println (U.greet rei)
-    Io.println (show (Map.get "apple" prices))
-    report (add-texts "1/3" "2/3")
-  }
+    rei: People.make "rei",
+    Io.println (U.greet rei),
+    Io.println (inspect (Map.get "apple" prices)),
+    report (add-texts "1/3" "2/3"),
+  },
 
-  rect-area: Test.eq "rect" (Geo.area (Geo.Rect 2 3)) 6
-  adult: Test.check "rei is adult" (U.adult? (People.make "rei"))
-  pairs: Test.eq "pairs" (Lists.sum-pairs [1 2 3 4 5]) [3 7 5]
-}
+  rect-area: Test.eq "rect" (Geo.area (Geo.Rect 2 3)) 6,
+  adult: Test.check "rei is adult" (U.adult? (People.make "rei")),
+  pairs: Test.eq "pairs" (Lists.sum-pairs [1 2 3 4 5]) [3 7 5],
+},

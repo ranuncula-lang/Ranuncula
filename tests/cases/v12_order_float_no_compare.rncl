@@ -1,9 +1,9 @@
 ;; error: E0466
 ;; Float has only partial-compare
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
-  main: min 1.0f 2.0f
-}
+Main: {
+  main: min 1.0f 2.0f,
+},

@@ -2,8 +2,8 @@
 ;; no-warning
 ;; spec "project { }" (A14-5): spec 0.4 matches the running Rana, so no warning
 project {
-  entry: Main.main
-  spec: 0.4
-}
+  entry: Main.main,
+  spec: 0.5,
+},
 
-main: 1
+main: 1,

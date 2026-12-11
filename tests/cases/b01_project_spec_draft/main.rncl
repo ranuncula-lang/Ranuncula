@@ -1,11 +1,11 @@
 ;; expect: 1
-;; warning: differs from the version 0.4 of the running Rana
+;; warning: differs from the version 0.5 of the running Rana
 ;; reference "#project": the Draft-period version 0.28 differs from 0.1 and warns (Draft versions are counted separately)
 project {
-  entry: Main.main
-  spec: 0.48
-}
+  entry: Main.main,
+  spec: 0.48,
+},
 
-ns Main {
-  main: 1
-}
+Main: {
+  main: 1,
+},

@@ -1,9 +1,9 @@
 ;; error: E0441
 ;; spec "Reserved forms": _ at a value position is an error
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
-  main: _
-}
+Main: {
+  main: _,
+},

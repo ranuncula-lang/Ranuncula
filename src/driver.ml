@@ -56,7 +56,7 @@ let run_tests codes =
   String.concat "\n" (lines @ [ Printf.sprintf ";; tests: %d, passed: %d" (List.length lines) passed ])
 
 (* the version shared by Ranuncula and Rana (Major.Patch.Fix; reference "Versioning") *)
-let version = "0.4.0"
+let version = "0.5.0"
 
 (* Major.Patch of the running Rana; the #project spec item is compared with it *)
 let version_mp = match String.split_on_char '.' version with a :: b :: _ -> a ^ "." ^ b | _ -> version
@@ -88,7 +88,7 @@ let check_project (p : project) =
         raise (Errors.Error (Errors.Syntax, Msg.p "E0609" "`entry` is the full name of a definition, such as `Main.main`", Some vp));
       if n = "spec" then (
         let ok = match String.split_on_char '.' v with [ _; _ ] | [ _; _; _ ] as l -> List.for_all (fun x -> x <> "" && String.for_all (fun c -> c >= '0' && c <= '9') x) l | _ -> false in
-        if not ok then raise (Errors.Error (Errors.Syntax, Msg.p "E0610" "`spec` is a version such as `0.4` or `0.4.1`", Some vp))))
+        if not ok then raise (Errors.Error (Errors.Syntax, Msg.p "E0610" "`spec` is a version such as `0.5` or `0.5.1`", Some vp))))
     p.entries
 
 let project_warnings (p : project) =
@@ -106,7 +106,7 @@ let project_warnings (p : project) =
         if differs then Some (pos, Msg.p "W0010" "the project spec %s differs from the version %s of the running Rana" v version_mp) else None)
     p.entries
 
-let duplicate_ns_msg n = Msg.p "E0611" "the namespace `%s` is written in two files (write each `ns` in one file)" n
+let duplicate_ns_msg n = Msg.p "E0611" "the namespace `%s` is written in two files (write each namespace `Name: { }` in one file)" n
 
 (* sources: list of (file name, content). With several sources, each holds only `ns` and `project` (spec "Files and namespaces") *)
 let run_sources ?(mode = Run) ?(single = false) (sources : (string * string) list) =
@@ -150,7 +150,7 @@ let run_sources ?(mode = Run) ?(single = false) (sources : (string * string) lis
                     raise
                       (Errors.Error
                          ( Errors.Syntax,
-                           Msg.p "E0615" "bindings outside `ns` are written in two files, `%s` and `%s` (only one file of a program can have them; wrap the bindings of the other file in `ns Name { }`)" other fname,
+                           Msg.p "E0615" "bindings outside a namespace are written in two files, `%s` and `%s` (only one file of a program can have them; wrap the bindings of the other file in `Name: { },`)" other fname,
                            Some p ))
                 | None -> loose_file := Some fname);
                 nss := ("Main", { p with off = 0 }, List.rev !loose) :: !nss
@@ -162,7 +162,7 @@ let run_sources ?(mode = Run) ?(single = false) (sources : (string * string) lis
             (fun (n, (p : Errors.pos), _) ->
               match Hashtbl.find_opt seen n with
               | Some (q : Errors.pos) when q.src == p.src ->
-                  raise (Errors.Error (Errors.Syntax, Msg.p "E0613" "the namespace `%s` is written twice in this file (bindings outside `ns` are the namespace `Main`)" n, Some p))
+                  raise (Errors.Error (Errors.Syntax, Msg.p "E0613" "the namespace `%s` is written twice in this file (bindings outside a namespace are the namespace `Main`)" n, Some p))
               | Some _ -> raise (Errors.Error (Errors.Syntax, duplicate_ns_msg n, Some p))
               | None -> Hashtbl.add seen n p)
             nss;
@@ -188,7 +188,7 @@ let run_sources ?(mode = Run) ?(single = false) (sources : (string * string) lis
       !Runtime.eval_start ();
       let is_io = match result.main_ty with Some t -> (match Types.prune t with Types.TCon (d, _) -> d == Checker.d_eff | _ -> false) | None -> false in
       try
-        match (result.show_code, result.main_code, result.main_ty) with
+        match (result.inspect_code, result.main_code, result.main_ty) with
         | _, Some code, Some _ when is_io ->
             (* an Io entry performs its I/O (spec "The entry value") *)
             io_ran := true;

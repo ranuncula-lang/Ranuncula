@@ -1,11 +1,11 @@
 ;; error: E0488
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
-  type T: C (x Num) (y Num)
+Main: {
+  type T: | C (x Num) (y Num),
   f: \p1. case p1
-      | C (x) _ -> x
-  main: 1
-}
+      | C (x) _ -> x,
+  main: 1,
+},

@@ -1,15 +1,15 @@
 ;; expect: "1x"
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
-  type Pair a b: Pair a b
+Main: {
+  type Pair a b: | Pair a b,
   f: \p1. {
-      q: Pair Num Text
-      q: (Pair 1 "x")
-      (Pair a b): q
-      + (show a) b
-    }
-  main: f 0
-}
+      q: Pair Num Text,
+      q: (Pair 1 "x"),
+      (Pair a b): q,
+      + (inspect a) b,
+    },
+  main: f 0,
+},

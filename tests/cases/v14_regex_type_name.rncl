@@ -3,10 +3,10 @@
 ;; spec "Regular expressions": Regex is a standard library type. Since 0.26 (A-4) it is not a core type, so it can be defined, with a warning about hiding.
 ;; even when hidden, regex.* and #re keep using the standard Regex
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
-  type Regex: R
-  main: Io.println (show (Regex.matches? #re("a+") "aa"))
-}
+Main: {
+  type Regex: | R,
+  main: Io.println (inspect (Regex.matches? #re("a+") "aa")),
+},

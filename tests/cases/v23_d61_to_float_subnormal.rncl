@@ -3,10 +3,10 @@
 ;; out: -0.0f
 ;; 0.23 (D61) spec "Number conversion": num.to-float is the nearest Float (rounded only once even in the subnormal range)
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
-  tiny: ^ 2 -1074
-  main: then (\p1. then (\p2. Io.println (show (Num.to-float (- 0 (* tiny 1/4))))) (Io.println (show (Num.to-float (* tiny (+ 3/2 (^ 2 -60))))))) (Io.println (show (Num.to-float (* tiny (- 3/2 (^ 2 -60))))))
-}
+Main: {
+  tiny: ^ 2 -1074,
+  main: then (\p1. then (\p2. Io.println (inspect (Num.to-float (- 0 (* tiny 1/4))))) (Io.println (inspect (Num.to-float (* tiny (+ 3/2 (^ 2 -60))))))) (Io.println (inspect (Num.to-float (* tiny (- 3/2 (^ 2 -60)))))),
+},

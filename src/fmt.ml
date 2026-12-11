@@ -1,20 +1,21 @@
 (* rana fmt: source formatter (a tool; it does not change the meaning of a program)
 
-   The tokens and the line breaks of the source are kept; only the spaces between tokens and the indentation change.
-   Rules:
-   - One space between tokens on a line. No space right after an opening bracket (`(` `[` `{` `%{` `#record(` `#copy(` `#re(`),
+   The tokens and the line breaks of the source are kept (no line break is added or removed, except blank lines); only the
+   spaces between tokens and the indentation change. A source with a syntax error, such as a missing `,`, is not formatted.
+   Rules (reference 0.5 "Tools"):
+   - One space between tokens on a line. No space right after an opening bracket (`(` `[` `%{` `#record(` `#copy(` `#re(`),
      right before a closing bracket, right after `\` and `@`, and before `:`, `,` and the `.` that ends the parameters of a
-     lambda. One space after `:`, `,` and that `.` (`\x. body`). After `..` a space is kept only if one was written
-     (`[x ..rest]`, `[1 .. 5]`). A `,` stays where it was written (reference 0.4 "Tools").
+     lambda. One space after `:`, `,` and that `.` (`\x. body`). A `{ }` of a block has one space inside (`{ a: 1, + a 1, }`);
+     the `{ }` of an effect row has none (`Eff {Io (Fail Error)} a`). After `..` a space is kept only if one was written.
    - At most one blank line is kept. Blank lines at the start and at the end of the file are removed.
-   - Indentation. Directly in a file and in a `{ }` (a block, A44), a line that starts at the column of the block's items in the
-     source starts a new item and gets the indent of the block; a line that starts deeper continues the item and is indented
-     2 more than the line that started the item. Inside `( )`, `#record( )`, `#copy( )` and `#re( )` a line is indented 2 more than the line
-     with the opening bracket. Inside `[ ]` and `%{ }`, when the first element is on the line of the opening bracket, the
-     following lines are aligned with the first element (parallel elements); otherwise they are indented 2 more.
+   - Indentation is only for the eye and goes 2 per level (A48). In a block (the file, `{ }`, `do { }`, a namespace,
+     `project { }`, `effect { }`) a line that starts an item is indented 2 more than the line with the `{` (0 directly in the
+     file); a line that continues an item is indented 2 more than that. Inside `( )`, `#record( )`, `#copy( )`, `#re( )` and an
+     effect row a line is indented 2 more than the line with the opening bracket. Inside `[ ]` and `%{ }`, when the first
+     element is on the line of the opening bracket, the following lines are aligned with it; otherwise they are indented 2 more.
      A line that starts with a closing bracket gets the indent of the line with the opening bracket.
    - A comment on its own line gets the indent of the next line of code. The spaces before a trailing comment are kept.
-   - String literals (with their `{ }` interpolations) are kept as written. A leading BOM and `#!` line are kept.
+   - String literals (with their `\( )` interpolations) are kept as written. A leading BOM and `#!` line are kept.
    - Columns are counted per grapheme cluster; a cluster containing an East_Asian_Width W or F character counts as 2. *)
 
 (* display width per grapheme cluster *)
@@ -88,9 +89,10 @@ let scan text start =
   done;
   Array.of_list (List.rev !toks)
 
-(* a bracket that is open: the indent of its line, whether line breaks separate bindings in it, the column of its first element
-   (for `[ ]` and `%{ }`) and the indent of the current statement (for blocks) *)
-type frame = { ind : int; block : bool; mutable align : int option; mutable stmt : int; opener : string; mutable src_col : int option }
+(* a bracket that is open: the indent of its line, its kind, the column of its first element (for `[ ]` and `%{ }`), and for
+   blocks whether the next token starts an item and the indent of items *)
+type fkind = Block | Row | Br
+type frame = { ind : int; kind : fkind; mutable align : int option; items : int; mutable at_item : bool }
 
 let format text =
   let start = Lexer.start_offset text in
@@ -105,21 +107,26 @@ let format text =
     | Some k -> col := width (String.sub s (k + 1) (String.length s - k - 1))
     | None -> col := !col + width s
   in
-  let stack = ref [ { ind = 0; block = true; align = None; stmt = 0; opener = ""; src_col = None } ] in
+  let stack = ref [ { ind = 0; kind = Block; align = None; items = 0; at_item = true } ] in
   let top () = List.hd !stack in
-  (* a line starting with t continues the current item of a block: it starts deeper than the block's items in the source (A44) *)
-  let continues f t = f.block && t.k <> Close && match f.src_col with Some c -> t.c > c | None -> false in
-  (* the indent of a line of the bracket that starts with an ordinary token *)
-  let inner f = if f.block then (if f.opener = "" then 0 else f.ind + 2) else match f.align with Some c -> c | None -> f.ind + 2 in
   (* the indent of a line starting with the token t *)
   let indent_of t =
     let f = top () in
-    if t.k = Close then f.ind else if continues f t then f.stmt + 2 else inner f
+    if t.k = Close then f.ind
+    else
+      match f.kind with
+      | Block -> if f.at_item then f.items else f.items + 2
+      | Row -> f.ind + 2
+      | Br -> (match f.align with Some c -> c | None -> f.ind + 2)
   in
   let space p t =
+    let f = top () in
     if t.k = Comment then String.make (max 1 t.sp) ' '
-    else if p.k = Open || p.k = Glue then ""
-    else if t.k = Close || t.k = Comma || t.k = Colon || t.k = LamDot then ""
+    else if p.k = Open && t.k = Close then ""
+    else if p.k = Open then (if p.s = "{" && f.kind = Block then " " else "")
+    else if p.k = Glue then ""
+    else if t.k = Close then (if t.s = "}" && f.kind = Block then " " else "")
+    else if t.k = Comma || t.k = Colon || t.k = LamDot then ""
     else if p.k = Word && ((p.s = ".." || p.s = "~") && t.sp = 0) then ""
     else " "
   in
@@ -131,13 +138,8 @@ let format text =
         if t.k = Comment then
           (* a comment on its own line: the indent of the next line of code *)
           let rec next j = if j >= n then None else if toks.(j).k = Comment then next (j + 1) else Some toks.(j) in
-          match next (idx + 1) with Some c when c.k <> Close -> indent_of c | _ -> inner (top ())
-        else begin
-          let ind = indent_of t in
-          let f = top () in
-          if f.block && t.k <> Close && not (continues f t) then (f.stmt <- ind; if f.src_col = None then f.src_col <- Some t.c);
-          ind
-        end
+          match next (idx + 1) with Some c -> indent_of c | None -> indent_of t
+        else indent_of t
       in
       if idx > 0 || shebang then Buffer.add_string b (String.make (max 1 (min t.nl 2)) '\n');
       Buffer.add_string b (String.make ind ' ');
@@ -146,16 +148,21 @@ let format text =
     end
     else put (space toks.(idx - 1) t);
     put t.s;
+    let f = top () in
+    (match t.k with
+    | Comment -> ()
+    | Comma -> if f.kind = Block then f.at_item <- true
+    | Close -> ()
+    | _ -> if f.kind = Block then f.at_item <- false);
     match t.k with
     | Open ->
-        let block = t.s = "{" in
+        let row = t.s = "{" && idx > 0 && (let p = toks.(idx - 1) in p.k = Word && (p.s = "Eff" || (String.length p.s > 4 && String.sub p.s (String.length p.s - 4) 4 = ".Eff"))) in
+        let kind = if row then Row else if t.s = "{" then Block else Br in
         let align =
           if (t.s = "[" || t.s = "%{") && idx + 1 < n && toks.(idx + 1).nl = 0 && toks.(idx + 1).k <> Comment && toks.(idx + 1).k <> Close then Some !col
           else None
         in
-        (* the column of a block's items: its first item, which may be on the line of the `{` *)
-        let src_col = if block && idx + 1 < n && toks.(idx + 1).nl = 0 && toks.(idx + 1).k <> Comment && toks.(idx + 1).k <> Close then Some toks.(idx + 1).c else None in
-        stack := { ind = !line_ind; block; align; stmt = !line_ind + 2; opener = t.s; src_col } :: !stack
+        stack := { ind = !line_ind; kind; align; items = !line_ind + 2; at_item = true } :: !stack
     | Close -> (match !stack with _ :: (_ :: _ as r) -> stack := r | _ -> ())
     | _ -> ()
   done;

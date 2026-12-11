@@ -4,22 +4,28 @@
 # tools/gen_messages.py checks the match with the source and generates docs/errors.md
 E0101	the invisible character U+%04X cannot be used in an identifier	lexical
 E0102	unterminated string literal	lexical
-E0103	invalid escape sequence (allowed: \\n \\t \\r \\\" \\\\ \\{ \\u{XXXX})	lexical
+E0103	invalid escape sequence (allowed: \\n \\t \\r \\\" \\\\ \\u{XXXX}, and \\( for an interpolation)	lexical
 E0104	the source is not valid UTF-8 (byte 0x%02X)	lexical
-E0105	U+%04X cannot be used as whitespace (whitespace is only space, tab, line feed and carriage return)	lexical
+E0105	U+%04X cannot be used as whitespace (whitespace is only space, tab and line break)	lexical
 E0106	number literal `%s`: the denominator of the fraction is 0	lexical
 E0107	implementation limit: the exponent of the number literal `%s` is too large (the exponent of a Num literal must be at most %d in absolute value)	lexical
 E0108	malformed number literal `%s`	lexical
 E0109	`%s`: a token starting with `%%` must have the form `%%n` (a decimal number without a leading 0)	retired (0.2.0; was: lexical)
-E0110	`%s` is not part of Ranuncula 0.4 (use %s)	lexical
+E0110	`%s` is not part of Ranuncula 0.5 (use %s)	lexical
 E0111	`%s`: `#` can only start `#record(`, `#copy(` and `#re(`	lexical
 E0112	malformed full name `%s` (write names joined by single `.`)	lexical
-E0113	unclosed `{` in a string (write a literal `{` as `\\{`)	lexical
-E0114	`%s`: positional references `%%n` are not part of Ranuncula 0.4 (name the parameters)	lexical
+E0113	unclosed `{` in a string (write a literal `{` as `\\{`)	retired (0.5.0; was: lexical)
+E0114	`%s`: positional references `%%n` are not part of Ranuncula 0.5 (name the parameters)	lexical
 E0115	`%s`: the version form can only be the value of `spec` in `project { }`	lexical
-E0116	a tab cannot be used to indent a line (indent with spaces)	lexical
+E0116	a tab cannot be used to indent a line (indent with spaces)	retired (0.5.0; was: lexical)
 E0117	`,` cannot be used inside brackets (separate elements with spaces, and wrap applications in parentheses)	lexical
-E0118	this line starts left of the block it is in (the items of the block start at column %d; indent the line to that column or deeper)	lexical
+E0118	this line starts left of the block it is in (the items of the block start at column %d; indent the line to that column or deeper)	retired (0.5.0; was: lexical)
+E0119	expected `,` here (every item of a block, including the last one, ends with `,`)	syntax
+E0120	a carriage return (U+000D) must be followed by a line feed (whitespace is only space, tab and line break)	lexical
+E0121	`\\()` in a string is empty (write an expression inside)	lexical
+E0122	unclosed `\\(` in a string (write a literal `\\(` as `\\\\(`)	lexical
+E0123	expected `,` or the rest of the item, but found `%s` (every item of a block ends with `,`)	syntax
+E0124	this `,` ends no item (write `,` once after each item)	syntax
 E0201	an expression that is not a binding appears to the left of `,`	retired (0.2.0; was: syntax)
 E0202	the `(` of the %s has no matching `)`	retired (0.2.0; was: syntax)
 E0203	`)` expected	retired (0.2.0; was: syntax)
@@ -84,7 +90,7 @@ E0261	a source needs at least one `#ns( ... )` or `#project( ... )`	retired (0.2
 E0262	expected %s, but found `%s`	syntax
 E0263	a literal cannot appear in a type (if this is a value, wrap the whole right side in parentheses, like `p: (Point 0 0)`)	syntax
 E0264	`%s` in a pattern must not contain `.`	syntax
-E0265	a string with `{ }` cannot be a pattern	syntax
+E0265	a string with `\\( )` cannot be a pattern	syntax
 E0266	a list pattern can contain `..` only once	syntax
 E0267	write a name or `_` after `..`	syntax
 E0268	`%s` cannot be used in a pattern	syntax
@@ -94,18 +100,18 @@ E0271	`case` needs at least one arm `| pattern -> expression`	syntax
 E0272	`do { }` is empty	syntax
 E0273	write `extern \"module.wasm\" \"function\"`	syntax
 E0274	`()` is not a value (the unit value is `Unit`)	syntax
-E0275	`#re( )` takes exactly one string literal without `{ }`	syntax
+E0275	`#re( )` takes exactly one string literal without `\\( )`	syntax
 E0276	`%s` must start with a constructor name	syntax
 E0277	write a field as `(name expression)`	syntax
-E0278	`{ }` is empty (it needs an expression on its last line)	syntax
-E0279	the last line of `{ }` must be an expression, not a binding	syntax
+E0278	`{ }` is empty (it needs an expression as its last item)	syntax
+E0279	the last item of `{ }` must be an expression, not a binding	syntax
 E0280	write `deprecated \"description\"`	syntax
 E0281	the right side of the binding is empty	syntax
 E0282	`%s`: a binding name must not start with an uppercase letter (types are defined with `type`)	syntax
 E0283	the binding name `%s` must not contain `.`	syntax
 E0284	write the names after `has`	syntax
-E0285	a namespace name starts with an uppercase letter and has no `.`	syntax
-E0286	the right side of a namespace alias is the full name of a namespace	syntax
+E0285	a namespace name starts with an uppercase letter and has no `.`	retired (0.5.0; was: syntax)
+E0286	the right side of a namespace alias is the full name of a namespace	retired (0.5.0; was: syntax)
 E0287	invalid value in `project { }`	syntax
 E0288	a type name starts with an uppercase letter	syntax
 E0289	expected a binding; `%s` starts with an uppercase letter (types are defined with `type`)	syntax
@@ -114,9 +120,11 @@ E0291	a constructor name starts with an uppercase letter	syntax
 E0292	write the names to derive after `derive`	syntax
 E0293	`deprecated` is written twice	syntax
 E0294	this `}` has no matching `{`	syntax
-E0295	a `deprecated` line follows a binding or a type definition	syntax
+E0295	an item cannot start with `deprecated` (write `deprecated \"...\"` before the `,` of a binding or a type definition)	syntax
 E0296	`%s: %s ...` is read as a type annotation, because its right side starts with the type name `%s`; to apply the constructor, write `%s: (%s ...)`	syntax
 E0297	`%s` is a reserved word and cannot be a name	syntax
+E0298	write `|` before every constructor of a type, also the first one (`type %s: | %s ...`)	syntax
+E0299	`ns` is not part of Ranuncula 0.5 (bind a namespace with `%s: { ... },`)	syntax
 E0301	invalid namespace name in `#as`	retired (0.2.0; was: sugar)
 E0302	the target of the namespace alias, `%s`, is not a namespace (write its full name from the root)	sugar
 E0303	the alias `%s` must start with a lowercase ASCII letter and must not contain `.`	retired (0.2.0; was: sugar)
@@ -159,7 +167,7 @@ E0339	the constructor name `%s` must not contain `.`	retired (0.2.0; was: sugar)
 E0340	duplicate constructor name `%s`	sugar
 E0341	the type `%s` in `#derive` is not defined with `#sum`	retired (0.2.0; was: sugar)
 E0342	the type `%s` has a field of function type, so `%s` cannot be derived for it	sugar
-E0343	`derive` can only create `=`, `show`, `display` and `<` (not `%s`)	sugar
+E0343	`derive` can only create `=`, `inspect`, `display` and `<` (not `%s`)	sugar
 E0344	the alias `%s` is defined twice in the same place	sugar
 E0345	the namespace name `%s` must start with a lowercase ASCII letter and must not contain `.`	retired (0.2.0; was: sugar)
 E0346	`extern` can only be the whole right side of a binding directly inside a namespace (with a type annotation)	sugar
@@ -171,11 +179,11 @@ E0351	names with per-type implementations (annotations with holes) can only be d
 E0352	`where` constraints can only be written on annotations directly inside a namespace	sugar
 E0353	per-type implementations can only be written directly inside a namespace	sugar
 E0354	type definitions can only be written directly inside a namespace (not inside `{ }`)	sugar
-E0355	`ns` can only be written directly inside a file or a namespace	sugar
+E0355	a namespace can only be bound directly inside a file or a namespace (not inside `{ }` or `do { }`)	sugar
 E0356	`project { }` can only be written directly inside a file	sugar
 E0357	the type annotation of `%s` has no definition	sugar
 E0358	`do { }` is empty	sugar
-E0359	the last line of `do { }` must be an expression, not a binding	sugar
+E0359	the last item of `do { }` must be an expression, not a binding	sugar
 E0360	the type parameter `%s` appears twice	sugar
 E0361	`%s`: an `extern` binding needs a type annotation `%s: Type`	sugar
 E0362	a declaration with holes cannot have `where` constraints	sugar
@@ -198,6 +206,8 @@ E0382	the `pure` arm of `handle` takes exactly one pattern (`| pure x -> body`)	
 E0383	effect declarations can only be written directly inside a namespace (not inside `{ }`)	effect
 E0384	`%s` is defined twice in the same place	sugar
 E0385	the operation `%s` is declared twice	effect
+E0386	`,` cannot be used in an effect row (separate the effects with spaces, and wrap applied effects in parentheses: `{Io (Fail Error)}`)	syntax
+E0388	`%s: ...`: a name starting with an uppercase letter binds a namespace (`%s: { ... }`) or an alias of a namespace (`%s: Full.Name`); types are defined with `type`	syntax
 E0401	`%s`: `%%` must be followed by a decimal number without a leading 0	type
 E0402	%s: `%s` and `%s` do not match	type
 E0403	%s: where `%s` is expected, a value of type `%s` cannot be used%s	type
@@ -224,7 +234,7 @@ E0423	`@` must follow a name	type
 E0424	`@` takes a type, not the type variable `%s`	type
 E0425	`%s` uses `%s` for the type variable `%s`, so its annotation needs `where %s has %s`	type
 E0426	`where ... has %s`: `%s` is not a name with per-type implementations	type
-E0427	a declaration can use only one kind of hole (declarations like `_a -> _b` are not supported in 0.4)	type
+E0427	a declaration can use only one kind of hole (declarations like `_a -> _b` are not supported)	type
 E0428	the type `%s` does not fit the hole of `%s`	type
 E0429	the names bound by this pattern are not functions (the type is `%s`) but the right side refers to them, directly or through other bindings	retired (0.4.0; was: type)
 E0430	a type parameter cannot be used here	type
@@ -254,10 +264,10 @@ E0453	in the namespace `%s`, `%s` is defined twice	name
 E0454	there are two namespaces named `%s`	name
 E0455	`#deprecated`: the namespace `%s` has no `%s` directly inside it	retired (0.2.0; was: name)
 E0456	`%s` is marked `deprecated` twice	name
-E0457	there is no entry to run (write `project { entry: Main.main }`)	name
+E0457	there is no entry to run (write `project { entry: Main.main, },`)	name
 E0458	the entry `%s` is not defined (write the full name, like `Main.main`)	name
 E0459	type variables remain in the entry `%s`, so implementations cannot be selected (required: %s)	name
-E0460	the entry `%s` has the type `%s`, which is neither `Eff {Io} a` nor a type with `show` (if the type is not decided, write a type annotation or `@`)	name
+E0460	the type `%s` of the entry `%s` is not decided, so it cannot be printed (write a type annotation or `@`)	name
 E0461	inside an implementation of `%s`, it cannot call itself at a different type (polymorphic recursion; see the reference section on polymorphic recursion)	instance
 E0462	resolving the implementation of `%s` does not terminate (the type required by the implementation is not smaller than the original type)	instance
 E0463	no implementation of `%s` matches the type `%s` (it matches none of the implementation types)	instance
@@ -317,7 +327,7 @@ E0519	write `#copy(` as `#copy(Constructor value (field expression)...)`	#record
 E0530	`%s` refers to itself, directly or through other bindings, but its right side does not start with `\\`, a constructor application or a list literal	type
 E0531	the right side of this destructuring refers to the names it binds, directly or through other bindings (only a right side starting with `\\`, a constructor application or a list literal can refer to itself)	type
 E0532	`%s` is an effect, not a type (write it in the effect row of `Eff`, like `Eff {%s} a`)	effect
-E0533	the first argument of `Eff` is an effect row, like `{Io}` or `{Fail e ..r}`	effect
+E0533	the first argument of `Eff` is an effect row, like `{Io}` or `{(Fail e) ..r}`	effect
 E0534	write an effect name in an effect row	effect
 E0535	`%s` is a type, not an effect (an effect row holds effects such as `Io` and `Fail e`)	effect
 E0536	the effect `%s` is not defined	effect
@@ -328,6 +338,7 @@ E0540	the entry `%s` can raise the effect `%s`, which is not handled (handle it 
 E0541	the effects of the entry `%s` are not known (write its type, like `%s: Io Unit`)	effect
 E0543	`%s` is not an operation of an effect	effect
 E0544	the operation `%s` takes %d arguments, but the arm has %d patterns	effect
+E0545	the entry `%s` has the type `%s`, which is neither `Eff {Io} a` nor a type with `inspect`	name
 E0601	implementation limit: the expression is nested too deeply to check (split deeply nested parentheses, long `|>` chains or `do` blocks, or `case` with many arms)	project and loading
 E0602	there are two `project { }`s (a program has at most one)	project and loading
 E0603	both proj.rncl and main.rncl contain `#project`	retired (0.2.0; was: project and loading)
@@ -337,12 +348,12 @@ E0606	`#project` sources: `%s` is not a .rncl file	retired (0.2.0; was: project 
 E0607	the source contains an unpaired surrogate (U+%04X)	project and loading
 E0608	`%s` is written twice in `project { }`	project and loading
 E0609	`entry` is the full name of a definition, such as `Main.main`	project and loading
-E0610	`spec` is a version such as `0.4` or `0.4.1`	project and loading
-E0611	the namespace `%s` is written in two files (write each `ns` in one file)	project and loading
+E0610	`spec` is a version such as `0.5` or `0.5.1`	project and loading
+E0611	the namespace `%s` is written in two files (write each namespace `Name: { }` in one file)	project and loading
 E0612	in a program of several files, a file holds only `ns Name { }` and `project { }`	retired (0.4.0; was: project and loading)
-E0613	the namespace `%s` is written twice in this file (bindings outside `ns` are the namespace `Main`)	project and loading
+E0613	the namespace `%s` is written twice in this file (bindings outside a namespace are the namespace `Main`)	project and loading
 E0614	unknown item `%s` in `project { }` (the items are `entry` and `spec`)	project and loading
-E0615	bindings outside `ns` are written in two files, `%s` and `%s` (only one file of a program can have them; wrap the bindings of the other file in `ns Name { }`)	project and loading
+E0615	bindings outside a namespace are written in two files, `%s` and `%s` (only one file of a program can have them; wrap the bindings of the other file in `Name: { },`)	project and loading
 E0701	the module `%s` uses ABI version %d (ranuncula_abi_version); Rana supports %d	extension module
 E0702	the module `%s` does not export ranuncula_abi_version : () -> i32, which returns its ABI version	extension module
 E0703	cannot call ranuncula_abi_version of the module `%s`: %s	extension module
@@ -366,7 +377,7 @@ W0009	write `#derive` in the namespace that defines the type `%s` (here it becom
 W0010	the project spec %s differs from the version %s of the running Rana	warning
 W0011	the `#project` in this source is ignored (write `#project` in proj.rncl or main.rncl)	retired (0.2.0; was: warning)
 W0012	the `#project` in the source is ignored (in single-source mode only that source is read)	retired (0.2.0; was: warning)
-W0013	this line has no name and is not evaluated (to run steps in order, use `do { }`)	warning
+W0013	this item has no name and is not evaluated (to run steps in order, use `do { }`)	warning
 R0001	out of memory	runtime failure
 R0002	out of memory (the value to display is nested too deeply)	runtime failure
 R0003	out of memory (%s)	runtime failure
@@ -378,3 +389,5 @@ R0008	the wasm function %s trapped: %s	runtime failure
 R0009	`resume` was used twice for the same operation (an operation can be resumed at most once)	runtime failure
 R0010	Test.run-io: the operation `%s` is not standard input or output (handle it with `handle`)	runtime failure
 R0999	internal error: %s	internal error
+W0014	this `{ }` has no bindings, so it is the same as `( )` (write `( )`)	warning
+W0015	`resume` is used twice in this arm (a resumption can be used once; the second use is a runtime error)	warning

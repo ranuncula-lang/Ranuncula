@@ -2,14 +2,14 @@
 ;; warning: W0002
 ;; 0.11.0 "Types of bindings in expressions": re-annotating a name with instances inside an expression is a binding that hides the name (warning)
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
+Main: {
   f: \p1. {
-      show: a -> Text
-      show: \(p2 Num). "i"
-      show p1
-    }
-  main: f 1
-}
+      inspect: a -> Text,
+      inspect: \(p2 Num). "i",
+      inspect p1,
+    },
+  main: f 1,
+},

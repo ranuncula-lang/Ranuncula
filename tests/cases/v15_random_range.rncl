@@ -1,16 +1,16 @@
 ;; expect: True
 ;; spec "Random numbers": draw values from 1 to 6 200 times; all are in range
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
+Main: {
   go: \(p1 Num) (p2 Seed) (p3 Bool). case = p1 0
       | True -> p3
       | False -> {
-          r: Random.int 1 6 p2
-          v: Pair.fst r
-          go (- p1 1) (Pair.snd r) (and p3 (and (>= v 1) (<= v 6)))
-        }
-  main: go 200 (Random.seed-of 123) True
-}
+          r: Random.int 1 6 p2,
+          v: Pair.fst r,
+          go (- p1 1) (Pair.snd r) (and p3 (and (>= v 1) (<= v 6))),
+        },
+  main: go 200 (Random.seed-of 123) True,
+},

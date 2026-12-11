@@ -2,11 +2,11 @@
 ;; no-warning
 ;; spec "#deprecated": references from inside the same namespace do not warn
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
+Main: {
   old: \(p1 Num). * p1 2
-    deprecated "use new"
-  main: old 3
-}
+    deprecated "use new",
+  main: old 3,
+},

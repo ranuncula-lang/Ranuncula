@@ -1,12 +1,12 @@
 ;; error: E0501
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
+Main: {
   g: \(m Maybe Num). {
-      (Some x): m
-      x
-    }
-  main: 1
-}
+      (Some x): m,
+      x,
+    },
+  main: 1,
+},

@@ -1,7 +1,7 @@
-(* Surface syntax of Ranuncula 0.4 and its parser
+(* Surface syntax of Ranuncula 0.5 and its parser
 
-   The parser works on the token list of Lexer. Newline tokens separate the items of a block (the file, ns { }, { }, do { },
-   project { } and effect { }); the lexer emits them by the indentation rule (A44).
+   The parser works on the token list of Lexer. Every item of a block (the file, a namespace `Name: { }`, `{ }`, `do { }`,
+   `project { }` and `effect Name { }`) ends with a Comma token (A48); line breaks and indentation have no meaning.
    The right side of a binding is classified as a type annotation or a value by the rules of "Classifying the right side" (A13-2);
    for rule 4 the parser needs the set of defined type names, which a pre-pass collects from all sources (type_names). *)
 open Errors
@@ -14,7 +14,7 @@ type ty =
   | TVar of string * pos (* lowercase type variable, or a hole _a *)
   | TApp of ty * ty list * pos
   | TArrow of ty * ty * pos
-  | TRow of ty list * (string * pos) option * pos (* effect row {E1 a, E2 ..r} (A43) *)
+  | TRow of ty list * (string * pos) option * pos (* effect row {(E1 a) E2 ..r} (A43, A51) *)
 
 type pat =
   | PWild of pos
@@ -155,7 +155,54 @@ let expected s what =
 
 let expect_sym s c what = match (peek s).tok with Sym x when x = c -> next s | _ -> expected s what
 
-let skip_newlines s = while (peek s).tok = Newline do advance s done
+(* the end of the token before the current one (where a missing `,` belongs) *)
+let prev_stop s = if s.i = 0 then (peek s).pos else { (peek s).pos with off = s.toks.(s.i - 1).stop }
+
+(* every item of a block ends with `,` (A48) *)
+let expect_comma s =
+  let t = peek s in
+  match t.tok with
+  | Comma -> advance s
+  | Sym "}" | Eof -> syntax_err (prev_stop s) (Msg.p "E0119" "expected `,` here (every item of a block, including the last one, ends with `,`)")
+  | _ when t.line_start -> syntax_err (prev_stop s) (Msg.p "E0119" "expected `,` here (every item of a block, including the last one, ends with `,`)")
+  | _ -> syntax_err t.pos (Msg.p "E0123" "expected `,` or the rest of the item, but found `%s` (every item of a block ends with `,`)" (tok_text t.tok))
+
+(* A missing `,` usually makes the next item part of the previous one, and the error shows up later. When an error occurs in
+   an item and a line inside the item starts like a new item (`name:`, `name <-`, `type`, ...), report the missing `,` at the
+   end of the line before it (A48: the line breaks are a hint) *)
+let comma_hint s start (epos : pos) =
+  let n = Array.length s.toks in
+  let starts_item j =
+    j + 1 < n
+    && match (s.toks.(j).tok, s.toks.(j + 1).tok) with
+       | Name _, Sym (":" | "<-" | "@") | Kw ("type" | "alias" | "effect" | "project"), _ -> true
+       | _ -> false
+  in
+  (* only lines at the level of the item (not inside its brackets, which have their own items) *)
+  let rec go j depth =
+    if j >= n || s.toks.(j).pos.off > epos.off || s.toks.(j).tok = Eof then None
+    else
+      match s.toks.(j).tok with
+      | Sym ("(" | "[" | "{" | "%{" | "#record(" | "#copy(" | "#re(") -> go (j + 1) (depth + 1)
+      | Sym (")" | "]" | "}") -> go (j + 1) (depth - 1)
+      | _ ->
+          if depth = 0 && s.toks.(j).line_start && starts_item j && s.toks.(j).pos.src == epos.src then Some { epos with off = s.toks.(j - 1).stop }
+          else go (j + 1) depth
+  in
+  go (start + 1) 0
+
+let with_comma_hint s f =
+  let start = s.i in
+  try f ()
+  with Errors.Error (Errors.Syntax, m, Some epos) as ex when m.Msg.code <> "E0119" -> (
+    match comma_hint s start epos with
+    | Some pos -> syntax_err pos (Msg.p "E0119" "expected `,` here (every item of a block, including the last one, ends with `,`)")
+    | None -> raise ex)
+
+let no_extra_comma s =
+  match (peek s).tok with
+  | Comma -> syntax_err (peek s).pos (Msg.p "E0124" "this `,` ends no item (write `,` once after each item)")
+  | _ -> ()
 
 (* index of the token closing the bracket opened at index k *)
 let matching s k =
@@ -180,7 +227,7 @@ let rhs_end s k =
       match s.toks.(j).tok with
       | Sym ("(" | "[" | "{" | "%{" | "#record(" | "#copy(" | "#re(") -> go (j + 1) (depth + 1)
       | Sym (")" | "]" | "}") -> if depth = 0 then j else go (j + 1) (depth - 1)
-      | Newline | Eof when depth = 0 -> j
+      | Comma | Eof when depth = 0 -> j
       | Kw "deprecated" when depth = 0 -> j
       | _ -> go (j + 1) depth
   in
@@ -214,13 +261,13 @@ and parse_tatom s =
       ignore (expect_sym s ")" "`)`");
       ty
   | Sym "{" ->
-      (* an effect row: {Io, Fail Error}, {Fail e ..r}, {..r}, {} *)
+      (* an effect row (A51): {Io (Fail Error)}, {(Fail e) ..r}, {..r}, {} *)
       advance s;
       let effs = ref [] and tail = ref None in
       let rec go () =
-        skip_newlines s;
         match (peek s).tok with
         | Sym "}" -> advance s
+        | Comma -> syntax_err (peek s).pos (Msg.p "E0386" "`,` cannot be used in an effect row (separate the effects with spaces, and wrap applied effects in parentheses: `{Io (Fail Error)}`)")
         | Sym ".." -> (
             let dt = next s in
             if !tail <> None then syntax_err dt.pos (Msg.p "E0370" "an effect row can have only one `..`");
@@ -229,7 +276,7 @@ and parse_tatom s =
             | _ -> syntax_err dt.pos (Msg.p "E0371" "write a type variable after `..` in an effect row"))
         | _ ->
             if !tail <> None then syntax_err (peek s).pos (Msg.p "E0372" "`..r` must be the last part of an effect row");
-            effs := with_nest s 0 (fun () -> parse_tapp s) :: !effs;
+            effs := with_nest s 0 (fun () -> parse_tatom s) :: !effs;
             go ()
       in
       go ();
@@ -274,7 +321,7 @@ and parse_patom s =
   | Num q -> advance s; PNum (NNum q, t.pos)
   | Float f -> advance s; PNum (NFloat f, t.pos)
   | Str x -> advance s; PStr (x, t.pos)
-  | Interp _ -> syntax_err t.pos (Msg.p "E0265" "a string with `{ }` cannot be a pattern")
+  | Interp _ -> syntax_err t.pos (Msg.p "E0265" "a string with `\\( )` cannot be a pattern")
   | Sym "(" ->
       advance s;
       let p = parse_pat s in
@@ -414,7 +461,7 @@ and parse_prefix s =
       let rec go () =
         let tk = peek s in
         match tk.tok with
-        | Sym "|" when my_nest = 0 || not tk.line_start ->
+        | Sym "|" ->
             advance s;
             let pats = ref [ parse_pat s ] in
             while (peek s).tok = Sym "|" do advance s; pats := parse_pat s :: !pats done;
@@ -442,7 +489,7 @@ and parse_prefix s =
       let rec go () =
         let tk = peek s in
         match tk.tok with
-        | Sym "|" when my_nest = 0 || not tk.line_start ->
+        | Sym "|" ->
             advance s;
             let op, op_pos =
               match peek s with
@@ -467,18 +514,17 @@ and parse_prefix s =
       | _ -> syntax_err t.pos (Msg.p "E0273" "write `extern \"module.wasm\" \"function\"`"))
   | _ -> expected s "an expression"
 
-(* lines of a { } or do { } until the closing `}` (consumed) *)
+(* items of a { } or do { } until the closing `}` (consumed); each ends with `,` *)
 and parse_lines : 'a. st -> (unit -> 'a) -> 'a list =
  fun s one ->
   let out = ref [] in
   let rec go () =
-    skip_newlines s;
+    no_extra_comma s;
     match (peek s).tok with
     | Sym "}" -> advance s
     | Eof -> expected s "`}`"
     | _ ->
-        out := one () :: !out;
-        (match (peek s).tok with Newline | Sym "}" -> () | _ -> expected s "a line break or `}`");
+        out := with_comma_hint s (fun () -> let x = one () in expect_comma s; x) :: !out;
         go ()
   in
   go ();
@@ -501,6 +547,8 @@ and parse_stmt s =
       let p = parse_patom s in
       ignore (expect_sym s ":" "`:`");
       SDestr (p, parse_expr s, t.pos)
+  | Name n, Sym ":" when is_upper_name n ->
+      syntax_err (peek s).pos (Msg.p "E0355" "a namespace can only be bound directly inside a file or a namespace (not inside `{ }` or `do { }`)")
   | _ -> SExpr (parse_expr s)
 
 and destr_ahead s = match matching s s.i with Some j -> j + 1 < Array.length s.toks && s.toks.(j + 1).tok = Sym ":" | None -> false
@@ -521,10 +569,12 @@ and parse_atom s =
            (function
              | PText x -> IText x
              | PCode (toks, off) ->
+                 (* \( expression ) (A52) *)
                  let sub = { toks = Array.of_list toks; i = 0; internal = s.internal; nest = 0 } in
                  let p = { t.pos with off } in
-                 let items, last = parse_block_body sub (fun () -> (peek sub).tok = Eof) p in
-                 ICode (items, last, p))
+                 let e = parse_expr sub in
+                 if (peek sub).tok <> Eof then expected sub "`)` (an interpolation `\\( )` holds one expression)";
+                 ICode ([], e, p))
            parts,
          t.pos)
   | Sym "(" ->
@@ -544,8 +594,8 @@ and parse_atom s =
   | Sym "{" ->
       advance s;
       with_nest s 0 (fun () ->
-          let items, last = parse_block_body s (fun () -> false) t.pos in
-          if items = [] then (match last with EParen _ -> last | e -> EParen (e, t.pos)) else EBlock (items, last, t.pos))
+          let items, last = parse_block_body s t.pos in
+          EBlock (items, last, t.pos))
   | Sym "#record(" ->
       advance s;
       with_nest s 0 (fun () ->
@@ -564,7 +614,7 @@ and parse_atom s =
       advance s;
       match (next s) with
       | { tok = Str x; pos; _ } -> ignore (expect_sym s ")" "`)`"); ERe (x, pos, t.pos)
-      | _ -> syntax_err t.pos (Msg.p "E0275" "`#re( )` takes exactly one string literal without `{ }`"))
+      | _ -> syntax_err t.pos (Msg.p "E0275" "`#re( )` takes exactly one string literal without `\\( )`"))
   | _ -> expected s "an expression"
 
 and elems s close =
@@ -617,26 +667,13 @@ and field_list s =
   go ();
   List.rev !out
 
-(* bindings and the last expression of a { } (the `}` is consumed unless at_end says the end is reached) *)
-and parse_block_body s at_end p =
-  let lines = ref [] in
-  let rec go () =
-    skip_newlines s;
-    if at_end () then ()
-    else
-      match (peek s).tok with
-      | Sym "}" -> advance s
-      | Eof -> expected s "`}`"
-      | _ ->
-          lines := parse_item s ~block:true :: !lines;
-          (match (peek s).tok with Newline | Sym "}" -> () | Eof when at_end () -> () | _ -> expected s "a line break or `}`");
-          go ()
-  in
-  go ();
-  match !lines with
-  | [] -> syntax_err p (Msg.p "E0278" "`{ }` is empty (it needs an expression on its last line)")
+(* bindings and the last expression of a { } (the `}` is consumed) *)
+and parse_block_body s p =
+  let lines = parse_lines s (fun () -> parse_item s ~block:true) in
+  match List.rev lines with
+  | [] -> syntax_err p (Msg.p "E0278" "`{ }` is empty (it needs an expression as its last item)")
   | IExpr e :: rest -> (List.rev rest, e)
-  | _ :: _ -> syntax_err p (Msg.p "E0279" "the last line of `{ }` must be an expression, not a binding")
+  | _ :: _ -> syntax_err p (Msg.p "E0279" "the last item of `{ }` must be an expression, not a binding")
 
 (* ---- bindings ---- *)
 and deprecation s =
@@ -704,24 +741,26 @@ and parse_where s =
 
 and parse_item ?(block = false) s =
   if (peek s).tok = Kw "deprecated" then
-    syntax_err (peek s).pos (Msg.p "E0295" "a `deprecated` line follows a binding or a type definition");
+    syntax_err (peek s).pos (Msg.p "E0295" "an item cannot start with `deprecated` (write `deprecated \"...\"` before the `,` of a binding or a type definition)");
   let t = peek s in
   match (t.tok, (peek_at s 1).tok) with
-  | Kw "ns", _ -> (
+  | Name "ns", Name n when is_upper_name n ->
+      syntax_err t.pos (Msg.p "E0299" "`ns` is not part of Ranuncula 0.5 (bind a namespace with `%s: { ... },`)" n)
+  | Name name, Sym ":" when is_upper_name name && not (String.contains name '.') -> (
+      (* a namespace `Name: { ... }` or an alias of a namespace `Name: Full.Name` (A50) *)
       advance s;
-      let nt = peek s in
-      let name = match nt.tok with Name n when is_upper_name n && not (String.contains n '.') -> advance s; n | _ -> syntax_err nt.pos (Msg.p "E0285" "a namespace name starts with an uppercase letter and has no `.`") in
-      match (peek s).tok with
-      | Sym ":" -> (
-          advance s;
-          match peek s with
-          | { tok = Name target; pos; _ } when is_upper_name target -> advance s; INsAlias (name, nt.pos, target, pos)
-          | t2 -> syntax_err t2.pos (Msg.p "E0286" "the right side of a namespace alias is the full name of a namespace"))
-      | Sym "{" ->
+      advance s;
+      match peek s with
+      | { tok = Sym "{"; _ } ->
           advance s;
           let items = with_nest s 0 (fun () -> parse_lines s (fun () -> parse_item s)) in
-          INs (name, nt.pos, items)
-      | _ -> expected s "`{` or `:` after the namespace name")
+          INs (name, t.pos, items)
+      | { tok = Name target; pos; _ } when is_upper_name target && (match (peek_at s 1).tok with Comma | Sym "}" | Eof -> true | _ -> false) ->
+          advance s;
+          INsAlias (name, t.pos, target, pos)
+      | t2 ->
+          syntax_err t2.pos
+            (Msg.p "E0388" "`%s: ...`: a name starting with an uppercase letter binds a namespace (`%s: { ... }`) or an alias of a namespace (`%s: Full.Name`); types are defined with `type`" name name name))
   | Kw "project", _ ->
       advance s;
       ignore (expect_sym s "{" "`{` after `project`");
@@ -826,8 +865,10 @@ and parse_typedef s =
     params := ((match v.tok with Name v -> v | _ -> ""), v.pos) :: !params
   done;
   ignore (expect_sym s ":" "`:` after the type name");
-  if (peek s).tok = Sym "|" then advance s;
   let ctor () =
+    (match (peek s).tok with
+    | Sym "|" -> advance s
+    | _ -> syntax_err (peek s).pos (Msg.p "E0298" "write `|` before every constructor of a type, also the first one (`type %s: | %s ...`)" name (tok_text (peek s).tok)));
     let ct = next s in
     match ct.tok with
     | Name c when is_upper_name c && not (String.contains c '.') ->
@@ -848,7 +889,7 @@ and parse_typedef s =
     | _ -> syntax_err ct.pos (Msg.p "E0291" "a constructor name starts with an uppercase letter")
   in
   let ctors = ref [ ctor () ] in
-  while (peek s).tok = Sym "|" do advance s; ctors := ctor () :: !ctors done;
+  while (peek s).tok = Sym "|" do ctors := ctor () :: !ctors done;
   let derive = ref [] and dep = ref None in
   let rec tail () =
     match (peek s).tok with
@@ -870,20 +911,24 @@ and parse_typedef s =
   tail ();
   { tname = name; tpos = nt.pos; tparams = List.rev !params; tctors = List.rev !ctors; tderive = List.rev !derive; tdep = !dep }
 
-(* a whole source: bindings separated by line breaks *)
+(* a whole source: items, each ending with `,` *)
 let parse_source ?(internal = false) toks =
   let s = { toks = Array.of_list toks; i = 0; internal; nest = 0 } in
   let items = ref [] in
   let rec go () =
-    skip_newlines s;
+    no_extra_comma s;
     match (peek s).tok with
     | Eof -> ()
+    | Sym "}" -> syntax_err (peek s).pos (Msg.p "E0294" "this `}` has no matching `{`")
     | _ ->
-        items := parse_item s :: !items;
-        (match (peek s).tok with
-        | Newline | Eof -> ()
-        | Sym "}" -> syntax_err (peek s).pos (Msg.p "E0294" "this `}` has no matching `{`")
-        | _ -> expected s "a line break");
+        items :=
+          with_comma_hint s (fun () ->
+              let x = parse_item s in
+              (match (peek s).tok with
+              | Sym "}" -> syntax_err (peek s).pos (Msg.p "E0294" "this `}` has no matching `{`")
+              | _ -> expect_comma s);
+              x)
+          :: !items;
         go ()
   in
   go ();

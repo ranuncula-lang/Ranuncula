@@ -1,16 +1,16 @@
 ;; expect: 4
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Geo {
-  type P: Pt Num
-}
+Geo: {
+  type P: | Pt Num,
+},
 
-ns Main {
-  ns G: Geo
-  f: G.P -> Num
+Main: {
+  G: Geo,
+  f: G.P -> Num,
   f: \p1. case p1
-      | G.Pt x -> x
-  main: f (G.Pt 4)
-}
+      | G.Pt x -> x,
+  main: f (G.Pt 4),
+},

@@ -1,13 +1,13 @@
 ;; expect: ["one" "many" "none"]
 ;; no-warning
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
+Main: {
   count: \(xs List Num). case xs
       | Cons _ Nil -> "one"
       | Cons _ _ -> "many"
-      | Nil -> "none"
-  main: [(count [1]) (count [1 2]) (count [])]
-}
+      | Nil -> "none",
+  main: [(count [1]) (count [1 2]) (count [])],
+},

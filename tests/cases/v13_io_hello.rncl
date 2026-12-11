@@ -2,11 +2,11 @@
 ;; stdin: Taro
 ;; example of spec "Io and input/output"
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
+Main: {
   main: then (\p1. case p1
       | Some name -> Io.println (Text.concat "hello, " name)
-      | None -> Io.exit 1) Io.read-line
-}
+      | None -> Io.exit 1) Io.read-line,
+},

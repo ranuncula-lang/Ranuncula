@@ -1,8 +1,8 @@
 ;; expect: [(Some Lt) None (Some Eq)]
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
-  main: [(partial-compare 1 2) (partial-compare nan 1.0f) (partial-compare (~ 0.0f) 0.0f)]
-}
+Main: {
+  main: [(partial-compare 1 2) (partial-compare nan 1.0f) (partial-compare (~ 0.0f) 0.0f)],
+},

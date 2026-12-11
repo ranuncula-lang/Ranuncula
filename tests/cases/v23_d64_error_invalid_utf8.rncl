@@ -1,9 +1,9 @@
 ;; expect: ["InvalidUtf8" "True" "False"]
 ;; 0.23 (D64) spec "Error": invalid-utf8 was added
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
-  main: [(show InvalidUtf8) (show (= InvalidUtf8 InvalidUtf8)) (show (= InvalidUtf8 InvalidNumber))]
-}
+Main: {
+  main: [(inspect InvalidUtf8) (inspect (= InvalidUtf8 InvalidUtf8)) (inspect (= InvalidUtf8 InvalidNumber))],
+},

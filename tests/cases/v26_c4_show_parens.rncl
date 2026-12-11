@@ -4,13 +4,13 @@
 ;; it is not bracketed. Everything else (2 or more atoms, anything containing `,`, anything syntactically invalid) is bracketed. The empty string is not bracketed.
 ;; this applies to hand-written show instances too
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
-  type T: T Text
-  show @T: \t. case t
-    | T s -> s
-  ts: ["a" "a b" "x , y" "" "[1] 2" "[1]" "-inf" "\"s\"" "("]
-  main: Io.all [(Io.println (show (map T ts))) (Io.println (Text.join " " (map (\(p3 Text). show (Some (T p3))) ["a" "a b" "x , y" "" "#record(X (a 1))"])))]
-}
+Main: {
+  type T: | T Text,
+  inspect @T: \t. case t
+    | T s -> s,
+  ts: ["a" "a b" "x , y" "" "[1] 2" "[1]" "-inf" "\"s\"" "("],
+  main: Io.all [(Io.println (inspect (map T ts))) (Io.println (Text.join " " (map (\(p3 Text). inspect (Some (T p3))) ["a" "a b" "x , y" "" "#record(X (a 1))"])))],
+},

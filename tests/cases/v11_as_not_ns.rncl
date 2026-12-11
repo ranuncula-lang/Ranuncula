@@ -1,13 +1,13 @@
 ;; error: E0302
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Util {
-  x: 5
-}
+Util: {
+  x: 5,
+},
 
-ns Main {
-  ns U: Util.X
-  main: 1
-}
+Main: {
+  U: Util.X,
+  main: 1,
+},

@@ -1,9 +1,9 @@
 ;; expect: ["nan" "inf" "-inf"]
 ;; D52: nan and inf remain
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
-  main: [(show nan) (show inf) (show (~ inf))]
-}
+Main: {
+  main: [(inspect nan) (inspect inf) (inspect (~ inf))],
+},

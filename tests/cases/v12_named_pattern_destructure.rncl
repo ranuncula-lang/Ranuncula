@@ -1,13 +1,13 @@
 ;; expect: "rei:ja"
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
-  type User: User (name Text) (age Num) (lang Text)
+Main: {
+  type User: | User (name Text) (age Num) (lang Text),
   f: \(u User). {
-      (User (name) (lang)): u
-      + name (+ ":" lang)
-    }
-  main: f (User "rei" 20 "ja")
-}
+      (User (name) (lang)): u,
+      + name (+ ":" lang),
+    },
+  main: f (User "rei" 20 "ja"),
+},

@@ -1,9 +1,9 @@
 ;; error: E0530
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
-  x: x
-  main: x
-}
+Main: {
+  x: x,
+  main: x,
+},

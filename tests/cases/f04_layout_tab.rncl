@@ -1,6 +1,0 @@
-;; error: E0116
-;; 0.4 (A44): a tab in the indentation at the start of a line is an error
-project { entry: Main.main }
-
-main: 1 
-	|> show

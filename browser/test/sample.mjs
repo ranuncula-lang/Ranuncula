@@ -1,6 +1,6 @@
 // Run the appendix sample (examples/sample) in the browser version and check that it prints 245.
 // The browser version receives only one source, so lib.rncl and main.rncl are joined and passed together
-// (both consist only of ns { } and project { }, so joining them does not change the meaning).
+// (both consist only of namespaces `Name: { },` and `project { },`, so joining them does not change the meaning).
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";

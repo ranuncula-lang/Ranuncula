@@ -1,9 +1,9 @@
 ;; error: E0466
 ;; spec "List of built-in functions": Io a has no show
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
-  main: show (Io.println "x")
-}
+Main: {
+  main: inspect (Io.println "x"),
+},

@@ -1,10 +1,10 @@
-;; expect: "%\{1 \"b\"}"
+;; expect: "%{1 \"b\"}"
 ;; D40 / spec "#map": overlap of non-literal keys is not checked; the later one wins
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
-  k: 1
-  main: show %{k "a" 1 "b"}
-}
+Main: {
+  k: 1,
+  main: inspect %{k "a" 1 "b"},
+},

@@ -1,9 +1,9 @@
 ;; expect: [inf -inf 9007199254740992.0f 9007199254740996.0f]
 ;; 0.13.0: num.to-float gives the nearest value (ties to even). inf when out of range
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
-  main: [(Num.to-float (^ 10 400)) (Num.to-float (~ (^ 10 400))) (Num.to-float (+ (^ 2 53) 1)) (Num.to-float (+ (^ 2 53) 3))]
-}
+Main: {
+  main: [(Num.to-float (^ 10 400)) (Num.to-float (~ (^ 10 400))) (Num.to-float (+ (^ 2 53) 1)) (Num.to-float (+ (^ 2 53) 3))],
+},

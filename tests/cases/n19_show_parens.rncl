@@ -1,9 +1,9 @@
 ;; expect: ["Some [1 2]" "Some -inf" "Some \"a b\"" "Some (Some 5)" "Some -3"]
 ;; N19 / spec "show format": bracketed only when the result is an application of 2 or more atoms
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
-  main: [(show (Some [1 2])) (show (Some (~ inf))) (show (Some "a b")) (show (Some (Some 5))) (show (Some -3))]
-}
+Main: {
+  main: [(inspect (Some [1 2])) (inspect (Some (~ inf))) (inspect (Some "a b")) (inspect (Some (Some 5))) (inspect (Some -3))],
+},

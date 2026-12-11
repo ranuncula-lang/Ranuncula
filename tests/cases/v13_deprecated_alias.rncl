@@ -2,15 +2,15 @@
 ;; warning: W0001
 ;; spec "#deprecated": references through an #as alias also warn
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Util {
+Util: {
   one: 1
-    deprecated "do not use"
-}
+    deprecated "do not use",
+},
 
-ns Main {
-  ns U: Util
-  main: U.one
-}
+Main: {
+  U: Util,
+  main: U.one,
+},

@@ -2,10 +2,10 @@
 ;; no-warning
 ;; 0.2 (A14-5): no warning when spec is 0.2, the first two numbers of the running Rana
 project {
-  entry: Main.main
-  spec: 0.4
-}
+  entry: Main.main,
+  spec: 0.5,
+},
 
-ns Main {
-  main: 1
-}
+Main: {
+  main: 1,
+},

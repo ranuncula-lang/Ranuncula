@@ -1,9 +1,9 @@
 ;; expect: 7
 ;; spec "Numeric literals": leading 0s are allowed
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
-  main: 007
-}
+Main: {
+  main: 007,
+},

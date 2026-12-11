@@ -4,11 +4,11 @@
 ;; out: [1 2]
 ;; spec "Io and input/output": I/O happens in the order joined by io.then. The same value may be joined twice. Discarded values are not run
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
-  b: Io.println "b"
-  unused: Io.println "never"
-  main: then (\p1. Io.println (show p1)) (then (\p2. Io.all [(pure 1) (pure 2)]) (then (\p3. Io.println "c") (then (\p4. b) (Io.println "a"))))
-}
+Main: {
+  b: Io.println "b",
+  unused: Io.println "never",
+  main: then (\p1. Io.println (inspect p1)) (then (\p2. Io.all [(pure 1) (pure 2)]) (then (\p3. Io.println "c") (then (\p4. b) (Io.println "a")))),
+},

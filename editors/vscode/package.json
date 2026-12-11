@@ -1,8 +1,8 @@
 {
   "name": "rana-ranuncula",
   "displayName": "Ranuncula (rana lsp)",
-  "description": "Ranuncula language support via rana lsp: diagnostics, hover, go to definition, completion and formatting",
-  "version": "0.4.0",
+  "description": "Ranuncula language support via rana lsp: diagnostics, hover, go to definition, completion, formatting and a quickfix for a missing `,`",
+  "version": "0.5.0",
   "publisher": "rana",
   "license": "MIT",
   "private": true,

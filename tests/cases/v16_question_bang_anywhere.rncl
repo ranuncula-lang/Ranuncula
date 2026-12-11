@@ -1,12 +1,12 @@
 ;; expect: [1 2 3]
 ;; spec 0.16.0 "? in names": lexically, ! and ? may appear anywhere in an identifier, including the start
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
-  ?a: 1
-  b!c: 2
-  !d?: 3
-  main: [?a b!c !d?]
-}
+Main: {
+  ?a: 1,
+  b!c: 2,
+  !d?: 3,
+  main: [?a b!c !d?],
+},

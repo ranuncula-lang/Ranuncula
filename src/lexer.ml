@@ -1,13 +1,11 @@
-(* Lexical analysis (Ranuncula 0.4, "Lexical rules" and "Separating items" (A44))
+(* Lexical analysis (Ranuncula 0.5, "Lexical rules" and "Separating items" (A48))
 
    - `;` starts a comment up to the end of the line.
-   - Blocks are { } (also ns, do, project, effect) and the file itself. The column where the first item of a block starts
-     is the column of the block. A line starting deeper continues the previous item; a line starting at the column of the
-     block starts a new item (the lexer emits a Newline token there); a line starting shallower is an error (except a closing bracket).
-   - `,` directly inside a block is the same as a line break at the column of the block (a Newline token).
-   - Inside ( ) [ ] %{ } #record( #copy( #re( line breaks and indentation are whitespace, and `,` is an error.
-   - A tab in the indentation at the start of a line is an error.
-   - Strings may contain interpolations { ... }: the code inside is lexed as a block (Interp parts). *)
+   - Whitespace is a space, a tab and a line break (LF or CRLF). Line breaks and indentation have no meaning.
+   - Blocks are { } (values, namespaces, do, project, effect) and the file itself. `,` directly inside a block ends an item
+     (a Comma token). Inside ( ) [ ] %{ } #record( #copy( #re( `,` is an error; inside the `{ }` of an effect row the parser
+     reports it.
+   - Strings may contain interpolations \( expression ): the code inside is lexed up to the matching `)` (Interp parts). *)
 open Errors
 
 type tok =
@@ -18,14 +16,14 @@ type tok =
   | Float of float
   | Str of string
   | Interp of part list
-  | Newline
+  | Comma (* `,` that ends an item of a block *)
   | Eof
 
-and part = PText of string | PCode of token list * int (* tokens of the code and the offset of `{` *)
+and part = PText of string | PCode of token list * int (* tokens of the code and the offset of `\(` *)
 
 and token = { tok : tok; pos : pos; line_start : bool (* first token on its physical line *); stop : int (* offset after the token *) }
 
-let keywords = [ "type"; "alias"; "case"; "if"; "where"; "has"; "derive"; "deprecated"; "do"; "ns"; "project"; "extern"; "effect"; "handle"; "resume" ]
+let keywords = [ "type"; "alias"; "case"; "if"; "where"; "has"; "derive"; "deprecated"; "do"; "project"; "extern"; "effect"; "handle"; "resume" ]
 
 let is_space c = c = ' ' || c = '\t' || c = '\n' || c = '\r'
 let is_digit c = c >= '0' && c <= '9'
@@ -112,51 +110,26 @@ let is_delim t i =
 let comments : (int * int) list ref = ref []
 
 let removed_sugars =
-  [ ("#ns", "ns Name { }"); ("#sum", "type"); ("#case", "case"); ("#list", "[ ]"); ("#array", "Array.of [ ]"); ("#map", "%{ }");
-    ("#set", "Set.of [ ]"); ("#bytes", "Bytes.of [ ]"); ("#fmt", "\"... {x} ...\""); ("#pipe", "|>"); ("#pipef", "|>");
-    ("#then", "do { }"); ("#io", "do { }"); ("#as", "ns Alias: Full.Name"); ("#new", "#record( )"); ("#derive", "a `derive` line");
+  [ ("#ns", "Name: { }"); ("#sum", "type"); ("#case", "case"); ("#list", "[ ]"); ("#array", "Array.of [ ]"); ("#map", "%{ }");
+    ("#set", "Set.of [ ]"); ("#bytes", "Bytes.of [ ]"); ("#fmt", "\"... \\(x) ...\""); ("#pipe", "|>"); ("#pipef", "|>");
+    ("#then", "do { }"); ("#io", "do { }"); ("#as", "Alias: Full.Name"); ("#new", "#record( )"); ("#derive", "a `derive` line");
     ("#deprecated", "a `deprecated` line"); ("#extern", "extern"); ("#project", "project { }") ]
 
 let closes = function Sym (")" | "]" | "}") -> true | _ -> false
 
-(* Lex from offset start. With interp = true, stop at the `}` that closes the interpolation and return its offset *)
+(* Lex from offset start. With interp = true, stop at the `)` that closes the interpolation `\(` and return its offset *)
 let rec lex ?(internal = false) ~interp src start =
   let t = src.text in
   let n = String.length t in
   let toks = ref [] in
-  (* bracket stack: Some column for blocks (None until the first item), None-like Br for brackets where line breaks are whitespace *)
-  let stack : [ `Block of int option ref | `Br ] list ref = ref [ `Block (ref None) ] in
+  (* bracket stack: blocks, where `,` ends an item, and brackets, where `,` is an error *)
+  let stack : [ `Block | `Br ] list ref = ref [ (if interp then `Br else `Block) ] in
   let line_has_tok = ref false in
-  (* column of offset off: code points since the start of its line *)
-  let col off =
-    let lb = if off = 0 then 0 else match String.rindex_from_opt t (off - 1) '\n' with Some k -> k + 1 | None -> 0 in
-    let c = ref 0 in
-    for k = lb to off - 1 do if Char.code t.[k] land 0xC0 <> 0x80 then incr c done;
-    !c
-  in
-  let newline off =
-    match !toks with
-    | { tok = Sym "{" | Newline; _ } :: _ | [] -> ()
-    | _ -> toks := { tok = Newline; pos = { src; off }; line_start = false; stop = off } :: !toks
-  in
   let push tok off stop =
-    (match !stack with
-    | `Block cell :: _ when not (closes tok) && tok <> Eof -> (
-        match !cell with
-        | None -> cell := Some (col off)
-        | Some c ->
-            if not !line_has_tok then begin
-              let k = col off in
-              if k = c then newline off
-              else if k < c then
-                syntax_err { src; off }
-                  (Msg.p "E0118" "this line starts left of the block it is in (the items of the block start at column %d; indent the line to that column or deeper)" (c + 1))
-            end)
-    | _ -> ());
     toks := { tok; pos = { src; off }; line_start = not !line_has_tok; stop } :: !toks;
     line_has_tok := true
   in
-  let open_ brace = stack := (if brace then `Block (ref None) else `Br) :: !stack in
+  let open_ brace = stack := (if brace then `Block else `Br) :: !stack in
   let close () = match !stack with _ :: (_ :: _ as r) -> stack := r | _ -> () in
   let i = ref start in
   let finished = ref None in
@@ -185,7 +158,7 @@ let rec lex ?(internal = false) ~interp src start =
     end
     else if len > 1 && w.[0] = '~' then (push (Name "~") off (off + 1); word_tokens (String.sub w 1 (len - 1)) (off + 1))
     else if is_digit w.[0] && (match String.split_on_char '.' w with [ _; _; _ ] as l -> List.for_all (fun x -> x <> "" && String.for_all is_digit x) l | _ -> false) then
-      (* the version form 0.4.1: only the value of `spec` in project { } (checked by the parser) *)
+      (* the version form 0.5.1: only the value of `spec` in project { } (checked by the parser) *)
       push (Name w) off (off + len)
     else if is_digit w.[0] || (w.[0] = '-' && len > 1 && is_digit w.[1]) then begin
       match Numlit.parse_full w with
@@ -201,10 +174,10 @@ let rec lex ?(internal = false) ~interp src start =
     else begin
       check_invisible src off (off + len);
       if w.[0] = '%' && not internal then
-        syntax_err pos (Msg.p "E0114" "`%s`: positional references `%%n` are not part of Ranuncula 0.4 (name the parameters)" w);
+        syntax_err pos (Msg.p "E0114" "`%s`: positional references `%%n` are not part of Ranuncula 0.5 (name the parameters)" w);
       if w.[0] = '#' && not internal then begin
         match List.assoc_opt w removed_sugars with
-        | Some repl -> syntax_err pos (Msg.p "E0110" "`%s` is not part of Ranuncula 0.4 (use %s)" w repl)
+        | Some repl -> syntax_err pos (Msg.p "E0110" "`%s` is not part of Ranuncula 0.5 (use %s)" w repl)
         | None -> syntax_err pos (Msg.p "E0111" "`%s`: `#` can only start `#record(`, `#copy(` and `#re(`" w)
       end;
       if String.contains w '.' && w.[0] <> '#' && List.exists (fun s -> s = "") (String.split_on_char '.' w) then
@@ -218,16 +191,12 @@ let rec lex ?(internal = false) ~interp src start =
       line_has_tok := false;
       incr i
     end
-    else if c = '\t' && not !line_has_tok then begin
-      let e = match String.index_from_opt t !i '\n' with Some k -> k | None -> n in
-      if String.exists (fun ch -> not (is_space ch)) (String.sub t !i (e - !i)) then
-        syntax_err { src; off = !i } (Msg.p "E0116" "a tab cannot be used to indent a line (indent with spaces)");
-      i := e
-    end
+    else if c = '\r' && not (!i + 1 < n && t.[!i + 1] = '\n') then
+      syntax_err { src; off = !i } (Msg.p "E0120" "a carriage return (U+000D) must be followed by a line feed (whitespace is only space, tab and line break)")
     else if is_space c then incr i
     else if c = ',' then begin
       (match !stack with
-      | `Block _ :: _ -> newline !i
+      | `Block :: _ -> push Comma !i (!i + 1)
       | _ ->
           syntax_err { src; off = !i }
             (Msg.p "E0117" "`,` cannot be used inside brackets (separate elements with spaces, and wrap applications in parentheses)"));
@@ -236,7 +205,7 @@ let rec lex ?(internal = false) ~interp src start =
     else if unicode_space_at t !i <> None then begin
       let cp = Option.get (unicode_space_at t !i) in
       syntax_err { src; off = !i }
-        (Msg.p "E0105" "U+%04X cannot be used as whitespace (whitespace is only space, tab, line feed and carriage return)" cp)
+        (Msg.p "E0105" "U+%04X cannot be used as whitespace (whitespace is only space, tab and line break)" cp)
     end
     else if c = ';' then begin
       let e = match String.index_from_opt t !i '\n' with Some k -> k | None -> n in
@@ -250,11 +219,8 @@ let rec lex ?(internal = false) ~interp src start =
     end
     else if c = '(' || c = '[' then (push (Sym (String.make 1 c)) !i (!i + 1); open_ false; incr i)
     else if c = '{' then (push (Sym "{") !i (!i + 1); open_ true; incr i)
-    else if c = ')' || c = ']' then (push (Sym (String.make 1 c)) !i (!i + 1); close (); incr i)
-    else if c = '}' then begin
-      if interp && List.length !stack = 1 then finished := Some !i
-      else (push (Sym "}") !i (!i + 1); close (); incr i)
-    end
+    else if c = ')' && interp && List.length !stack = 1 then finished := Some !i
+    else if c = ')' || c = ']' || c = '}' then (push (Sym (String.make 1 c)) !i (!i + 1); close (); incr i)
     else if c = ':' || c = '\\' || c = '@' then (push (Sym (String.make 1 c)) !i (!i + 1); incr i)
     else begin
       let j = ref !i in
@@ -266,7 +232,8 @@ let rec lex ?(internal = false) ~interp src start =
       else (word_tokens w !i; i := !j)
     end
   done;
-  if interp && !finished = None then syntax_err { src; off = start - 1 } (Msg.p "E0113" "unclosed `{` in a string (write a literal `{` as `\\{`)");
+  if interp && !finished = None then syntax_err { src; off = start - 2 } (Msg.p "E0122" "unclosed `\\(` in a string (write a literal `\\(` as `\\\\(`)");
+  if interp && !toks = [] then syntax_err { src; off = start - 2 } (Msg.p "E0121" "`\\()` in a string is empty (write an expression inside)");
   let stop = match !finished with Some k -> k | None -> n in
   push Eof stop stop;
   (List.rev !toks, stop)
@@ -282,13 +249,18 @@ and read_string ~internal src start =
     if i >= n then syntax_err { src; off = start } (Msg.p "E0102" "unterminated string literal");
     match t.[i] with
     | '"' -> i + 1
-    | '{' ->
+    | '\\' when i + 1 < n && t.[i + 1] = '(' ->
         flush ();
-        let toks, close = lex ~internal ~interp:true src (i + 1) in
+        let toks, close =
+          try lex ~internal ~interp:true src (i + 2)
+          with Error (_, { Msg.code = "E0102"; _ }, _) ->
+            (* a string inside the interpolation ran to the end: the `\(` is not closed *)
+            syntax_err { src; off = i } (Msg.p "E0122" "unclosed `\\(` in a string (write a literal `\\(` as `\\\\(`)")
+        in
         parts := PCode (toks, i) :: !parts;
         go (close + 1)
     | '\\' ->
-        let bad () = syntax_err { src; off = i } (Msg.p "E0103" "invalid escape sequence (allowed: \\n \\t \\r \\\" \\\\ \\{ \\u{XXXX})") in
+        let bad () = syntax_err { src; off = i } (Msg.p "E0103" "invalid escape sequence (allowed: \\n \\t \\r \\\" \\\\ \\u{XXXX}, and \\( for an interpolation)") in
         if i + 1 >= n then bad ();
         (match t.[i + 1] with
         | 'n' -> Buffer.add_char b '\n'; go (i + 2)
@@ -296,7 +268,6 @@ and read_string ~internal src start =
         | 'r' -> Buffer.add_char b '\r'; go (i + 2)
         | '"' -> Buffer.add_char b '"'; go (i + 2)
         | '\\' -> Buffer.add_char b '\\'; go (i + 2)
-        | '{' -> Buffer.add_char b '{'; go (i + 2)
         | 'u' when i + 2 < n && t.[i + 2] = '{' -> (
             match String.index_from_opt t (i + 3) '}' with
             | Some k when k - (i + 3) >= 1 && k - (i + 3) <= 6 -> (
@@ -331,5 +302,5 @@ let tok_text = function
   | Num q -> Num.to_text q
   | Float f -> Printf.sprintf "%g" f
   | Str _ | Interp _ -> "string"
-  | Newline -> "line break"
+  | Comma -> "`,`"
   | Eof -> "end of input"

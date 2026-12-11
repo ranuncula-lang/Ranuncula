@@ -2,39 +2,39 @@
 
 Ranuncula is a programming language. Rana is the name of its implementation and tools (this repository), and is also used as a short name for the language. The command is `rana` and source files use the extension `.rncl`.
 
-This is version 0.4.0 (Ranuncula 0.4 Beta). The language is defined by two documents:
+This is version 0.5.0 (Ranuncula 0.5 Beta). The language is defined by two documents:
 
-- [docs/ranuncula-0.4-spec.typ](docs/ranuncula-0.4-spec.typ): the Ranuncula 0.4 specification (the syntax with items separated by layout, lambdas `\x. body`, effects with `effect`, `handle` and `resume`, `project { }`, the standard library names). It replaces the 0.2 specification, which is kept as a record in [docs/draft/ranuncula-0.2-syntax.typ](docs/draft/ranuncula-0.2-syntax.typ). There is no 0.3.
-- [docs/reference.typ](docs/reference.typ): the Ranuncula 0.1 reference. Everything the 0.4 specification does not change follows it (the meaning of types and values, arithmetic, extensions, the built-in functions under their 0.1 names).
+- [docs/ranuncula-0.5-spec.typ](docs/ranuncula-0.5-spec.typ): the Ranuncula 0.5 specification (every item of a block ends with `,` and line breaks and indentation have no meaning, namespaces bound with `Name: { }`, `|` before every constructor, effect rows separated by spaces, interpolation `\(expr)`, `inspect`, lambdas `\x. body`, effects with `effect`, `handle` and `resume`, `project { }`, the standard library names). It replaces the 0.4 specification, which is kept as a record in [docs/draft/ranuncula-0.4-spec.typ](docs/draft/ranuncula-0.4-spec.typ) (the 0.2 specification is in [docs/draft/ranuncula-0.2-syntax.typ](docs/draft/ranuncula-0.2-syntax.typ); there is no 0.3).
+- [docs/reference.typ](docs/reference.typ): the Ranuncula 0.1 reference. Everything the 0.5 specification does not change follows it (the meaning of types and values, arithmetic, extensions, the built-in functions under their 0.1 names).
 
-0.4 does not read the 0.2 syntax (lambdas with `->`, `,` inside brackets, continuation words), and there is no conversion tool.
+0.5 does not read the 0.4 syntax (items separated by layout, `ns`, `show`, interpolation with `{ }`), and there is no conversion tool. `rana fmt` does not add a missing `,`; the language server offers a quickfix that inserts it.
 
 ```
-project { entry: Main.main }
+project { entry: Main.main, },
 
-fact: Num -> Num
+fact: Num -> Num,
 fact: \n. case n
   | 0 -> 1
-  | n -> * n (fact (- n 1))
+  | n -> * n (fact (- n 1)),
 
 read-number: do {
-  line <- Io.read-line
-  s <- Fail.from-maybe (IoError "no input") line
-  n <- Text.to-num s
-  pure n
-}
+  line <- Io.read-line,
+  s <- Fail.from-maybe (IoError "no input") line,
+  n <- Text.to-num s,
+  pure n,
+},
 
 main: do {
-  n <- Fail.catch (\e. 0) read-number
-  Io.println "fact {n} = {fact n}"
-}
+  n <- Fail.catch (\e. 0) read-number,
+  Io.println "fact \(n) = \(fact n)",
+},
 ```
 
-`read-number` is inferred as `Eff {Io, Fail Error} Num`: it reads input (`Io`) and can fail (`Fail Error`); `<-` on the `Result` of `Text.to-num` raises `Fail` on `Err`. `Fail.catch` handles the failure, so `main` has only `Io` left.
+`read-number` is inferred as `Eff {Io (Fail Error)} Num`: it reads input (`Io`) and can fail (`Fail Error`); `<-` on the `Result` of `Text.to-num` raises `Fail` on `Err`. `Fail.catch` handles the failure, so `main` has only `Io` left.
 
 ## Versions
 
-Ranuncula and Rana share one version, `0.n.x` until 1.0. `n` goes up with a release that changes the language, and `x` goes back to 0. `x` goes up with a release that fixes only Rana and leaves the language unchanged. `rana --version` prints both, as in `rana 0.4.0 (Ranuncula 0.4 Beta)`. The `spec` item of `project { }` (`spec: 0.4`) is compared with the first two numbers of the running Rana's version, and a different value gives the warning W0010. Releases are tagged `v0.1.0`, `v0.2.0`, `v0.4.0` and so on (there is no 0.3); a `v*` tag runs the release workflow.
+Ranuncula and Rana share one version, `0.n.x` until 1.0. `n` goes up with a release that changes the language, and `x` goes back to 0. `x` goes up with a release that fixes only Rana and leaves the language unchanged. `rana --version` prints both, as in `rana 0.5.0 (Ranuncula 0.5 Beta)`. The `spec` item of `project { }` (`spec: 0.5`) is compared with the first two numbers of the running Rana's version, and a different value gives the warning W0010. Releases are tagged `v0.1.0`, `v0.2.0`, `v0.4.0`, `v0.5.0` and so on (there is no 0.3); a `v*` tag runs the release workflow.
 
 Before 0.1 (Beta), the language specification and Rana had separate documents and versions; that period is called Draft. The Draft-period specifications are kept in [docs/draft/](docs/draft/), and the Draft-period Rana tags are renamed with the prefix `draft/`. In this README, `Dnn`, `Nnn` and `A-n` are the numbers of design decisions and questions, counted through all periods; `Ann` (such as A14-5) refers to the decisions cited in the specifications.
 
@@ -81,22 +81,22 @@ dune test
 
 ### Sources to load (A14-4, A14-5, N92)
 
-- `rana` with a folder (or no argument, for the current folder) reads every `.rncl` file directly in that folder. Subfolders and files whose names start with `_` are not read. File names and locations have no meaning in the program, and the same `ns` written in two places is an error.
-- Directly in a file, `ns Name { }`, `project { }` and bindings may appear. Bindings outside `ns` are the contents of `ns Main { }`. Only one file of a program may have them; two such files are the error E0615, which names both files.
+- `rana` with a folder (or no argument, for the current folder) reads every `.rncl` file directly in that folder. Subfolders and files whose names start with `_` are not read. File names and locations have no meaning in the program, and the same namespace written in two files is an error.
+- Directly in a file, namespaces (`Name: { ... },`), `project { },` and bindings may appear. Bindings outside a namespace are the contents of the namespace `Main`. Only one file of a program may have them; two such files are the error E0615, which names both files.
 - `rana FILE` reads only that file.
-- `project { }` appears at most once in the whole program. Its items are `entry` (a full name such as `Main.main`) and `spec` (a version written without quotes, `0.4` or `0.4.1`).
+- `project { }` appears at most once in the whole program. Its items are `entry` (a full name such as `Main.main`) and `spec` (a version written without quotes, `0.5` or `0.5.1`).
 
-### The entry (A14-5, A20-1, A43-13)
+### The entry (A14-5, A20-1, A43-13, N102)
 
 - `rana run` (and `rana` without a command) needs `entry` in `project { }`. Without it, the error E0457 is reported and nothing runs.
-- If the entry has type `Eff {Io} a` (`Io a`), the input and output are executed and `a` is dropped. An effect other than `Io` left at the entry is a check-stage error (E0540). If the entry is not `Eff` but has `show`, it is evaluated and printed in the `show` form. Otherwise, or if its type is not decided, it is a check-stage error (E0460).
+- If the entry has type `Eff {Io} a` (`Io a`), the input and output are executed and `a` is dropped. An effect other than `Io` left at the entry is a check-stage error (E0540). If the entry is not `Eff` but has `inspect`, it is evaluated and printed in the `inspect` form. If its type is decided but has no `inspect` (a function, for example), it is the check-stage error E0545; if its type is not decided, E0460.
 - `rana check`, `rana test`, `rana repl`, `rana doc` and `rana fmt` do not need an entry.
 
 ### Commands
 
 - `rana [run] [FOLDER]`: loads the sources (above), evaluates the entry and prints it, or executes it if it is `Io`.
 - `rana [run] FILE [ARG...]`: loads only the given file. The project folder (the base of `extern` paths) is the folder that contains the file.
-- `rana [run] -e SOURCE [ARG...]`: the same as one input of the REPL (N92): an expression is evaluated and printed in the `show` form (executed if it is `Eff {Io}`), and bindings are defined (`;; x y`). No entry is needed. The project folder is the current folder. `rana check -e` and `rana test -e` read the source as a file.
+- `rana [run|check|test] -e SOURCE [ARG...]`: the same as one input of the REPL for every subcommand (N92, N101): an expression is evaluated and printed in the `inspect` form (executed if it is `Eff {Io}`), and bindings are defined (`;; x y`). No entry is needed. The project folder is the current folder. To check or test a source as a file, pass the file.
 - `rana [run] -- ARG...`: passes arguments to the program without giving a file.
 - `rana [run] --max-memory SIZE ...`: memory limit (`512M`, `2G`, etc.; `0` means no limit). Can also be set with the environment variable `RANA_MAX_MEMORY`. The default is half of physical memory.
 - `rana check ...`: does not execute; prints the types of the definitions with their full names in the form `Name: Type` (`Main.fact: Num -> Num`), including implementations.
@@ -119,7 +119,7 @@ Errors and warnings go to standard error in the form `file:line:col: kind [code]
 - 0: finished normally.
 - 1: the `n` of `Io.exit n` was outside 0-255. A test failed in `rana test`.
 - 2: not executed because of a check-stage error (syntax error, type error, non-exhaustive `case`, no entry, unreadable extension module, etc.). Command-line errors and unreadable source files also give 2.
-- 3: stopped by a runtime failure (out of memory, a value that needs its own result, a trap inside an extension, etc.). In `rana test`, a runtime failure during the evaluation of a test (the other tests are still evaluated and reported; this takes precedence over test failures).
+- 3: stopped by a runtime failure (out of memory, a value that needs its own result, a trap inside an extension, etc.). In `rana test`, a runtime failure during the evaluation of a test: that test fails, the other tests are still evaluated and reported (N99), and 3 takes precedence over test failures.
 - `n`: `Io.exit n` (0-255).
 
 ## Tools
@@ -140,11 +140,12 @@ rana fmt --check *.rncl
 
 Rules (`src/fmt.ml`):
 - The tokens and the line breaks of the source are kept. No line breaks are added and long lines are not wrapped. At most one blank line is kept.
-- One space between tokens. No space after an opening bracket, and none before a closing bracket, `,`, `:` or the `.` that ends the parameters of a lambda. One space after `,`, `:` and that `.` (`\x. body`). No space after `\`, `@`, `..` and `~` when the source had none (`\x`, `show@Point`, `..rest`).
-- Indentation is 2 per level. Inside a block (a namespace, `{ }`, `do { }`, `project { }`), a line is indented 2 more than the line with the `{`, and the items of the block are aligned to that column. A line that starts deeper than the items of its block in the source continues the item (A44) and is indented 2 more than the line that started the item. Inside `( )`, a line is indented 2 more than the line with the `(`. Inside `[ ]` and `%{ }`, when the first element is on the line of the opening bracket, the following lines align with it. A closing bracket at the start of a line aligns with the line that opened it.
-- A comment line takes the indentation of the next code line. All comments are kept, as are strings (also multi-line ones), a leading BOM and a `#!` line.
+- A missing `,` is never added: a source without the `,` that ends an item is a syntax error (E0119) and is not formatted.
+- One space between tokens. No space after an opening bracket, and none before a closing bracket, `,`, `:` or the `.` that ends the parameters of a lambda. One space after `,`, `:` and that `.` (`\x. body`). No space after `\` and `@`, and after `..` only when the source had one (`\x`, `inspect@Point`, `..rest`). The `{ }` of a block has one space inside (`{ a: 1, + a 1, }`); the `{ }` of an effect row has none (`Eff {Io (Fail Error)} a`).
+- Indentation is only for the eye (A48) and is 2 per level. Inside a block (the file, a namespace, `{ }`, `do { }`, `project { }`, `effect { }`), a line that starts an item is indented 2 more than the line with the `{` (0 directly in the file), and a line that continues an item 2 more than that. Inside `( )` and an effect row, a line is indented 2 more than the line with the opening bracket. Inside `[ ]` and `%{ }`, when the first element is on the line of the opening bracket, the following lines align with it. A closing bracket at the start of a line aligns with the line that opened it.
+- A comment line takes the indentation of the next code line. All comments are kept, as are strings (also multi-line ones, and their `\( )` interpolations), a leading BOM and a `#!` line.
 - Column widths are counted per grapheme cluster; a cluster containing a character whose East_Asian_Width is W or F counts as 2.
-- The syntax tree does not change. `tests/fmt_test.ml` checks, for all test sources, examples, the prelude and the code examples of the 0.4 specification, that the syntax tree does not change and that formatting twice gives the same result.
+- The syntax tree does not change. `tests/fmt_test.ml` checks, for all test sources, examples, the prelude and the code examples of the 0.5 specification, that the syntax tree does not change and that formatting twice gives the same result.
 - Line endings become LF. Tabs become spaces.
 
 From an editor (such as Helix's `formatter`), call it without a file name. A source with a syntax error is not formatted: nothing is written to standard output and the exit code is 2.
@@ -159,9 +160,10 @@ An LSP (Language Server Protocol) server over standard input and output. JSON-RP
 
 - Diagnostics (`textDocument/publishDiagnostics`): checks on open and on change and reports errors and warnings. `code` is the diagnostic code, `severity` is 1 for errors and 2 for warnings, `source` is `rana`.
 - Hover: the type of the name and the `;;;` description just before its definition.
-- Go to definition: names in namespaces (also in other files, and through `ns A: B` aliases), bindings in `{ }` and `do { }`, variables in `case` patterns, lambda parameters. Names of the prelude give `null`.
+- Go to definition: names in namespaces (also in other files, and through aliases `A: B,`), bindings in `{ }` and `do { }`, variables in `case` patterns, lambda parameters. Names of the prelude give `null`.
 - Completion: names visible at the position. After a trailing `.`, as in `List.`, the names in that namespace (also through aliases).
 - Formatting (`textDocument/formatting`): the same result as `rana fmt`. `null` on a syntax error.
+- Code actions (`textDocument/codeAction`): for a missing `,` (E0119), a quickfix that inserts `,` where the diagnostic points: right after the item, before the line break that the next item starts on.
 
 - Positions: if the client lists `utf-8` in `capabilities.general.positionEncodings`, columns are UTF-8 bytes; otherwise they are UTF-16 code units. The chosen encoding is returned as `positionEncoding`.
 - Loading: when the folder of the opened file holds two or more `.rncl` files directly (not counting names starting with `_`) and the file is one of them, the whole folder is checked as one program, as `rana check` would. Otherwise (a file whose name starts with `_`, or the only file in its folder) the file is checked alone as a single source.
@@ -177,9 +179,10 @@ rlwrap rana repl
 
 Evaluates the input as a single source and prints the result (use `rlwrap` or similar for line editing and history).
 
-- Bindings (`name: value`, type annotations, `type`, `alias`, `ns`) are remembered as definitions and can be used in later inputs. Redefining a name drops the earlier input that contained the previous definition.
+- Bindings (`name: value`, type annotations, `type`, `alias`, `effect`, namespaces `Name: { }`) are remembered as definitions and can be used in later inputs. Redefining a name drops the earlier input that contained the previous definition.
 - Any other input is evaluated as an expression by binding it to an internal entry. If its type is `Io`, it is executed.
-- Continuation lines (`....>`) are read while a bracket or a string is open. A line that starts with a space continues the previous input (A44): it is appended to it, and the whole is evaluated again.
+- The `,` that ends the input may be left out (`x: 1` and `x: 1,` are the same). Inside one input, the items still need `,` (`x: 1, y: 2`).
+- Continuation lines (`....>`) are read while a bracket or a string is open. A line that starts with a space continues the previous input: it is appended to it, and the whole is evaluated again.
 - `:type expr` shows the type, `:defs` the remembered definitions, `:reset` drops the definitions, `:quit` (or end of input) exits.
 
 ```
@@ -207,7 +210,7 @@ Writes, as Markdown, the `;;;` comments on the lines directly before each defini
 
 ### Editors
 
-The tree-sitter grammar and queries (highlighting, indentation, text objects, locals) are in [rei78-4e/tree-sitter-ranuncula](https://github.com/rei78-4e/tree-sitter-ranuncula) (version 0.4.0 for Ranuncula 0.4). Put `rana` on your `PATH`.
+The tree-sitter grammar and queries (highlighting, indentation, text objects, locals) are in [rei78-4e/tree-sitter-ranuncula](https://github.com/rei78-4e/tree-sitter-ranuncula) (version 0.5.0 for Ranuncula 0.5). Put `rana` on your `PATH`.
 
 #### Helix
 
@@ -265,10 +268,10 @@ npx @vscode/vsce package --allow-missing-repository
 ```
 
 ```bash
-code --install-extension rana-ranuncula-0.4.0.vsix
+code --install-extension rana-ranuncula-0.5.0.vsix
 ```
 
-If `rana` is not on your `PATH`, set `ranuncula.ranaPath` to the location of the executable. Format with "Format Document". There is no highlighting (the extension has no TextMate grammar).
+If `rana` is not on your `PATH`, set `ranuncula.ranaPath` to the location of the executable. Format with "Format Document"; the quickfix for a missing `,` is in "Quick Fix". There is no highlighting (the extension has no TextMate grammar).
 
 ## Browser version
 
@@ -280,14 +283,14 @@ const r = rana.run(source, { stdin: "", args: [], maxMemoryBytes: 256 * 1024 * 1
 // r = { events: [{ stream: "out" | "err", text }], exitCode, value, diagnostics }
 ```
 
-- `run(source, { stdin, args, maxMemoryBytes })`: `{ events, exitCode, value, diagnostics }`. `value` is the display of the entry when it is not `Io`, and `null` when it is `Io`. As with `rana run`, the source needs `project { entry: ... }` (E0457 otherwise).
+- `run(source, { stdin, args, maxMemoryBytes })`: `{ events, exitCode, value, diagnostics }`. `value` is the display of the entry when it is not `Io`, and `null` when it is `Io`. As with `rana run`, the source needs `project { entry: ..., },` (E0457 otherwise).
 - `check(source)`: `{ diagnostics }`.
 - `test(source)`: `{ results: [{ name, pass, message }], exitCode, diagnostics }`.
-- `tokenize(source)`: `[{ from, to, kind }]`. kind is one of comment, doc-comment, string, escape, interpolation (the `{` `}` of a string interpolation), number, keyword (the 15 reserved words), type (names starting with an upper-case letter, also after `Name.`), sugar (`#record(`, `#copy(`, `#re(`, `%{`), wildcard (`_`), private (names starting with `_`), identifier, symbol (brackets, `:`, `\`, `@`, `->`, `<-`, `|`, `.`, `..`, `..=`). Negative number literals (`-3`) are number.
-- `version`, `languageVersion`: `"0.4.0"`, `"Ranuncula 0.4 Beta"`.
+- `tokenize(source)`: `[{ from, to, kind }]`. kind is one of comment, doc-comment, string, escape, interpolation (the `\(` and `)` of a string interpolation), number, keyword (the 14 reserved words), type (names starting with an upper-case letter, also after `Name.`), sugar (`#record(`, `#copy(`, `#re(`, `%{`), wildcard (`_`), private (names starting with `_`), identifier, symbol (brackets, `:`, `,`, `\`, `@`, `->`, `<-`, `|`, `.`, `..`, `..=`). Negative number literals (`-3`) are number.
+- `version`, `languageVersion`: `"0.5.0"`, `"Ranuncula 0.5 Beta"`.
 
 - A diagnostic is `{ severity: "error" | "warning", message, from, to, code }`. `message` has the form `kind [code]: text`. Positions are UTF-16 code units from the start of the source. Diagnostics without a position (runtime errors) have `from` and `to` set to 0.
-- There is only one source (`main.rncl`), read in the same way as a file, so `run` needs `project { entry: ... }`.
+- There is only one source (`main.rncl`), read in the same way as a file, so `run` needs `project { entry: ..., },`.
 - Encoding: an unpaired surrogate in the source is a syntax error at its position (E0607). In `args` and `stdin`, each unpaired surrogate becomes one U+FFFD. Only `tokenize` replaces them before splitting, so that it never stops.
 - Input and output: `Io.print`, `Io.println`, `Io.eprint` and `Debug.trace` (stream `"err"`) are appended to `events`. `Io.read-line`, `Io.read-lines` and `Io.read-all` read `stdin`, `Io.read-all-bytes` reads `stdin` encoded as UTF-8, and `Io.args` reads `args`. `Io.exit` stops execution and returns `exitCode`. `Io.now` uses `Date.now`, `Io.monotonic` uses `performance.now`, `Io.seed` uses `crypto.getRandomValues`. The file and process functions (`Io.read-file`, `Io.write-file`, `Io.run`, `Io.glob`, etc.) raise `Fail.fail (IoError ...)`; `Io.current-dir` gives `"/"`; `Io.exists?`, `Io.file?` and `Io.dir?` give `False`; `Io.env` gives `None`. `exitCode` is the same as the native exit code.
 - Extensions: a module with imports (WASI etc.) is an error at load time. Files cannot be read, so the only module usable with `extern` is the standard regular-expression extension (`regex.wasm`).
@@ -314,12 +317,12 @@ It is built from the same sources as the native version; only the environment-de
 | File | Contents |
 |---|---|
 | `src/msg/` | Texts of diagnostics and runtime failures (0.27, D65). `Msg.p` in `msg.ml` pairs a code with a text. `messages.tsv` (code, text, category) is the list; `tools/gen_messages.py` checks that it matches the sources |
-| `src/lexer.ml` | Lexical analysis (the 0.4 lexical rules: names, reserved words, symbols, numbers, strings with interpolation, `;` comments) and the layout rule (A44): a line at the column of its block starts a new item, `,` separates items on one line |
+| `src/lexer.ml` | Lexical analysis (the 0.5 lexical rules: names, reserved words, symbols, `,`, numbers, strings with interpolation `\( )`, `;` comments). Whitespace is only space, tab and line break (A48); `,` is a token only in a block (E0117 inside brackets) |
 | `src/numlit.ml` | Forms of number literals (decimal, hexadecimal, binary, digit separators, exponents, fractions, suffix `f`). Shared by the lexer and `Text.to-num` |
-| `src/num.ml`, `src/rat.ml` | Arithmetic on `Num` (exact rationals, D61): truncation, floor, rounding, Euclidean division, powers, the `show` form, `Num.to-fixed`, correctly rounded `Num.to-float`. `rat.ml` is rationals over Z (reduced, positive denominator) |
+| `src/num.ml`, `src/rat.ml` | Arithmetic on `Num` (exact rationals, D61): truncation, floor, rounding, Euclidean division, powers, the `inspect` form, `Num.to-fixed`, correctly rounded `Num.to-float`. `rat.ml` is rationals over Z (reduced, positive denominator) |
 | `src/xoshiro.ml` | The random generators xoshiro256\*\* and SplitMix64, and the rejection procedure of `Random.int` (reference "Random numbers") |
-| `src/syntax.ml` | Parsing of the 0.4 syntax by recursive descent: bindings and their right sides, definitions, `ns`, `project { }`, `effect`, expressions, `case`, `do`, `handle`, ranges, patterns and types (with effect rows) |
-| `src/desugar.ml` | Lowering of the 0.4 syntax to the core: lists `[ ]`, ranges, maps `%{ }`, effect declarations and `handle`, `|>` and `>>`, string interpolation, `do` (with `then` and `pure`), `{ }` blocks (unordered bindings), lambda parameters with types and patterns, type definitions, `derive`, `deprecated`, `extern`, `#re(`, and namespace aliases |
+| `src/syntax.ml` | Parsing of the 0.5 syntax by recursive descent: items ended by `,` (E0119 with the position where it is missing), bindings and their right sides, definitions, namespaces `Name: { }` and aliases, `project { }`, `effect`, expressions, `case`, `do`, `handle`, ranges, patterns and types (with effect rows) |
+| `src/desugar.ml` | Lowering of the 0.5 syntax to the core: lists `[ ]`, ranges, maps `%{ }`, effect declarations and `handle`, `|>` and `>>`, string interpolation, `do` (with `then` and `pure`), `{ }` blocks (unordered bindings), lambda parameters with types and patterns, type definitions, `derive`, `deprecated`, `extern`, `#re(`, and namespace aliases |
 | `src/types.ml` | Type representation, unification (undoable) and generalization |
 | `src/checker.ml` | Namespaces and name lookup, expansion of `case`, `#record(`, `#copy(` and destructuring bindings (exhaustiveness and unreachable-arm checks), telling declarations from implementations, type inference, implementation selection by type (holes `_a` and `@Type`, the orphan check), translation to dictionary passing, generation of the intermediate representation |
 | `src/runtime.ml` | The intermediate representation and the call-by-need evaluator. Continuations are pushed onto an own array stack (variables are referenced as "the k-th slot, n frames out") |
@@ -338,7 +341,7 @@ It is built from the same sources as the native version; only the environment-de
 | `src/prims.ml` | Built-in functions (`Num.add` etc., the private API) and input/output handling |
 | `src/grapheme.ml` | Splitting into grapheme clusters (UAX #29) |
 | `src/unicode_data.ml` | Unicode 18.0 character property tables (generated; built by `tools/gen_unicode.py`) |
-| `src/prelude.rncl` | The prelude (standard types, operators, `show`, tests; written in Ranuncula and embedded at build time) |
+| `src/prelude.rncl` | The prelude (standard types, operators, `inspect`, tests; written in Ranuncula and embedded at build time) |
 | `src/printer.ml` | Prints the value of the entry according to its type |
 | `src/driver.ml` | Overall flow, sources to load and `project { }`, the entry, test execution, memory limit and GC settings |
 | `bin/rana.ml` | The command line (`rana`) |
@@ -348,29 +351,29 @@ It is built from the same sources as the native version; only the environment-de
 | `tests/large_test.ml` | Large inputs (100,000 lines, deep nesting) |
 | `tests/run_tests.ml` | Runs `tests/cases/*.rncl` and compares them with the expected results |
 | `tests/fmt_test.ml` | Expected results of `rana fmt` (`tests/fmt/`), unchanged syntax trees, idempotence |
-| `tests/lsp_test.ml` | `rana lsp` (initialization, diagnostics, hover, go to definition, completion, formatting) |
+| `tests/lsp_test.ml` | `rana lsp` (initialization, diagnostics, hover, go to definition, completion, formatting, the quickfix for a missing `,`) |
 | `tests/cli_test.ml` | The command line (exit codes, `Io.args`, the entry requirement, `fmt`, `repl`, `doc`) |
 | `tests/random_test.ml` | Compares the random generators with published reference values (xoshiro256\*\*, SplitMix64) |
 | `tests/grapheme_test.ml` | Checks grapheme splitting against every case of the official Unicode 18.0 test data `tests/unicode/GraphemeBreakTest.txt` |
 
 ## Implementation notes
 
-### From the 0.4 syntax to the core
-The lexer (`src/lexer.ml`) and the parser (`src/syntax.ml`) read the 0.4 syntax. The lexer applies the layout rule (A44): it keeps a stack of block columns and emits a separator for a line that starts at the column of its block (or for a `,`), nothing for a deeper line, and the error E0118 for a shallower one. `src/desugar.ml` lowers it to the same core that the checker and the evaluator of 0.1 used: lists, maps, `|>` and `>>`, string interpolation, `do` (into `then` and `pure`, chosen by type), blocks, lambda parameters with types and patterns, type definitions with `derive`, `deprecated`, `extern` and `#re(`. `case`, `#record(`, `#copy(` and destructuring bindings are expanded by the checker, which needs the types to do so.
+### From the 0.5 syntax to the core
+The lexer (`src/lexer.ml`) and the parser (`src/syntax.ml`) read the 0.5 syntax. Line breaks and indentation have no meaning (A48): the lexer emits `,` as a token in a block, and the parser requires one after every item, also the last one. When an item does not end where it should, the parser reports E0119 at the end of the item, before the line break that starts the next item: inside an item that fails to parse, it looks for the first line, at the item's own bracket depth, that starts like an item (`name:`, `name <-`, `name@`, `type`, `alias`, `effect`, `project`). `src/desugar.ml` lowers it to the same core that the checker and the evaluator of 0.1 used: lists, maps, `|>` and `>>`, string interpolation, `do` (into `then` and `pure`, chosen by type), blocks, lambda parameters with types and patterns, type definitions with `derive`, `deprecated`, `extern` and `#re(`. `case`, `#record(`, `#copy(` and destructuring bindings are expanded by the checker, which needs the types to do so.
 
 - The right side of a binding is classified as a type annotation or a value by the rules of the specification (A13-2). This needs to know which upper-case names are types, so the type names of all sources are collected before parsing.
 - In a `{ }` block and directly in a namespace, the bindings are unordered. They are checked per group of mutually referring bindings (strongly connected components). A binding that refers to itself, directly or through other bindings, must have a right side that starts with `\`, a constructor application or a list literal; otherwise it is the error E0530 (E0531 for a destructuring). This is judged by the written form, not by the type (A35).
-- `do { }`: `x <- e` and the lines without a name are joined with `then`, the last line is the result, and `x: e` lines are ordinary bindings (A18). `then` and `pure` are names with implementations per type (`List`, `Maybe`, `Result e`, `Eff r`), so `do` works for all of them; the holes `_m` in their annotations take type arguments (A18). When the right side of `<-` is a `Result`, the checker decides at the end of the definition: if the `do` is an `Eff` (or its type is not decided otherwise), the line becomes `Fail.from-result e` (A43-8); otherwise it is the `Result` itself.
+- `do { }`: `x <- e` and the items without a name are joined with `then`, the last item is the result, and `x: e` items are ordinary bindings (A18). `then` and `pure` are names with implementations per type (`List`, `Maybe`, `Result e`, `Eff r`), so `do` works for all of them; the holes `_m` in their annotations take type arguments (A18). When the right side of `<-` is a `Result`, the checker decides at the end of the definition: if the `do` is an `Eff` (or its type is not decided otherwise), the line becomes `Fail.from-result e` (A43-8); otherwise it is the `Result` itself.
 
 ### Effects (A43)
-- `Eff row a` is a type whose first argument is an effect row: `{Io, Fail Error}` or `{Fail e ..r}`. Rows are unified as in Koka (the effects in any order, one row variable as the tail). `Io a` is an alias of `Eff {Io} a`.
-- An operation `E.op` of `effect E a { op: T1 -> T }` has the type `T1 -> Eff {E a ..r} T`. Using a name opens the closed rows in positive positions of its type, so a computation with fewer effects can be used where more are expected. When a definition is generalized, a row variable that occurs once (in a positive position) is closed again, so types read `Eff {Io, Fail Error} Num`.
+- `Eff row a` is a type whose first argument is an effect row, with the effects separated by spaces (A51): `{Io (Fail Error)}` or `{(Fail e) ..r}`. A `,` in a row is the error E0386. Rows are printed with `Io` first and the others by name. Rows are unified as in Koka (the effects in any order, one row variable as the tail). `Io a` is an alias of `Eff {Io} a`.
+- An operation `E.op` of `effect E a { op: T1 -> T }` has the type `T1 -> Eff {(E a) ..r} T`. Using a name opens the closed rows in positive positions of its type, so a computation with fewer effects can be used where more are expected. When a definition is generalized, a row variable that occurs once (in a positive position) is closed again, so types read `Eff {Io (Fail Error)} Num`.
 - `handle c | E.op p -> body` removes `E` from the row of `c` when the arms handle all operations of `E` (`Io` is never removed). An arm body whose type is not `Eff` is wrapped in `pure`.
-- Evaluation: an `Eff` value is a description (`pure`, `then`, an operation, a handler). `Prims.run_eff` runs it with an explicit list of frames, so long `do` chains use constant stack. An operation searches the frames for the innermost handler of its effect; the arm receives the arguments and a resumption, which holds the captured frames and may be used once (R0009 for a second use). Operations left unhandled at the entry are `Io` operations and are performed by Rana. The failure of an `Io` function (`Err e` of the action) becomes the operation `Fail.fail e`.
+- Evaluation: an `Eff` value is a description (`pure`, `then`, an operation, a handler). `Prims.run_eff` runs it with an explicit list of frames, so long `do` chains use constant stack. An operation searches the frames for the innermost handler of its effect; the arm receives the arguments and a resumption, which holds the captured frames and may be used once (R0009 for a second use; N97). When the same arm clearly uses `resume` twice (in sequence, not in different branches of a `case` and not inside a lambda), the check gives the warning W0015. Operations left unhandled at the entry are `Io` operations and are performed by Rana. The failure of an `Io` function (`Err e` of the action) becomes the operation `Fail.fail e`.
 
 ### Implementation selection by type
-- A name with implementations is declared with holes: `show: _a -> Text`. Implementations are written `show@Point: ...` (A8). Only the holes choose the implementation; the other type variables do not take part.
-- A constraint is recorded for each occurrence of a name and resolved at the end of the definition. If the types at the holes are known, the implementation is chosen on the spot; otherwise the constraint becomes a dictionary argument of the definition (`where a has show`). If no implementation fits, it is an error; if the type is ambiguous, the error E0468 suggests `@Type`, and `name @Type` chooses the implementation explicitly.
+- A name with implementations is declared with holes: `inspect: _a -> Text`. Implementations are written `inspect@Point: ...` (A8). Only the holes choose the implementation; the other type variables do not take part.
+- A constraint is recorded for each occurrence of a name and resolved at the end of the definition. If the types at the holes are known, the implementation is chosen on the spot; otherwise the constraint becomes a dictionary argument of the definition (`where a has inspect`). If no implementation fits, it is an error; if the type is ambiguous, the error E0468 suggests `@Type`, and `name @Type` chooses the implementation explicitly.
 - An implementation must be written in the namespace of the name or of the type; otherwise it is an orphan and an error (A8-5).
 - Inside the body of an implementation, a use of the same name at the same type is a recursive call to itself. Re-entering the evaluation of the same implementation with the same dictionaries while it is being evaluated stops with R0004.
 
@@ -420,14 +423,14 @@ A `Num` value has two forms. A number with denominator 1 is `VInt` (zarith's `Z.
 - Position arguments (`List.get`, `Text.get`, `Array.get`, `Array.set`, `Text.slice`, `Bytes.get`, `Bytes.slice`) are out of range (`None`) for a `VRat`. Count arguments (`List.take` etc.) are truncated toward 0 (`List.take` and the like go through the internal name `#Num.trunc` in the prelude).
 - The exponent of `^` is also truncated toward 0. A non-integer number literal as the exponent is a warning (when `^` refers to the initial environment's). A power whose exponent's absolute value exceeds 2^40 is an out-of-memory error.
 - `Num.to-float` computes, as an integer, a quotient of more than 64 bits from the numerator and denominator, uses the remainder as the lowest (sticky) bit, and then rounds to `Float`, giving the nearest value (ties to even). If the result is in the subnormal range (absolute value below 2^-1022), it rounds directly to a multiple of 2^-1074 to avoid double rounding. `Float.to-num` is the exact value of the `Float`.
-- `show` gives an exact decimal if the denominator's prime factors are only 2 and 5, and a fraction otherwise.
+- `inspect` gives an exact decimal if the denominator's prime factors are only 2 and 5, and a fraction otherwise.
 - `Num.div` is exact division (the same as `/`), and `Num.quot` is the quotient of Euclidean division (0.26 B-8).
 - `Text.to-num` gives `Err OutOfRange` for numbers whose exponent's absolute value exceeds 1,000,000 (A-8; an implementation limit allowed by the reference).
 
 zarith's `Q` is not used because of linking the browser version (to keep the combination with the bundled `zarith_stubs_js` small). `wasm_z_cdiv` and `wasm_z_fdiv` in the bundled `zarith_stubs_js` required functions that do not exist in JS, and using `Z.cdiv` (used by `Math.ceil`) failed to link, so they were rewritten with BigInt only (`browser/vendor/zarith_stubs_js/README.md`).
 
 ### Bytes and debug.trace (D64, D62)
-`Bytes` is a built-in type whose values are OCaml strings (`VBytes`). `Bytes.of [...]` makes a value from a list of numbers (each truncated to an integer and taken modulo 256). It has implementations of `=`, `show`, `partial-compare` and `compare` (lexicographic) (`partial-compare` is N73 of 0.24). `Debug.trace msg x`, when evaluated, writes `msg` and a line break to standard error (in the browser version, an event with stream `"err"`) and evaluates `x` in tail position.
+`Bytes` is a built-in type whose values are OCaml strings (`VBytes`). `Bytes.of [...]` makes a value from a list of numbers (each truncated to an integer and taken modulo 256). It has implementations of `=`, `inspect`, `partial-compare` and `compare` (lexicographic) (`partial-compare` is N73 of 0.24). `Debug.trace msg x`, when evaluated, writes `msg` and a line break to standard error (in the browser version, an event with stream `"err"`) and evaluates `x` in tail position.
 
 ### Regular expressions
 `Regex` is a built-in type whose contents are a validated pattern string. `Regex.*` calls the functions of the standard extension `stdext/regex.wasm` embedded in Rana, with the same value-passing format as `extern`. `#re("...")` calls `compile` of the standard extension at the syntax stage to validate it. The agreement with the standard extension (the module function names `compile` `matches` (for `Regex.matches?`) `find` `find_all` `groups` `named_groups` `replace` `split`; `Regex` is the pattern's `Text`; `compile` returns `Result Text Unit`) is as in the reference section "Regular expressions". `named_groups` returns a list of pairs in name order, and Rana turns it into `Map Text Text` (D43).
@@ -445,7 +448,7 @@ In 0.19.0 they were written in Ranuncula in the prelude, but 100,000 insertions 
 - `Array.*`: in the prelude, by converting to a list and computing with `List.*` (`Array.length` and `Array.get` are built-in).
 
 ### display
-`display` has implementations that return `Text` unchanged and, for the other prelude types, the same string as `show` (`Float` without the suffix `f`). `derive display` creates the implementation `\x. show x`. String interpolation `"{e}"` applies `display` to the value of the block and joins the parts with `+`.
+`display` has implementations that return `Text` unchanged and, for the other prelude types, the same string as `inspect` (`Float` without the suffix `f`). `derive display` creates the implementation `\x. inspect x`. String interpolation `"\(e)"` (A52) applies `display` to the value of the expression and joins the parts with `+`.
 
 ### Large inputs
 Lexing, parsing, sugar expansion and type checking do not use stack in proportion to the size of the input. OCaml's `List.map`, `@` and the like are replaced with tail-recursive versions (`src/tailrec/`), and the sets of names in the checker are looked up in hash tables. A list `[ ]` with many elements is split into groups of 64 and concatenated. The nesting depth of expressions (brackets, long `|>` chains, etc.) has a limit; on overflow it becomes the error E0601 ("implementation limit: the expression is nested too deeply to check") (native converts `Stack_overflow`, the browser converts RangeError). The tests are `tests/large_test.ml` and `browser/test/large.mjs` (100,000 lines etc.).
@@ -458,7 +461,7 @@ Lengths and positions are counted in grapheme clusters (UAX #29, Unicode 18.0). 
 
 ## Items the specification leaves to Rana
 
-- Display of values without `show` (in a failed test): functions are `<function>`, values of types the full name of the constructor.
+- Display of values without `inspect` (in a failed test): functions are `<function>`, values of types the full name of the constructor.
 - Memory limit: default is half of physical memory (4GB if unknown). Changed with `--max-memory` or `RANA_MAX_MEMORY`.
 - WASI imports: wasmtime-wasi preview1. Standard input and output are inherited, and the current directory is opened as `.`. Arguments and environment variables are the same as those visible through `Io.args` and `Io.env`.
 - How the state of a module declared without `Io` is reset: a fresh instance on every call. Results are not cached.
@@ -472,7 +475,7 @@ Lengths and positions are counted in grapheme clusters (UAX #29, Unicode 18.0). 
 
 ## Questions to the specification
 
-Things the specification does not say, or that can be read two ways, are reported to the specification side as "questions to the specification" with a reproducing program (N95 onwards for 0.4; N88-N94 were for 0.2, N84-N87 for 0.1). Those with a decision are added as tests to `tests/cases/`. The command-line tests (exit codes, the entry requirement, `Io.args`, the project folder, files starting with `_`, running a file with a `#!` line) are in `tests/cli_test.ml`.
+Things the specification does not say, or that can be read two ways, are reported to the specification side as "questions to the specification" with a reproducing program (N104 onwards for 0.5; N95-N103 were for 0.4, N88-N94 for 0.2, N84-N87 for 0.1). Those with a decision are added as tests to `tests/cases/`. The command-line tests (exit codes, the entry requirement, `Io.args`, the project folder, files starting with `_`, running a file with a `#!` line) are in `tests/cli_test.ml`.
 
 Writing tests (`tests/cases/`):
 - A single file, or a folder (loaded as a program; the expected result is written in `main.rncl`).
@@ -482,7 +485,7 @@ Writing tests (`tests/cases/`):
 - `;; stdin-noeol` (no line break at the end of standard input).
 - `;; mode: test` and a sequence of `;; out: line` (the output of the test command). `;; mode: check` likewise compares the output of the check command (`Name: Type` lines).
 - A sequence of `;; out: line` is also used for standard output when the entry is `Io`. A sequence of `;; stdin: line` becomes standard input, and when it ends with `Io.exit` a final line `[exit N]` is added.
-- The tests of the examples of the 0.2 specification are named `s2_*` (rewritten in 0.4 syntax). The tests of the 0.4 specification are named `f04_*`; `f04_spec_*` hold its examples and `f04_eff_*` the rules of effects.
+- The tests of the examples of the 0.2 specification are named `s2_*` (rewritten in 0.5 syntax). The tests of the 0.4 specification are named `f04_*` (`f04_eff_*` hold the rules of effects). The tests of the 0.5 specification are named `f05_*`; `f05_spec_*` hold its examples.
 
 ## Out of scope or not supported
 
@@ -491,13 +494,13 @@ Writing tests (`tests/cases/`):
 
 ## Built-in functions (private API)
 
-The built-in functions of the 0.1 reference, under the namespaces of 0.2 and 0.4. The target of the operation (a string or an array) is the last argument.
+The built-in functions of the 0.1 reference, under the namespaces of 0.2 through 0.5. The target of the operation (a string or an array) is the last argument.
 
 - `Num.add sub mul div quot mod pow neg eq? lt? gt? le? ge? to-text to-float to-fixed checked-div checked-mod integer? numerator denominator`
 - `Float.add sub mul div mod pow neg eq? lt? gt? le? ge? to-text to-num total-compare to-fixed`
 - `Math.pow` (`Math.abs floor ceil round round-away sqrt exp log sin cos tan` are prelude names with implementations for `Num` and `Float`)
 - `Random.seed-of int float`
-- `Io.print println eprint read-line read-all read-all-bytes read-file write-file read-bytes write-bytes remove-file make-dir args exit run now monotonic seed env list-dir exists? file? dir? real-path current-dir glob all` (`Io.read-lines` is in the prelude). The functions that can fail (`read-file write-file read-bytes write-bytes remove-file make-dir run list-dir real-path glob`) have types like `Text -> Eff {Io, Fail Error} Text`
+- `Io.print println eprint read-line read-all read-all-bytes read-file write-file read-bytes write-bytes remove-file make-dir args exit run now monotonic seed env list-dir exists? file? dir? real-path current-dir glob all` (`Io.read-lines` is in the prelude). The functions that can fail (`read-file write-file read-bytes write-bytes remove-file make-dir run list-dir real-path glob`) have types like `Text -> Eff {Io (Fail Error)} Text`
 - `Eff.run`, `Test.run-io`; `Fail.fail` and the other names of `Fail` are in the prelude
 - `Path.join join-all split parent name stem extension with-name with-stem with-extension absolute? normalize relative-to under?` (computed on strings only, without looking at the file system)
 - `Text.concat length eq? lt? gt? le? ge? get slice code-points to-num join split lines words chars trim trim-start trim-end upper lower starts-with? ends-with? contains? index-of replace repeat reverse pad-start pad-end empty?`

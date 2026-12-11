@@ -1,9 +1,9 @@
 ;; error: E0515
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
-  type T: C (x Num) (y Num)
-  main: #record(C (x 1) (x 2) (y 1))
-}
+Main: {
+  type T: | C (x Num) (y Num),
+  main: #record(C (x 1) (x 2) (y 1)),
+},

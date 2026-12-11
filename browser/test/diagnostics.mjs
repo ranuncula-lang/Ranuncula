@@ -13,9 +13,9 @@ const check = (name, ok, got) => {
   console.log(`${ok ? "ok  " : "FAIL"} ${name}${ok ? "" : ` (${JSON.stringify(got)})`}`);
 };
 const keys = (d) => Object.keys(d).sort().join(",");
-check("version and languageVersion", rana.version === "0.4.0" && rana.languageVersion === "Ranuncula 0.4 Beta" && rana.specVersion === undefined, [rana.version, rana.languageVersion]);
-const prog = (body) => "project {\n  entry: Main.main\n}\n" + body;
-const bad = prog("not: \\(b Bool). b\nmain: nothing");
+check("version and languageVersion", rana.version === "0.5.0" && rana.languageVersion === "Ranuncula 0.5 Beta" && rana.specVersion === undefined, [rana.version, rana.languageVersion]);
+const prog = (body) => "project {\n  entry: Main.main,\n},\n" + body;
+const bad = prog("not: \\(b Bool). b,\nmain: nothing,");
 
 let r = rana.run(bad);
 let e = r.diagnostics.find((d) => d.severity === "error"), w = r.diagnostics.find((d) => d.severity === "warning");
@@ -24,17 +24,17 @@ check("the text is English", e.code === "E0447" && e.message === "type error [E0
 check("warning code", w.code === "W0004" && w.message.startsWith("warning [W0004]: the name `not`"), w);
 r = rana.check(bad);
 check("check diagnostics", r.diagnostics.find((d) => d.severity === "error").message.startsWith("type error [E0447]"), r);
-r = rana.test('t: Test.eq "a" 1 2');
+r = rana.test('t: Test.eq "a" 1 2,');
 check("reason for a test failure", r.results[0].message === "a: actual 1, expected 2", r.results);
-r = rana.run(prog("xs: Cons (+ 1 (List.sum xs)) Nil\nmain: xs"));
+r = rana.run(prog("xs: Cons (+ 1 (List.sum xs)) Nil,\nmain: xs,"));
 e = r.diagnostics.find((d) => d.severity === "error");
 check("runtime failure code", r.exitCode === 3 && e.code === "R0004" && e.message.startsWith("runtime error [R0004]"), e);
-r = rana.run(prog("main: 1"), { lang: "ja" });
+r = rana.run(prog("main: 1,"), { lang: "ja" });
 check("lang is not accepted (English text only)", r.value === "1", r);
-r = rana.check("main: \uD800");
+r = rana.check("main: \uD800,");
 e = r.diagnostics[0];
 check("unpaired surrogate code", e.code === "E0607" && e.from === 6, e);
-r = rana.check(`main: ${"(+ 1 ".repeat(100000)}0${")".repeat(100000)}`);
+r = rana.check(`main: ${"(+ 1 ".repeat(100000)}0${")".repeat(100000)},`);
 e = r.diagnostics[0];
 check("nesting limit code", e.code === "E0601" && e.message.startsWith("syntax error [E0601]: implementation limit"), e);
 console.log(`diagnostics: ${total - fails}/${total} passed`);

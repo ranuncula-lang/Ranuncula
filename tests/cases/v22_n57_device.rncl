@@ -1,9 +1,9 @@
 ;; out: [False False True]
 ;; N57: io.file? is true only for regular files. For devices, both io.file? and io.dir? are false (io.exists? is true)
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
-  main: then (\p1. Io.println (show p1)) (Io.all [(Io.file? "/dev/null") (Io.dir? "/dev/null") (Io.exists? "/dev/null")])
-}
+Main: {
+  main: then (\p1. Io.println (inspect p1)) (Io.all [(Io.file? "/dev/null") (Io.dir? "/dev/null") (Io.exists? "/dev/null")]),
+},

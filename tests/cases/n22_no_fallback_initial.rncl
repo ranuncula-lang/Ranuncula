@@ -1,13 +1,13 @@
 ;; error: E0447
 ;; 0.13.0 (addition to N22): even if the found namespace num has no add, it does not go back to the initial environment's num
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Num {
-  x: 1
-}
+Num: {
+  x: 1,
+},
 
-ns Main {
-  main: Num.add 1 2
-}
+Main: {
+  main: Num.add 1 2,
+},

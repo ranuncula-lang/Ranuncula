@@ -50,12 +50,13 @@ let tokenize t =
     else if (not (digit w.[0])) && w.[0] <> '-' && w.[0] <> '#' && String.contains w '.' && not (upper_start w) then split (String.index w '.')
     else push off (off + len) (word_kind w)
   in
-  (* code from i; with interp, stop at the `}` that closes an interpolation (depth 0) and return its offset *)
+  (* code from i; with interp, stop at the `)` that closes an interpolation `\(` (depth 0) and return its offset *)
   let rec code i ~interp =
     let i = ref i and depth = ref 0 and stop = ref None in
     while !stop = None && !i < n do
       let c = t.[!i] in
-      if Lexer.is_space c || c = ',' then incr i
+      if Lexer.is_space c then incr i
+      else if c = ',' then (push !i (!i + 1) "symbol"; incr i)
       else if Lexer.unicode_space_at t !i <> None then i := !i + Uchar.utf_decode_length (String.get_utf_8_uchar t !i)
       else if c = ';' then begin
         (* a comment starting with `;;;` is a doc-comment (picked up by rana doc and the LSP) *)
@@ -64,16 +65,16 @@ let tokenize t =
         i := e
       end
       else if c = '"' then i := string !i
-      else if c = '{' then (push !i (!i + 1) "symbol"; incr depth; incr i)
-      else if c = '}' then
-        if interp && !depth = 0 then stop := Some !i else (push !i (!i + 1) "symbol"; decr depth; incr i)
-      else if String.contains "()[]:\\@" c then (push !i (!i + 1) "symbol"; incr i)
+      else if c = ')' && interp && !depth = 0 then stop := Some !i
+      else if c = '{' || c = '(' || c = '[' then (push !i (!i + 1) "symbol"; incr depth; incr i)
+      else if c = '}' || c = ')' || c = ']' then (push !i (!i + 1) "symbol"; decr depth; incr i)
+      else if String.contains ":\\@" c then (push !i (!i + 1) "symbol"; incr i)
       else begin
         let e = word_end !i in
         let e = if e = !i then !i + 1 else e in
         let w = String.sub t !i (e - !i) in
         if w = "%" && e < n && t.[e] = '{' then (push !i (e + 1) "sugar"; incr depth; i := e + 1)
-        else if (w = "#record" || w = "#copy" || w = "#re") && e < n && t.[e] = '(' then (push !i (e + 1) "sugar"; i := e + 1)
+        else if (w = "#record" || w = "#copy" || w = "#re") && e < n && t.[e] = '(' then (push !i (e + 1) "sugar"; incr depth; i := e + 1)
         else (words w !i; i := e)
       end
     done;
@@ -86,6 +87,11 @@ let tokenize t =
       else
         match t.[j] with
         | '"' -> push !start (j + 1) "string"; j + 1
+        | '\\' when j + 1 < n && t.[j + 1] = '(' ->
+            push !start j "string";
+            push j (j + 2) "interpolation";
+            let close = code (j + 2) ~interp:true in
+            if close < n then (push close (close + 1) "interpolation"; start := close + 1; go (close + 1)) else n
         | '\\' ->
             push !start j "string";
             let e =
@@ -96,11 +102,6 @@ let tokenize t =
             push j e "escape";
             start := e;
             go e
-        | '{' ->
-            push !start j "string";
-            push j (j + 1) "interpolation";
-            let close = code (j + 1) ~interp:true in
-            if close < n then (push close (close + 1) "interpolation"; start := close + 1; go (close + 1)) else n
         | _ -> go (j + 1)
     in
     go (i + 1)

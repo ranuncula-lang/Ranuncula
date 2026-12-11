@@ -3,9 +3,9 @@
 ;; N65: ** does not enter symbolic links to folders (loop is a link to glob_fixture itself, created during test setup).
 ;; a link named explicitly is read
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
-  main: then (\p1. Io.all (map (\(p2 Result Error (List Text)). Io.println (show p2)) p1)) (Io.all [(Fail.to-result (Io.glob "cases/glob_fixture/**/*.txt")) (Fail.to-result (Io.glob "cases/glob_fixture/loop/a.*"))])
-}
+Main: {
+  main: then (\p1. Io.all (map (\(p2 Result Error (List Text)). Io.println (inspect p2)) p1)) (Io.all [(Fail.to-result (Io.glob "cases/glob_fixture/**/*.txt")) (Fail.to-result (Io.glob "cases/glob_fixture/loop/a.*"))]),
+},

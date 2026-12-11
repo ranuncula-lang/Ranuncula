@@ -1,11 +1,11 @@
 ;; expect: "5"
 ;; N3 (0.2, A8): an implementation for a concrete type
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
-  sh: _a -> Text
-  sh @Num: \n. Num.to-text n
-  main: sh 5
-}
+Main: {
+  sh: _a -> Text,
+  sh @Num: \n. Num.to-text n,
+  main: sh 5,
+},

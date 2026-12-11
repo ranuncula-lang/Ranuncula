@@ -1,10 +1,10 @@
 ;; out: 1
 ;; 0.23 (D62) spec "Debugging": nothing is printed if the value is not used (lazy)
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
-  x: Debug.trace "never" 2
-  main: Io.println (show 1)
-}
+Main: {
+  x: Debug.trace "never" 2,
+  main: Io.println (inspect 1),
+},

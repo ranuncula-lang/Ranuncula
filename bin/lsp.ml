@@ -382,13 +382,23 @@ let definition path off =
 
 (* ---- completion ---- *)
 
-(* pairs (alias, namespace) of namespace aliases `ns Alias: Full.Name` in the source (one per line) *)
+(* pairs (alias, namespace) of namespace aliases `Alias: Full.Name,` in the source (A50). The text is cut at `,`, `{`, `}` and
+   line breaks, comments are dropped, and each piece of the form `Upper: Upper.Name` is an alias *)
 let aliases text =
-  List.filter_map
+  let is_upper_full s =
+    s <> "" && List.for_all (fun w -> w <> "" && w.[0] >= 'A' && w.[0] <= 'Z' && String.for_all (fun c -> c = '-' || c = '_' || c = '?' || c = '!' || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')) w) (String.split_on_char '.' s)
+  in
+  let drop_comment l = match String.index_opt l ';' with Some k -> String.sub l 0 k | None -> l in
+  List.concat_map
     (fun l ->
-      match List.filter (fun w -> w <> "") (String.split_on_char ' ' (String.map (fun c -> if c = '\t' || c = '\r' || c = ':' then ' ' else c) l)) with
-      | "ns" :: alias :: target :: rest when String.contains l ':' && (rest = [] || (List.hd rest).[0] = ';') -> Some (alias, target)
-      | _ -> None)
+      List.filter_map
+        (fun piece ->
+          match String.index_opt piece ':' with
+          | Some k ->
+              let a = String.trim (String.sub piece 0 k) and t = String.trim (String.sub piece (k + 1) (String.length piece - k - 1)) in
+              if is_upper_full a && (not (String.contains a '.')) && is_upper_full t then Some (a, t) else None
+          | None -> None)
+        (String.split_on_char ',' (String.map (fun c -> if c = '{' || c = '}' || c = '\t' || c = '\r' then ',' else c) (drop_comment l))))
     (String.split_on_char '\n' text)
 
 let kind_function = 3 and kind_variable = 6 and kind_module = 9
@@ -483,6 +493,32 @@ let formatting path =
       else
         Json.List [ Json.Assoc [ ("range", range text 0 (String.length text)); ("newText", Json.String out) ] ]
 
+(* ---- code actions ---- *)
+
+(* quickfix for E0119 (a missing `,`, A48): insert `,` where the diagnostic starts. The parser puts that position right after
+   the item, before the line break that the next item starts on *)
+let code_actions params =
+  let uri = Json.path params [ "textDocument"; "uri" ] in
+  let diags = match Json.path params [ "context"; "diagnostics" ] with Json.List l -> l | _ -> [] in
+  Json.List
+    (List.filter_map
+       (fun d ->
+         if Json.member "code" d <> Json.String "E0119" then None
+         else
+           let start = Json.path d [ "range"; "start" ] in
+           let edit = Json.Assoc [ ("range", Json.Assoc [ ("start", start); ("end", start) ]); ("newText", Json.String ",") ] in
+           let key = Option.value (Json.to_string_opt uri) ~default:"" in
+           Some
+             (Json.Assoc
+                [
+                  ("title", Json.String "Insert `,`");
+                  ("kind", Json.String "quickfix");
+                  ("diagnostics", Json.List [ d ]);
+                  ("isPreferred", Json.Bool true);
+                  ("edit", Json.Assoc [ ("changes", Json.Assoc [ (key, Json.List [ edit ]) ]) ]);
+                ]))
+       diags)
+
 (* ---- message handling ---- *)
 let delay = ref 0.3
 let shutdown = ref false
@@ -507,6 +543,7 @@ let capabilities () =
             ("definitionProvider", Json.Bool true);
             ("completionProvider", Json.Assoc [ ("triggerCharacters", Json.List [ Json.String "." ]) ]);
             ("documentFormattingProvider", Json.Bool true);
+            ("codeActionProvider", Json.Assoc [ ("codeActionKinds", Json.List [ Json.String "quickfix" ]) ]);
           ] );
       ("serverInfo", Json.Assoc [ ("name", Json.String "rana"); ("version", Json.String Driver.version) ]);
     ]
@@ -547,6 +584,7 @@ let handle msg =
   | "textDocument/definition" -> check_dirty (); let p, off = pos_of params in respond id (definition p off)
   | "textDocument/completion" -> check_dirty (); let p, off = pos_of params in respond id (completion p off)
   | "textDocument/formatting" -> let p = text_doc_path params in respond id (formatting p)
+  | "textDocument/codeAction" -> respond id (code_actions params)
   | _ -> if is_request then respond_error id (-32601) ("method not found: " ^ meth)
 
 let main args =

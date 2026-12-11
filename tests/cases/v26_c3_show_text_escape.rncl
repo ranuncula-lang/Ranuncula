@@ -4,9 +4,9 @@
 ;; 0.26 (C-3) spec "show format": Text escapes ", \, line feed, tab and carriage return (\r), and prints other control characters and invisible characters
 ;; (except U+0020) as \u{...} (uppercase, no leading 0). U+200D, U+FE0F and tag characters are printed as is
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
-  main: Io.all [(Io.println (show "a\r\n\t\"\\")) (Io.println (show "\u{0}\u{7}​ㅤ﻿  ")) (Io.println (show " é 👨‍👩‍👧 ❤️ 🏴󠁧󠁢󠁥󠁮󠁧󠁿"))]
-}
+Main: {
+  main: Io.all [(Io.println (inspect "a\r\n\t\"\\")) (Io.println (inspect "\u{0}\u{7}​ㅤ﻿  ")) (Io.println (inspect " é 👨‍👩‍👧 ❤️ 🏴󠁧󠁢󠁥󠁮󠁧󠁿"))],
+},

@@ -1,12 +1,12 @@
 ;; expect: 2
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Geo {
-  type Three-d: ThreeD (x Num) (y Num) (z Num)
-}
+Geo: {
+  type Three-d: | ThreeD (x Num) (y Num) (z Num),
+},
 
-ns Main {
-  main: Geo.Three-d.y (Geo.ThreeD 1 2 3)
-}
+Main: {
+  main: Geo.Three-d.y (Geo.ThreeD 1 2 3),
+},

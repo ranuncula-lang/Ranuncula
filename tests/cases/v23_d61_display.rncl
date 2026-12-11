@@ -1,9 +1,9 @@
 ;; expect: ["0.1" "1/3" "0.1" "inf" "-inf" "nan"]
 ;; 0.23 (D61) spec "display": display of Float and float.to-text do not append f
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
-  main: [(display 0.1f) (display 1/3) (Float.to-text 0.1f) (display inf) (display (~ inf)) (Float.to-text nan)]
-}
+Main: {
+  main: [(display 0.1f) (display 1/3) (Float.to-text 0.1f) (display inf) (display (~ inf)) (Float.to-text nan)],
+},

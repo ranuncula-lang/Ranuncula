@@ -2,15 +2,15 @@
 ;; warning: W0002
 ;; a definition without `@` in an inner namespace is a new name that hides the declared one (warning)
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
-  describe: _a -> Text
-  describe @Bool: \p1. "b"
-  main: M.x
-  ns M {
-    describe: \p2. Num.to-text p2
-    x: describe 3
-  }
-}
+Main: {
+  describe: _a -> Text,
+  describe @Bool: \p1. "b",
+  main: M.x,
+  M: {
+    describe: \p2. Num.to-text p2,
+    x: describe 3,
+  },
+},

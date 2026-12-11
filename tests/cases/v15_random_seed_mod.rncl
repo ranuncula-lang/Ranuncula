@@ -1,10 +1,10 @@
 ;; expect: True
 ;; spec "Random numbers": seed-of n uses n modulo 2^64 (~1 and 2^64 - 1 are the same seed)
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
-  f: \(p1 Num). Pair.fst (Random.int 0 1000000 (Random.seed-of p1))
-  main: = (f -1) (f 18446744073709551615)
-}
+Main: {
+  f: \(p1 Num). Pair.fst (Random.int 0 1000000 (Random.seed-of p1)),
+  main: = (f -1) (f 18446744073709551615),
+},

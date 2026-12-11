@@ -42,7 +42,7 @@ and group = {
 
 and instance = {
   igroup : group;
-  iderived : bool; (* instance made by #derive (uses = and show as whole groups in its body) *)
+  iderived : bool; (* instance made by #derive (uses = and inspect as whole groups in its body) *)
   islot : int;
   mutable ischeme : scheme; (* constraints are filled in after resolution *)
   mutable skolems : rigid list;
@@ -395,7 +395,7 @@ let open_rows t =
   go true t
 
 (* the inverse of open_rows at generalization: a row tail that occurs once, where open_rows opens it, is closed,
-   so inferred types read `Eff {Io, Fail Error} Num` (A43-6). Uses reopen it *)
+   so inferred types read `Eff {Io (Fail Error)} Num` (A43-6). Uses reopen it *)
 let close_rows (ts : ty list) =
   let count = Hashtbl.create 16 in
   let rec cnt t =
@@ -515,7 +515,7 @@ let type_app ?(partial = false) name args pos =
         type_err pos (Msg.p "E0407" "the type `%s` takes %d arguments (%d given)" d.dname d.arity n);
       (if d == d_eff then
          match args with
-         | r :: _ -> (match prune r with TExt _ | TEmpty | TVar _ | TRigid _ -> () | _ -> type_err pos (Msg.p "E0533" "the first argument of `Eff` is an effect row, like `{Io}` or `{Fail e ..r}`"))
+         | r :: _ -> (match prune r with TExt _ | TEmpty | TVar _ | TRigid _ -> () | _ -> type_err pos (Msg.p "E0533" "the first argument of `Eff` is an effect row, like `{Io}` or `{(Fail e) ..r}`"))
          | [] -> ());
       TCon (d, args)
   | Some (Alias (n, tmpl)) ->
@@ -661,7 +661,7 @@ let annotation_scheme e =
 (* type names of the language core (reference "Types", 0.26 A-4): defining them in any namespace is an error *)
 let reserved_types = [ "Type"; "Num"; "Float"; "Text"; "Bytes"; "Array"; "Io"; "->"; "Sum"; "Fields" ]
 
-(* warn for definitions hiding prelude and standard library names (0.26 A-4). Adding an instance to a name with instances (show etc.)
+(* warn for definitions hiding prelude and standard library names (0.26 A-4). Adding an instance to a name with instances (inspect etc.)
    is not hiding, so it is excluded *)
 let hides_prelude_value n =
   n <> "" && n.[0] <> '#'
@@ -2110,7 +2110,7 @@ let infer_instance inst rhs what =
 (* an annotated name definition (polymorphic function). Annotation type variables are fixed throughout the body. Put the definition in slot and return the gdef *)
 (* poly_rec: treat references to itself as a name with the annotated type, with fresh type variables per reference (polymorphic recursion,
    using the dictionary arguments found in the previous round). false means monomorphic recursion *)
-(* constraints of an annotation (A8-6): `where a has show =`. Every implementation the body needs through a type variable
+(* constraints of an annotation (A8-6): `where a has inspect =`. Every implementation the body needs through a type variable
    of the annotation must be declared *)
 let check_constraints name declared deferred pos =
   let resolve n np =
@@ -2222,7 +2222,7 @@ let declaration_scheme ty pos =
   (match hs with
   | [] -> type_err pos (Msg.p "E0471" "a declaration of a name with per-type implementations needs a hole like `_a`")
   | [ _ ] -> ()
-  | _ -> type_err pos (Msg.p "E0427" "a declaration can use only one kind of hole (declarations like `_a -> _b` are not supported in 0.4)"));
+  | _ -> type_err pos (Msg.p "E0427" "a declaration can use only one kind of hole (declarations like `_a -> _b` are not supported)"));
   a
 
 (* the type of an implementation `name @T`: the declaration with its hole replaced by T *)
@@ -2326,7 +2326,7 @@ let cons_text s =
 type result = {
   main_ty : ty option;
   main_code : R.code option;
-  show_code : R.code option; (* code turning main.main into a string with show (when there is a show instance) *)
+  inspect_code : R.code option; (* code turning main.main into a string with inspect (when there is an inspect instance) *)
   all_codes : R.code array;
 }
 
@@ -2711,7 +2711,7 @@ let check_sources ?(need_main = true) ?(entry : (string * pos) option) (nss : De
     ns_items ns_list;
   (* remove duplicate warnings *)
   warnings := List.sort_uniq compare !warnings;
-  (* ---- the entry (A20-1): `Io a` is run; otherwise a type with `show` is printed ---- *)
+  (* ---- the entry (A20-1): `Io a` is run; otherwise a type with `inspect` is printed ---- *)
   let main =
     match entry with
     | None -> None
@@ -2726,11 +2726,11 @@ let check_sources ?(need_main = true) ?(entry : (string * pos) option) (nss : De
         | Some g -> Some (entry, epos, g)
         | None -> type_err epos (Msg.p "E0458" "the entry `%s` is not defined (write the full name, like `Main.main`)" entry)
   in
-  let main_ty, main_code, show_code =
+  let main_ty, main_code, inspect_code =
     match main with
     | None ->
         if need_main then
-          raise (Error (Type_err, Msg.p "E0457" "there is no entry to run (write `project { entry: Main.main }`)", None));
+          raise (Error (Type_err, Msg.p "E0457" "there is no entry to run (write `project { entry: Main.main, },`)", None));
         (None, None, None)
     | Some (entry, epos, g) ->
         if g.gsch.cons <> [] then
@@ -2752,7 +2752,7 @@ let check_sources ?(need_main = true) ?(entry : (string * pos) option) (nss : De
               true
           | _ -> false
         in
-        let show_code =
+        let inspect_code =
           if is_io then None
           else
             let saved = !warnings in
@@ -2760,18 +2760,31 @@ let check_sources ?(need_main = true) ?(entry : (string * pos) option) (nss : De
               begin_def ();
               cur_ns := Some !root;
               let pos = { src = Errors.make_source "<main>" ""; off = 0 } in
-              let _, code = infer (A.App (A.Var ("#prelude.show", pos), [ A.Var ("#root." ^ entry, pos) ], pos)) in
+              let _, code = infer (A.App (A.Var ("#prelude.inspect", pos), [ A.Var ("#root." ^ entry, pos) ], pos)) in
               resolve_apps ();
               ignore (solve !pending (fun _ -> false) None);
               end_def ();
               Some (R.Enter code)
             with Error _ -> end_def (); warnings := saved; None
         in
-        if (not is_io) && show_code = None then
-          type_err epos
-            (Msg.p "E0460" "the entry `%s` has the type `%s`, which is neither `Eff {Io} a` nor a type with `show` (if the type is not decided, write a type annotation or `@`)" entry (show_type t));
-        (Some t, Some (R.Global g.slot), show_code)
+        (* N102: a type that is not decided (E0460) and a decided type without `inspect` (E0545) have different codes *)
+        let rec undecided t =
+          match prune t with
+          | TVar _ -> true
+          | TCon (_, args) -> List.exists undecided args
+          | TApp (a, b) | TFun (a, b) | TExt (a, b) -> undecided a || undecided b
+          | _ -> false
+        in
+        if (not is_io) && inspect_code = None then begin
+          match prune t with
+          | TFun _ -> type_err epos (Msg.p "E0545" "the entry `%s` has the type `%s`, which is neither `Eff {Io} a` nor a type with `inspect`" entry (show_type t))
+          | _ when undecided t ->
+              type_err epos
+                (Msg.p "E0460" "the type `%s` of the entry `%s` is not decided, so it cannot be printed (write a type annotation or `@`)" (show_type t) entry)
+          | _ -> type_err epos (Msg.p "E0545" "the entry `%s` has the type `%s`, which is neither `Eff {Io} a` nor a type with `inspect`" entry (show_type t))
+        end;
+        (Some t, Some (R.Global g.slot), inspect_code)
   in
   cur_ns := None;
   let codes = Array.init !ncodes (fun k -> match !codes.(k) with Some c -> c | None -> R.Enter (R.lit (R.VInt Z.zero))) in
-  { main_ty; main_code; show_code; all_codes = codes }
+  { main_ty; main_code; inspect_code; all_codes = codes }

@@ -1,12 +1,12 @@
 ;; expect: "3"
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
+Main: {
   f: \p1. case Some p1
       | Some 0 -> "z"
-      | Some x -> show x
-      | None -> "n"
-  main: f 3
-}
+      | Some x -> inspect x
+      | None -> "n",
+  main: f 3,
+},

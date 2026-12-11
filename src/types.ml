@@ -271,11 +271,13 @@ let show_type ?(names = Hashtbl.create 8) t =
         if prec >= 1 then "(" ^ s ^ ")" else s
     | (TEmpty | TExt _) as r ->
         let ls, tail = row_items r in
-        let items = List.map (fun l -> go l 1) ls in
-        (* Io first, as the reference writes `{Io, Fail Error}` *)
+        (* separated by spaces, applied effects in parentheses (A51); Io first, the rest in the order of their names (N96) *)
+        let items = List.map (fun l -> go l 2) ls in
+        let key s = if s <> "" && s.[0] = '(' then String.sub s 1 (String.length s - 1) else s in
+        let items = List.sort (fun x y -> compare (key x) (key y)) items in
         let items = List.filter (( = ) "Io") items @ List.filter (( <> ) "Io") items in
         let tail = match prune tail with TEmpty -> [] | t -> [ ".." ^ go t 2 ] in
-        let effs = String.concat ", " items in
+        let effs = String.concat " " items in
         "{" ^ (match tail with [] -> effs | [ t ] -> if effs = "" then t else effs ^ " " ^ t | _ -> effs) ^ "}"
   in
   go t 0

@@ -1,12 +1,12 @@
 ;; error: E0445
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Util {
-  _sq: \(p1 Num). * p1 p1
-}
+Util: {
+  _sq: \(p1 Num). * p1 p1,
+},
 
-ns Main {
-  main: Util._sq 3
-}
+Main: {
+  main: Util._sq 3,
+},

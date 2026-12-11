@@ -1,18 +1,18 @@
 ;; expect: 5
 ;; warning: W0006
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Util {
-  x: 5
-}
+Util: {
+  x: 5,
+},
 
-ns Other {
-  x: 6
-}
+Other: {
+  x: 6,
+},
 
-ns Main {
-  ns Other: Util
-  main: Other.x
-}
+Main: {
+  Other: Util,
+  main: Other.x,
+},

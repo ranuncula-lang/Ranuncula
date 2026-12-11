@@ -2,13 +2,13 @@
 ;; warning: W0002
 ;; decided in 0.27 (N79): the warning for hiding a name with instances (show, + etc.) with a binding inside an expression remains (spec "Types of bindings in expressions")
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
+Main: {
   f: \(p1 Num). {
-      show: \p2. + p2 1
-      show p1
-    }
-  main: Io.println (Num.to-text (f 2))
-}
+      inspect: \p2. + p2 1,
+      inspect p1,
+    },
+  main: Io.println (Num.to-text (f 2)),
+},

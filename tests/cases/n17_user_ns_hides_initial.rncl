@@ -2,13 +2,13 @@
 ;; warning: W0005
 ;; N17 / spec "Namespaces of the initial environment": the user namespace num takes precedence, with a warning
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Num {
-  add: \p1 p2. 0
-}
+Num: {
+  add: \p1 p2. 0,
+},
 
-ns Main {
-  main: Num.add 1 2
-}
+Main: {
+  main: Num.add 1 2,
+},

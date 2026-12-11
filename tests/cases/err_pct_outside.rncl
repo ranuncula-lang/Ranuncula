@@ -3,6 +3,6 @@ project {)
   entry: Main.main
 }
 
-ns Main {
-  main: %1
-}
+Main: {
+  main: %1,
+},

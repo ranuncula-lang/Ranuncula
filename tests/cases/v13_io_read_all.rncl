@@ -3,9 +3,9 @@
 ;; stdin: y
 ;; spec "Io and input/output": io.read-all reads all the rest of standard input
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
-  main: then (\p1. Io.println (show p1)) Io.read-all
-}
+Main: {
+  main: then (\p1. Io.println (inspect p1)) Io.read-all,
+},

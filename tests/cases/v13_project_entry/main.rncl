@@ -1,10 +1,10 @@
 ;; expect: 42
 ;; spec "#project": entry changes the entry point
 project {
-  spec: 0.13
-  entry: App.start
-}
+  spec: 0.13,
+  entry: App.start,
+},
 
-ns Main {
-  main: 1
-}
+Main: {
+  main: 1,
+},

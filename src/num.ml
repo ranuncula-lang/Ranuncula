@@ -55,7 +55,7 @@ let decimal_digits (d : Z.t) =
   let d, fives = strip d 5 0 in
   if Z.equal d Z.one then Some (max twos fives) else None
 
-(* show form (reference "show format"): integer, exact decimal, or fraction. Negative numbers start with - *)
+(* inspect form (reference "inspect format"): integer, exact decimal, or fraction. Negative numbers start with - *)
 let to_text (q : Rat.t) =
   if is_int q then Z.to_string q.num
   else

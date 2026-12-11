@@ -1,4 +1,4 @@
-;; error: E0466
+;; error: E0552
 ;; spec "List of built-in functions": Io a has no show
 project {
   entry: Main.main,

@@ -1510,6 +1510,21 @@ and solve phs deferable owner =
     let g = group_of p in
     let t = p.pty in
     let ty () = show_type t in
+    (* the type at the hole of the declaration (`a` of `inspect: _a -> Text`), when there is exactly one *)
+    let hole_ty () =
+      let m = mark () in
+      let a, _, mapping = instantiate !level g.gscheme in
+      let r =
+        try
+          unify a t;
+          match List.filter (fun (v, _) -> is_hole_var v) mapping with
+          | [ (_, h) ] -> ((match prune h with TCon (d, _) -> d == d_eff | _ -> false), show_type h)
+          | _ -> (false, ty ())
+        with Unify_fail -> (false, ty ())
+      in
+      rollback m;
+      r
+    in
     match owner with
     | Some o when List.memq o (all_insts g) && self_match o t ->
         (* use at the same type inside the instance body: a recursive call to that instance itself *)
@@ -1552,7 +1567,12 @@ and solve phs deferable owner =
               if candidates g t <> [] then
                 type_err p.ppos
                   (Msg.p "E0465" "`%s`: the type `%s` is not an instance of any implementation type, so no implementation can be selected" g.gname (ty ()))
-              else type_err p.ppos (Msg.p "E0466" "`%s` has no implementation for the type `%s`" g.gname (ty ()))
+              else (
+                match hole_ty () with
+                | true, h ->
+                    type_err p.ppos
+                      (Msg.p "E0552" "`%s` has no implementation for the type `%s` (an `Eff` value is a computation, not its result: take its result with `<-` in a `do`)" g.gname h)
+                | false, h -> type_err p.ppos (Msg.p "E0466" "`%s` has no implementation for the type `%s`" g.gname h))
           | cs ->
               type_err p.ppos
                 (Msg.p "E0467" "`%s`: the type `%s` matches %d implementations, and one cannot be chosen" g.gname (ty ()) (List.length cs))

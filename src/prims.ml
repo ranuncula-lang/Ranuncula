@@ -871,17 +871,25 @@ let lazy_args = ref [ ("Array.push", [ 0 ]); ("Array.set", [ 1 ]); ("strict", [ 
 
 let table = table @ List.map (fun (n, (t, (k, f))) -> (n, (t, k, f))) io_table
 let io_names = List.map fst io_table
+let io_name_set = lazy (let h = Hashtbl.create 64 in List.iter (fun n -> Hashtbl.replace h n ()) io_names; h)
 let io_action_names = List.filter_map (fun (n, (_, (k, f))) -> if k = 0 then (match f [] with VIo (IoAct _) -> Some n | _ -> None) else if n.[0] <> '#' && String.length n > 3 && String.sub n 0 3 = "Io." && n <> "Io.all" then Some n else None) io_table
 
 (* built-ins added by other modules (Extern) *)
 let extra : (string * (string * int * (thunk list -> value))) list ref = ref []
 
-let find name = match List.assoc_opt name table with Some x -> Some x | None -> List.assoc_opt name !extra
+(* the table as a hash table (built on first use; the prelude looks up every built-in name) *)
+let table_index =
+  lazy
+    (let h = Hashtbl.create (2 * List.length table) in
+     List.iter (fun (k, v) -> if not (Hashtbl.mem h k) then Hashtbl.add h k v) table;
+     h)
+
+let find name = match Hashtbl.find_opt (Lazy.force table_index) name with Some x -> Some x | None -> List.assoc_opt name !extra
 
 let value name =
   match find name with
   | Some (_, 0, f) -> f []
   | Some (_, n, f) ->
-      let lz = if List.mem name io_names then List.init n Fun.id else Option.value ~default:[] (List.assoc_opt name !lazy_args) in
+      let lz = if Hashtbl.mem (Lazy.force io_name_set) name then List.init n Fun.id else Option.value ~default:[] (List.assoc_opt name !lazy_args) in
       VPrim ({ pname = name; parity = n; pstrict = List.filter (fun i -> not (List.mem i lz)) (List.init n Fun.id); pfn = f }, [])
   | None -> raise Not_found

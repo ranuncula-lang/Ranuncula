@@ -17,7 +17,7 @@ let is_type_name w =
 let word_kind w =
   let c = w.[0] in
   if Lexer.is_digit c || (c = '-' && String.length w > 1 && Lexer.is_digit w.[1]) then "number"
-  else if List.mem w Lexer.keywords then "keyword"
+  else if Lexer.is_keyword w then "keyword"
   else if w = "->" || w = "<-" || w = "|" || w = ".." || w = "..=" || w = "." then "symbol"
   else if w = "_" then "wildcard"
   else if c = '_' then "private"

@@ -25,6 +25,13 @@ and token = { tok : tok; pos : pos; line_start : bool (* first token on its phys
 
 let keywords = [ "type"; "alias"; "case"; "if"; "where"; "has"; "derive"; "deprecated"; "do"; "project"; "extern"; "effect"; "handle"; "resume" ]
 
+(* List.mem would compare with the polymorphic compare; a string match is much faster for every word of the source *)
+let is_keyword = function
+  | "type" | "alias" | "case" | "if" | "where" | "has" | "derive" | "deprecated" | "do" | "project" | "extern" | "effect" | "handle" | "resume" -> true
+  | _ -> false
+
+let () = assert (List.for_all is_keyword keywords)
+
 let is_space c = c = ' ' || c = '\t' || c = '\n' || c = '\r'
 let is_digit c = c >= '0' && c <= '9'
 
@@ -44,7 +51,11 @@ let is_tag cp = cp >= 0xE0020 && cp <= 0xE007E
 
 (* Position and code point of a disallowed invisible character inside a word such as an identifier (from position a up to b).
    Only parts of emoji sequences are allowed: U+200D between emoji, U+FE0F right after Extended_Pictographic, and the tag sequence after U+1F3F4 *)
+let rec printable_ascii t i b = i >= b || (let c = Char.code (String.unsafe_get t i) in c > 0x20 && c < 0x7F && printable_ascii t (i + 1) b)
+
 let invisible_in t a b =
+  (* fast path: printable ASCII has no invisible characters (Unicode_data.invisible starts with U+0000-U+0020 and U+007F) *)
+  if printable_ascii t a b then None else
   let cps = ref [] in
   let i = ref a in
   while !i < b do
@@ -104,7 +115,9 @@ let first_invalid_utf8 t =
 
 let is_delim t i =
   let c = t.[i] in
-  is_space c || String.contains "()[]{}\";,:\\@" c || unicode_space_at t i <> None
+  match c with
+  | ' ' | '\t' | '\n' | '\r' | '(' | ')' | '[' | ']' | '{' | '}' | '"' | ';' | ',' | ':' | '\\' | '@' -> true
+  | _ -> is_space c || ((Char.code c >= 0x80 || c = '\x0B' || c = '\x0C') && unicode_space_at t i <> None)
 
 (* comments found while lexing: (start offset, end offset). Used by rana fmt and the doc tools *)
 let comments : (int * int) list ref = ref []
@@ -170,7 +183,7 @@ let rec lex ?(internal = false) ~interp src start =
             (Msg.p "E0107" "implementation limit: the exponent of the number literal `%s` is too large (the exponent of a Num literal must be at most %d in absolute value)" w Numlit.max_exponent)
       | Error Numlit.Bad -> syntax_err pos (Msg.p "E0108" "malformed number literal `%s`" w)
     end
-    else if List.mem w keywords then push (Kw w) off (off + len)
+    else if is_keyword w then push (Kw w) off (off + len)
     else begin
       check_invisible src off (off + len);
       if w.[0] = '%' && not internal then

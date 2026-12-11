@@ -26,6 +26,8 @@ E0121	`\\()` in a string is empty (write an expression inside)	lexical
 E0122	unclosed `\\(` in a string (write a literal `\\(` as `\\\\(`)	lexical
 E0123	expected `,` or the rest of the item, but found `%s` (every item of a block ends with `,`)	syntax
 E0124	this `,` ends no item (write `,` once after each item)	syntax
+E0125	this `(` is not closed: expected `)`, but found `%s` on line %d	syntax
+E0126	`if` only starts the guard of a `case` arm (`| p if condition -> e`); to choose between two values, write `case condition | True -> a | False -> b`	syntax
 E0201	an expression that is not a binding appears to the left of `,`	retired (0.2.0; was: syntax)
 E0202	the `(` of the %s has no matching `)`	retired (0.2.0; was: syntax)
 E0203	`)` expected	retired (0.2.0; was: syntax)
@@ -339,6 +341,10 @@ E0541	the effects of the entry `%s` are not known (write its type, like `%s: Io 
 E0543	`%s` is not an operation of an effect	effect
 E0544	the operation `%s` takes %d arguments, but the arm has %d patterns	effect
 E0545	the entry `%s` has the type `%s`, which is neither `Eff {Io} a` nor a type with `inspect`	name
+E0546	the name `%s` is not defined (%s)	name
+E0547	`%s` takes %d argument%s, but %d are given (its value with %d is `%s`, not a function)	type
+E0548	the elements of a list must have the same type: this element has the type `%s`, but the one before it has the type `%s`	type
+E0549	`case` does not handle every value: add a last arm `| _ -> ...` for the values not listed	pattern
 E0601	implementation limit: the expression is nested too deeply to check (split deeply nested parentheses, long `|>` chains or `do` blocks, or `case` with many arms)	project and loading
 E0602	there are two `project { }`s (a program has at most one)	project and loading
 E0603	both proj.rncl and main.rncl contain `#project`	retired (0.2.0; was: project and loading)

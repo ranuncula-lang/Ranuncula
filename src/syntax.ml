@@ -151,7 +151,11 @@ let next s = let t = peek s in advance s; t
 
 let expected s what =
   let t = peek s in
-  syntax_err t.pos (Msg.p "E0262" "expected %s, but found `%s`" what (tok_text t.tok))
+  match t.tok with
+  | Kw "if" when what = "an expression" ->
+      syntax_err t.pos
+        (Msg.p "E0126" "`if` only starts the guard of a `case` arm (`| p if condition -> e`); to choose between two values, write `case condition | True -> a | False -> b`")
+  | _ -> syntax_err t.pos (Msg.p "E0262" "expected %s, but found `%s`" what (tok_text t.tok))
 
 let expect_sym s c what = match (peek s).tok with Sym x when x = c -> next s | _ -> expected s what
 
@@ -581,7 +585,11 @@ and parse_atom s =
       advance s;
       if (peek s).tok = Sym ")" then syntax_err t.pos (Msg.p "E0274" "`()` is not a value (the unit value is `Unit`)");
       let e = with_nest s 0 (fun () -> parse_expr s) in
-      ignore (expect_sym s ")" "`)`");
+      (match (peek s).tok with
+      | Sym ")" -> advance s
+      | tok ->
+          let line, _ = Errors.linecol (peek s).pos in
+          syntax_err t.pos (Msg.p "E0125" "this `(` is not closed: expected `)`, but found `%s` on line %d" (tok_text tok) line));
       EParen (e, t.pos)
   | Sym "[" ->
       advance s;

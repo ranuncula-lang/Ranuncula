@@ -1,4 +1,4 @@
-;; error: E0403
+;; error: E0548
 ;; errors after expansion are reported at positions in the original source
 project {
   entry: Main.main,

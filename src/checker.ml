@@ -318,6 +318,17 @@ let check_pct name pos =
   if pct_invalid name then
     type_err pos (Msg.p "E0401" "`%s`: `%%` must be followed by a decimal number without a leading 0" name)
 
+(* what to write instead of words from other languages that are not names in Rana (for E0546) *)
+let foreign_hint = function
+  | "let" | "var" | "val" | "const" -> Some "to bind a name, use a block: `{ x: 1, + x x, }`"
+  | "fn" | "fun" | "func" | "function" | "lambda" | "def" -> Some "write a function as `\\x. body`"
+  | "return" -> Some "the value of a function is its body; there is no `return`"
+  | "then" | "else" -> Some "to choose between two values, write `case condition | True -> a | False -> b`"
+  | "true" | "false" -> Some "the values of Bool are `True` and `False`"
+  | "null" | "nil" | "none" | "undefined" -> Some "an optional value is a `Maybe`: `Some x` or `None`"
+  | "print" | "println" | "puts" | "printf" -> Some "print with `Io.print`, in an entry of type `Eff {Io} a`"
+  | _ -> None
+
 let unify_at a b pos what =
   try unify a b
   with Unify_fail ->
@@ -743,7 +754,16 @@ let prim_type name sig_ =
 
 (* ---- inference ---- *)
 (* application. If the head's type is unknown, defer deciding between case analysis and a function call (reference "Value representation") *)
-type app = { mutable head : ty; mutable args : (ty * pos) list; result : ty; alevel : int; apos : pos; internal : bool }
+type app = {
+  mutable head : ty;
+  mutable args : (ty * pos) list;
+  result : ty;
+  alevel : int;
+  apos : pos;
+  internal : bool;
+  fname : string option; (* the name at the head, for messages *)
+  nargs : int; (* the number of arguments written *)
+}
 
 let pending_apps : app list ref = ref []
 let () = pending_apps_reset_hook := fun () -> pending_apps := []
@@ -767,7 +787,14 @@ let rec try_app app =
       | TCon (d, targs) when d.is_sum && app.internal -> (
           (* case analysis: unfold the sum type one level. r is a fresh type variable per unfolding *)
           match unfold d targs app.alevel with TFun (p, r) -> step p r | _ -> assert false)
-      | t -> type_err pos (Msg.p "E0420" "applying arguments to a value that is not a function (type `%s`)" (show_type t)))
+      | t -> (
+          let taken = app.nargs - List.length app.args in
+          match app.fname with
+          | Some f when taken > 0 ->
+              type_err pos
+                (Msg.p "E0547" "`%s` takes %d argument%s, but %d are given (its value with %d is `%s`, not a function)" f taken
+                   (if taken = 1 then "" else "s") app.nargs taken (show_type t))
+          | _ -> type_err pos (Msg.p "E0420" "applying arguments to a value that is not a function (type `%s`)" (show_type t))))
 
 (* non-function values that refer to themselves (A1): checked once the types of a definition are known *)
 let self_checks : (pos * string * A.expr) list ref = ref []
@@ -914,8 +941,28 @@ let rec infer e =
       let tf, cf = infer f in
       let targs = List.map (fun a -> let ta, ca = infer a in ((ta, A.pos_of a), ca)) args in
       let internal = match f with A.Var (n, _) -> n <> "" && (n.[0] = '#' || n.[0] = '%') && not (has_prefix prelude_prefix n) && not (has_prefix root_prefix n) | _ -> false in
-      let app = { head = tf; args = List.map fst targs; result = new_var !level; alevel = !level; apos = A.pos_of f; internal } in
-      if not (try_app app) then pending_apps := app :: !pending_apps;
+      let fname = match f with A.Var (n, _) when not internal -> Some (if has_prefix root_prefix n then drop_prefix root_prefix n else if has_prefix prelude_prefix n then drop_prefix prelude_prefix n else n) | _ -> None in
+      let app = { head = tf; args = List.map fst targs; result = new_var !level; alevel = !level; apos = A.pos_of f; internal; fname; nargs = List.length args } in
+      (* a list literal [a b ...] is Cons a (Cons b ...) with the head at the element (Desugar.list_of) *)
+      let list_literal =
+        match (f, args, targs) with
+        | A.Var (n, fp), [ x; _ ], [ ((tx, _), _); ((trest, _), _) ] when n = prelude_prefix ^ "Cons" && fp.off = (A.pos_of x).off -> Some (tx, trest)
+        | _ -> None
+      in
+      (match try_app app with
+      | true -> ()
+      | false -> pending_apps := app :: !pending_apps
+      | exception (Errors.Error (Errors.Type_err, { Msg.code = "E0403"; _ }, Some epos) as e) when list_literal <> None ->
+          let tx, trest = Option.get list_literal in
+          let names = Hashtbl.create 8 in
+          let elem = match prune trest with TCon (_, [ e ]) -> e | t -> t in
+          (* a function next to a sum type value: E0403 has the hint for that *)
+          (match (prune elem, prune tx) with
+          | TFun _, TCon (d, _) | TCon (d, _), TFun _ when d.is_sum -> raise e
+          | _ -> ());
+          let se = show_type ~names elem in
+          let sx = show_type ~names tx in
+          type_err epos (Msg.p "E0548" "the elements of a list must have the same type: this element has the type `%s`, but the one before it has the type `%s`" se sx));
       (app.result, R.App (cf, List.map snd targs))
   | A.Lam (types, body, _) ->
       let ps = List.map (conv_type (Some !def_vm)) types in
@@ -1052,7 +1099,11 @@ and infer_entry ?(user = false) entry name pos =
                   if user && List.exists suffix !Desugar.uncommon_fields then
                     type_err pos
                       (Msg.p "E0446" "there is no accessor `%s` (it is not created because the field is not shared by all constructors; use `case`)" name)
-                  else type_err pos (Msg.p "E0447" "the name `%s` is not defined" (if has_prefix prelude_prefix key then drop_prefix prelude_prefix key else key)))
+                  else
+                    let shown = if has_prefix prelude_prefix key then drop_prefix prelude_prefix key else key in
+                    match if user then foreign_hint shown else None with
+                    | Some hint -> type_err pos (Msg.p "E0546" "the name `%s` is not defined (%s)" shown hint)
+                    | None -> type_err pos (Msg.p "E0447" "the name `%s` is not defined" shown))
 
 (* `x <- e` in do: a Result in an Eff do is a Fail operation (A43-8). Decided when the definition's types are known *)
 and infer_dobind x =
@@ -1915,6 +1966,7 @@ and expand_case locals v (arms : A.arm list) p =
         alts)
     conv;
   (match missing p (List.rev !rows) 1 with
+  | Some [ PWild ] -> type_err p (Msg.p "E0549" "`case` does not handle every value: add a last arm `| _ -> ...` for the values not listed")
   | Some [ w ] -> type_err p (Msg.p "E0497" "`case` does not handle the case `%s`" (pat_text w))
   | Some _ -> type_err p (Msg.p "E0498" "`case` does not handle all cases")
   | None -> ());

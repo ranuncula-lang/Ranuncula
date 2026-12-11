@@ -381,15 +381,21 @@ List: {
   sort: List a -> List a where a has compare,
   sort: \xs. List.sort-by compare xs,
 
+  ; the sign of step is checked once in range-by
+  _range-up: Num -> Num -> Num -> List Num,
+  _range-up: \step a b. case Num.gt? a b
+    | True -> []
+    | False -> Cons a (List._range-up step (Num.add a step) b),
+  _range-down: Num -> Num -> Num -> List Num,
+  _range-down: \step a b. case Num.lt? a b
+    | True -> []
+    | False -> Cons a (List._range-down step (Num.add a step) b),
+
   range-by: Num -> Num -> Num -> List Num,
   range-by: \step a b. case Num.gt? step 0
-    | True -> (case Num.gt? a b
-      | True -> []
-      | False -> Cons a (List.range-by step (Num.add a step) b))
+    | True -> List._range-up step a b
     | False -> (case Num.lt? step 0
-      | True -> (case Num.lt? a b
-        | True -> []
-        | False -> Cons a (List.range-by step (Num.add a step) b))
+      | True -> List._range-down step a b
       | False -> []),
 
   _indices-from: Num -> List a -> List Num,
@@ -535,7 +541,7 @@ List: {
 
   ;;; The numbers from a up to (not including) b: `[a .. b]` (A34).
   range-until: Num -> Num -> List Num,
-  range-until: \a b. List.take-while (\x. Num.lt? x b) (List.range a b),
+  range-until: \a b. #List.range-until a b,
 
   fold-right: (a -> b -> b) -> b -> List a -> b,
   fold-right: \f b xs. case xs

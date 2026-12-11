@@ -66,6 +66,7 @@ let rec simplify c =
   | Ref _ | Lit _ | Global _ -> c
   | Lam (n, b) -> Lam (n, simplify b)
   | Enter b -> Enter (simplify b)
+  | BindN ([ r ], b) -> simplify (Bind (r, b)) (* one binding: the same frame as Bind *)
   | BindN (rs, b) -> BindN (List.map simplify rs, simplify b)
   | App (f, args) -> (
       match (simplify f, List.map simplify args) with
@@ -110,4 +111,4 @@ let small c =
   in
   try go 0 c; true with Exit -> false
 
-let code c = if small c then (try simplify c with Keep | Stack_overflow -> c) else c
+let code c = if Sys.getenv_opt "RANA_NO_OPT" = None && small c then (try simplify c with Keep | Stack_overflow -> c) else c

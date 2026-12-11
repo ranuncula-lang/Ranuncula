@@ -254,6 +254,11 @@ let range_fn l =
   let a = arg l 0 and b = arg l 1 in
   if num_cmp a b > 0 then nil_v else cons_v a (lazy_app (self "List.range") [ ready (num_add a (ready (VInt Z.one))); b ])
 
+(* the numbers from a while below b (`[a .. b]`, A34): the elements of list.range a b that are below b *)
+let range_until_fn l =
+  let a = arg l 0 and b = arg l 1 in
+  if num_cmp a b >= 0 then nil_v else cons_v a (lazy_app (self "#List.range-until") [ ready (num_add a (ready (VInt Z.one))); b ])
+
 let map_fn l =
   let f = arg l 0 in
   match uncons (arg l 1) with None -> nil_v | Some (h, t) -> cons_v (lazy_app f [ h ]) (lazy_app (self "#List.map") [ f; t ])
@@ -303,6 +308,7 @@ let back_info l =
 let list_table : (string * (string * int * (thunk list -> value) * int list)) list =
   [
     ("List.range", ("Num -> Num -> List Num", 2, range_fn, []));
+    ("#List.range-until", ("Num -> Num -> List Num", 2, range_until_fn, []));
     ("#List.map", ("(a -> b) -> List a -> List b", 2, map_fn, [ 0 ]));
     ("List.filter", ("(a -> Bool) -> List a -> List a", 2, filter_fn, []));
     ("#List.unique", ("(a -> a -> Order) -> Set a -> List a -> List a", 3, unique_fn, []));

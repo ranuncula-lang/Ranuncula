@@ -1961,6 +1961,58 @@ and expand_case locals v (arms : A.arm list) p =
         | [ (arm, f) ] -> arm_code arm f
         | (arm, f) :: rest -> A.Bind (f, build rest, arm_code arm f, (snd arm).A.arm_pos)
       in
+      (* Every arm a single pattern without a guard, a constructor with only variables in it or a variable alone:
+         one application of the value to its arms (the general form below tries arms in order and so matches the value
+         again for each arm tried) *)
+      let simple_arm = function
+        | [ pt ], (a : A.arm) when a.guard = None -> (
+            match pt with PCon (_, ps) -> List.for_all wild_like ps | q -> wild_like q)
+        | _ -> false
+      in
+      let direct =
+        match ctor with
+        | Some c when m = 0 && List.for_all simple_arm conv ->
+            let all = all_ctors_of c in
+            let choice a = List.find_opt (function [ PCon (d, _) ], _ -> d.c_index = a.c_index | [ q ], _ -> wild_like q | _ -> false) conv in
+            let chosen = List.map choice all in
+            (* an arm no constructor reaches (unreachable, W0008) is left to the general form, which still checks its body *)
+            if List.exists Option.is_none chosen || not (List.for_all (fun arm -> List.exists (function Some a -> a == arm | None -> false) chosen) conv) then None
+            else
+              (* an arm with a variable pattern that several constructors reach is shared through one binding *)
+              let shared = ref [] in
+              let arms =
+                List.map2
+                  (fun (a : ctor_info) ch ->
+                    let pt, (arm : A.arm) = match ch with Some ([ pt ], arm) -> (pt, arm) | _ -> assert false in
+                    let vars = List.map fst (pat_vars pt) in
+                    let body () = nexp (vars @ locals) arm.body in
+                    let ap = arm.arm_pos in
+                    let lam b = if a.c_arity = 0 then b else A.SLam (a.c_arity, b, ap) in
+                    match pt with
+                    | PCon (_, ps) ->
+                        lam
+                          (List.fold_right
+                             (fun (k, q) acc -> match q with PVar (n, np) -> A.Bind (n, A.Var ("#s" ^ string_of_int k, np), acc, np) | _ -> acc)
+                             (List.mapi (fun i q -> (i + 1, q)) ps) (body ()))
+                    | q ->
+                        let name =
+                          match List.find_opt (fun (a', _, _) -> a' == arm) !shared with
+                          | Some (_, n, _) -> n
+                          | None ->
+                              let n = fresh "f" in
+                              let b = match q with PVar (v, vp) -> A.Bind (v, A.Var (x, vp), body (), vp) | _ -> body () in
+                              shared := (arm, n, b) :: !shared;
+                              n
+                        in
+                        lam (A.Var (name, ap)))
+                  all chosen
+              in
+              Some (List.fold_left (fun acc (_, n, b) -> A.Bind (n, b, acc, p)) (A.App (A.Var (x, p), arms, p)) !shared)
+        | _ -> None
+      in
+      match direct with
+      | Some code -> code
+      | None ->
       let code = A.Bind (last, A.Var (last, p), build (List.combine conv fails), p) in
       if m > 0 then A.Bind (bi, A.App (A.Var (prelude_prefix ^ "#List.back-info", p), [ A.Num (A.NNum (Rat.of_bigint (Z.of_int m)), p); A.Var (x, p) ], p), code, p)
       else code)

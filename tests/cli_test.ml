@@ -151,5 +151,31 @@ let () =
   Sys.remove script;
   Sys.remove link;
   Unix.rmdir bin;
+  (* docs/tutorial.md: every program (a code block starting with `project {`) runs, and prints the output block right after it *)
+  let blocks =
+    let lines = String.split_on_char '\n' (read "../docs/tutorial.md") in
+    let rec go acc cur = function
+      | [] -> List.rev acc
+      | l :: rest when String.length l >= 3 && String.sub l 0 3 = "```" -> (
+          match cur with
+          | None -> go acc (Some (String.sub l 3 (String.length l - 3), [])) rest
+          | Some (lang, ls) -> go ((lang, String.concat "\n" (List.rev ls)) :: acc) None rest)
+      | l :: rest -> go acc (match cur with Some (lang, ls) -> Some (lang, l :: ls) | None -> None) rest
+    in
+    go [] None lines
+  in
+  let starts_with p s = String.length s >= String.length p && String.sub s 0 (String.length p) = p in
+  let rec programs k = function
+    | ("", prog) :: rest when starts_with "project {" prog ->
+        let want = match rest with ("", out) :: _ when not (starts_with "project {" out) -> Some (String.trim out) | _ -> None in
+        let f = Filename.concat tmp (Printf.sprintf "rana_tutorial_%d_%d.rncl" (Unix.getpid ()) k) in
+        Out_channel.with_open_bin f (fun oc -> output_string oc prog);
+        check (Printf.sprintf "tutorial program %d" k) (r (src f ^ " </dev/null")) 0 want;
+        Sys.remove f;
+        programs (k + 1) rest
+    | _ :: rest -> programs k rest
+    | [] -> ()
+  in
+  programs 1 blocks;
   Printf.printf "%d/%d passed\n" (!total - !fails) !total;
   if !fails > 0 then exit 1

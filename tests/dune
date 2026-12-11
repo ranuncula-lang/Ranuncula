@@ -34,6 +34,7 @@
  (libraries unix)
  (deps
   ../bin/rana.exe
+  ../docs/tutorial.md
   (source_tree cli)
   (source_tree fmt)
   (source_tree cases/wasm_modules)))

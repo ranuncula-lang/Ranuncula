@@ -178,6 +178,16 @@ let run_sources ?(mode = Run) ?(single = false) (sources : (string * string) lis
           Checker.check_sources ~need_main:(mode = Run) ?entry xns
         with Stack_overflow -> raise (Errors.Error (Errors.Syntax, nesting_limit_msg (), None)))
   in
+  (* RANA_DUMP_IR=text: print to standard error the intermediate code of the global definitions whose name contains text
+     (a debugging aid; see docs/implementation.md) *)
+  (match Sys.getenv_opt "RANA_DUMP_IR" with
+  | Some filter ->
+      let name g = match Hashtbl.find_opt Checker.slot_names g with Some n -> n | None -> "g" ^ string_of_int g in
+      let has s sub = let n = String.length sub in let rec go i = i + n <= String.length s && (String.sub s i n = sub || go (i + 1)) in go 0 in
+      Array.iteri
+        (fun g c -> let n = name g in if has n filter then prerr_endline (n ^ " = " ^ Runtime.show_code ~name c))
+        result.all_codes
+  | None -> ());
   match mode with
   | Check ->
       let lines = List.rev_map (fun (n, d) -> n ^ ": " ^ d) !Checker.report in

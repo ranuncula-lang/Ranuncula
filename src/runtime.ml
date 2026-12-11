@@ -328,6 +328,25 @@ let load_globals codes =
   reset_stack ();
   globals := Array.map (fun c -> { st = Delayed (c, Nil) }) codes
 
+(* Text of code for debugging (RANA_DUMP_IR; see Driver). `r1.0` is slot 0 of the frame 1 out, `g12` is global slot 12 *)
+let rec show_code ?(name = fun g -> "g" ^ string_of_int g) c =
+  let sc = show_code ~name in
+  match c with
+  | Lit { v = VInt z; _ } -> Z.to_string z
+  | Lit { v = VText t; _ } -> Printf.sprintf "%S" t
+  | Lit { v = VPrim (p, _); _ } -> "#" ^ p.pname
+  | Lit _ -> "<lit>"
+  | Ref (h, i) -> Printf.sprintf "r%d.%d" h i
+  | Global g -> name g
+  | Lam (n, b) -> Printf.sprintf "(\\%d. %s)" n (sc b)
+  | Enter b -> Printf.sprintf "(enter %s)" (sc b)
+  | Bind (r, b) -> Printf.sprintf "(let %s in %s)" (sc r) (sc b)
+  | BindN (rs, b) -> Printf.sprintf "(letrec [%s] in %s)" (String.concat "; " (List.map sc rs)) (sc b)
+  | App (f, args) -> Printf.sprintf "(%s)" (String.concat " " (List.map sc (f :: args)))
+  | Hole { target = Some t } -> sc t
+  | Hole { target = None } -> "<hole>"
+  | Guard (slot, b) -> Printf.sprintf "(guard %d %s)" slot (sc b)
+
 (* Read the arm of a sum-type value (Scott encoding) without calling the evaluator. If the value has the form constructors build
    (\ arms... , armk fields...), return the chosen arm's index and the field thunks.
    For any other form, None (the caller applies the value to arms to find out).

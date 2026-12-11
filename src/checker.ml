@@ -132,6 +132,10 @@ let base_tenv =
 let tenv = ref base_tenv
 let codes : R.code option array ref = ref [||]
 let ncodes = ref 0
+
+(* names of the global slots, for RANA_DUMP_IR (Driver) *)
+let slot_names : (int, string) Hashtbl.t = Hashtbl.create 256
+
 let printable : gdef list ref = ref [] (* for display: top-level definitions without dictionary arguments. Later definitions first *)
 let report : (string * string) list ref = ref [] (* for the check command *)
 let in_prelude = ref true
@@ -282,7 +286,7 @@ let warn_hides name pos = warn_hides_entry name pos (resolve_value name)
 let reset () =
   level := 0; scope := []; pending := []; Hashtbl.reset globals; tenv := base_tenv;
   root := new_ns [] None; cur_ns := None; local_types := SMap.empty;
-  codes := [||]; ncodes := 0; printable := []; report := []; in_prelude := true; clear_trail ();
+  codes := [||]; ncodes := 0; Hashtbl.reset slot_names; printable := []; report := []; in_prelude := true; clear_trail ();
   warnings := []; Hashtbl.reset deprecated; prelude_globals := None; prelude_tenv := None; user_defs := []
 
 let set_level l = level := l; unfold_level := l
@@ -351,7 +355,8 @@ let check_at expected actual pos what =
     in
     type_err pos (Msg.p "E0404" "%s: the annotation `%s` and the definition `%s` do not match%s" what se sa hint)
 
-let new_slot () =
+let new_slot ?name () =
+  Option.iter (fun n -> Hashtbl.replace slot_names !ncodes n) name;
   if !ncodes >= Array.length !codes then codes := Array.append !codes (Array.make (max 16 !ncodes) None);
   incr ncodes;
   !ncodes - 1
@@ -1535,7 +1540,7 @@ let is_lam = function A.Lam _ -> true | _ -> false
 
 let process_plain name rhs =
   warn_hides name (A.pos_of rhs);
-  let slot = new_slot () in
+  let slot = new_slot ~name () in
   begin_def ();
   let ent = { stype = new_var 1; refs = [] } in
   Hashtbl.replace globals name (GSelf ent);
@@ -2203,7 +2208,7 @@ let prelude_instances group defs =
   let insts =
     List.map
       (fun (rhs, pos, itype, derived) ->
-        let inst = new_instance group itype (new_slot ()) derived in
+        let inst = new_instance group itype (new_slot ~name:(group.gname ^ " @" ^ show_type itype) ()) derived in
         overlap_check group.gname group.insts itype pos;
         group.insts <- group.insts @ [ inst ];
         (inst, rhs))
@@ -2267,7 +2272,7 @@ let check_prelude (items : Desugar.xitem list) =
           let rhs = nexp [] rhs in
           match Hashtbl.find_opt anns n with
           | Some (a, cons) ->
-              let slot = new_slot () in
+              let slot = new_slot ~name:n () in
               let g = infer_poly ~declared:cons n n a rhs slot (fun e -> Hashtbl.replace globals n e) in
               register g rhs
           | None -> process_plain n rhs)
@@ -2495,7 +2500,7 @@ let check_sources ?(need_main = true) ?(entry : (string * pos) option) (nss : De
               (Msg.p "E0506" "orphan implementation: `%s @%s` must be written in the namespace that defines `%s` or the one that declares `%s` (or inside them)"
                  n (String.concat " " (List.map show_type ts)) (String.concat " " (List.map show_type ts)) n);
           overlap_check n (all_insts g) itype pos;
-          let inst = new_instance g itype (new_slot ()) (derived_info <> None) in
+          let inst = new_instance g itype (new_slot ~name:(n ^ " @" ^ show_type itype) ()) (derived_info <> None) in
           if List.memq rhs !cond_rhs then conditional := (inst, g) :: !conditional;
           g.insts <- g.insts @ [ inst ];
           user_insts := inst :: !user_insts;
@@ -2526,11 +2531,11 @@ let check_sources ?(need_main = true) ?(entry : (string * pos) option) (nss : De
                 match Hashtbl.find_opt anns n with
                 | Some (a, _, cons) ->
                     Hashtbl.replace ns.ndefs n (GAnn a);
-                    out := IPoly { po_name = n; po_ann = a; po_cons = cons; po_rhs = rhs'; po_ns = ns; po_slot = new_slot (); po_gen = gen; po_def = None } :: !out
+                    out := IPoly { po_name = n; po_ann = a; po_cons = cons; po_rhs = rhs'; po_ns = ns; po_slot = new_slot ~name:(String.concat "." (ns.npath @ [ n ])) (); po_gen = gen; po_def = None } :: !out
                 | None ->
                     Hashtbl.replace ns.ndefs n GPending;
                     incr next_id;
-                    out := IPlain { pl_name = n; pl_rhs = rhs'; pl_pos = pos; pl_ns = ns; pl_slot = new_slot (); pl_id = !next_id; pl_gen = gen; pl_def = None } :: !out)
+                    out := IPlain { pl_name = n; pl_rhs = rhs'; pl_pos = pos; pl_ns = ns; pl_slot = new_slot ~name:(String.concat "." (ns.npath @ [ n ])) (); pl_id = !next_id; pl_gen = gen; pl_def = None } :: !out)
             | _ -> ())
           x.xitems;
         (ns, List.rev !out))
@@ -2764,7 +2769,7 @@ let check_sources ?(need_main = true) ?(entry : (string * pos) option) (nss : De
               resolve_apps ();
               ignore (solve !pending (fun _ -> false) None);
               end_def ();
-              Some (R.Enter code)
+              Some (Optimize.code (R.Enter code))
             with Error _ -> end_def (); warnings := saved; None
         in
         (* N102: a type that is not decided (E0460) and a decided type without `inspect` (E0545) have different codes *)
@@ -2786,5 +2791,5 @@ let check_sources ?(need_main = true) ?(entry : (string * pos) option) (nss : De
         (Some t, Some (R.Global g.slot), inspect_code)
   in
   cur_ns := None;
-  let codes = Array.init !ncodes (fun k -> match !codes.(k) with Some c -> c | None -> R.Enter (R.lit (R.VInt Z.zero))) in
+  let codes = Array.init !ncodes (fun k -> match !codes.(k) with Some c -> Optimize.code c | None -> R.Enter (R.lit (R.VInt Z.zero))) in
   { main_ty; main_code; inspect_code; all_codes = codes }

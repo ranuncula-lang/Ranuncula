@@ -7,6 +7,8 @@ This is version 0.5.0 (Ranuncula 0.5 Beta). The language is defined by two docum
 - [docs/ranuncula-0.5-spec.typ](docs/ranuncula-0.5-spec.typ): the Ranuncula 0.5 specification (every item of a block ends with `,` and line breaks and indentation have no meaning, namespaces bound with `Name: { }`, `|` before every constructor, effect rows separated by spaces, interpolation `\(expr)`, `inspect`, lambdas `\x. body`, effects with `effect`, `handle` and `resume`, `project { }`, the standard library names). It replaces the 0.4 specification, which is kept as a record in [docs/draft/ranuncula-0.4-spec.typ](docs/draft/ranuncula-0.4-spec.typ) (the 0.2 specification is in [docs/draft/ranuncula-0.2-syntax.typ](docs/draft/ranuncula-0.2-syntax.typ); there is no 0.3).
 - [docs/reference.typ](docs/reference.typ): the Ranuncula 0.1 reference. Everything the 0.5 specification does not change follows it (the meaning of types and values, arithmetic, extensions, the built-in functions under their 0.1 names).
 
+To learn the language, start with [docs/tutorial.md](docs/tutorial.md): small complete programs from the first `main` to effects, tests and error messages.
+
 0.5 does not read the 0.4 syntax (items separated by layout, `ns`, `show`, interpolation with `{ }`), and there is no conversion tool. `rana fmt` does not add a missing `,`; the language server offers a quickfix that inserts it.
 
 ```
@@ -206,7 +208,7 @@ rana doc geo.rncl > geo.md
 rana doc --prelude
 ```
 
-Writes, as Markdown, the `;;;` comments on the lines directly before each definition, together with the definition's full name and type. Without a file, reads the sources of the current folder. For a type, the constructors are also shown. Private names starting with `_` are shown only with `--with-private`. A program without an entry (a library) can be read. In a single source, the loose bindings are listed under `Main`.
+Writes, as Markdown, the `;;;` comments on the lines directly before each definition, together with the definition's full name and type. With `--prelude`, the prelude is followed by the built-in functions (implemented in OCaml) with their declared types, by namespace. Without a file, reads the sources of the current folder. For a type, the constructors are also shown. Private names starting with `_` are shown only with `--with-private`. A program without an entry (a library) can be read. In a single source, the loose bindings are listed under `Main`.
 
 ### Editors
 

@@ -304,6 +304,23 @@ let doc args =
           if i mod 2 = 0 then Buffer.add_string b p
           else match Hashtbl.find_opt seen p with Some { contents = _ :: _ as d } -> Buffer.add_string b ("\n" ^ String.concat "\n" d ^ "\n") | _ -> ())
         parts;
+      (* the built-in functions (implemented in OCaml, so they have no source here): names and types by namespace *)
+      if prelude then begin
+        let builtins =
+          List.filter
+            (fun (n, _) -> n <> "" && n.[0] <> '#' && (not (Hashtbl.mem seen n)) && not (String.contains n '#'))
+            (List.map (fun (n, (t, _, _)) -> (n, t)) (Prims.table @ !Prims.extra))
+        in
+        let ns n = match String.rindex_opt n '.' with Some k -> String.sub n 0 k | None -> "" in
+        let builtins = List.stable_sort (fun (a, _) (b, _) -> compare (ns a, a) (ns b, b)) (List.sort_uniq compare builtins) in
+        pr "\n# Built-in functions\n\nImplemented inside Rana. Their types are shown as declared.\n";
+        let cur = ref None in
+        List.iter
+          (fun (n, t) ->
+            if !cur <> Some (ns n) then (cur := Some (ns n); pr "\n## %s\n\n" (if ns n = "" then "Without a namespace" else "Namespace `" ^ ns n ^ "`"));
+            pr "- `%s: %s`\n" n t)
+          builtins
+      end;
       print_string (Buffer.contents b);
       Buffer.clear b)
     sources;

@@ -1921,7 +1921,15 @@ let rec match_code scrut pat success fail pos =
             else
               let names = List.map (fun _ -> fresh "m") ps in
               let inner = List.fold_right2 (fun nm p acc -> match_code nm p acc fail pos) names ps success in
-              let body = List.fold_right (fun (k, nm) acc -> A.Bind (nm, A.Var ("#s" ^ string_of_int k, pos), acc, pos)) (List.mapi (fun i nm -> (i + 1, nm)) names) inner in
+              (* a field matched against a constructor pattern is annotated with that constructor's type, as the scrutinee
+                 is (bind_scrut); otherwise its type would be inferred from the application to the arms, as a function *)
+              let bind (k, nm, sub) acc =
+                let v = A.Var ("#s" ^ string_of_int k, pos) in
+                match sub with
+                | PCon (sc, _) -> A.LetRec ([ (nm, pos, Some (type_ref sc.c_type pos), v) ], acc, pos)
+                | _ -> A.Bind (nm, v, acc, pos)
+              in
+              let body = List.fold_right bind (List.mapi (fun i (nm, sub) -> (i + 1, nm, sub)) (List.combine names ps)) inner in
               A.SLam (a.c_arity, body, pos))
           all
       in

@@ -56,7 +56,7 @@ let run_tests codes =
   String.concat "\n" (lines @ [ Printf.sprintf ";; tests: %d, passed: %d" (List.length lines) passed ])
 
 (* the version shared by Ranuncula and Rana (Major.Patch.Fix; reference "Versioning") *)
-let version = "0.6.0"
+let version = "0.6.1"
 
 (* Major.Patch of the running Rana; the #project spec item is compared with it *)
 let version_mp = match String.split_on_char '.' version with a :: b :: _ -> a ^ "." ^ b | _ -> version
@@ -116,6 +116,7 @@ let run_sources ?(mode = Run) ?(single = false) (sources : (string * string) lis
   Syntax.reset_types ();
   let prelude_items = Syntax.parse ~internal:true (Errors.make_source "prelude.rncl" Prelude_src.text) in
   warnings := [];
+  Errors.related := [];
   let extra = ref [] in
   let result =
     Fun.protect
@@ -155,16 +156,18 @@ let run_sources ?(mode = Run) ?(single = false) (sources : (string * string) lis
                 | None -> loose_file := Some fname);
                 let items = List.rev !loose in
                 nss := ("Main", { p with off = 0 }, items) :: !nss;
-                loose_main := Some (fname, items)
+                loose_main := Some (fname, items, p)
               end)
             sources parsed;
           let nss = List.rev !nss in
           (* bindings outside a namespace and an explicit `Main: { }` both bind Main (spec "Files", N105):
              reported at the explicit Main, wherever the loose bindings are *)
           (match !loose_main with
-          | Some (lf, loose_items) -> (
+          | Some (lf, loose_items, lp) -> (
               match List.find_opt (fun (n, _, items) -> n = "Main" && items != loose_items) nss with
               | Some (_, p, _) ->
+                  (* the first binding outside a namespace is the related position (N113) *)
+                  Errors.related := [ (lp, "the bindings outside a namespace begin here") ];
                   raise
                     (Errors.Error
                        ( Errors.Syntax,

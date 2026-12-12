@@ -919,8 +919,9 @@ and parse_typedef s =
   tail ();
   { tname = name; tpos = nt.pos; tparams = List.rev !params; tctors = List.rev !ctors; tderive = List.rev !derive; tdep = !dep }
 
-(* a whole source: items, each ending with `,` *)
-let parse_source ?(internal = false) toks =
+(* a whole source: items, each ending with `,`. With ~exprs, an expression item is read as IExpr instead of
+   being the error E0290 (rana test -e; N111) *)
+let parse_source ?(internal = false) ?(exprs = false) toks =
   let s = { toks = Array.of_list toks; i = 0; internal; nest = 0 } in
   let items = ref [] in
   let rec go () =
@@ -931,7 +932,7 @@ let parse_source ?(internal = false) toks =
     | _ ->
         items :=
           with_comma_hint s (fun () ->
-              let x = parse_item s in
+              let x = parse_item s ~block:exprs in
               (match (peek s).tok with
               | Sym "}" -> syntax_err (peek s).pos (Msg.p "E0294" "this `}` has no matching `{`")
               | _ -> expect_comma s);
@@ -942,7 +943,7 @@ let parse_source ?(internal = false) toks =
   go ();
   List.rev !items
 
-let parse ?(internal = false) src = parse_source ~internal (tokenize ~internal src)
+let parse ?(internal = false) ?(exprs = false) src = parse_source ~internal ~exprs (tokenize ~internal src)
 
 (* a type alone (built-in signatures) *)
 let parse_type_text src =

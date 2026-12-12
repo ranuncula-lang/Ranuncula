@@ -13,7 +13,7 @@ const check = (name, ok, got) => {
   console.log(`${ok ? "ok  " : "FAIL"} ${name}${ok ? "" : ` (${JSON.stringify(got)})`}`);
 };
 const keys = (d) => Object.keys(d).sort().join(",");
-check("version and languageVersion", rana.version === "0.6.0" && rana.languageVersion === "Ranuncula 0.6 Beta" && rana.specVersion === undefined, [rana.version, rana.languageVersion]);
+check("version and languageVersion", rana.version === "0.6.1" && rana.languageVersion === "Ranuncula 0.6 Beta" && rana.specVersion === undefined, [rana.version, rana.languageVersion]);
 const prog = (body) => "project {\n  entry: Main.main,\n},\n" + body;
 const bad = prog("not: \\(b Bool). b,\nmain: nothing,");
 
@@ -37,5 +37,10 @@ check("unpaired surrogate code", e.code === "E0607" && e.from === 6, e);
 r = rana.check(`main: ${"(+ 1 ".repeat(100000)}0${")".repeat(100000)},`);
 e = r.diagnostics[0];
 check("nesting limit code", e.code === "E0601" && e.message.startsWith("syntax error [E0601]: implementation limit"), e);
+// N113: E0616 is at the explicit Main; the first binding outside a namespace is in related
+r = rana.check("x: 1,\ny: 2,\nMain: { z: 3, },");
+e = r.diagnostics.find((d) => d.severity === "error");
+check("related position of E0616", e.code === "E0616" && e.from === 12 && e.related?.length === 1 && e.related[0].from === 0 && e.related[0].to === 1
+  && e.related[0].message === "the bindings outside a namespace begin here" && keys(e) === "code,from,message,related,severity,to", e);
 console.log(`diagnostics: ${total - fails}/${total} passed`);
 if (fails) process.exit(1);

@@ -176,27 +176,50 @@ let eval_once src =
   | false -> exit (match !last_error_kind with Some Errors.Runtime -> 3 | _ -> 2)
   | exception Exit -> exit 0
 
-(* rana test -e SOURCE (N106): definitions are defined as in the REPL, and the Test bindings among them are run
-   and reported as by rana test; an expression is evaluated and shown as by -e *)
+(* rana test -e SOURCE (N106, N111): the input is read as one source and its Test bindings are run and reported
+   as by rana test. Expressions in it are not evaluated: they are left out with the warning W0016. An input
+   without Test bindings reports `;; tests: 0` and ends with 0 *)
 let test_once src =
   once := true;
-  match defined_names src with
-  | None -> eval_once src
-  | Some _ -> (
-      match Driver.run_sources ~mode:Driver.Test ~single:true [ ("<repl>", with_comma src ^ "\n") ] with
-      | out ->
-          List.iter prerr_endline !Driver.warnings;
-          print_endline out;
-          if !Driver.test_runtime_failed then exit 3;
-          if !Driver.test_failed then exit 1;
-          exit 0
-      | exception Errors.Error (k, msg, pos) ->
-          List.iter prerr_endline !Driver.warnings;
-          prerr_endline (Errors.render k msg pos);
-          exit (match k with Errors.Runtime -> 3 | _ -> 2)
-      | exception (Stack_overflow | Out_of_memory) ->
-          prerr_endline (Errors.render Errors.Runtime (Msg.p "R0001" "out of memory") None);
-          exit 3)
+  let input = with_comma src ^ "\n" in
+  let source = Errors.make_source "<repl>" input in
+  let exprs = match Syntax.parse ~exprs:true source with
+    | items ->
+        let starts = List.map (fun it -> ((Syntax.item_pos it).Errors.off, it)) items in
+        let rec go = function
+          | (off, Syntax.IExpr _) :: rest ->
+              let stop = match rest with (o, _) :: _ -> o | [] -> String.length input in
+              (off, stop) :: go rest
+          | _ :: rest -> go rest
+          | [] -> []
+        in
+        go starts
+    | exception Errors.Error (k, msg, pos) -> prerr_endline (Errors.render k msg pos); exit 2
+  in
+  let b = Bytes.of_string input in
+  List.iter (fun (a, z) -> for k = a to z - 1 do if Bytes.get b k <> '\n' then Bytes.set b k ' ' done) exprs;
+  List.iter
+    (fun (a, _) ->
+      prerr_endline
+        (Errors.render Errors.Warning
+           (Msg.p "W0016" "`rana test -e` runs only the `Test` bindings of its input; this expression is not evaluated")
+           (Some { Errors.src = source; off = a })))
+    exprs;
+  match Driver.run_sources ~mode:Driver.Test ~single:true [ ("<repl>", Bytes.to_string b) ] with
+  | out ->
+      List.iter prerr_endline !Driver.warnings;
+      print_endline out;
+      if !Driver.test_runtime_failed then exit 3;
+      if !Driver.test_failed then exit 1;
+      exit 0
+  | exception Prims.Exit_code c -> flush stdout; exit c
+  | exception Errors.Error (k, msg, pos) ->
+      List.iter prerr_endline !Driver.warnings;
+      prerr_endline (Errors.render k msg pos);
+      exit (match k with Errors.Runtime -> 3 | _ -> 2)
+  | exception (Stack_overflow | Out_of_memory) ->
+      prerr_endline (Errors.render Errors.Runtime (Msg.p "R0001" "out of memory") None);
+      exit 3
 
 let repl _args =
   Prims.program_args := [];

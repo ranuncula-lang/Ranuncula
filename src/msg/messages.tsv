@@ -403,3 +403,4 @@ R0010	Test.run-io: the operation `%s` is not standard input or output (handle it
 R0999	internal error: %s	internal error
 W0014	this `{ }` has no bindings, so it is the same as `( )` (write `( )`)	warning
 W0015	`resume` is used twice in this arm (a resumption can be used once; the second use is a runtime error)	warning
+W0016	`rana test -e` runs only the `Test` bindings of its input; this expression is not evaluated	warning

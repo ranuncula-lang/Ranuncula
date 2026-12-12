@@ -231,8 +231,28 @@ let check path =
         (match outcome with
         | `Ok -> ()
         | `Err (k, m, pos) -> (
+            (* related positions of the error (N113) as relatedInformation *)
+            let with_related d =
+              match (d, !Errors.related) with
+              | Json.Assoc fields, (_ :: _ as rel) ->
+                  let infos =
+                    List.filter_map
+                      (fun (q, note) ->
+                        Option.map
+                          (fun (qp, qt, qoff) ->
+                            Json.Assoc
+                              [
+                                ("location", Json.Assoc [ ("uri", Json.String (path_to_uri qp)); ("range", token_range qt qoff) ]);
+                                ("message", Json.String note);
+                              ])
+                          (place q))
+                      rel
+                  in
+                  Json.Assoc (fields @ [ ("relatedInformation", Json.List infos) ])
+              | d, _ -> d
+            in
             match Option.bind pos place with
-            | Some (p, t, off) -> add p (diagnostic t k m off)
+            | Some (p, t, off) -> add p (with_related (diagnostic t k m off))
             | None -> add path (diagnostic (read_text path) k m 0)));
         (* name records (if nothing could be read because of a syntax error, keep the previous result) *)
         let parsed = !Checker.rec_defs <> [] || !Checker.rec_refs <> [] in

@@ -51,7 +51,19 @@ let diag text ~severity ~code msg (pos : Errors.pos option) =
 let warnings text =
   List.map (fun (p, (m : Msg.t)) -> diag text ~severity:"warning" ~code:m.code (Errors.head Errors.Warning m ^ ": " ^ m.text) (Some p)) !Driver.warning_list
 
-let error_diag text k (m : Msg.t) pos = diag text ~severity:"error" ~code:m.code (Errors.head k m ^ ": " ^ m.text) pos
+let error_diag text k (m : Msg.t) pos =
+  let d = diag text ~severity:"error" ~code:m.code (Errors.head k m ^ ": " ^ m.text) pos in
+  (* related positions of the error (N113): related = [{ from, to, message }] in UTF-16 *)
+  let rel = List.filter (fun ((q : Errors.pos), _) -> q.src.name = source_name) !Errors.related in
+  if rel <> [] then begin
+    let u = utf16_index text in
+    let item ((q : Errors.pos), note) =
+      Js.Unsafe.obj
+        [| ("from", Js.Unsafe.inject (u q.off)); ("to", Js.Unsafe.inject (u (Highlight.token_end text q.off))); ("message", js_str note) |]
+    in
+    Js.Unsafe.set d "related" (js_arr (List.map item rel))
+  end;
+  d
 
 (* failures from outside OCaml during a run (JS RangeError etc.) *)
 let other_error text e =

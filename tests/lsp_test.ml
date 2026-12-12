@@ -208,6 +208,24 @@ let () =
   report "diagnostics: warning W0004 in a single source (severity 2)"
     (List.exists (fun d -> code_of d = "W0004" && Json.member "severity" d = Json.Int 2) d)
     (Json.to_string (Json.List d));
+  (* N113: E0616 is at the explicit Main, and the first binding outside a namespace is its relatedInformation *)
+  change su 9 "x: 1,\ny: 2,\nMain: { z: 3, },\n";
+  let d = diagnostics_for su in
+  report "diagnostics: E0616 at Main with the loose bindings as relatedInformation"
+    (List.exists
+       (fun d ->
+         code_of d = "E0616"
+         && Json.path d [ "range"; "start"; "line" ] = Json.Int 2
+         &&
+         match Json.member "relatedInformation" d with
+         | Json.List [ r ] ->
+             Json.path r [ "location"; "range"; "start"; "line" ] = Json.Int 0
+             && Json.path r [ "location"; "range"; "start"; "character" ] = Json.Int 0
+             && str (Json.path r [ "location"; "uri" ]) = su
+             && str (Json.member "message" r) = "the bindings outside a namespace begin here"
+         | _ -> false)
+       d)
+    (Json.to_string (Json.List d));
   (* quickfix for a missing `,` (E0119): insert `,` at the end of the item, before the line break *)
   change su 10 "x: 1\nmain: + x 1,\n";
   let d = diagnostics_for su in

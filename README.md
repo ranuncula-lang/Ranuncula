@@ -2,7 +2,7 @@
 
 Ranuncula is a programming language. Rana is the name of its implementation and tools (this repository), and is also used as a short name for the language. The command is `rana` and source files use the extension `.rncl`.
 
-This is version 0.6.0 (Ranuncula 0.6 Beta). The language is defined by two documents:
+This is version 0.6.1 (Ranuncula 0.6 Beta). The language is defined by two documents:
 
 - [docs/ranuncula-0.6-spec.typ](docs/ranuncula-0.6-spec.typ): the Ranuncula 0.6 specification. 0.6 keeps the syntax of 0.5 and adds `strict-deep` (N108); a namespace bound directly in a file is a top-level namespace and only value bindings go into `Main` (N105); `rana test -e` runs the tests of its input (N106). The 0.5 specification is kept in [docs/draft/ranuncula-0.5-spec.typ](docs/draft/ranuncula-0.5-spec.typ). The syntax that 0.5 introduced: (every item of a block ends with `,` and line breaks and indentation have no meaning, namespaces bound with `Name: { }`, `|` before every constructor, effect rows separated by spaces, interpolation `\(expr)`, `inspect`, lambdas `\x. body`, effects with `effect`, `handle` and `resume`, `project { }`, the standard library names). The 0.4 specification is kept as a record in [docs/draft/ranuncula-0.4-spec.typ](docs/draft/ranuncula-0.4-spec.typ) (the 0.2 specification is in [docs/draft/ranuncula-0.2-syntax.typ](docs/draft/ranuncula-0.2-syntax.typ); there is no 0.3).
 - [docs/reference.typ](docs/reference.typ): the Ranuncula 0.1 reference. Everything the 0.6 specification does not change follows it (the meaning of types and values, arithmetic, extensions, the built-in functions under their 0.1 names).
@@ -36,7 +36,7 @@ main: do {
 
 ## Versions
 
-Ranuncula and Rana share one version, `0.n.x` until 1.0. `n` goes up with a release that changes the language, and `x` goes back to 0. `x` goes up with a release that fixes only Rana and leaves the language unchanged. `rana --version` prints both, as in `rana 0.6.0 (Ranuncula 0.6 Beta)`. The `spec` item of `project { }` (`spec: 0.6`) is compared with the first two numbers of the running Rana's version, and a different value gives the warning W0010. Releases are tagged `v0.1.0`, `v0.2.0`, `v0.4.0`, `v0.5.0`, `v0.6.0` and so on (there is no 0.3); a `v*` tag runs the release workflow.
+Ranuncula and Rana share one version, `0.n.x` until 1.0. `n` goes up with a release that changes the language, and `x` goes back to 0. `x` goes up with a release that fixes only Rana and leaves the language unchanged. `rana --version` prints both, as in `rana 0.6.1 (Ranuncula 0.6 Beta)`. The `spec` item of `project { }` (`spec: 0.6`) is compared with the first two numbers of the running Rana's version, and a different value gives the warning W0010. Releases are tagged `v0.1.0`, `v0.2.0`, `v0.4.0`, `v0.5.0`, `v0.6.0`, `v0.6.1` and so on (there is no 0.3); a `v*` tag runs the release workflow.
 
 Before 0.1 (Beta), the language specification and Rana had separate documents and versions; that period is called Draft. The Draft-period specifications are kept in [docs/draft/](docs/draft/), and the Draft-period Rana tags are renamed with the prefix `draft/`. In this README, `Dnn`, `Nnn` and `A-n` are the numbers of design decisions and questions, counted through all periods; `Ann` (such as A14-5) refers to the decisions cited in the specifications.
 
@@ -84,7 +84,7 @@ dune test
 ### Sources to load (A14-4, A14-5, N92)
 
 - `rana` with a folder (or no argument, for the current folder) reads every `.rncl` file directly in that folder. Subfolders and files whose names start with `_` are not read. File names and locations have no meaning in the program, and the same namespace written in two files is an error.
-- Directly in a file, namespaces (`Name: { ... },`), `project { },` and bindings may appear. A namespace bound directly in a file is a top-level namespace (`Geo: { },` is `Geo`, not `Main.Geo`; N105). Value bindings outside a namespace are the contents of the namespace `Main`. Only one file of a program may have them; two such files are the error E0615, which names both files. Such bindings together with an explicit `Main: { },` (in the same file or another) bind `Main` twice: the error E0616, at the explicit `Main`.
+- Directly in a file, namespaces (`Name: { ... },`), `project { },` and bindings may appear. A namespace bound directly in a file is a top-level namespace (`Geo: { },` is `Geo`, not `Main.Geo`; N105). Value bindings outside a namespace are the contents of the namespace `Main`. Only one file of a program may have them; two such files are the error E0615, which names both files. Such bindings together with an explicit `Main: { },` (in the same file or another) bind `Main` twice: the error E0616, at the explicit `Main`; the first binding outside a namespace is shown as its related position (a `note:` line, `relatedInformation` in the LSP server and `related` in the browser version; N113).
 - `rana FILE` reads only that file.
 - `project { }` appears at most once in the whole program. Its items are `entry` (a full name such as `Main.main`) and `spec` (a version written without quotes, `0.6` or `0.6.1`).
 
@@ -98,7 +98,7 @@ dune test
 
 - `rana [run] [FOLDER]`: loads the sources (above), evaluates the entry and prints it, or executes it if it is `Io`.
 - `rana [run] FILE [ARG...]`: loads only the given file. The project folder (the base of `extern` paths) is the folder that contains the file.
-- `rana [run|check|test] -e SOURCE [ARG...]`: the same as one input of the REPL for every subcommand (N92, N101): an expression is evaluated and printed in the `inspect` form (executed if it is `Eff {Io}`), and bindings are defined (`;; x y`). No entry is needed. With `rana test -e`, the `Test` bindings defined in the input are run and reported as by `rana test`, with the same exit codes (N106). The project folder is the current folder. To check or test a source as a file, pass the file.
+- `rana [run|check|test] -e SOURCE [ARG...]`: the same as one input of the REPL for every subcommand (N92, N101): an expression is evaluated and printed in the `inspect` form (executed if it is `Eff {Io}`), and bindings are defined (`;; x y`). No entry is needed. With `rana test -e`, the `Test` bindings defined in the input are run and reported as by `rana test`, with the same exit codes (N106). Expressions in the input are not evaluated: each gives the warning W0016. An input without `Test` bindings reports `;; tests: 0, passed: 0` and exits with 0 (N111). The project folder is the current folder. To check or test a source as a file, pass the file.
 - `rana [run] -- ARG...`: passes arguments to the program without giving a file.
 - `rana [run] --max-memory SIZE ...`: memory limit (`512M`, `2G`, etc.; `0` means no limit). Can also be set with the environment variable `RANA_MAX_MEMORY`. The default is half of physical memory.
 - `rana check ...`: does not execute; prints the types of the definitions with their full names in the form `Name: Type` (`Main.fact: Num -> Num`), including implementations.
@@ -270,7 +270,7 @@ npx @vscode/vsce package --allow-missing-repository
 ```
 
 ```bash
-code --install-extension rana-ranuncula-0.6.0.vsix
+code --install-extension rana-ranuncula-0.6.1.vsix
 ```
 
 If `rana` is not on your `PATH`, set `ranuncula.ranaPath` to the location of the executable. Format with "Format Document"; the quickfix for a missing `,` is in "Quick Fix". There is no highlighting (the extension has no TextMate grammar).
@@ -289,9 +289,9 @@ const r = rana.run(source, { stdin: "", args: [], maxMemoryBytes: 256 * 1024 * 1
 - `check(source)`: `{ diagnostics }`.
 - `test(source)`: `{ results: [{ name, pass, message }], exitCode, diagnostics }`.
 - `tokenize(source)`: `[{ from, to, kind }]`. kind is one of comment, doc-comment, string, escape, interpolation (the `\(` and `)` of a string interpolation), number, keyword (the 14 reserved words), type (names starting with an upper-case letter, also after `Name.`), sugar (`#record(`, `#copy(`, `#re(`, `%{`), wildcard (`_`), private (names starting with `_`), identifier, symbol (brackets, `:`, `,`, `\`, `@`, `->`, `<-`, `|`, `.`, `..`, `..=`). Negative number literals (`-3`) are number.
-- `version`, `languageVersion`: `"0.6.0"`, `"Ranuncula 0.6 Beta"`.
+- `version`, `languageVersion`: `"0.6.1"`, `"Ranuncula 0.6 Beta"`.
 
-- A diagnostic is `{ severity: "error" | "warning", message, from, to, code }`. `message` has the form `kind [code]: text`. Positions are UTF-16 code units from the start of the source. Diagnostics without a position (runtime errors) have `from` and `to` set to 0.
+- A diagnostic is `{ severity: "error" | "warning", message, from, to, code }`. `message` has the form `kind [code]: text`. Positions are UTF-16 code units from the start of the source. Diagnostics without a position (runtime errors) have `from` and `to` set to 0. An error with related positions (E0616; N113) also has `related: [{ from, to, message }]`.
 - There is only one source (`main.rncl`), read in the same way as a file, so `run` needs `project { entry: ..., },`.
 - Encoding: an unpaired surrogate in the source is a syntax error at its position (E0607). In `args` and `stdin`, each unpaired surrogate becomes one U+FFFD. Only `tokenize` replaces them before splitting, so that it never stops.
 - Input and output: `Io.print`, `Io.println`, `Io.eprint` and `Debug.trace` (stream `"err"`) are appended to `events`. `Io.read-line`, `Io.read-lines` and `Io.read-all` read `stdin`, `Io.read-all-bytes` reads `stdin` encoded as UTF-8, and `Io.args` reads `args`. `Io.exit` stops execution and returns `exitCode`. `Io.now` uses `Date.now`, `Io.monotonic` uses `performance.now`, `Io.seed` uses `crypto.getRandomValues`. The file and process functions (`Io.read-file`, `Io.write-file`, `Io.run`, `Io.glob`, etc.) raise `Fail.fail (IoError ...)`; `Io.current-dir` gives `"/"`; `Io.exists?`, `Io.file?` and `Io.dir?` give `False`; `Io.env` gives `None`. `exitCode` is the same as the native exit code.
@@ -389,7 +389,7 @@ Lazy evaluation (call-by-need) where arguments are passed as thunks. The evaluat
 
 - A function application moves into the body without pushing a frame.
 - Evaluating a thunk pushes an update frame that stores the value. If the frame on top is already an update frame, the new thunk is made a forwarder to the previous thunk instead of pushing. The evaluation of the arm chosen by `case`, or by case analysis with a sum-typed value such as `Bool` at the head, is the value of the outer thunk itself, so tail positions are evaluated in constant space without changing the meaning.
-- For built-in functions, the evaluator evaluates the strict arguments first and then calls them. `strict a b` evaluates `a` and then evaluates `b` in tail position. `strict` evaluates `a` to weak head normal form; `strict-deep a` (N108) evaluates the whole value, the fields inside constructors and the elements of `Array`, `Map` and `Set` included, and returns it. It does not evaluate function bodies, and it does not finish on infinite data. `strict (strict-deep acc) next` keeps an accumulator of records from holding unevaluated fields.
+- For built-in functions, the evaluator evaluates the strict arguments first and then calls them. `strict a b` evaluates `a` and then evaluates `b` in tail position. `strict` evaluates `a` to weak head normal form; `strict-deep a` (N108) evaluates the whole value, the fields inside constructors and the elements of `Array`, `Map` and `Set` included, and returns it. It does not evaluate function bodies. It does not look for cycles, so it does not finish on infinite data, including a value that refers to itself (`ones: Cons 1 ones`; N110). `strict (strict-deep acc) next` keeps an accumulator of records from holding unevaluated fields.
 - `List.sum` and `List.product` are names with implementations, for `Num`, `Float` and `Text` (`sum` only) (0.26 C-8).
 - When evaluation fails, the thunks being evaluated are restored (so that in test execution a failed test does not affect later tests).
 

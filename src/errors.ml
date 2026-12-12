@@ -14,6 +14,10 @@ type kind = Syntax | Type_err | Runtime | Warning
 (* messages carry a code (Msg.t; 0.27, D65) *)
 exception Error of kind * Msg.t * pos option
 
+(* positions related to the error being raised, each with a note (N113). Shown after the error by render, as
+   relatedInformation by the LSP server and as related by the browser version. Driver.run_sources clears it *)
+let related : (pos * string) list ref = ref []
+
 let syntax_err pos (msg : Msg.t) = raise (Error (Syntax, msg, Some pos))
 let type_err pos (msg : Msg.t) = raise (Error (Type_err, msg, Some pos))
 let runtime_err (msg : Msg.t) = raise (Error (Runtime, msg, None))
@@ -81,3 +85,12 @@ let render kind (m : Msg.t) pos =
       let ln, col = linecol p in
       Printf.sprintf "%s:%d:%d: %s: %s\n  %s\n  %s^" p.src.name ln col (head kind m) m.text
         (utf8_lossy (line_text p.src ln)) (String.make (col - 1) ' ')
+      ^
+      if kind = Warning then ""
+      else
+        String.concat ""
+          (List.map
+             (fun (q, note) ->
+               let ln, col = linecol q in
+               Printf.sprintf "\n%s:%d:%d: note: %s\n  %s\n  %s^" q.src.name ln col note (utf8_lossy (line_text q.src ln)) (String.make (col - 1) ' '))
+             !related)

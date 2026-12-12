@@ -435,7 +435,7 @@ Rana evaluates lazily: an argument is computed when it is first needed, and only
      | _ -> case p | P x y -> step (- n 1) (P (+ x y) (- y 1))),
    ```
 
-   `strict-deep` never finishes on data without an end, such as `List.iterate (+ 1) 0`: use it only on values that you know are finite.
+   `strict-deep` never finishes on data without an end, such as `List.iterate (+ 1) 0`, or on a value made by referring to itself, such as `ones: Cons 1 ones`: use it only on values that you know are finite.
 3. Prefer the library functions (`fold`, `List.sum`, `List.length`, `List.sort`, `map`, `List.filter`) to hand-written recursion: many of them are built into Rana.
 4. A recursive call in the last position of a function (or of a `case` arm) does not use stack.
 5. `case` with constructor patterns such as `| [] ->` and `| [x ..rest] ->` inspects the value once, however many arms there are.

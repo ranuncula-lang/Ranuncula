@@ -406,6 +406,7 @@ The list of diagnostics (check errors and warnings) and runtime failures that Ra
 | W0013 | this item has no name and is not evaluated (to run steps in order, use `do { }`) | warning |
 | W0014 | this `{ }` has no bindings, so it is the same as `( )` (write `( )`) | warning |
 | W0015 | `resume` is used twice in this arm (a resumption can be used once; the second use is a runtime error) | warning |
+| W0016 | `rana test -e` runs only the `Test` bindings of its input; this expression is not evaluated | warning |
 
 ## R: runtime failures (exit code 3)
 

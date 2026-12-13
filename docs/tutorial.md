@@ -1,6 +1,6 @@
 # Learning Ranuncula 0.8
 
-This tutorial walks through Ranuncula 0.8 with small complete programs. Every program here runs as shown with this version of Rana; the output is under each program. The full definition of the language is [the 0.7 specification](ranuncula-0.7-spec.typ) and [the reference](reference.typ); this text only shows how the pieces are used.
+This tutorial walks through Ranuncula 0.8 with small complete programs. Every program here runs as shown with this version of Rana; the output is under each program. The full definition of the language is [the 0.8 specification](ranuncula-0.8-spec.typ) and [the reference](reference.typ); this text only shows how the pieces are used.
 
 1. [Running a program](#1-running-a-program)
 2. [Values and names](#2-values-and-names)
@@ -41,10 +41,45 @@ The entry's value is printed in its `inspect` form, which is why the text has qu
 
 Other ways to run code:
 
-- `rana -e '+ 1 2'` evaluates one expression.
-- `rana repl` starts an interactive session.
-- `rana check hello.rncl` checks the program and prints the type of every definition without running it.
-- `rana fmt hello.rncl` prints the program in the standard layout.
+1. `rana -e EXPRESSION` evaluates one expression and prints its value:
+
+   ```bash
+   rana -e 'map (\x. * x x) [1 2 3]'
+   ```
+
+   ```
+   [1 4 9]
+   ```
+
+2. `rana repl` starts an interactive session. A line with `:` defines a name; any other line is evaluated. `:type` shows the type of an expression, `:help` lists the commands and `:quit` ends the session:
+
+   ```
+   rana> sq: \x. * x x
+   ;; sq
+   rana> sq 7
+   49
+   rana> :type sq
+   a -> a   ;; required implementations: *: a -> a -> a
+   ```
+
+3. `rana check hello.rncl` checks the program and prints the type of every definition without running it (see [3. Functions](#3-functions)). When the program has an error, it prints the error and exits with 2:
+
+   ```
+   bad.rncl:1:5: syntax error [E0119]: expected `,` here (every item of a block, including the last one, ends with `,`)
+     x: 1
+         ^
+   ```
+
+4. `rana fmt hello.rncl` rewrites the file in the standard layout; `rana fmt --check hello.rncl` only reports whether it is formatted. Without a file, `rana fmt` formats standard input to standard output:
+
+   ```bash
+   printf 'main:   \\x .  + x 1,\nanswer:+ 40 2,\n' | rana fmt
+   ```
+
+   ```
+   main: \x. + x 1,
+   answer: + 40 2,
+   ```
 
 Two rules of the syntax come up in every program:
 
@@ -71,6 +106,39 @@ main: [answer (* answer 2)],
 4. Text is written in double quotes. `"\(expression)"` puts the `display` form of a value into the text: `"x is \(+ 1 2)"` is `"x is 3"`.
 
 Names may contain `-` and end with `?` or `!`: `read-line`, `empty?`.
+
+The next program shows these points. It prints each value on its own line with `Io.println` (section 8 explains how printing works; for now, `inspect` turns a value into text):
+
+```
+project { entry: Main.main, },
+
+third: / 1 3,
+big: ^ 2 100,
+empty?: \xs. = 0 (List.length xs),
+
+main: do {
+  Io.println (inspect third),
+  Io.println (inspect (* third 3)),
+  Io.println (inspect big),
+  Io.println (inspect (+ 0.5f 0.25f)),
+  Io.println "x is \(+ 1 2), a third is \(third)",
+  Io.println (inspect (empty? [])),
+},
+```
+
+```
+1/3
+1
+1267650600228229401496703205376
+0.75f
+x is 3, a third is 1/3
+True
+```
+
+1. `/ 1 3` stays exactly one third, and three thirds are exactly `1`.
+2. `^ 2 100` is computed exactly, however many digits it has.
+3. `Float` values are printed with their `f`. `Num` and `Float` do not mix: `+ 1 0.5f` is a type error.
+4. `\(third)` inside text uses `display`, so the text has `1/3`, not `"1/3"`.
 
 ## 3. Functions
 
@@ -103,14 +171,27 @@ Main.area: Num -> Num -> Num
 Main.main: List Num
 ```
 
-`square` works for any type that has `*` (both `Num` and `Float` do). A type annotation is a binding whose right side is a type, written before the definition:
+`square` works for any type that has `*` (both `Num` and `Float` do). A type annotation is a binding whose right side is a type, written before the definition. Functions are values, so a function can also take another function as an argument:
 
 ```
+project { entry: Main.main, },
+
 fact: Num -> Num,
 fact: \n. case n
   | 0 -> 1
   | n -> * n (fact (- n 1)),
+
+twice: \f x. f (f x),
+main: [(fact 5) (twice (\x. * x 3) 2) (twice (+ 10) 0)],
 ```
+
+```
+[120 18 20]
+```
+
+1. `fact: Num -> Num,` says that `fact` takes a `Num` and gives a `Num`. The definition follows with the same name.
+2. `fact` calls itself; recursion is the way to repeat (section 5 explains `case`).
+3. `twice f x` applies `f` two times. `(+ 10)` is `+` with one argument given, so it is a function that adds 10.
 
 ## 4. Lists and pipelines
 
@@ -149,7 +230,69 @@ main: total,
 220
 ```
 
-`f >> g` is the function that applies `f` and then `g`.
+`f >> g` is the function that applies `f` and then `g`. The next program uses it together with `fold` and a few more list functions:
+
+```
+project { entry: Main.main, },
+
+words: ["pear" "fig" "apple" "kiwi"],
+shout: Text.upper >> \t. "\(t)!",
+
+main: do {
+  Io.println (inspect (fold + 0 [1 2 3 4])),
+  Io.println (inspect (List.length words)),
+  Io.println (inspect (map Text.length words)),
+  Io.println (inspect (map shout words)),
+  Io.println (inspect (map (\x. * x 2) (Some 21))),
+  Io.println (inspect (List.zip [1 2 3] words)),
+},
+```
+
+```
+10
+4
+[4 3 5 4]
+["PEAR!" "FIG!" "APPLE!" "KIWI!"]
+Some 42
+[(Pair 1 "pear") (Pair 2 "fig") (Pair 3 "apple")]
+```
+
+1. `fold f start xs` combines the elements with `f`, beginning with `start`: `+ (+ (+ (+ 0 1) 2) 3) 4`.
+2. `shout` is `Text.upper` followed by adding `!`.
+3. `map` on `Some 21` changes the value inside; on `None` it gives `None`.
+4. `List.zip` pairs the elements of two lists and stops at the end of the shorter one.
+
+Besides lists, the prelude has maps from keys to values (`Map`, written `%{key value ...}`), sets (`Set`) and arrays with fast access by position (`Array`):
+
+```
+project { entry: Main.main, },
+
+prices: %{"apple" 120 "pear" 90},
+tags: Set.of ["b" "a" "b"],
+arr: Array.of [10 20 30],
+
+main: do {
+  Io.println (inspect (Map.get "pear" prices)),
+  Io.println (inspect (Map.get "plum" prices)),
+  Io.println (inspect (Map.insert "plum" 200 prices)),
+  Io.println (inspect tags),
+  Io.println (inspect (Array.get 1 arr)),
+  Io.println (inspect (Array.get 5 arr)),
+},
+```
+
+```
+Some 90
+None
+%{"apple" 120 "pear" 90 "plum" 200}
+Set.of ["a" "b"]
+Some 20
+None
+```
+
+1. A lookup that can miss gives a `Maybe` (section 7): `Map.get` of a missing key and `Array.get` past the end give `None`.
+2. Values never change. `Map.insert` gives a new map, and `prices` stays as it was.
+3. A set keeps each element once, in sorted order. Positions in an `Array` start at 0.
 
 ## 5. case and patterns
 
@@ -180,6 +323,45 @@ main: [(describe 0) (describe 2) (describe -5) (describe 10) (inspect (length [7
 5. Rana checks that every possible value is handled. A `case` over numbers needs a last arm like `| _ ->`.
 6. There is no `if` expression. To choose between two values, use `case` on a `Bool`: `case (< x 0) | True -> a | False -> b`.
 7. A `case` inside an arm of another `case` is written in parentheses.
+
+The next program shows a pattern from the back of a list, `case` on a `Bool`, and a nested `case`:
+
+```
+project { entry: Main.main, },
+
+last: List Num -> Maybe Num,
+last: \xs. case xs
+  | [] -> None
+  | [..init x] -> Some x,
+
+sign: \n. case (< n 0)
+  | True -> "minus"
+  | False -> "plus",
+
+pairs: \xs. case xs
+  | [a b ..rest] -> (case (< a b)
+      | True -> "rising"
+      | False -> "not rising")
+  | _ -> "too short",
+
+main: do {
+  Io.println (inspect (last [1 2 3])),
+  Io.println (inspect (last [])),
+  Io.println (sign -4),
+  Io.println (pairs [1 5 2]),
+  Io.println (pairs [7]),
+},
+```
+
+```
+Some 3
+None
+minus
+rising
+too short
+```
+
+Without the parentheses around the inner `case`, the arm `| _ ->` would belong to the inner `case`. The annotation of `last` gives `last []` a type: without it, Rana cannot tell what kind of empty list `[]` is, and reports E0468.
 
 ## 6. Your own types
 
@@ -213,6 +395,41 @@ main: [(inspect (area (Circle 1))) (inspect (area (Rect 2 5))) (User.name older)
 3. Fields can have names: `(name Text)`. A named field that every constructor has gets an accessor, `User.name`.
 4. `#record(User (name "rei") (age 20))` builds a value with named fields; `#copy(User rei (age 21))` copies one and changes some fields.
 5. The only tuple type is `Pair a b`.
+
+`derive <` orders the constructors in the order they are written. A hand-written `display @Type` decides how a value looks inside text:
+
+```
+project { entry: Main.main, },
+
+type Size:
+  | Small
+  | Medium
+  | Large
+  derive = < inspect,
+
+type Money: | Money Num,
+display @Money: \(Money n). "\(n) yen",
+
+main: do {
+  Io.println (inspect (< Small Large)),
+  Io.println (inspect (List.sort [Large Small Medium])),
+  Io.println "price: \(Money 120)",
+  Io.println (inspect (Pair "rei" 20)),
+  Io.println (Pair.fst (Pair "rei" 20)),
+},
+```
+
+```
+True
+[Small Medium Large]
+price: 120 yen
+Pair "rei" 20
+rei
+```
+
+1. Because `Size` has `<`, `List.sort` can sort a list of sizes.
+2. `"\(Money 120)"` uses `display @Money`. Section 11 explains the `@Type` form.
+3. `Pair.fst` and `Pair.snd` take the two parts of a `Pair`.
 
 ## 7. Maybe, Result and do
 
@@ -250,6 +467,49 @@ main: [
 3. `pure v` is a successful result.
 4. `do` also works for lists and for effects (next sections). The type annotation of `parse-sum` tells Rana that this `do` is a `Result`; without it, a `do` is taken to be an effect computation.
 
+The same `do` works for `Maybe` and for lists. A `do` for a list tries every element of every `<-`, and the functions in `Result` handle results without `do`:
+
+```
+project { entry: Main.main, },
+
+first-even: List Num -> Maybe Num,
+first-even: \xs. List.find (\x. = 0 (mod x 2)) xs,
+
+sum-firsts: List Num -> List Num -> Maybe Num,
+sum-firsts: \a b. do {
+  x <- first-even a,
+  y <- first-even b,
+  pure (+ x y),
+},
+
+grid: List (Pair Num Text),
+grid: do {
+  n <- [1 2],
+  c <- ["a" "b"],
+  pure (Pair n c),
+},
+
+main: do {
+  Io.println (inspect (sum-firsts [1 4] [3 6 8])),
+  Io.println (inspect (sum-firsts [1 4] [3 5])),
+  Io.println (inspect grid),
+  Io.println (inspect (Result.get-or 0 (Text.to-num "x"))),
+  Io.println (inspect (Result.map-err (\e. "bad number") (Text.to-num "x"))),
+},
+```
+
+```
+Some 10
+None
+[(Pair 1 "a") (Pair 1 "b") (Pair 2 "a") (Pair 2 "b")]
+0
+Err "bad number"
+```
+
+1. `[3 5]` has no even number, so the second `<-` gets `None` and `sum-firsts` gives `None`.
+2. `grid` combines every `n` with every `c`.
+3. `Result.get-or default r` gives the value of `Ok`, or `default` for `Err`. `Result.map-err f r` changes the error.
+
 ## 8. Input and output
 
 ```
@@ -276,6 +536,30 @@ Hello, Rei! Your name has 3 characters.
 2. A `do` joins such computations. The type of `main` here is `Eff {Io} Unit` (also written `Io Unit`).
 3. `Io.read-line` gives `None` at the end of input, so the program decides what to do then.
 4. Lengths of text count characters as people see them: a flag emoji is one character.
+
+`Io.read-lines` reads all remaining input as a list of lines, and `Io.args` gives the arguments after the file name:
+
+```
+project { entry: Main.main, },
+
+main: do {
+  lines <- Io.read-lines,
+  Io.println "\(List.length lines) lines",
+  Io.println (Text.join ", " (map Text.upper lines)),
+  args <- Io.args,
+  Io.println "arguments: \(inspect args)",
+},
+```
+
+```bash
+printf 'apple\npear\n' | rana count.rncl x y
+```
+
+```
+2 lines
+APPLE, PEAR
+arguments: ["x" "y"]
+```
 
 ## 9. Failure as an effect
 
@@ -305,6 +589,37 @@ With the input `21` it prints `twice 21 is 42`; with `abc` it prints `twice 0 is
 3. `Fail.catch handler computation` handles the failure, so `Fail Error` is no longer in the type of `main`.
 4. The entry may only have `Io` left. If another effect can reach it, the check reports E0540.
 5. Functions that read files or the environment fail with `Fail Error`, so they combine with `Fail.catch` and `Fail.to-result` in the same way.
+
+The next program writes a file, then counts its lines and the lines of a file that does not exist:
+
+```
+project { entry: Main.main, },
+
+count-lines: Text -> Eff {Io (Fail Error)} Num,
+count-lines: \path. do {
+  text <- Io.read-file path,
+  pure (List.length (Text.lines text)),
+},
+
+main: do {
+  Io.write-file "notes.txt" "one\ntwo\nthree\n" |> Fail.catch (\e. Unit),
+  a <- Fail.to-result (count-lines "notes.txt"),
+  b <- Fail.to-result (count-lines "missing.txt"),
+  Io.println (inspect a),
+  Io.println (inspect b),
+  n <- Fail.catch (\e. -1) (count-lines "missing.txt"),
+  Io.println "lines: \(n)",
+},
+```
+
+```
+Ok 3
+Err (FileNotFound "missing.txt")
+lines: -1
+```
+
+1. `Fail.to-result c` runs `c` and gives `Ok` with its result, or `Err` with the error it failed with. The program can then look at the error with `case`.
+2. `Fail.catch` replaces a failure with a value. For `Io.write-file`, whose result is `Unit`, the handler gives `Unit` and so ignores a failed write.
 
 ## 10. Your own effects
 
@@ -341,6 +656,51 @@ hello, mai
 4. `Eff.run` takes the result of a computation that has no effects left.
 5. The same `greet` gives different results under different handlers. This is how tests can replace input and output: `Test.run-io` runs a computation with given input lines and collects what it prints.
 
+An arm without `resume` stops the computation, and an arm `| pure x ->` changes the final result. `Test.run-io` handles `Io` in the same way, without real input and output:
+
+```
+project { entry: Main.main, },
+
+effect Ask a { ask: Unit -> a, },
+
+greet: Eff {(Ask Text)} Text,
+greet: do {
+  name <- Ask.ask Unit,
+  pure "hello, \(name)",
+},
+
+refuse: handle greet
+  | Ask.ask _ -> "nobody to greet",
+
+shout: handle greet
+  | Ask.ask _ -> resume "rei"
+  | pure s -> Text.upper s,
+
+hello: Eff {Io} Unit,
+hello: do {
+  line <- Io.read-line,
+  Io.println "hello, \(Maybe.get-or "stranger" line)",
+},
+
+main: do {
+  Io.println (Eff.run refuse),
+  Io.println (Eff.run shout),
+  Io.println (inspect (Test.run-io ["mai"] hello)),
+},
+```
+
+```
+nobody to greet
+HELLO, REI
+Pair ["hello, mai"] Unit
+```
+
+1. In `refuse`, the arm gives `"nobody to greet"` and the rest of `greet` never runs.
+2. In `shout`, `greet` continues with `"rei"`, and its result `"hello, rei"` goes to the `pure` arm.
+3. An arm gives a plain value, not `pure value`: Rana wraps it.
+4. `Test.run-io ["mai"] hello` gives a `Pair` of the printed lines and the result of `hello`.
+5. The annotation `Eff {(Ask Text)} Text` fixes the type of the answer to `Text`. Effect names with arguments are written in parentheses inside `{ }`.
+
 ## 11. Namespaces and implementations per type
 
 ```
@@ -371,6 +731,43 @@ main: [(inspect (Geo.Point 1 2)) (inspect (Geo.dist2 (Geo.Point 0 0) (Geo.Point 
 
 The files of a program can be split freely: `rana` with a folder reads every `.rncl` file in it.
 
+Namespaces can be nested, and a binding whose value is a namespace gives it a shorter name. An implementation of `=` decides when two values are equal:
+
+```
+project { entry: Main.main, },
+
+Geo: {
+  type Point: | Point Num Num,
+
+  = @Point: \(Point a b) (Point c d). and (= a c) (= b d),
+
+  Shapes: {
+    origin: (Point 0 0),
+    unit-x: (Point 1 0),
+  },
+},
+
+Main: {
+  S: Geo.Shapes,
+  main: do {
+    Io.println (inspect (= S.origin S.unit-x)),
+    Io.println (inspect (= S.origin (Geo.Point 0 0))),
+    Io.println (inspect (List.has? S.unit-x [S.origin S.unit-x])),
+  },
+},
+```
+
+```
+False
+True
+True
+```
+
+1. `Geo.Shapes` is a namespace inside `Geo`. Inside `Geo`, its names are `Shapes.origin`; outside, `Geo.Shapes.origin`.
+2. `S: Geo.Shapes,` lets `Main` write `S.origin`.
+3. `Main: { ... },` can be written explicitly; it is the same namespace as the bindings outside any namespace.
+4. `List.has?` uses `=`, so it works for `Point` once `Point` has `=`.
+
 ## 12. Tests
 
 ```
@@ -400,9 +797,54 @@ ok   Main.fact-0
 1. Every definition of type `Test` is a test. `Test.eq name actual expected` compares two values; `Test.check name bool` checks a condition.
 2. `rana test` exits with 1 when a test fails and with 3 when a test stops with a runtime error. The other tests still run.
 
+A function that prints and reads is tested with `Test.run-io` (section 10). A failing test shows the actual and the expected value:
+
+```
+project { entry: Main.main, },
+
+greet: Eff {Io} Unit,
+greet: do {
+  line <- Io.read-line,
+  Io.println "hello, \(Maybe.get-or "stranger" line)",
+},
+
+greet-rei: Test.eq "greets by name" (Test.run-io ["rei"] greet) (Pair ["hello, rei"] Unit),
+greet-none: Test.eq "no input" (Test.run-io [] greet) (Pair ["hello, stranger"] Unit),
+wrong: Test.eq "a wrong expectation" (+ 1 1) 3,
+
+main: greet,
+```
+
+```bash
+rana test greet.rncl
+```
+
+```
+ok   Main.greet-rei
+ok   Main.greet-none
+FAIL Main.wrong: a wrong expectation: actual 2, expected 3
+;; tests: 3, passed: 2
+```
+
+`rana test` exits with 1 here because `wrong` fails.
+
 ## 13. Reading error messages
 
-Errors have the form `file:line:col: kind [code]: text`, followed by the line and a `^` under the position. The code is listed with its text in [errors.md](errors.md). Some messages that beginners meet often:
+Errors have the form `file:line:col: kind [code]: text`, followed by the line and a `^` under the position. The code is listed with its text in [errors.md](errors.md). For example, `rana check` of this program:
+
+```
+main: + 1 "two",
+```
+
+prints
+
+```
+add.rncl:1:11: type error [E0403]: the argument type does not match: where `Num` is expected, a value of type `Text` cannot be used
+  main: + 1 "two",
+            ^
+```
+
+The `^` points at `"two"`: `+ 1` fixed the type to `Num`, so a `Text` cannot be the second argument. Some messages that beginners meet often:
 
 1. `expected `,` here (every item of a block, including the last one, ends with `,`)` (E0119): add the `,` at the end of the item.
 2. `` `+` is written before its arguments: `+ a b`, not `a + b` `` (E0550): Rana writes the function first.
@@ -440,3 +882,34 @@ Rana evaluates lazily: an argument is computed when it is first needed, and only
 4. A recursive call in the last position of a function (or of a `case` arm) does not use stack.
 5. `case` with constructor patterns such as `| [] ->` and `| [x ..rest] ->` inspects the value once, however many arms there are.
 6. `rana check` shows when a function takes an implementation as a hidden argument (`;; required implementations`). Giving the function a type annotation with concrete types removes that cost.
+
+The next program puts the loops of points 1 and 2 together with an infinite list. It finishes in well under a second; without `strict` and `strict-deep`, it would keep a million unevaluated additions in memory:
+
+```
+project { entry: Main.main, },
+
+sum-to: \n acc. strict acc (case n
+  | 0 -> acc
+  | _ -> sum-to (- n 1) (+ acc n)),
+
+type P: | P Num Num derive inspect,
+step: \n p. strict (strict-deep p) (case n
+  | 0 -> p
+  | _ -> case p | P x y -> step (- n 1) (P (+ x y) (- y 1))),
+
+naturals: List.iterate (+ 1) 0,
+
+main: do {
+  Io.println (inspect (sum-to 1000000 0)),
+  Io.println (inspect (step 100000 (P 0 0))),
+  Io.println (inspect (List.take 5 naturals)),
+},
+```
+
+```
+500000500000
+P -4999950000 -100000
+[0 1 2 3 4]
+```
+
+`List.take 5 naturals` computes only the five elements it needs, so the infinite list is no problem here.

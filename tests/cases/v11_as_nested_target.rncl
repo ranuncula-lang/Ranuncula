@@ -1,15 +1,15 @@
 ;; expect: 1
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Colors {
-  ns Text {
-    f: 1
-  }
-}
+Colors: {
+  Shade: {
+    f: 1,
+  },
+},
 
-ns Main {
-  ns Ct: Colors.Text
-  main: Ct.f
-}
+Main: {
+  Ct: Colors.Shade,
+  main: Ct.f,
+},

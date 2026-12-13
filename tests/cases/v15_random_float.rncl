@@ -1,9 +1,9 @@
 ;; expect: 0.6012629994179048f
 ;; spec "Random numbers": random.float is the top 53 bits divided by 2^53
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
-  main: Pair.fst (Random.float (Random.seed-of 0))
-}
+Main: {
+  main: Pair.fst (Random.float (Random.seed-of 0)),
+},

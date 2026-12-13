@@ -13,21 +13,8 @@ let arms_for d =
       else ready (VPrim ({ pname = "<arm>"; parity = List.length fields; pstrict = []; pfn = (fun ths -> VHit (j, ths)) }, [])))
     d.ctors
 
-let quote s =
-  let b = Buffer.create (String.length s + 2) in
-  Buffer.add_char b '"';
-  String.iter
-    (fun c ->
-      match c with
-      | '"' -> Buffer.add_string b "\\\""
-      | '\\' -> Buffer.add_string b "\\\\"
-      | '\n' -> Buffer.add_string b "\\n"
-      | '\t' -> Buffer.add_string b "\\t"
-      | c when Char.code c < 0x20 || Char.code c = 0x7F -> Buffer.add_string b (Printf.sprintf "\\u{%X}" (Char.code c))
-      | c -> Buffer.add_char b c)
-    s;
-  Buffer.add_char b '"';
-  Buffer.contents b
+(* the same form as inspect (N119: control characters C0 and C1 other than \n, \t and \r become \u{...}) *)
+let quote = Prims.quote_text
 
 let is_listlike d =
   match d.ctors with [ []; [ _; t ] ] -> (match prune t with TCon (d', _) -> d' == d | _ -> false) | _ -> false

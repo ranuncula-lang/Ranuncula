@@ -1,7 +1,7 @@
 ;; expect: [-3 -3 3]
 ;; spec 0.2 "Number literals" (A27): ~ is a function that flips the sign; -3 is a literal
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-main: [(~ 3) -3 (~ -3)]
+main: [(~ 3) -3 (~ -3)],

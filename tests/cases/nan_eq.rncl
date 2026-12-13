@@ -1,8 +1,8 @@
 ;; expect: False
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
-  main: = nan nan
-}
+Main: {
+  main: = nan nan,
+},

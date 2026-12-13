@@ -1,11 +1,11 @@
 ;; error: E0343
 ;; spec "#derive": names other than =, show and < are an error (< added in 0.12.0)
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
-  type C: C
-    derive >
-  main: 1
-}
+Main: {
+  type C: | C
+    derive >,
+  main: 1,
+},

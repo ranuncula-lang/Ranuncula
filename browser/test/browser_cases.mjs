@@ -15,7 +15,17 @@ const na = (p) => `Err (IoError "${p}: not available in the browser version")`;
 
 export const overrides = {
   // The position is returned in the diagnostic's from and to, not in the message
-  "err_sugar_pos.rncl": { error: "E0403", errorAt: [8, 14] },
+  "err_sugar_pos.rncl": { error: "E0548", errorAt: [8, 14] },
+  "v30_e0540_at_definition.rncl": { error: "E0540", errorAt: [9, 1] },
+  "v31_n113_e0616_related.rncl": { error: "E0616", errorAt: [5, 1] },
+  "v32_s3_core_type_namespace.rncl": { error: "E0508", errorAt: [5, 1] },
+  "v32_s3_core_type_namespace_nested.rncl": { error: "E0508", errorAt: [6, 3] },
+  "v33_n117_core_alias.rncl": { error: "E0508", errorAt: [8, 3] },
+  "v33_n117_core_alias_eff.rncl": { error: "E0508", errorAt: [6, 3] },
+  "v32_s4_no_hint.rncl": { error: "E0296", errorAt: [6, 11] },
+  "v32_s4_rect_hint.rncl": { error: "E0296", errorAt: [7, 9] },
+  "v32_s4_unit_hint.rncl": { error: "E0451", errorAt: [5, 1] },
+  "s2_rhs_ctor_annotation.rncl": { error: "E0296", errorAt: [9, 10] },
 
   // Extensions with WASI or other imports
   "n32_extern_shared_instance.rncl": wasi,
@@ -24,6 +34,7 @@ export const overrides = {
   "v14_extern_import_needs_io.rncl": wasi,
   "v14_extern_io_not_run.rncl": wasi,
   "v14_extern_io_state.rncl": wasi,
+  "v32_a1_run_io_extern.rncl": wasi,
   "v14_extern_unknown_import.rncl": { error: importErr + " (import: env.host_thing)" },
   "v15_extern_io_constant_args.rncl": wasi,
   "v15_extern_io_constant_not_run.rncl": wasi,
@@ -66,7 +77,7 @@ export const overrides = {
   // A source that is invalid UTF-8 (N43): Node reads it as U+FFFD, so turn that back into an unpaired surrogate.
   // The browser version receives the source as UTF-16, so an unpaired surrogate is an error in the same way
   "v18_n43_invalid_in_string.rncl": { source: lone, error: "syntax error [E0607]: the source contains an unpaired surrogate (U+D800)", errorAt: [6, 11] },
-  "v18_n43_invalid_in_comment.rncl": { source: lone, error: "syntax error [E0607]: the source contains an unpaired surrogate (U+D800)", errorAt: [6, 14] },
+  "v18_n43_invalid_in_comment.rncl": { source: lone, error: "syntax error [E0607]: the source contains an unpaired surrogate (U+D800)", errorAt: [6, 15] },
   "v18_n43_invalid_surrogate.rncl": { source: lone, error: "syntax error [E0607]: the source contains an unpaired surrogate (U+D800)", errorAt: [3, 9] },
   "v18_n43_first_invalid.rncl": { source: lone, error: "syntax error [E0607]: the source contains an unpaired surrogate (U+D800)", errorAt: [6, 3] },
   // Standard input (N44): it is received as a JS string, so one unpaired surrogate becomes one U+FFFD

@@ -1,10 +1,10 @@
 ;; expect: ["Ok 123456789012345678901234567890" "-123456789012345678901234567890" "True"]
 ;; 0.13.0: text.to-num and num.to-text do not depend on the number of digits
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
-  big: -123456789012345678901234567890
-  main: [(show (Text.to-num "123456789012345678901234567890")) (Num.to-text big) (show (< big (~ (^ 2 64))))]
-}
+Main: {
+  big: -123456789012345678901234567890,
+  main: [(inspect (Text.to-num "123456789012345678901234567890")) (Num.to-text big) (inspect (< big (~ (^ 2 64))))],
+},

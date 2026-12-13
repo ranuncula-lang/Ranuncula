@@ -1,17 +1,17 @@
 ;; error: E0613
 ;; spec "Names": two namespaces with the same name in the same parent are an error
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns A {
-  x: 1
-}
+A: {
+  x: 1,
+},
 
-ns A {
-  y: 1
-}
+A: {
+  y: 1,
+},
 
-ns Main {
-  main: 1
-}
+Main: {
+  main: 1,
+},

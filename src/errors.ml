@@ -14,6 +14,10 @@ type kind = Syntax | Type_err | Runtime | Warning
 (* messages carry a code (Msg.t; 0.27, D65) *)
 exception Error of kind * Msg.t * pos option
 
+(* positions related to the error being raised, each with a note (N113). Shown after the error by render, as
+   relatedInformation by the LSP server and as related by the browser version. Driver.run_sources clears it *)
+let related : (pos * string) list ref = ref []
+
 let syntax_err pos (msg : Msg.t) = raise (Error (Syntax, msg, Some pos))
 let type_err pos (msg : Msg.t) = raise (Error (Type_err, msg, Some pos))
 let runtime_err (msg : Msg.t) = raise (Error (Runtime, msg, None))
@@ -71,13 +75,67 @@ let utf8_lossy s =
     go 0; Buffer.contents b
   end
 
+(* text from the user (source lines, names, string values, explanations) made safe for a terminal (S5): control characters
+   (C0 except tab, DEL and C1) are written as in inspect (`\n`, `\u{1B}`). Invalid UTF-8 becomes U+FFFD *)
+let safe ?(keep_tab = true) s =
+  let s = utf8_lossy s in
+  let needs = ref false in
+  String.iteri
+    (fun i c ->
+      let k = Char.code c in
+      if (k < 0x20 && not (keep_tab && c = '\t')) || k = 0x7F || (k = 0xC2 && i + 1 < String.length s && Char.code s.[i + 1] < 0xA0) then needs := true)
+    s;
+  if not !needs then s
+  else begin
+    let b = Buffer.create (String.length s + 8) in
+    let n = String.length s in
+    let rec go i =
+      if i < n then begin
+        let c = s.[i] in
+        let k = Char.code c in
+        if c = '\t' && keep_tab then (Buffer.add_char b c; go (i + 1))
+        else if c = '\n' then (Buffer.add_string b "\\n"; go (i + 1))
+        else if c = '\t' then (Buffer.add_string b "\\t"; go (i + 1))
+        else if k < 0x20 || k = 0x7F then (Buffer.add_string b (Printf.sprintf "\\u{%X}" k); go (i + 1))
+        else if k = 0xC2 && i + 1 < n && Char.code s.[i + 1] < 0xA0 then (Buffer.add_string b (Printf.sprintf "\\u{%X}" (Char.code s.[i + 1])); go (i + 2))
+        else (Buffer.add_char b c; go (i + 1))
+      end
+    in
+    go 0;
+    Buffer.contents b
+  end
+
+(* a source line for a diagnostic, and the spaces before the caret under column col (tabs are kept, so the caret lines up) *)
+let quoted_line src ln col =
+  let line = line_text src ln in
+  let n = String.length line in
+  (* the byte offset of column col (columns count code points) *)
+  let rec skip i = if i < n && Char.code line.[i] land 0xC0 = 0x80 then skip (i + 1) else i in
+  let rec byte_at i c = if c <= 1 || i >= n then i else byte_at (skip (i + 1)) (c - 1) in
+  let k = byte_at 0 col in
+  let pre = safe (String.sub line 0 k) in
+  let pad = Buffer.create (String.length pre) in
+  String.iter (fun c -> if c = '\t' then Buffer.add_char pad '\t' else if Char.code c land 0xC0 <> 0x80 then Buffer.add_char pad ' ') pre;
+  (safe line, Buffer.contents pad)
+
 (* kind and code: the form "type error [E0402]" *)
 let head kind (m : Msg.t) = Printf.sprintf "%s [%s]" (kind_text kind) m.code
 
 let render kind (m : Msg.t) pos =
+  let text = safe ~keep_tab:false m.text in
   match pos with
-  | None -> Printf.sprintf "%s: %s" (head kind m) m.text
+  | None -> Printf.sprintf "%s: %s" (head kind m) text
   | Some p ->
       let ln, col = linecol p in
-      Printf.sprintf "%s:%d:%d: %s: %s\n  %s\n  %s^" p.src.name ln col (head kind m) m.text
-        (utf8_lossy (line_text p.src ln)) (String.make (col - 1) ' ')
+      let line, pad = quoted_line p.src ln col in
+      Printf.sprintf "%s:%d:%d: %s: %s\n  %s\n  %s^" (safe p.src.name) ln col (head kind m) text line pad
+      ^
+      if kind = Warning then ""
+      else
+        String.concat ""
+          (List.map
+             (fun (q, note) ->
+               let ln, col = linecol q in
+               let line, pad = quoted_line q.src ln col in
+               Printf.sprintf "\n%s:%d:%d: note: %s\n  %s\n  %s^" (safe q.src.name) ln col (safe ~keep_tab:false note) line pad)
+             !related)

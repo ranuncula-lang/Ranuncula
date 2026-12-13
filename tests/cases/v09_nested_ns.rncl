@@ -1,17 +1,17 @@
 ;; expect: [1 2 3]
 ;; spec "Names": a definition in a nested namespace is m.n.x. Outer names are visible from inside
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns M {
-  x: 1
-  ns N {
-    y: + x 1
-    z: + y 1
-  }
-}
+M: {
+  x: 1,
+  N: {
+    y: + x 1,
+    z: + y 1,
+  },
+},
 
-ns Main {
-  main: [M.x M.N.y M.N.z]
-}
+Main: {
+  main: [M.x M.N.y M.N.z],
+},

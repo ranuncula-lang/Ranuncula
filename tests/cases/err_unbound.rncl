@@ -1,8 +1,8 @@
 ;; error: E0447
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
-  main: foo 1
-}
+Main: {
+  main: foo 1,
+},

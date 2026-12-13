@@ -1,13 +1,13 @@
-;; expect: ["0" "[]" "%\{}" "0" "Set.of []"]
+;; expect: ["0" "[]" "%{}" "0" "Set.of []"]
 ;; N47 (decided in 0.20): functions that do not compare keys (map.empty, map.size, map.to-list, set.empty, set.size) do not require compare
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
-  m: Map Float Num
-  m: Map.empty
-  s: Set Float
-  s: Set.empty
-  main: [(show (Map.size m)) (show (Map.to-list m)) (show m) (show (Set.size s)) (show s)]
-}
+Main: {
+  m: Map Float Num,
+  m: Map.empty,
+  s: Set Float,
+  s: Set.empty,
+  main: [(inspect (Map.size m)) (inspect (Map.to-list m)) (inspect m) (inspect (Set.size s)) (inspect s)],
+},

@@ -1,9 +1,9 @@
 ;; expect: ["-5" "-1.5" "-1.5e-8" "-inf" "inf" "nan" "-0.0"]
 ;; D48: num.to-text and float.to-text print negative numbers with -. Negative infinity in float.to-text is "-inf"
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
-  main: [(Num.to-text -5) (Float.to-text -1.5f) (Float.to-text -1.5e-8f) (Float.to-text (~ inf)) (Float.to-text inf) (Float.to-text nan) (Float.to-text -0.0f)]
-}
+Main: {
+  main: [(Num.to-text -5) (Float.to-text -1.5f) (Float.to-text -1.5e-8f) (Float.to-text (~ inf)) (Float.to-text inf) (Float.to-text nan) (Float.to-text -0.0f)],
+},

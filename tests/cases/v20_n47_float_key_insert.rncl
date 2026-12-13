@@ -1,9 +1,9 @@
 ;; error: E0466
 ;; N47 (decided in 0.20): functions that compare keys (map.insert) require compare. Float keys cannot be inserted
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
-  main: Map.insert 1.0f 1 Map.empty
-}
+Main: {
+  main: Map.insert 1.0f 1 Map.empty,
+},

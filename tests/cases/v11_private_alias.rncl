@@ -1,14 +1,14 @@
 ;; error: E0445
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Util {
-  x: 5
-  _p: 1
-}
+Util: {
+  x: 5,
+  _p: 1,
+},
 
-ns Main {
-  ns U: Util
-  main: U._p
-}
+Main: {
+  U: Util,
+  main: U._p,
+},

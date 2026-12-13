@@ -1,11 +1,11 @@
 ;; expect: True
 ;; 0.23 (D61) spec "random": the bounds of random.int and the value of random.seed-of are truncated to integers
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
-  a: Random.int 1.9 6.9 (Random.seed-of 42.7)
-  b: Random.int 1 6 (Random.seed-of 42)
-  main: = (Pair.fst a) (Pair.fst b)
-}
+Main: {
+  a: Random.int 1.9 6.9 (Random.seed-of 42.7),
+  b: Random.int 1 6 (Random.seed-of 42),
+  main: = (Pair.fst a) (Pair.fst b),
+},

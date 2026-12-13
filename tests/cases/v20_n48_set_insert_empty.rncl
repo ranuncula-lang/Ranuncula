@@ -2,10 +2,10 @@
 ;; out: 1
 ;; N48 (decided in 0.20): keys are always evaluated to weak head normal form when inserted (set.insert into an empty Set). Evaluating k is traced on standard error (0.2: a value cannot refer to itself, so Debug.trace marks the evaluation)
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
-  k: Debug.trace "forced" 0
-  main: Io.println (show (Set.size (Set.insert k Set.empty)))
-}
+Main: {
+  k: Debug.trace "forced" 0,
+  main: Io.println (inspect (Set.size (Set.insert k Set.empty))),
+},

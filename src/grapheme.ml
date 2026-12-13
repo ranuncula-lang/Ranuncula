@@ -111,7 +111,15 @@ let clusters s : (int * int) list =
     List.combine starts ends
   end
 
-let length s = List.length (clusters s)
+(* ASCII text: every byte is a cluster, except that CR LF is one (GB3). Counted without building the clusters *)
+let length s =
+  if String.for_all (fun c -> Char.code c < 0x80) s then begin
+    let n = String.length s in
+    let k = ref n in
+    for i = 0 to n - 2 do if s.[i] = '\r' && s.[i + 1] = '\n' then decr k done;
+    !k
+  end
+  else List.length (clusters s)
 
 let nth s i =
   match List.nth_opt (clusters s) i with Some (a, b) -> Some (String.sub s a (b - a)) | None -> None

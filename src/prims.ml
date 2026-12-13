@@ -119,7 +119,12 @@ let num_pow a e =
       else if Z.equal x Z.minus_one then VInt (if Z.is_even y then Z.one else Z.minus_one)
       (* the limit is 2^40 (compared in Z; the browser build with 31-bit int cannot build 1 lsl 40) *)
       else if Z.gt y Num.pow_big || not (Z.fits_int y) then Runtime.out_of_memory ()
-      else VInt (Z.pow x (Z.to_int y))
+      else
+        (* B1, C1: the size of the result before Z.pow (GMP cannot hold more than about 2^37 bits) *)
+        let bits = Z.mul (Z.of_int (Z.numbits x)) y in
+        if Z.gt bits Num.pow_bits_max then Runtime.out_of_memory ();
+        Runtime.check_alloc (Z.div bits (Z.of_int 8));
+        VInt (Z.pow x (Z.to_int y))
   | _ -> num_v (Num.pow ~too_big:Runtime.out_of_memory (numq a) (int e))
 
 let num_text th = match force th with VInt i -> Z.to_string i | VRat q -> Num.to_text q | _ -> "?"
@@ -138,7 +143,7 @@ let float_mod a b =
   let m = Float.abs b in
   a -. (m *. Float.floor (a /. m))
 
-(* Write a finite non-negative value with the fewest digits that round-trip (reference "show format").
+(* Write a finite non-negative value with the fewest digits that round-trip (reference "inspect format").
    1e21 or more, or less than 1e-7 (except 0), uses exponent notation (the mantissa includes a decimal point); otherwise decimal form *)
 let float_repr x =
   if x = 0.0 then "0.0"
@@ -224,7 +229,7 @@ let float_text x =
   else if Float.sign_bit x then "-" ^ float_repr (Float.neg x)
   else float_repr x
 
-(* show for Float (reference "show format"): finite values end with f. nan, inf, -inf *)
+(* inspect for Float (reference "inspect format"): finite values end with f. nan, inf, -inf *)
 let float_show x = if x = Float.neg_infinity then "-inf" else if Float.is_finite x then float_text x ^ "f" else float_text x
 
 let _utf8_length s =
@@ -272,8 +277,9 @@ let text_to_num th =
   | Error Numlit.Too_big -> err_e out_of_range_e
   | _ -> invalid_number ()
 
-(* helpers for the show format (reference "show format") *)
-(* show form of Text (reference "show format", 0.26 C-3): quotes, backslashes, line feeds, tabs and carriage returns are escaped. Other control characters and
+(* helpers for the inspect format (reference "inspect format") *)
+(* inspect form of Text (reference "inspect format", 0.26 C-3): quotes, backslashes, line feeds, tabs and carriage returns are escaped. Other control characters
+   (C0 U+0000-U+001F and U+007F, C1 U+0080-U+009F; N119, the same range as the escaping of diagnostics, S5) and
    invisible characters (except U+0020) become \u{uppercase hex}. Parts of emoji sequences (U+200D, U+FE0F, tag characters) are kept *)
 let quote_text s =
   let b = Buffer.create (String.length s + 2) in
@@ -287,7 +293,6 @@ let quote_text s =
     (match cp with
     | 0x22 -> Buffer.add_string b "\\\""
     | 0x5C -> Buffer.add_string b "\\\\"
-    | 0x7B -> Buffer.add_string b "\\{"
     | 0x0A -> Buffer.add_string b "\\n"
     | 0x09 -> Buffer.add_string b "\\t"
     | 0x0D -> Buffer.add_string b "\\r"
@@ -300,12 +305,12 @@ let quote_text s =
   Buffer.add_char b '"';
   Buffer.contents b
 
-(* Bracket rule of reference "show format" (0.26, C-4): read the result of show with the lexical and grammar rules; if it reads as
+(* Bracket rule of reference "inspect format" (0.26, C-4): read the result of inspect with the lexical and grammar rules; if it reads as
    one atom, it is not bracketed (an empty string too). Everything else (an application of 2 or more atoms, anything containing `,`,
    anything syntactically invalid) is bracketed *)
 let is_one_atom s =
   let open Lexer in
-  let src = Errors.make_source "show" s in
+  let src = Errors.make_source "inspect" s in
   match (try Some (Array.of_list (tokenize src)) with _ -> None) with
   | None -> false
   | Some toks -> (
@@ -386,7 +391,120 @@ let seed th = Xoshiro.of_bytes (txt th)
 let exit_code c = if Z.geq c Z.zero && Z.leq c (Z.of_int 255) then Z.to_int c else 1
 
 (* a function that takes its argument unevaluated and returns an Io value holding the operation *)
-let action aname parity arun = (parity, fun args -> VIo (IoAct ({ aname; arun }, args)))
+let action ?(fails = false) ?(stdio = false) aname parity arun = (parity, fun args -> VIo (IoAct ({ aname; arun; afails = fails; astdio = stdio }, args)))
+
+(* ---- running a computation (A43): operations, deep handlers and resume ----
+   The frames of the running computation are a list (top first), not the OCaml stack, so loops such as
+   `loop: do { Io.println "x", loop }` run in constant memory.
+   An operation looks for the innermost handler with an arm for it. The frames up to that handler (included) are the
+   continuation: `resume v` pushes them back and returns v (deep handlers). An operation of Io without a handler is given to
+   perform (Rana performs it at the entry; Test.run-io and Eff.run give their own) *)
+let resume_twice () = Errors.runtime_err (Msg.p "R0009" "`resume` was used twice for the same operation (an operation can be resumed at most once)")
+
+let unhandled key = Errors.internal ("unhandled operation " ^ key)
+
+let run_eff ~(perform : action -> thunk list -> value) (start : thunk) : thunk =
+  let as_io th = match force th with VIo io -> io | _ -> Errors.internal "tried to run a value that is not Eff" in
+  (* nh: number of KHandle frames in ks (no search when there is none) *)
+  let rec exec io ks nh =
+    match io with
+    | IoPure th -> return th ks nh
+    | IoThen (a, f) -> exec (as_io a) (KThen f :: ks) nh
+    | IoAll l -> (
+        match list_items l with
+        | [] -> return (ready nil_v) ks nh
+        | first :: rest -> exec (as_io first) (KAll (rest, []) :: ks) nh)
+    | IoAct (a, args) -> (
+        match if nh = 0 then None else find a.aname ks [] with
+        | Some found -> invoke found args nh
+        | None ->
+            let v = perform a args in
+            if not a.afails then return (ready v) ks nh
+            else
+              match select_fast v with
+              | Some (0, [ x ]) -> return x ks nh
+              | Some (1, [ e ]) -> op "Fail.fail" [ e ] ks nh
+              | _ -> Errors.internal "an action did not return a Result")
+    | IoOp (key, args) -> op key args ks nh
+    | IoHandle (c, h) -> exec (as_io c) (KHandle h :: ks) (nh + 1)
+    | IoResume (r, v) ->
+        if r.used then resume_twice ();
+        r.used <- true;
+        let k = List.length (List.filter (function KHandle _ -> true | _ -> false) r.kframes) in
+        return v (r.kframes @ ks) (nh + k)
+  and op key args ks nh = match if nh = 0 then None else find key ks [] with Some found -> invoke found args nh | None -> unhandled key
+  and find key ks acc =
+    match ks with
+    | [] -> None
+    | (KHandle h as f) :: rest -> (
+        match List.find_opt (fun (k, _, _) -> k = key) h.hops with
+        | Some (_, fn, wrap) -> Some (fn, wrap, List.rev (f :: acc), rest)
+        | None -> find key rest (f :: acc))
+    | f :: rest -> find key rest (f :: acc)
+  and invoke (fn, wrap, captured, rest) args nh =
+    let r = { kframes = captured; used = false } in
+    let resume = prim ~strict:false "resume" 1 (fun l -> VIo (IoResume (r, arg l 0))) in
+    let nh = nh - List.length (List.filter (function KHandle _ -> true | _ -> false) captured) in
+    let v = apply (force fn) (args @ [ ready resume ]) in
+    if wrap then return (ready v) rest nh else exec (as_io (ready v)) rest nh
+  and return th ks nh =
+    match ks with
+    | [] -> th
+    | KThen f :: ks -> exec (as_io (ready (apply (force f) [ th ]))) ks nh
+    | KAll (rest, acc) :: ks -> (
+        let acc = th :: acc in
+        match rest with
+        | [] -> return (ready (list_of_thunks (List.rev acc))) ks nh
+        | next :: rest -> exec (as_io next) (KAll (rest, acc) :: ks) nh)
+    | KHandle h :: ks -> (
+        match h.hpure with
+        | None -> return th ks (nh - 1)
+        | Some (fn, wrap) ->
+            let v = apply (force fn) [ th ] in
+            if wrap then return (ready v) ks (nh - 1) else exec (as_io (ready v)) ks (nh - 1))
+  in
+  exec (as_io start) [] 0
+
+(* an operation of a declared effect: a function of n arguments (n = 0: the computation itself) *)
+let perform_value key n =
+  if n = 0 then VIo (IoOp (key, [])) else prim ~strict:false key n (fun l -> VIo (IoOp (key, l)))
+
+(* code of `handle c | arms`: the computation, then the arm functions *)
+let handle_code cc (ops : (string * code * bool) list) (pure : (code * bool) option) =
+  let n = List.length ops in
+  let p =
+    prim ~strict:false "#handle" (1 + n + if pure = None then 0 else 1) (fun l ->
+        let c = List.hd l in
+        let fns = List.tl l in
+        let hops = List.mapi (fun i (k, _, w) -> (k, List.nth fns i, w)) ops in
+        let hpure = match pure with Some (_, w) -> Some (List.nth fns n, w) | None -> None in
+        VIo (IoHandle (c, { hops; hpure })))
+  in
+  App (lit p, (cc :: List.map (fun (_, c, _) -> c) ops) @ match pure with Some (c, _) -> [ c ] | None -> [])
+
+(* Eff.run: a computation without effects *)
+let eff_run th = VTail (run_eff ~perform:(fun a _ -> unhandled a.aname) th)
+
+(* Test.run-io (A43-14): standard input and output only; the given lines are the input, the output lines are returned *)
+let test_run_io lines comp =
+  let input = String.concat "" (List.map (fun l -> txt l ^ "\n") (list_items lines)) in
+  let out = Buffer.create 64 in
+  let saved = (!out_fn, !err_fn, !read_line_fn, !read_all_fn) in
+  let restore () = let o, e, rl, ra = saved in out_fn := o; err_fn := e; read_line_fn := rl; read_all_fn := ra in
+  Fun.protect ~finally:restore (fun () ->
+      set_input input;
+      out_fn := Buffer.add_string out;
+      err_fn := (fun _ -> ());
+      (* allowed by the operation itself, never by its name: an extern function named like a built-in is not allowed (A1) *)
+      let perform a args =
+        if a.astdio then a.arun args
+        else Errors.runtime_err (Msg.p "R0010" "Test.run-io: the operation `%s` is not standard input or output (handle it with `handle`)" a.aname)
+      in
+      let v = run_eff ~perform comp in
+      ignore (force v);
+      let text = Buffer.contents out in
+      let ls = if text = "" then [] else String.split_on_char '\n' (if text.[String.length text - 1] = '\n' then String.sub text 0 (String.length text - 1) else text) in
+      pair_v (ready (list_of_thunks (List.map (fun l -> ready (VText l)) ls))) v)
 
 let sys_error_e path = function
   | Sysio.Not_found -> file_not_found_e path
@@ -437,33 +555,33 @@ let run_program prog args input =
 
 let io_table : (string * (string * (int * (thunk list -> value)))) list =
   [
-    ("Io.print", ("Text -> Io Unit", action "Io.print" 1 (fun l -> !out_fn (txt (arg l 0)); unit_v)));
-    ("Io.println", ("Text -> Io Unit", action "Io.println" 1 (fun l -> !out_fn (txt (arg l 0) ^ "\n"); unit_v)));
-    ("Io.eprint", ("Text -> Io Unit", action "Io.eprint" 1 (fun l -> !err_fn (txt (arg l 0) ^ "\n"); unit_v)));
+    ("Io.print", ("Text -> Io Unit", action ~stdio:true "Io.print" 1 (fun l -> !out_fn (txt (arg l 0)); unit_v)));
+    ("Io.println", ("Text -> Io Unit", action ~stdio:true "Io.println" 1 (fun l -> !out_fn (txt (arg l 0) ^ "\n"); unit_v)));
+    ("Io.eprint", ("Text -> Io Unit", action ~stdio:true "Io.eprint" 1 (fun l -> !err_fn (txt (arg l 0) ^ "\n"); unit_v)));
     ( "Io.read-line",
-      ("Io (Maybe Text)", action "Io.read-line" 0 (fun _ -> match !read_line_fn () with Some s -> some_v (ready (VText (utf8_lossy (strip_cr s)))) | None -> none_v)) );
+      ("Io (Maybe Text)", action ~stdio:true "Io.read-line" 0 (fun _ -> match !read_line_fn () with Some s -> some_v (ready (VText (utf8_lossy (strip_cr s)))) | None -> none_v)) );
     (* if standard input is not valid UTF-8, invalid parts become U+FFFD (N44, 0.18.0) *)
-    ("Io.read-all", ("Io Text", action "Io.read-all" 0 (fun _ -> VText (utf8_lossy (!read_all_fn ())))));
-    ("Io.read-file", ("Text -> Io (Result Error Text)", action "Io.read-file" 1 (fun l -> read_file (txt (arg l 0)))));
+    ("Io.read-all", ("Io Text", action ~stdio:true "Io.read-all" 0 (fun _ -> VText (utf8_lossy (!read_all_fn ())))));
+    ( "Io.read-file", ( "Text -> Eff {Io (Fail Error)} Text", action ~fails:true "Io.read-file" 1 (fun l -> read_file (txt (arg l 0)))));
     (* D64: read and write the content as raw bytes (not checked as UTF-8) *)
     ("Io.read-all-bytes", ("Io Bytes", action "Io.read-all-bytes" 0 (fun _ -> VBytes (!read_all_fn ()))));
     ( "Io.read-bytes",
-      ( "Text -> Io (Result Error Bytes)",
-        action "Io.read-bytes" 1 (fun l ->
+      ( "Text -> Eff {Io (Fail Error)} Bytes",
+        action ~fails:true "Io.read-bytes" 1 (fun l ->
             let p = txt (arg l 0) in
             match Sysio.read_file p with Ok s -> ok_v (ready (VBytes s)) | Error e -> err_e (sys_error_e p e)) ) );
     ( "Io.write-bytes",
-      ("Text -> Bytes -> Io (Result Error Unit)", action "Io.write-bytes" 2 (fun l -> write_file (txt (arg l 0)) (byt (arg l 1)))) );
+      ( "Text -> Bytes -> Eff {Io (Fail Error)} Unit", action ~fails:true "Io.write-bytes" 2 (fun l -> write_file (txt (arg l 0)) (byt (arg l 1)))) );
     ( "Io.write-file",
-      ("Text -> Text -> Io (Result Error Unit)", action "Io.write-file" 2 (fun l -> write_file (txt (arg l 0)) (txt (arg l 1)))) );
+      ( "Text -> Text -> Eff {Io (Fail Error)} Unit", action ~fails:true "Io.write-file" 2 (fun l -> write_file (txt (arg l 0)) (txt (arg l 1)))) );
     ( "Io.args",
       ("Io (List Text)", action "Io.args" 0 (fun _ -> list_of_thunks (List.map (fun a -> ready (VText a)) (visible_args ())))) );
     ( "Io.exit",
       ( "Num -> Io a",
         action "Io.exit" 1 (fun l -> raise (Exit_code (match force (arg l 0) with VInt c -> exit_code c | _ -> 1))) ) );
     ( "Io.run",
-      ( "Text -> List Text -> Text -> Io (Result Error Run)",
-        action "Io.run" 3 (fun l ->
+      ( "Text -> List Text -> Text -> Eff {Io (Fail Error)} Run",
+        action ~fails:true "Io.run" 3 (fun l ->
             let args = List.map txt (list_items (arg l 1)) in
             run_program (txt (arg l 0)) args (txt (arg l 2))) ) );
     ("Io.now", ("Io Num", action "Io.now" 0 (fun _ -> VInt (Z.of_float (Float.floor (Sysio.now_ms ()))))));
@@ -474,21 +592,23 @@ let io_table : (string * (string * (int * (thunk list -> value)))) list =
         action "Io.env" 1 (fun l ->
             (* values that are not valid UTF-8 are treated as absent (N40, stated in 0.17.0) *)
             match Sysio.getenv (txt (arg l 0)) with Some v when String.is_valid_utf_8 v -> some_v (ready (VText v)) | _ -> none_v) ) );
-    ("Io.list-dir", ("Text -> Io (Result Error (List Text))", action "Io.list-dir" 1 (fun l -> list_dir (txt (arg l 0)))));
+    ( "Io.list-dir", ( "Text -> Eff {Io (Fail Error)} (List Text)", action ~fails:true "Io.list-dir" 1 (fun l -> list_dir (txt (arg l 0)))));
     ( "Io.remove-file",
-      ("Text -> Io (Result Error Unit)", action "Io.remove-file" 1 (fun l -> let p = txt (arg l 0) in match Sysio.remove_file p with Ok () -> ok_v (ready unit_v) | Error e -> err_e (sys_error_e p e))) );
+      ( "Text -> Eff {Io (Fail Error)} Unit", action ~fails:true "Io.remove-file" 1 (fun l -> let p = txt (arg l 0) in match Sysio.remove_file p with Ok () -> ok_v (ready unit_v) | Error e -> err_e (sys_error_e p e))) );
     ( "Io.make-dir",
-      ("Text -> Io (Result Error Unit)", action "Io.make-dir" 1 (fun l -> let p = txt (arg l 0) in match Sysio.make_dir p with Ok () -> ok_v (ready unit_v) | Error e -> err_e (sys_error_e p e))) );
+      ( "Text -> Eff {Io (Fail Error)} Unit", action ~fails:true "Io.make-dir" 1 (fun l -> let p = txt (arg l 0) in match Sysio.make_dir p with Ok () -> ok_v (ready unit_v) | Error e -> err_e (sys_error_e p e))) );
     ("Io.exists?", ("Text -> Io Bool", action "Io.exists?" 1 (fun l -> boolean (Sysio.exists (txt (arg l 0))))));
     ("Io.file?", ("Text -> Io Bool", action "Io.file?" 1 (fun l -> boolean (Sysio.is_file (txt (arg l 0))))));
     ("Io.dir?", ("Text -> Io Bool", action "Io.dir?" 1 (fun l -> boolean (Sysio.is_dir (txt (arg l 0))))));
     ("Io.current-dir", ("Io Text", action "Io.current-dir" 0 (fun _ -> VText (utf8_lossy (Sysio.current_dir ())))));
-    ("Io.glob", ("Text -> Io (Result Error (List Text))", action "Io.glob" 1 (fun l -> glob (txt (arg l 0)))));
+    ( "Io.glob", ( "Text -> Eff {Io (Fail Error)} (List Text)", action ~fails:true "Io.glob" 1 (fun l -> glob (txt (arg l 0)))));
     ( "Io.real-path",
-      ("Text -> Io (Result Error Text)", action "Io.real-path" 1 (fun l -> let p = txt (arg l 0) in match Sysio.real_path p with Ok r when String.is_valid_utf_8 r -> ok_v (ready (VText r)) | Ok _ -> err_e (io_error_e (p ^ (": contains a name that is not valid UTF-8"))) | Error e -> err_e (sys_error_e p e))) );
-    ("#Io.pure", ("a -> Io a", (1, fun l -> VIo (IoPure (arg l 0)))));
-    ("#Io.then", ("Io a -> (a -> Io b) -> Io b", (2, fun l -> VIo (IoThen (arg l 0, arg l 1)))));
-    ("Io.all", ("List (Io a) -> Io (List a)", (1, fun l -> VIo (IoAll (arg l 0)))));
+      ( "Text -> Eff {Io (Fail Error)} Text", action ~fails:true "Io.real-path" 1 (fun l -> let p = txt (arg l 0) in match Sysio.real_path p with Ok r when String.is_valid_utf_8 r -> ok_v (ready (VText r)) | Ok _ -> err_e (io_error_e (p ^ (": contains a name that is not valid UTF-8"))) | Error e -> err_e (sys_error_e p e))) );
+    ("#Eff.pure", ("a -> Eff r a", (1, fun l -> VIo (IoPure (arg l 0)))));
+    ("#Eff.then", ("Eff r a -> (a -> Eff r b) -> Eff r b", (2, fun l -> VIo (IoThen (arg l 0, arg l 1)))));
+    ("Io.all", ("List (Eff r a) -> Eff r (List a)", (1, fun l -> VIo (IoAll (arg l 0)))));
+    ("Eff.run", ("Eff {} a -> a", (1, fun l -> eff_run (arg l 0))));
+    ("Test.run-io", ("List Text -> Eff {Io} a -> Pair (List Text) a", (2, fun l -> test_run_io (arg l 0) (arg l 1))));
   ]
 
 let maybe_text = function Some t -> some_v (ready (VText t)) | None -> none_v
@@ -503,12 +623,34 @@ let pad f l =
 
 let in_range i n = Z.sign i >= 0 && Z.lt i (Z.of_int n)
 
-let bin f = fun l -> f (arg l 0) (arg l 1)
+let bin f = function [ a; b ] -> f a b | l -> f (arg l 0) (arg l 1)
 (* if the result is NaN, make it a NaN with positive sign (0.26, C-1; e.g. 0/0 on x86 produces a negative NaN) *)
 let canon x = if Float.is_nan x then Float.copy_sign Float.nan 1.0 else x
 let ff f = bin (fun a b -> VFloat (canon (f (flt a) (flt b))))
 let fu f = fun l -> VFloat (canon (f (flt (arg l 0))))
 let cmp conv f = bin (fun a b -> boolean (f (conv a) (conv b)))
+
+(* strict-deep v (N108): evaluate v and everything inside it (the fields of constructors, the elements of arrays, the keys
+   and values of maps and sets), then return v. Functions and Eff computations are values whose insides are not evaluated.
+   A work stack instead of recursion, so long lists use no OCaml stack. Data without an end (ones: Cons 1 ones) never finishes *)
+let strict_deep l =
+  let v0 = arg l 0 in
+  let work = Stack.create () in
+  Stack.push v0 work;
+  while not (Stack.is_empty work) do
+    tick ();
+    let v = force (Stack.pop work) in
+    match v with
+    | VArray a -> for i = Array.length a - 1 downto 0 do Stack.push a.(i) work done
+    | VTree t ->
+        let rec walk = function Tip -> () | Bin (_, k, x, a, b) -> walk b; Stack.push x work; Stack.push k work; walk a in
+        walk t
+    | VClo _ -> (
+        (* the form constructors build; any other closure is a function *)
+        match select_fast v with Some (_, fields) -> List.iter (fun f -> Stack.push f work) (List.rev fields) | None -> ())
+    | _ -> ()
+  done;
+  VTail v0
 
 (* name: (type, number of arguments, implementation). 0 arguments means a constant (the implementation ignores its arguments) *)
 let table : (string * (string * int * (thunk list -> value))) list =
@@ -559,7 +701,7 @@ let table : (string * (string * int * (thunk list -> value))) list =
     ("Float.le?", ("Float -> Float -> Bool", 2, cmp flt (fun a b -> a <= b)));
     ("Float.ge?", ("Float -> Float -> Bool", 2, cmp flt (fun a b -> a >= b)));
     ("Float.to-text", ("Float -> Text", 1, fun l -> VText (float_text (flt (arg l 0)))));
-    ("#Float.show", ("Float -> Text", 1, fun l -> VText (float_show (flt (arg l 0)))));
+    ("#Float.inspect", ("Float -> Text", 1, fun l -> VText (float_show (flt (arg l 0)))));
     ("Float.to-fixed", ("Num -> Float -> Text", 2, bin (fun n x -> VText (to_fixed (int n) (flt x)))));
     ("Float.to-num", ("Float -> Num", 1, fun l -> float_to_num (flt (arg l 0))));
     ("#Float.nan", ("Float", 0, fun _ -> VFloat (canon Float.nan)));
@@ -614,7 +756,10 @@ let table : (string * (string * int * (thunk list -> value))) list =
             let n = int n and s = txt s in
             if Z.sign n <= 0 || s = "" then VText ""
             else if Z.gt (Z.mul n (Z.of_int (String.length s))) (Z.of_int (Sys.max_string_length / 2)) then Runtime.out_of_memory ()
-            else VText (Textfns.repeat (Z.to_int n) s)) ) );
+            else (
+              (* C1: the size of the result before it is made *)
+              Runtime.check_alloc (Z.mul n (Z.of_int (String.length s)));
+              VText (Textfns.repeat (Z.to_int n) s))) ) );
     ("Text.reverse", ("Text -> Text", 1, fun l -> VText (Textfns.reverse (txt (arg l 0)))));
     (* paths (reference "Paths", D51): pure functions treating paths as strings *)
     ("Path.join", ("Text -> Text -> Text", 2, bin (fun a b -> VText (Pathfns.join (txt a) (txt b)))));
@@ -676,9 +821,9 @@ let table : (string * (string * int * (thunk list -> value))) list =
     ("Math.pow", ("Float -> Float -> Float", 2, ff Float.pow));
     (* internal name: used by the Float instance of the prelude's math.abs *)
     ("#Float.abs", ("Float -> Float", 1, fun l -> VFloat (Float.abs (flt (arg l 0)))));
-    (* internal name: used only by the prelude's show instances (users cannot write #name) *)
+    (* internal name: used only by the prelude's inspect instances (users cannot write #name) *)
     ("#Text.quote", ("Text -> Text", 1, fun l -> VText (quote_text (txt (arg l 0)))));
-    ("#show-field", ("Text -> Text", 1, fun l -> VText (show_field (txt (arg l 0)))));
+    ("#inspect-field", ("Text -> Text", 1, fun l -> VText (show_field (txt (arg l 0)))));
     (* used to expand long #list (list_of in desugar.ml). Evaluates only the outer list and the skeleton (cons and nil) of each chunk,
        not the elements. Chunks are literals of cons and nil, so evaluating the skeleton cannot fail *)
     ( "#List.concat",
@@ -687,6 +832,7 @@ let table : (string * (string * int * (thunk list -> value))) list =
     ("Array.of", ("List a -> Array a", 1, fun l -> VArray (Array.of_list (list_items (arg l 0)))));
     (* strict a b: evaluate a to weak head normal form, then return b (b is evaluated in tail position) *)
     ("strict", ("a -> b -> b", 2, fun l -> VTail (arg l 1)));
+    ("strict-deep", ("a -> a", 1, strict_deep));
     ("Random.seed-of", ("Num -> Seed", 1, fun l -> seed_v (Xoshiro.seed_of (int (arg l 0)))));
     ( "Random.int",
       ( "Num -> Num -> Seed -> Pair Num Seed", 3,
@@ -742,10 +888,10 @@ let table : (string * (string * int * (thunk list -> value))) list =
           let n = String.length t in
           if n mod 2 <> 0 || String.exists (fun c -> hex c < 0) t then invalid_number ()
           else ok_v (ready (VBytes (String.init (n / 2) (fun i -> Char.chr ((hex t.[2 * i] * 16) + hex t.[(2 * i) + 1])))))) );
-    (* internal name: used by the prelude's =, compare and show instances for Bytes *)
+    (* internal name: used by the prelude's =, compare and inspect instances for Bytes *)
     ("#Bytes.eq?", ("Bytes -> Bytes -> Bool", 2, cmp byt String.equal));
     ("#Bytes.compare", ("Bytes -> Bytes -> Order", 2, bin (fun a b -> order_v (1 + Int.min 1 (Int.max (-1) (String.compare (byt a) (byt b)))))));
-    ( "#Bytes.show",
+    ( "#Bytes.inspect",
       ( "Bytes -> Text", 1,
         fun l -> let b = byt (arg l 0) in VText ("Bytes.of [" ^ String.concat " " (List.init (String.length b) (fun i -> string_of_int (Char.code b.[i]))) ^ "]") ) );
     (* debugging (reference "Debugging", D62): when evaluated, write msg to standard error and return x *)
@@ -757,16 +903,25 @@ let lazy_args = ref [ ("Array.push", [ 0 ]); ("Array.set", [ 1 ]); ("strict", [ 
 
 let table = table @ List.map (fun (n, (t, (k, f))) -> (n, (t, k, f))) io_table
 let io_names = List.map fst io_table
+let io_name_set = lazy (let h = Hashtbl.create 64 in List.iter (fun n -> Hashtbl.replace h n ()) io_names; h)
+let io_action_names = List.filter_map (fun (n, (_, (k, f))) -> if k = 0 then (match f [] with VIo (IoAct _) -> Some n | _ -> None) else if n.[0] <> '#' && String.length n > 3 && String.sub n 0 3 = "Io." && n <> "Io.all" then Some n else None) io_table
 
 (* built-ins added by other modules (Extern) *)
 let extra : (string * (string * int * (thunk list -> value))) list ref = ref []
 
-let find name = match List.assoc_opt name table with Some x -> Some x | None -> List.assoc_opt name !extra
+(* the table as a hash table (built on first use; the prelude looks up every built-in name) *)
+let table_index =
+  lazy
+    (let h = Hashtbl.create (2 * List.length table) in
+     List.iter (fun (k, v) -> if not (Hashtbl.mem h k) then Hashtbl.add h k v) table;
+     h)
+
+let find name = match Hashtbl.find_opt (Lazy.force table_index) name with Some x -> Some x | None -> List.assoc_opt name !extra
 
 let value name =
   match find name with
   | Some (_, 0, f) -> f []
   | Some (_, n, f) ->
-      let lz = if List.mem name io_names then List.init n Fun.id else Option.value ~default:[] (List.assoc_opt name !lazy_args) in
+      let lz = if Hashtbl.mem (Lazy.force io_name_set) name then List.init n Fun.id else Option.value ~default:[] (List.assoc_opt name !lazy_args) in
       VPrim ({ pname = name; parity = n; pstrict = List.filter (fun i -> not (List.mem i lz)) (List.init n Fun.id); pfn = f }, [])
   | None -> raise Not_found

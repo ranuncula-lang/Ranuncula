@@ -1,9 +1,9 @@
 ;; error: E0403
 ;; spec "Pair": the type of pair.fst is -> (Pair a b) a
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
-  main: Num.add (Pair.fst (Pair "a" 1)) 1
-}
+Main: {
+  main: Num.add (Pair.fst (Pair "a" 1)) 1,
+},

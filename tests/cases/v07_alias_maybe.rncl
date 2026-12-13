@@ -1,12 +1,12 @@
 ;; expect: Some 1
 ;; spec "Type definitions": a right side not of the Sum form is an alias
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
-  alias X: Maybe Num
-  x: X
-  x: Some 1
-  main: x
-}
+Main: {
+  alias X: Maybe Num,
+  x: X,
+  x: Some 1,
+  main: x,
+},

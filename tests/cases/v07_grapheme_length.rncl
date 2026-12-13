@@ -2,9 +2,9 @@
 ;; spec "Counting strings": counted in grapheme clusters (UAX #29, Unicode 18.0)
 ;; two flags, flag+RI, ZWJ family, e+combining accent, क्ष (GB9c), क्+ZWJ+ष, Hangul syllables, a+ZWJ+b, emoji with skin tone, empty, Prepend+a
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
-  main: [(Text.length "🇯🇵🇺🇸") (Text.length "🇯🇵🇺") (Text.length "👨‍👩‍👧") (Text.length "é") (Text.length "क्ष") (Text.length "क्‍ष") (Text.length "각") (Text.length "a‍b") (Text.length "👍🏽") (Text.length "") (Text.length "؀a")]
-}
+Main: {
+  main: [(Text.length "🇯🇵🇺🇸") (Text.length "🇯🇵🇺") (Text.length "👨‍👩‍👧") (Text.length "é") (Text.length "क्ष") (Text.length "क्‍ष") (Text.length "각") (Text.length "a‍b") (Text.length "👍🏽") (Text.length "") (Text.length "؀a")],
+},

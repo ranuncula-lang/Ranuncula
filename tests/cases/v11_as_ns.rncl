@@ -1,16 +1,16 @@
 ;; expect: 5
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Util {
-  x: 5
-}
+Util: {
+  x: 5,
+},
 
-ns Main {
-  ns U: Util
-  main: Sub.y
-  ns Sub {
-    y: U.x
-  }
-}
+Main: {
+  U: Util,
+  main: Sub.y,
+  Sub: {
+    y: U.x,
+  },
+},

@@ -1,10 +1,10 @@
 ;; expect: 3
 ;; spec "Pair": 0.2: Pair has positional fields
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
+Main: {
   main: case Pair 1 2
-      | Pair a b -> + a b
-}
+      | Pair a b -> + a b,
+},

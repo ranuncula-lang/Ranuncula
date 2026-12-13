@@ -49,16 +49,33 @@ and value =
 (* node of a weight-balanced tree: size, key (evaluated to weak head normal form), value, left, right *)
 and tree = Tip | Bin of int * thunk * thunk * tree * tree
 
-(* Description of I/O (reference "Io and input/output"). Io_exec performs it.
-   IoAct holds "what to do" as an action, so new kinds of operations (such as calling external functions)
-   can be added in the same form as the built-in I/O *)
+(* A computation of type Eff (A43; reference "Io and input/output"). Prims.run_eff performs it.
+   IoAct is an operation of the effect Io: it holds "what to do" as an action, so new kinds of operations (such as calling
+   external functions) can be added in the same form as the built-in I/O. IoOp is an operation of another effect.
+   IoHandle runs a computation under a handler; IoResume continues a computation stopped at an operation (resume) *)
 and io =
   | IoPure of thunk
   | IoThen of thunk * thunk
   | IoAll of thunk
   | IoAct of action * thunk list
+  | IoOp of string * thunk list
+  | IoHandle of thunk * handler
+  | IoResume of resumption * thunk
 
-and action = { aname : string; arun : thunk list -> value }
+(* afails: the action returns a Result value; Err e becomes the operation Fail.fail e (A43-2) *)
+and action = { aname : string; arun : thunk list -> value; afails : bool; astdio : bool (* a built-in standard input/output operation (Test.run-io; A1) *) }
+
+(* arms of a handler: operation name, arm function (taking the arguments and resume), whether its value is wrapped in pure *)
+and handler = { hops : (string * thunk * bool) list; hpure : (thunk * bool) option }
+
+(* frames of a running computation (top first) *)
+and kframe =
+  | KThen of thunk (* function that receives the result *)
+  | KAll of thunk list * thunk list (* remaining computations and collected results (reversed) *)
+  | KHandle of handler
+
+(* the frames from an operation up to (and including) its handler; usable once *)
+and resumption = { kframes : kframe list; mutable used : bool }
 
 (* pstrict: positions of arguments evaluated to weak head normal form before the call *)
 and prim = { pname : string; parity : int; pstrict : int list; pfn : thunk list -> value }
@@ -91,6 +108,14 @@ let out_of_memory () = Errors.runtime_err (Msg.p "R0001" "out of memory")
 
 let over_count = ref 0
 
+(* C1: a value of about `bytes` bytes (a Z.t) that is about to be made at once. Fails with R0001 before the allocation when it
+   alone exceeds the memory limit *)
+let check_alloc (bytes : Z.t) =
+  let limit_kb = if !max_memory_kb > 0 then !max_memory_kb else !max_memory / 1024 in
+  if limit_kb > 0 && Z.gt bytes (Z.mul (Z.of_int limit_kb) (Z.of_int 1024)) then out_of_memory ()
+
+let () = Num.size_check := check_alloc
+
 (* called right before evaluation starts (after type checking). The browser build takes its memory baseline here *)
 let eval_start : (unit -> unit) ref = ref (fun () -> ())
 
@@ -115,6 +140,7 @@ type frame =
   | KNone
   | KUpdate of thunk * code * env (* store the thunk's value. Holds code and env to restore it on failure *)
   | KApply of thunk list (* apply the remaining arguments to the value *)
+  | KArgs of code list * env (* apply arguments not yet made into thunks (see app_codes) *)
   | KPrim of prim * thunk list * int (* evaluating the i-th argument of a built-in *)
   | KGuard of int * thunk array (* binding/dictionary pair being evaluated; unmarked when the value is known *)
 
@@ -143,10 +169,21 @@ let push f =
 
 let steps = ref 0
 
+(* ret does not clear the frames it pops (a write into the large stack array costs a write barrier each time).
+   The popped frames above sp are cleared here every 65536 steps, so they keep values alive only for a short while.
+   Frames above sp up to the highest one used are all filled, and the rest are KNone, so clearing stops at the first KNone *)
+let clear_popped () =
+  let a = !stk in
+  let n = Array.length a in
+  let rec go k = if k < n then match Array.unsafe_get a k with KNone -> () | _ -> Array.unsafe_set a k KNone; go (k + 1) in
+  go !sp
+
+let periodic () = clear_popped (); check_memory ()
+
 (* built-ins that loop for a long time without the evaluator (list.* etc.) also check memory usage at the same interval *)
 let tick () =
   incr steps;
-  if !steps land 0xFFFF = 0 then check_memory ()
+  if !steps land 0xFFFF = 0 then periodic ()
 
 let rec is_ready th = match th.st with Done _ -> true | Ind t -> is_ready t | _ -> false
 
@@ -163,6 +200,20 @@ let delay c env =
   | Lam (n, body) -> ready (VClo (n, body, env, []))
   | _ -> { st = Delayed (c, env) }
 
+(* the argument thunks of an application. The list is as long as the arguments written in one application, so plain recursion
+   (no reversal, unlike the tail-recursive List.map this library uses) is safe *)
+let rec delay_args args env = match args with [] -> [] | a :: r -> let t = delay a env in t :: delay_args r env
+
+(* The position of the first strict argument at or after i that is not yet evaluated (for primk).
+   ps (a built-in's pstrict) is in ascending order, so it is walked together with the arguments *)
+let rec next_strict i j ps l =
+  match ps with
+  | [] -> None
+  | k :: r -> (
+      match l with
+      | [] -> None
+      | th :: l' -> if k > j then next_strict i (j + 1) ps l' else if j >= i && not (is_ready th) then Some j else next_strict i (j + 1) r l')
+
 (* binding/dictionary pairs being evaluated (0.26, B-1). The same thunk (physically) is treated as the same dictionary *)
 let guards : (int * thunk array) list ref = ref []
 let same_dicts a b = Array.length a = Array.length b && Array.for_all2 ( == ) a b
@@ -170,9 +221,17 @@ let remove_guard slot vals =
   let rec rm = function [] -> [] | ((s, v) as g) :: r -> if s = slot && v == vals then r else g :: rm r in
   guards := rm !guards
 
+(* The frame of a call with n parameters: the arguments already held, then new ones up to n. Also returns the arguments left over *)
+let frame_of n have args =
+  let a = Array.make n dummy_thunk in
+  let rec fill i l = match l with x :: r when i < n -> Array.unsafe_set a i x; fill (i + 1) r | _ -> (i, l) in
+  let i, _ = fill 0 have in
+  let _, rest = fill i args in
+  (a, rest)
+
 let rec ev c env =
   incr steps;
-  if !steps land 0xFFFF = 0 then check_memory ();
+  if !steps land 0xFFFF = 0 then periodic ();
   match c with
   | Lit l -> ret l.v
   | Ref (h, i) -> fth (lookup env h).(i)
@@ -191,11 +250,17 @@ let rec ev c env =
       let fr = Fr (vals, env) in
       List.iteri (fun j rhs -> vals.(j) <- (match rhs with Ref (0, _) -> { st = Delayed (rhs, fr) } | _ -> delay rhs fr)) rhss;
       ev body fr
-  | App (f, args) ->
-      let ths = List.map (fun a -> delay a env) args in
-      (match f with
-      | Global s -> (match !globals.(s).st with Done fv -> app fv ths | _ -> push (KApply ths); ev f env)
-      | _ -> push (KApply ths); ev f env)
+  | App (f, args) -> (
+      match f with
+      | Global s -> (
+          match !globals.(s).st with
+          | Done fv ->
+              (* arguments beyond the function's arity are applied to its result: keep them as code (see app_codes) *)
+              let m = match fv with VClo (n, _, _, have) -> n - List.length have | VPrim (p, have) -> p.parity - List.length have | _ -> max_int in
+              let rec take i l = match l with a :: r when i < m -> delay a env :: take (i + 1) r | _ -> (match l with [] -> () | _ -> push (KArgs (l, env))); [] in
+              app fv (take 0 args)
+          | _ -> push (KArgs (args, env)); ev f env)
+      | _ -> push (KArgs (args, env)); ev f env)
   | Hole h -> ev (target h) env
   | Guard (slot, body) ->
       let vals = match env with Fr (v, _) -> v | Nil -> [||] in
@@ -223,10 +288,10 @@ and ret v =
   else begin
     decr sp;
     let f = Array.unsafe_get !stk !sp in
-    Array.unsafe_set !stk !sp KNone;
     match f with
     | KUpdate (t, _, _) -> t.st <- Done v; ret v
     | KApply args -> app v args
+    | KArgs (cs, e) -> app_codes v cs e
     | KPrim (p, args, i) -> primk p args (i + 1)
     | KGuard (slot, vals) -> remove_guard slot vals; ret v
     | KNone -> Errors.internal "empty continuation"
@@ -240,28 +305,36 @@ and app f args =
       | VClo (n, body, cenv, have) ->
           let nh = List.length have and na = List.length args in
           if nh + na < n then ret (VClo (n, body, cenv, have @ args))
-          else if nh + na = n then ev body (Fr (Array.of_list (have @ args), cenv))
           else
-            let now, rest = split (n - nh) args in
-            push (KApply rest);
-            ev body (Fr (Array.of_list (have @ now), cenv))
+            let vals, rest = frame_of n have args in
+            (match rest with [] -> () | _ -> push (KApply rest));
+            ev body (Fr (vals, cenv))
       | VPrim (p, have) ->
           let nh = List.length have and na = List.length args in
           if nh + na < p.parity then ret (VPrim (p, have @ args))
-          else if nh + na = p.parity then primk p (have @ args) 0
+          else if nh + na = p.parity then primk p (match have with [] -> args | _ -> have @ args) 0
           else
             let now, rest = split (p.parity - nh) args in
             push (KApply rest);
             primk p (have @ now) 0
       | _ -> not_fn ())
 
-(* built-ins: evaluate strict arguments in order from the i-th, then call *)
+(* Apply a value to arguments given as code in environment e. If the value is a sum-type value in the form constructors build
+   and is given exactly one argument per arm, evaluate the chosen arm directly: the other arms never become thunks.
+   This is the same as making every argument a thunk and applying (the chosen arm's thunk would be used only here) *)
+and app_codes v cs e =
+  match v with
+  | VClo (n, Ref (0, k), _, []) when List.compare_length_with cs n = 0 -> ev (List.nth cs k) e
+  | VClo (n, App (Ref (0, k), fargs), cenv, []) when List.compare_length_with cs n = 0 && List.for_all (function Ref (h, _) -> h >= 1 | _ -> false) fargs ->
+      let fields = List.map (function Ref (h, i) -> (lookup cenv (h - 1)).(i) | _ -> assert false) fargs in
+      (match fields with [] -> () | _ -> push (KApply fields));
+      ev (List.nth cs k) e
+  | _ -> app v (delay_args cs e)
+
+(* built-ins: evaluate strict arguments in order from the i-th, then call.
+   pstrict is in ascending order, so it is walked together with the arguments *)
 and primk p args i =
-  let rec next = function
-    | [] -> None
-    | j :: r -> if j >= i && not (is_ready (List.nth args j)) then Some j else next r
-  in
-  match next p.pstrict with
+  match next_strict i 0 p.pstrict args with
   | Some j -> push (KPrim (p, args, j)); fth (List.nth args j)
   | None -> (match p.pfn args with VTail th -> fth th | v -> ret v)
 
@@ -277,10 +350,10 @@ let run_from f =
         (match Array.unsafe_get !stk k with
          | KUpdate (t, c, en) -> t.st <- Delayed (c, en)
          | KGuard (slot, vals) -> remove_guard slot vals
-         | _ -> ());
-        Array.unsafe_set !stk k KNone
+         | _ -> ())
       done;
       sp := !base;
+      clear_popped ();
       base := saved;
       let e = match e with Out_of_memory -> (try out_of_memory () with e' -> e') | e -> e in
       raise e
@@ -310,6 +383,25 @@ let release () =
 let load_globals codes =
   reset_stack ();
   globals := Array.map (fun c -> { st = Delayed (c, Nil) }) codes
+
+(* Text of code for debugging (RANA_DUMP_IR; see Driver). `r1.0` is slot 0 of the frame 1 out, `g12` is global slot 12 *)
+let rec show_code ?(name = fun g -> "g" ^ string_of_int g) c =
+  let sc = show_code ~name in
+  match c with
+  | Lit { v = VInt z; _ } -> Z.to_string z
+  | Lit { v = VText t; _ } -> Printf.sprintf "%S" t
+  | Lit { v = VPrim (p, _); _ } -> "#" ^ p.pname
+  | Lit _ -> "<lit>"
+  | Ref (h, i) -> Printf.sprintf "r%d.%d" h i
+  | Global g -> name g
+  | Lam (n, b) -> Printf.sprintf "(\\%d. %s)" n (sc b)
+  | Enter b -> Printf.sprintf "(enter %s)" (sc b)
+  | Bind (r, b) -> Printf.sprintf "(let %s in %s)" (sc r) (sc b)
+  | BindN (rs, b) -> Printf.sprintf "(letrec [%s] in %s)" (String.concat "; " (List.map sc rs)) (sc b)
+  | App (f, args) -> Printf.sprintf "(%s)" (String.concat " " (List.map sc (f :: args)))
+  | Hole { target = Some t } -> sc t
+  | Hole { target = None } -> "<hole>"
+  | Guard (slot, b) -> Printf.sprintf "(guard %d %s)" slot (sc b)
 
 (* Read the arm of a sum-type value (Scott encoding) without calling the evaluator. If the value has the form constructors build
    (\ arms... , armk fields...), return the chosen arm's index and the field thunks.

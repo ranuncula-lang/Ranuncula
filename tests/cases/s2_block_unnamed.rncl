@@ -2,10 +2,10 @@
 ;; warning: W0013
 ;; spec 0.2 "{ } blocks": an unnamed line in the middle warns and is not evaluated
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
 main: {
-  Io.println "x"
-  2
-}
+  Io.println "x",
+  2,
+},

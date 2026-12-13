@@ -35,8 +35,8 @@ let run_case path =
   let first =
     match List.find_opt (fun l -> starts_with ";; expect: " l || starts_with ";; error: " l) lines with Some l -> l | None -> List.hd lines
   in
-  (* ;; mode: test runs as the test command *)
-  let mode = if List.mem ";; mode: test" lines then Driver.Test else Driver.Run in
+  (* ;; mode: test runs as the test command, ;; mode: check as the check command *)
+  let mode = if List.mem ";; mode: test" lines then Driver.Test else if List.mem ";; mode: check" lines then Driver.Check else Driver.Run in
   (* the ;; out: lines together are the expected multi-line output *)
   let outs =
     List.filter_map
@@ -102,7 +102,11 @@ let run_case path =
     (result = Ok want, Printf.sprintf "expected %s / actual %s" want (show result))
   else if starts_with ";; error: " first then
     let want = String.sub first 10 (String.length first - 10) in
-    ((match result with Error e -> matches want e | Ok _ -> false), Printf.sprintf "expected error %s / actual %s" want (show result))
+    (* `;; note: text` lines: the rendered error also contains these notes (N121) *)
+    let notes = List.filter_map (fun l -> if starts_with ";; note: " l then Some (": note: " ^ String.sub l 9 (String.length l - 9)) else None) lines in
+    let has e sub = let n = String.length sub in let rec go i = i + n <= String.length e && (String.sub e i n = sub || go (i + 1)) in go 0 in
+    ( (match result with Error e -> matches want e && List.for_all (has (snd e)) notes | Ok _ -> false),
+      Printf.sprintf "expected error %s%s / actual %s" want (String.concat "" (List.map (fun n -> " and" ^ n) notes)) (show result) )
   else (false, "no ;; expect: or ;; error: (or ;; out: lines) on the first line")
 
 let () =
@@ -123,6 +127,8 @@ let () =
   Out_channel.with_open_bin "cases/glob_fixture/.hdir/x.txt" (fun oc -> output_string oc "x\n");
   let dir = "cases" in
   let files = Sys.readdir dir |> Array.to_list |> List.filter (fun f -> Filename.check_suffix f ".rncl" || Sys.file_exists (Filename.concat (Filename.concat dir f) "main.rncl")) |> List.sort compare in
+  (* an optional argument keeps only the cases whose names start with it *)
+  let files = if Array.length Sys.argv > 1 then List.filter (fun f -> starts_with Sys.argv.(1) f) files else files in
   let failed = ref 0 in
   List.iter
     (fun f ->

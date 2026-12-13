@@ -36,6 +36,13 @@ let ediv (a : Rat.t) (b : Rat.t) =
 (* upper bound of a power's exponent (results that get too large are left to the caller's out_of_memory) *)
 let pow_big = Z.shift_left Z.one 40
 
+(* the largest result of a power in bits (GMP's mpz holds at most about 2^37 bits) *)
+let pow_bits_max = Z.shift_left Z.one 36
+
+(* set by Runtime: fails with R0001 when a value of the given number of bytes exceeds the memory limit (C1) *)
+let size_check : (Z.t -> unit) ref = ref (fun _ -> ())
+let check_size b = !size_check b
+
 (* b to the power e (e an integer; negative gives the reciprocal; 0 to a negative power is 0). too_big is called when the result cannot be held *)
 let pow ~too_big (b : Rat.t) (e : Z.t) =
   if Z.sign e = 0 then Rat.one
@@ -45,8 +52,14 @@ let pow ~too_big (b : Rat.t) (e : Z.t) =
   else if Z.gt (Z.abs e) pow_big || not (Z.fits_int e) then too_big ()
   else
     let k = abs (Z.to_int e) in
-    let r = Rat.make (Z.pow b.num k) (Z.pow b.den k) in
-    if Z.sign e > 0 then r else Rat.inv r
+    (* B1: GMP cannot hold more than about 2^37 bits; check the size before Z.pow *)
+    let bits z = Z.mul (Z.of_int (Z.numbits z)) (Z.of_int k) in
+    let total = Z.add (bits b.num) (bits b.den) in
+    if Z.gt total pow_bits_max then too_big ()
+    else (
+      check_size (Z.div total (Z.of_int 8));
+      let r = Rat.make (Z.pow b.num k) (Z.pow b.den k) in
+      if Z.sign e > 0 then r else Rat.inv r)
 
 (* if the denominator's prime factors are only 2 and 5, the number of decimal digits it ends after *)
 let decimal_digits (d : Z.t) =
@@ -55,7 +68,7 @@ let decimal_digits (d : Z.t) =
   let d, fives = strip d 5 0 in
   if Z.equal d Z.one then Some (max twos fives) else None
 
-(* show form (reference "show format"): integer, exact decimal, or fraction. Negative numbers start with - *)
+(* inspect form (reference "inspect format"): integer, exact decimal, or fraction. Negative numbers start with - *)
 let to_text (q : Rat.t) =
   if is_int q then Z.to_string q.num
   else

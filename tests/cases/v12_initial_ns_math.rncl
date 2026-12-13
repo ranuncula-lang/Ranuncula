@@ -1,13 +1,13 @@
 ;; expect: 1
 ;; warning: W0005
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Math {
-  x: 1
-}
+Math: {
+  x: 1,
+},
 
-ns Main {
-  main: Math.x
-}
+Main: {
+  main: Math.x,
+},

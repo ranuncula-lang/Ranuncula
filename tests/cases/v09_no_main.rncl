@@ -1,5 +1,5 @@
 ;; error: E0457
 ;; spec "Entry point": missing main.main is an error
-ns Lib {
-  x: 1
-}
+Lib: {
+  x: 1,
+},

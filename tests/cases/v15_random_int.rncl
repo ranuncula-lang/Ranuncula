@@ -2,9 +2,9 @@
 ;; spec "Random numbers": random.int lo hi (swapped if lo > hi). Ranges beyond 2^64 concatenate k values from the top.
 ;; if the range has one value, lo
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
-  main: [(Pair.fst (Random.int 1 6 (Random.seed-of 42))) (Pair.fst (Random.int 6 1 (Random.seed-of 42))) (Pair.fst (Random.int 0 (Num.pow 2 100) (Random.seed-of 7))) (Pair.fst (Random.int 7 7 (Random.seed-of 1)))]
-}
+Main: {
+  main: [(Pair.fst (Random.int 1 6 (Random.seed-of 42))) (Pair.fst (Random.int 6 1 (Random.seed-of 42))) (Pair.fst (Random.int 0 (Num.pow 2 100) (Random.seed-of 7))) (Pair.fst (Random.int 7 7 (Random.seed-of 1)))],
+},

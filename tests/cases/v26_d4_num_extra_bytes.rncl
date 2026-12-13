@@ -7,13 +7,13 @@
 ;; first: length 256 (00 01 00 00) -> sign 0, numerator length 1, numerator 2, denominator length 250, denominator 4 and 249 leading 0s -> 2/4 = 1/2
 ;; second: length 257 (01 01 00 00) -> sign 1 (negative), numerator length 1, numerator 0, denominator length 251, denominator 1 and 250 leading 0s -> 0
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
-  raw: Bytes -> Num
-  raw: extern "wasm_modules/ext_pure.wasm" "echo"
-  half: Bytes.of (List.concat [[0 2 250 0 0 0 4] (List.repeat 249 0)])
-  negzero: Bytes.of (List.concat [[0 0 251 0 0 0 1] (List.repeat 250 0)])
-  main: Io.all [(Io.println (show (raw half))) (Io.println (show (= (raw negzero) 0)))]
-}
+Main: {
+  raw: Bytes -> Num,
+  raw: extern "wasm_modules/ext_pure.wasm" "echo",
+  half: Bytes.of (List.concat [[0 2 250 0 0 0 4] (List.repeat 249 0)]),
+  negzero: Bytes.of (List.concat [[0 0 251 0 0 0 1] (List.repeat 250 0)]),
+  main: Io.all [(Io.println (inspect (raw half))) (Io.println (inspect (= (raw negzero) 0)))],
+},

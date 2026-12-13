@@ -2,17 +2,17 @@
 ;; no-warning
 ;; N29 (decided in 0.15): references from an inner namespace of the same namespace give no deprecation warning
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Util {
+Util: {
   old: 1
-    deprecated "use new"
-  ns Inner {
-    x: Util.old
-  }
-}
+    deprecated "use new",
+  Inner: {
+    x: Util.old,
+  },
+},
 
-ns Main {
-  main: Util.Inner.x
-}
+Main: {
+  main: Util.Inner.x,
+},

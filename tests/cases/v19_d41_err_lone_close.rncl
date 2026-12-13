@@ -1,9 +1,9 @@
 ;; expect: "a}b"
 ;; D41 / spec "#fmt": 0.2 (A26): } outside an interpolation is an ordinary character
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
-  main: "a}b"
-}
+Main: {
+  main: "a}b",
+},

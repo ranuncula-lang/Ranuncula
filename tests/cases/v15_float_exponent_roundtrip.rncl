@@ -1,12 +1,12 @@
 ;; expect: True
 ;; spec "show format": exponent-notation output also reads back as a literal to the original value (0.23: read with text.to-num, back with num.to-float)
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
-  x: Float.div 1.0f 3e30f
+Main: {
+  x: Float.div 1.0f 3e30f,
   main: case Text.to-num (Float.to-text x)
       | Ok y -> Float.eq? x (Num.to-float y)
-      | _ -> False
-}
+      | _ -> False,
+},

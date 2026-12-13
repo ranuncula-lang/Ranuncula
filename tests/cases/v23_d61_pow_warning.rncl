@@ -2,9 +2,9 @@
 ;; warning: W0007
 ;; 0.23 (D61) spec "Rules of arithmetic": a non-integer number literal as the exponent of ^ warns. The exponent is truncated
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
-  main: [(^ 2 1/2) (^ 2 2.5)]
-}
+Main: {
+  main: [(^ 2 1/2) (^ 2 2.5)],
+},

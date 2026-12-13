@@ -15,7 +15,13 @@ let d_float = { dname = "Float"; arity = 0; is_sum = false; ctors = []; cnames =
 let d_text = { dname = "Text"; arity = 0; is_sum = false; ctors = []; cnames = []; dns = None }
 let d_type = { dname = "Type"; arity = 0; is_sum = false; ctors = []; cnames = []; dns = None }
 let d_array = { dname = "Array"; arity = 1; is_sum = false; ctors = []; cnames = []; dns = None }
-let d_io = { dname = "Io"; arity = 1; is_sum = false; ctors = []; cnames = []; dns = None }
+(* Eff row a (A43): a computation; Io is an effect (d_io_eff), and the type Io a is an alias of Eff {Io} a *)
+let d_eff = { dname = "Eff"; arity = 2; is_sum = false; ctors = []; cnames = []; dns = None }
+let d_io_eff = { dname = "Io"; arity = 0; is_sum = false; ctors = []; cnames = []; dns = None }
+let effect_decls : decl list ref = ref [ d_io_eff ]
+let is_effect d = List.memq d !effect_decls
+let io_row () = TExt (TCon (d_io_eff, []), TEmpty)
+let is_eff_type t = match prune t with TCon (d, _) -> d == d_eff | _ -> false
 let d_regex = { dname = "Regex"; arity = 0; is_sum = false; ctors = []; cnames = []; dns = None }
 let d_bytes = { dname = "Bytes"; arity = 0; is_sum = false; ctors = []; cnames = []; dns = None }
 let d_seed = { dname = "Seed"; arity = 0; is_sum = false; ctors = []; cnames = []; dns = None }
@@ -36,7 +42,7 @@ and group = {
 
 and instance = {
   igroup : group;
-  iderived : bool; (* instance made by #derive (uses = and show as whole groups in its body) *)
+  iderived : bool; (* instance made by #derive (uses = and inspect as whole groups in its body) *)
   islot : int;
   mutable ischeme : scheme; (* constraints are filled in after resolution *)
   mutable skolems : rigid list;
@@ -102,6 +108,26 @@ let pending_apps_reset_hook = ref (fun () -> ())
 let pending_apps_reset () = !pending_apps_reset_hook ()
 let level = ref 0
 let scope : frame list ref = ref [] (* head is the innermost *)
+let scope_len = ref 0 (* List.length !scope, kept so that depth () is O(1) (C5) *)
+let push_frame f = scope := f :: !scope; incr scope_len
+let pop_frame () = match !scope with _ :: rest -> scope := rest; decr scope_len | [] -> ()
+
+(* C5: how many frames of scope bind each name, so that a name no local binds (a global such as `Io.println`) is not
+   looked up through every frame. Kept by push_bind_frame and pop_bind_frame *)
+let local_count : (string, int) Hashtbl.t = Hashtbl.create 64
+let frame_names = function FBind b -> [ b.bname ] | FGroup frs -> Array.to_list (Array.map (fun b -> b.bname) frs) | _ -> []
+let push_bind_frame f =
+  List.iter (fun n -> Hashtbl.replace local_count n (1 + Option.value (Hashtbl.find_opt local_count n) ~default:0)) (frame_names f);
+  push_frame f
+let pop_bind_frame () =
+  match !scope with
+  | f :: rest ->
+      List.iter
+        (fun n -> match Hashtbl.find_opt local_count n with Some c when c > 1 -> Hashtbl.replace local_count n (c - 1) | _ -> Hashtbl.remove local_count n)
+        (frame_names f);
+      scope := rest; decr scope_len
+  | [] -> ()
+let reset_scope l = scope := l; scope_len := List.length l; Hashtbl.reset local_count; List.iter (fun f -> List.iter (fun n -> Hashtbl.replace local_count n (1 + Option.value (Hashtbl.find_opt local_count n) ~default:0)) (frame_names f)) l
 let pending : ph list ref = ref []
 let globals : (string, entry) Hashtbl.t = Hashtbl.create 64 (* prelude names *)
 
@@ -120,11 +146,16 @@ let full_name path n = String.concat "." (path @ [ n ])
 let is_prefix pre l = let rec go a b = match (a, b) with [], _ -> true | x :: a, y :: b when x = y -> go a b | _ -> false in go pre l
 
 let base_tenv =
-  List.fold_left (fun m d -> SMap.add d.dname (D d) m) SMap.empty [ d_num; d_float; d_text; d_bytes; d_type; d_array; d_io; d_regex; d_seed; d_map; d_set ]
+  SMap.add "Io" (Alias (1, TCon (d_eff, [ io_row (); TParam 0 ])))
+    (List.fold_left (fun m d -> SMap.add d.dname (D d) m) SMap.empty [ d_num; d_float; d_text; d_bytes; d_type; d_array; d_eff; d_regex; d_seed; d_map; d_set ])
 
 let tenv = ref base_tenv
 let codes : R.code option array ref = ref [||]
 let ncodes = ref 0
+
+(* names of the global slots, for RANA_DUMP_IR (Driver) *)
+let slot_names : (int, string) Hashtbl.t = Hashtbl.create 256
+
 let printable : gdef list ref = ref [] (* for display: top-level definitions without dictionary arguments. Later definitions first *)
 let report : (string * string) list ref = ref [] (* for the check command *)
 let in_prelude = ref true
@@ -199,7 +230,17 @@ let warn_deprecated pos (cur : nsenv) (found : nsenv) name =
 
 let rec lookup_name ?pos get (cur : nsenv) name =
   let r = lookup_name_raw get cur name in
-  (match (r, pos) with Some (f, _, _), Some p -> warn_deprecated p cur f name | _ -> ());
+  (match (r, pos) with
+  | Some (f, _, q), Some p ->
+      warn_deprecated p cur f name;
+      let last = match String.rindex_opt name '.' with Some k -> String.sub name (k + 1) (String.length name - k - 1) | None -> name in
+      (* a private name (starting with _) from outside its namespace (A25, A37) *)
+      if q && last <> "" && last.[0] = '_' && not (is_prefix f.npath cur.npath) then
+        type_err p
+          (Msg.p "E0445" "`%s` is a private name (it starts with `_`) and cannot be referenced from outside the namespace `%s`"
+             (if has_prefix root_prefix name then drop_prefix root_prefix name else name)
+             (String.concat "." f.npath))
+  | _ -> ());
   r
 
 and lookup_name_raw get (cur : nsenv) name =
@@ -263,18 +304,19 @@ let warn_hides_entry name pos = function
 let warn_hides name pos = warn_hides_entry name pos (resolve_value name)
 
 let reset () =
-  level := 0; scope := []; pending := []; Hashtbl.reset globals; tenv := base_tenv;
+  level := 0; reset_scope []; pending := []; Hashtbl.reset globals; tenv := base_tenv;
   root := new_ns [] None; cur_ns := None; local_types := SMap.empty;
-  codes := [||]; ncodes := 0; printable := []; report := []; in_prelude := true; clear_trail ();
+  codes := [||]; ncodes := 0; Hashtbl.reset slot_names; printable := []; report := []; in_prelude := true; clear_trail ();
   warnings := []; Hashtbl.reset deprecated; prelude_globals := None; prelude_tenv := None; user_defs := []
 
 let set_level l = level := l; unfold_level := l
-let depth () = List.length !scope - 1 (* distance to the dictionary frame (the outermost) *)
+let depth () = !scope_len - 1 (* distance to the dictionary frame (the outermost) *)
 
 let is_type_name n =
   let upper c = c >= 'A' && c <= 'Z' in
-  n = "->" || (String.length n > 0 && upper n.[0])
-  || (String.contains n '.' && (let k = String.rindex n '.' in k + 1 < String.length n && upper n.[k + 1]))
+  let upper_at k = k < String.length n && (upper n.[k] || (n.[k] = '_' && k + 1 < String.length n && upper n.[k + 1])) in
+  n = "->" || upper_at 0
+  || (String.contains n '.' && (let k = String.rindex n '.' in upper_at (k + 1)))
 
 let is_annotation _name rhs = A.is_ann rhs
 
@@ -295,6 +337,66 @@ let pct_index n =
 let check_pct name pos =
   if pct_invalid name then
     type_err pos (Msg.p "E0401" "`%s`: `%%` must be followed by a decimal number without a leading 0" name)
+
+(* the edit distance of two strings (insertions, deletions, substitutions, and swaps of neighbours) *)
+let edit_distance a b =
+  let la = String.length a and lb = String.length b in
+  let d = Array.make_matrix (la + 1) (lb + 1) 0 in
+  for i = 0 to la do d.(i).(0) <- i done;
+  for j = 0 to lb do d.(0).(j) <- j done;
+  for i = 1 to la do
+    for j = 1 to lb do
+      let c = if a.[i - 1] = b.[j - 1] then 0 else 1 in
+      d.(i).(j) <- min (min (d.(i - 1).(j) + 1) (d.(i).(j - 1) + 1)) (d.(i - 1).(j - 1) + c);
+      if i > 1 && j > 1 && a.[i - 1] = b.[j - 2] && a.[i - 2] = b.[j - 1] then d.(i).(j) <- min d.(i).(j) (d.(i - 2).(j - 2) + 1)
+    done
+  done;
+  d.(la).(lb)
+
+(* a defined name close to the undefined name n (for E0553): names of the prelude, the built-ins and the program,
+   with their namespaces, and the names of the current namespace and its parents without them *)
+let similar_name n =
+  let cands = Hashtbl.create 256 in
+  let add c = if c <> "" && c.[0] <> '#' && not (String.contains c '#') && c <> n then Hashtbl.replace cands c () in
+  Hashtbl.iter (fun k _ -> add k) globals;
+  List.iter (fun (k, _) -> add k) (Prims.table @ !Prims.extra);
+  let rec walk (ns : nsenv) =
+    Hashtbl.iter (fun k _ -> if k <> "" && k.[0] <> '_' then add (String.concat "." (ns.npath @ [ k ]))) ns.ndefs;
+    Hashtbl.iter (fun _ c -> walk c) ns.nchildren
+  in
+  walk !root;
+  let rec up = function Some (ns : nsenv) -> Hashtbl.iter (fun k _ -> add k) ns.ndefs; up ns.nparent | None -> () in
+  up !cur_ns;
+  let last = match String.rindex_opt n '.' with Some k -> String.sub n (k + 1) (String.length n - k - 1) | None -> n in
+  let limit = if String.length last <= 4 then 1 else 2 in
+  let word c = c <> "" && match c.[0] with 'a' .. 'z' | 'A' .. 'Z' | '_' -> true | _ -> false in
+  let ns_of c = match String.rindex_opt c '.' with Some k -> String.sub c 0 k | None -> "" in
+  (* a dotted name whose namespace exists is compared only with the names of that namespace *)
+  let same_ns = Hashtbl.fold (fun c () acc -> acc || (ns_of n <> "" && ns_of c = ns_of n)) cands false in
+  let starts c = String.length c > String.length n && String.sub c 0 (String.length n) = n in
+  if String.length n < 3 || not (word n) then None
+  else
+  Hashtbl.fold
+    (fun c () best ->
+      if abs (String.length c - String.length n) > limit || (not (word c)) || hidden_initial c || (same_ns && ns_of c <> ns_of n) then best
+      else
+        let d = edit_distance n c in
+        (* among equally close names, one that only adds to what was written (`eq` -> `eq?`) comes first *)
+        let key = (d, not (starts c), c) in
+        if d > limit then best else match best with Some (bk, _) when bk <= key -> best | _ -> Some (key, c))
+    cands None
+  |> Option.map snd
+
+(* what to write instead of words from other languages that are not names in Rana (for E0546) *)
+let foreign_hint = function
+  | "let" | "var" | "val" | "const" -> Some "to bind a name, use a block: `{ x: 1, + x x, }`"
+  | "fn" | "fun" | "func" | "function" | "lambda" | "def" -> Some "write a function as `\\x. body`"
+  | "return" -> Some "the value of a function is its body; there is no `return`"
+  | "then" | "else" -> Some "to choose between two values, write `case condition | True -> a | False -> b`"
+  | "true" | "false" -> Some "the values of Bool are `True` and `False`"
+  | "null" | "nil" | "none" | "undefined" -> Some "an optional value is a `Maybe`: `Some x` or `None`"
+  | "print" | "println" | "puts" | "printf" -> Some "print with `Io.print`, in an entry of type `Eff {Io} a`"
+  | _ -> None
 
 let unify_at a b pos what =
   try unify a b
@@ -333,7 +435,8 @@ let check_at expected actual pos what =
     in
     type_err pos (Msg.p "E0404" "%s: the annotation `%s` and the definition `%s` do not match%s" what se sa hint)
 
-let new_slot () =
+let new_slot ?name () =
+  Option.iter (fun n -> Hashtbl.replace slot_names !ncodes n) name;
   if !ncodes >= Array.length !codes then codes := Array.append !codes (Array.make (max 16 !ncodes) None);
   incr ncodes;
   !ncodes - 1
@@ -347,9 +450,9 @@ let add_ph group t pos =
   p
 
 let begin_def () =
-  scope := [ FDicts ]; set_level 1; pending := []; pending_apps_reset ();
+  reset_scope [ FDicts ]; set_level 1; pending := []; pending_apps_reset ();
   def_vm := { vlevel = 1; vars = []; order = [] }
-let end_def () = clear_trail (); scope := []; set_level 0; pending := []
+let end_def () = clear_trail (); reset_scope []; set_level 0; pending := []
 
 let instantiate lvl sch =
   let mapping = ref [] in
@@ -365,19 +468,71 @@ let instantiate lvl sch =
   let cons = List.map (fun (g, ct) -> (g, copy_type f ct)) sch.cons in
   (ty, cons, List.rev !mapping)
 
+(* A43-7: a computation with fewer effects can be used where more are allowed. When a name is used, the closed rows of
+   Eff types at its positive positions (results) get a fresh tail *)
+let open_rows t =
+  let rec go pos t =
+    match prune t with
+    | TFun (a, b) -> TFun (go (not pos) a, go pos b)
+    | TCon (d, [ row; a ]) when d == d_eff -> TCon (d, [ (if pos then open_row row else row); go pos a ])
+    | t -> t
+  and open_row r = match prune r with TExt (l, rest) -> TExt (l, open_row rest) | TEmpty -> new_var ~hint:"r" !level | t -> t in
+  go true t
+
+(* the inverse of open_rows at generalization: a row tail that occurs once, where open_rows opens it, is closed,
+   so inferred types read `Eff {Io (Fail Error)} Num` (A43-6). Uses reopen it *)
+let close_rows (ts : ty list) =
+  let count = Hashtbl.create 16 in
+  (* C4: a node reached a second time (shared) makes every variable under it occur more than once; each node is
+     visited at most twice *)
+  let seen = PH.create 16 and many_seen = PH.create 16 in
+  let rec many t =
+    match prune t with
+    | TVar v -> Hashtbl.replace count v.vid 2
+    | t when composite t && PH.mem many_seen t -> ()
+    | t -> (
+        if composite t then PH.add many_seen t ();
+        match t with TCon (_, args) -> List.iter many args | TFun (a, b) | TApp (a, b) | TExt (a, b) -> many a; many b | _ -> ())
+  in
+  let rec cnt t =
+    match prune t with
+    | TVar v -> Hashtbl.replace count v.vid (1 + Option.value (Hashtbl.find_opt count v.vid) ~default:0)
+    | t when composite t && PH.mem seen t -> many t
+    | t -> (
+        if composite t then PH.add seen t ();
+        match t with
+        | TCon (_, args) -> List.iter cnt args
+        | TFun (a, b) | TApp (a, b) | TExt (a, b) -> cnt a; cnt b
+        | _ -> ())
+  in
+  List.iter cnt ts;
+  let rec go pos t =
+    match prune t with
+    | TFun (a, b) -> go (not pos) a; go pos b
+    | TCon (d, [ row; a ]) when d == d_eff ->
+        (if pos then
+           let rec tail r = match prune r with TExt (_, rest) -> tail rest | t -> t in
+           match tail row with
+           | TVar v when v.level > 0 && v.level <> generic && Hashtbl.find_opt count v.vid = Some 1 -> v.link <- Some TEmpty
+           | _ -> ());
+        go pos a
+    | _ -> ()
+  in
+  List.iter (go true) ts
+
 let replace_rigids pairs t =
   copy_type (function TRigid r -> (match List.assq_opt r pairs with Some v -> Some (TVar v) | None -> None) | _ -> None) t
 
 (* ---- type expressions ---- *)
 let vm_get vm name =
-  if name = "_" then (let v = new_var vm.vlevel in vm.order <- vm.order @ [ v ]; v)
+  if name = "_" then (let v = new_var vm.vlevel in vm.order <- v :: vm.order; v)
   else
     match List.assoc_opt name vm.vars with
     | Some v -> v
     | None ->
         let v = new_var ~hint:name vm.vlevel in
         vm.vars <- (name, v) :: vm.vars;
-        vm.order <- vm.order @ [ v ];
+        vm.order <- v :: vm.order;
         v
 
 let rec resolve_type name pos : tdef option =
@@ -454,8 +609,14 @@ let type_app ?(partial = false) name args pos =
       type_err pos (Msg.p "E0406" "the type `%s` is not defined%s" shown (closest_type name))
   | Some (D d) ->
       let n = List.length args in
+      if is_effect d then
+        type_err pos (Msg.p "E0532" "`%s` is an effect, not a type (write it in the effect row of `Eff`, like `Eff {%s} a`)" d.dname d.dname);
       if d.arity <> n && not (partial && n < d.arity) then
         type_err pos (Msg.p "E0407" "the type `%s` takes %d arguments (%d given)" d.dname d.arity n);
+      (if d == d_eff then
+         match args with
+         | r :: _ -> (match prune r with TExt _ | TEmpty | TVar _ | TRigid _ -> () | _ -> type_err pos (Msg.p "E0533" "the first argument of `Eff` is an effect row, like `{Io}` or `{(Fail e) ..r}`"))
+         | [] -> ());
       TCon (d, args)
   | Some (Alias (n, tmpl)) ->
       if n <> List.length args then
@@ -482,6 +643,31 @@ let rec conv_type ?nparams ?(partial = false) (vm : varmap option) e =
             match vm with
             | None -> type_err pos (Msg.p "E0412" "the type variable `%s` cannot be used here" name)
             | Some vm -> vm_get vm name))
+  | A.App (A.Var ("#row", _), items, pos) ->
+      (* an effect row (A43): effects and the tail (Var "#closed" or a type variable) *)
+      let rev = List.rev items in
+      let tail = match List.hd rev with A.Var ("#closed", _) -> TEmpty | t -> conv_type ?nparams vm t in
+      let labels =
+        List.map
+          (fun item ->
+            let name, args, ip = match item with A.Var (n, p) -> (n, [], p) | A.App (A.Var (n, p), a, _) -> (n, a, p) | e -> type_err (A.pos_of e) (Msg.p "E0534" "write an effect name in an effect row") in
+            let d =
+              match resolve_type name ip with
+              | Some (D d) when is_effect d -> d
+              | Some (Alias _) when name = "Io" || name = "#prelude.Io" -> d_io_eff
+              | Some _ -> type_err ip (Msg.p "E0535" "`%s` is a type, not an effect (an effect row holds effects such as `Io` and `Fail e`)" name)
+              | None -> type_err ip (Msg.p "E0536" "the effect `%s` is not defined" name)
+            in
+            if List.length args <> d.arity then type_err ip (Msg.p "E0537" "the effect `%s` takes %d arguments (%d given)" name d.arity (List.length args));
+            TCon (d, List.map (conv_type ?nparams vm) args))
+          (List.rev (List.tl rev))
+      in
+      let rec dup = function
+        | TCon (d, _) :: rest -> if List.exists (function TCon (d2, _) -> d2 == d | _ -> false) rest then Some d else dup rest
+        | _ -> None
+      in
+      (match dup labels with Some d -> type_err pos (Msg.p "E0538" "the effect `%s` appears twice in an effect row" d.dname) | None -> ());
+      List.fold_right (fun l acc -> TExt (l, acc)) labels tail
   | A.App (A.Var (name, _), args, pos) when name = "->" ->
       if List.length args < 2 then type_err pos (Msg.p "E0411" "`->` needs an argument type and a return type");
       let ts = List.map (conv_type ?nparams vm) args in
@@ -539,7 +725,14 @@ let infer_extern k pos =
       if vm.order <> [] then type_err epos (Msg.p "E0433" "`extern`: the type must be concrete (no type variables)");
       let rec peel t = match prune t with TFun (a, b) -> let ps, r = peel b in (a :: ps, r) | r -> ([], r) in
       let params, ret = peel t in
-      let io, ret = match prune ret with TCon (d, [ r ]) when d == d_io -> (true, r) | r -> (false, r) in
+      let io, ret =
+        match prune ret with
+        | TCon (d, [ row; r ]) when d == d_eff -> (
+            match row_items row with
+            | [ l ], tail when (match prune l with TCon (e, _) -> e == d_io_eff | _ -> false) && prune tail = TEmpty -> (true, r)
+            | _ -> type_err epos (Msg.p "E0539" "`extern`: a function with effects is declared with the type `Eff {Io} a`"))
+        | r -> (false, r)
+      in
       (* the only non-function type is Io a (called with empty bytes as the argument when run) *)
       if params = [] && not io then type_err epos (Msg.p "E0434" "`extern`: the type must be a function type or a non-function `Io a`");
       let xs = List.map (xty_of epos) params and xr = xty_of epos ret in
@@ -568,7 +761,7 @@ let annotation_scheme e =
 (* type names of the language core (reference "Types", 0.26 A-4): defining them in any namespace is an error *)
 let reserved_types = [ "Type"; "Num"; "Float"; "Text"; "Bytes"; "Array"; "Io"; "->"; "Sum"; "Fields" ]
 
-(* warn for definitions hiding prelude and standard library names (0.26 A-4). Adding an instance to a name with instances (show etc.)
+(* warn for definitions hiding prelude and standard library names (0.26 A-4). Adding an instance to a name with instances (inspect etc.)
    is not hiding, so it is excluded *)
 let hides_prelude_value n =
   n <> "" && n.[0] <> '#'
@@ -625,6 +818,12 @@ let define_type ?(local = false) name rhs =
       add name (Alias (n, conv_type ~nparams:n None body)));
   if not !in_prelude then report := (name, ("Type")) :: !report
 
+let define_effect name k pos =
+  if List.mem name reserved_types then type_err pos (Msg.p "E0415" "`%s` is a core type of the language and cannot be defined" name);
+  let d = { dname = name; arity = k; is_sum = false; ctors = []; cnames = []; dns = None } in
+  effect_decls := d :: !effect_decls;
+  match !cur_ns with Some ns -> Hashtbl.replace ns.ntypes name (TDone (D d)) | None -> tenv := SMap.add name (D d) !tenv
+
 let prim_type name sig_ =
   let src = make_source (Printf.sprintf "<builtin %s>" name) sig_ in
   (* type names in built-in types refer to the initial environment's types, unaffected by user type definitions *)
@@ -639,7 +838,17 @@ let prim_type name sig_ =
 
 (* ---- inference ---- *)
 (* application. If the head's type is unknown, defer deciding between case analysis and a function call (reference "Value representation") *)
-type app = { mutable head : ty; mutable args : (ty * pos) list; result : ty; alevel : int; apos : pos; internal : bool }
+type app = {
+  mutable head : ty;
+  mutable args : (ty * pos) list;
+  result : ty;
+  alevel : int;
+  apos : pos;
+  internal : bool;
+  fname : string option; (* the name at the head, for messages *)
+  nargs : int; (* the number of arguments written *)
+  arg_vars : (int * string) list; (* arguments that are names, by offset, for messages *)
+}
 
 let pending_apps : app list ref = ref []
 let () = pending_apps_reset_hook := fun () -> pending_apps := []
@@ -663,32 +872,41 @@ let rec try_app app =
       | TCon (d, targs) when d.is_sum && app.internal -> (
           (* case analysis: unfold the sum type one level. r is a fresh type variable per unfolding *)
           match unfold d targs app.alevel with TFun (p, r) -> step p r | _ -> assert false)
-      | t -> type_err pos (Msg.p "E0420" "applying arguments to a value that is not a function (type `%s`)" (show_type t)))
+      | t -> (
+          let taken = app.nargs - List.length app.args in
+          match app.fname with
+          | Some f when taken > 0 ->
+              type_err pos
+                (Msg.p "E0547" "`%s` takes %d argument%s, but %d are given (its value with %d is `%s`, not a function)" f taken
+                   (if taken = 1 then "" else "s") app.nargs taken (show_type t))
+          | _ -> (
+              let is_op n = n <> "" && n <> "|>" && n <> ">>" && String.for_all (fun c -> String.contains "+-*/=<>!&|^%~" c) n in
+              match List.assoc_opt pos.off app.arg_vars with
+              | Some op when is_op op ->
+                  type_err pos (Msg.p "E0550" "`%s` is written before its arguments: `%s a b`, not `a %s b`" op op op)
+              | _ -> (
+                  let get = match t with TCon (d, _) when d.dns = None -> (match d.dname with "List" | "Array" -> Some (d.dname ^ ".get i x") | "Map" -> Some "Map.get key m" | _ -> None) | _ -> None in
+                  match get with
+                  | Some g -> type_err pos (Msg.p "E0551" "a value of type `%s` is not a function (to get an element, write `%s`)" (show_type t) g)
+                  | None -> type_err pos (Msg.p "E0420" "applying arguments to a value that is not a function (type `%s`)" (show_type t))))))
 
 (* non-function values that refer to themselves (A1): checked once the types of a definition are known *)
-let self_checks : (pos * string * ty) list ref = ref []
+let self_checks : (pos * string * A.expr) list ref = ref []
 
-let self_ref_error pos name t =
-  if String.length name > 0 && name.[0] = '#' then
-    type_err pos
-      (Msg.p "E0429" "the names bound by this pattern are not functions (the type is `%s`) but the right side refers to them, directly or through other bindings" (show_type t))
-  else
-    type_err pos
-      (Msg.p "E0421" "`%s` is not a function (its type is `%s`) but refers to itself, directly or through other bindings" name (show_type t))
+(* `<-` on a Result in do, decided at the end of the definition: result type, error, value, hole, code, position *)
+let dobinds : (ty * ty * ty * R.hole * R.code * pos) list ref = ref []
+let dobind_hook = ref (fun () -> ())
 
-let check_self_refs () =
-  List.iter
-    (fun (pos, name, t) ->
-      match prune t with
-      | TFun _ -> ()
-      | t -> self_ref_error pos name t)
-    (List.rev !self_checks);
-  self_checks := []
+let prelude_decl name =
+  let tenv_ = match !prelude_tenv with Some t -> t | None -> !tenv in
+  match SMap.find_opt name tenv_ with Some (D d) -> Some d | _ -> None
+let check_self_refs_hook = ref (fun () -> ())
 
 (* end of inferring a definition: an undecided head is a function type *)
 let rec resolve_apps () =
   resolve_apps_loop ();
-  check_self_refs ()
+  if !dobinds <> [] then (!dobind_hook (); resolve_apps_loop ());
+  !check_self_refs_hook ()
 
 and resolve_apps_loop () =
   let rec loop () =
@@ -740,6 +958,34 @@ let rec free_names bound e acc =
   | _ -> acc
 
 (* Tarjan's strongly connected components. Returned dependencies first *)
+(* A35: a binding may refer to itself (or to a group referring to each other) only when its right side starts with `\`,
+   or is a constructor application or a list literal (the reference is then inside the arguments). Judged by the written form *)
+let self_ref_ok rhs =
+  let ctor_name n =
+    let n = if has_prefix prelude_prefix n then drop_prefix prelude_prefix n else if has_prefix root_prefix n then drop_prefix root_prefix n else n in
+    let last = match String.rindex_opt n '.' with Some k -> String.sub n (k + 1) (String.length n - k - 1) | None -> n in
+    last <> "" && ((last.[0] >= 'A' && last.[0] <= 'Z') || (String.length last > 1 && last.[0] = '_' && last.[1] >= 'A' && last.[1] <= 'Z'))
+  in
+  match rhs with
+  | A.Lam _ | A.SLam _ -> true
+  (* a name bound by destructuring is judged by the right side of the destructuring *)
+  | A.App (A.Var (n, _), _, _) when ctor_name n || n = prelude_prefix ^ "#List.concat" -> true
+  | _ -> List.exists (has_prefix "#d") (free_names [] rhs [])
+
+let self_ref_error pos name =
+  if String.length name > 0 && name.[0] = '#' then
+    type_err pos
+      (Msg.p "E0531" "the right side of this destructuring refers to the names it binds, directly or through other bindings (only a right side starting with `\\`, a constructor application or a list literal can refer to itself)")
+  else
+    type_err pos
+      (Msg.p "E0530" "`%s` refers to itself, directly or through other bindings, but its right side does not start with `\\`, a constructor application or a list literal" name)
+
+let check_self_refs () =
+  List.iter (fun (pos, name, rhs) -> if not (self_ref_ok rhs) then self_ref_error pos name) (List.rev !self_checks);
+  self_checks := []
+
+let () = check_self_refs_hook := check_self_refs
+
 let sccs (nodes : int list) (succ : int -> int list) =
   let index = Hashtbl.create 64 and low = Hashtbl.create 64 and on_stack = Hashtbl.create 64 in
   let stack = ref [] and counter = ref 0 and out = ref [] in
@@ -776,6 +1022,7 @@ let rec infer e =
   | A.Num (A.NNum q, _) -> (TCon (d_num, []), R.lit (R.num_v q))
   | A.Num (A.NFloat f, _) -> (TCon (d_float, []), R.lit (R.VFloat f))
   | A.Str (s, _) -> (TCon (d_text, []), R.lit (R.VText s))
+  | A.App (A.Var ("#dobind", _), [ x ], _) -> infer_dobind x
   | A.App (f, args, _) ->
       (* reference "Rules of arithmetic": warn when a non-integer number literal is the exponent of ^ (the exponent is truncated) *)
       (match (f, args) with
@@ -788,29 +1035,60 @@ let rec infer e =
       let tf, cf = infer f in
       let targs = List.map (fun a -> let ta, ca = infer a in ((ta, A.pos_of a), ca)) args in
       let internal = match f with A.Var (n, _) -> n <> "" && (n.[0] = '#' || n.[0] = '%') && not (has_prefix prelude_prefix n) && not (has_prefix root_prefix n) | _ -> false in
-      let app = { head = tf; args = List.map fst targs; result = new_var !level; alevel = !level; apos = A.pos_of f; internal } in
-      if not (try_app app) then pending_apps := app :: !pending_apps;
+      let fname = match f with A.Var (n, _) when not internal -> Some (if has_prefix root_prefix n then drop_prefix root_prefix n else if has_prefix prelude_prefix n then drop_prefix prelude_prefix n else n) | _ -> None in
+      let app = { head = tf; args = List.map fst targs; result = new_var !level; alevel = !level; apos = A.pos_of f; internal; fname; nargs = List.length args;
+                  arg_vars = List.filter_map (function A.Var (n, vp) -> Some (vp.off, n) | _ -> None) args } in
+      (* a list literal [a b ...] is Cons a (Cons b ...) with the head at the element (Desugar.list_of) *)
+      let list_literal =
+        match (f, args, targs) with
+        | A.Var (n, fp), [ x; _ ], [ ((tx, _), _); ((trest, _), _) ] when n = prelude_prefix ^ "Cons" && fp.off = (A.pos_of x).off -> Some (tx, trest)
+        | _ -> None
+      in
+      (match try_app app with
+      | true -> ()
+      | false -> pending_apps := app :: !pending_apps
+      | exception (Errors.Error (Errors.Type_err, { Msg.code = "E0403"; _ }, Some epos) as e) when list_literal <> None ->
+          let tx, trest = Option.get list_literal in
+          let names = Hashtbl.create 8 in
+          let elem = match prune trest with TCon (_, [ e ]) -> e | t -> t in
+          (* a function next to a sum type value: E0403 has the hint for that *)
+          (match (prune elem, prune tx) with
+          | TFun _, TCon (d, _) | TCon (d, _), TFun _ when d.is_sum -> raise e
+          | _ -> ());
+          let se = show_type ~names elem in
+          let sx = show_type ~names tx in
+          type_err epos (Msg.p "E0548" "the elements of a list must have the same type: this element has the type `%s`, but the one before it has the type `%s`" se sx));
       (app.result, R.App (cf, List.map snd targs))
   | A.Lam (types, body, _) ->
       let ps = List.map (conv_type (Some !def_vm)) types in
-      scope := FLam ps :: !scope;
+      push_frame (FLam ps);
       let tb, cb = infer body in
-      scope := List.tl !scope;
+      pop_frame ();
       (fun_chain ps tb, R.Lam (List.length ps, cb))
   | A.SLam (n, body, pos) ->
       let ps = List.init n (fun _ -> new_var !level) in
       ignore pos;
-      scope := FSLam ps :: !scope;
+      push_frame (FSLam ps);
       let tb, cb = infer body in
-      scope := List.tl !scope;
+      pop_frame ();
       (fun_chain ps tb, R.Lam (n, cb))
   | A.Bind (name, rhs, body, pos) -> local_def name rhs body pos None
   | A.LetRec (entries, body, pos) -> infer_letrec entries body pos
   | A.At (e, ty, pos) -> infer_at e ty pos
+  | A.Handle (c, arms, pos) -> infer_handle c arms pos
   | A.Sugar (_, _, pos) | A.Case (_, _, pos) | A.Destr (_, _, _, pos) -> Errors.internal_at pos "unexpanded sugar"
 
 and infer_var name pos =
   check_pct name pos;
+  if has_prefix "#perform:" name then begin
+    (* an operation of an effect: a function of n arguments building the operation (its type comes from the annotation) *)
+    match String.split_on_char ':' name with
+    | [ _; n; key ] ->
+        let n = int_of_string n in
+        let t = fun_chain (List.init n (fun _ -> new_var !level)) (new_var !level) in
+        (t, R.lit (Prims.perform_value key n))
+    | _ -> Errors.internal_at pos "perform"
+  end else begin
   if name = "_" then type_err pos (Msg.p "E0441" "`_` is a reserved symbol and cannot be used as a value");
   let plen = String.length prelude_prefix in
   if String.length name > plen && String.sub name 0 plen = prelude_prefix then
@@ -843,7 +1121,7 @@ and infer_var name pos =
         | FBind b :: _ when b.bname = name ->
             let t =
               match (b.bscheme, b.mono) with
-              | Some s, _ -> let t, _, _ = instantiate !level s in t
+              | Some s, _ -> let t, _, _ = instantiate !level s in open_rows t
               | None, Some m -> m
               | None, None -> assert false
             in
@@ -860,7 +1138,7 @@ and infer_var name pos =
         | _ :: rest -> find_local (i + 1) rest
         | [] -> None
       in
-      match find_local 0 !scope with
+      match if Hashtbl.mem local_count name then find_local 0 !scope else None with
       | Some r -> r
       | None -> (
           match resolve_value_full ~pos name with
@@ -875,6 +1153,7 @@ and infer_var name pos =
                  | Some (_, Some (f, _)) -> record_ref pos name (TGlobal (full_name f.npath last)) t
                  | _ -> record_ref pos name (TPrelude name) t);
               (t, c)))
+  end
 
 (* names inserted by sugars: look up the initial environment's definitions *)
 and infer_prelude_name name pos = infer_entry (prelude_value name) name pos
@@ -884,9 +1163,10 @@ and infer_entry ?(user = false) entry name pos =
           | Some GPending -> Errors.internal_at pos (Printf.sprintf "`%s` is not inferred yet" name)
           | Some (GAnn sch) ->
               let t, _, _ = instantiate !level sch in
-              (t, R.lit (R.VInt Z.zero))
+              (open_rows t, R.lit (R.VInt Z.zero))
           | Some (GDef g) ->
               let t, cons, _ = instantiate !level g.gsch in
+              let t = open_rows t in
               if cons = [] then (t, R.Global g.slot)
               else
                 let phs = List.map (fun (gr, ct) -> R.Hole (add_ph gr ct pos).hole) cons in
@@ -907,18 +1187,142 @@ and infer_entry ?(user = false) entry name pos =
               (* built-ins of an initial-environment namespace hidden by a user namespace (int etc.) are not visible *)
               let hidden = user && hidden_initial name in
               match (if hidden then None else Prims.find name) with
-              | Some (sig_, _, _) -> (prim_type name sig_, R.lit (Prims.value name))
+              | Some (sig_, _, _) -> (open_rows (prim_type name sig_), R.lit (Prims.value name))
               | None ->
                   let key = if has_prefix root_prefix name then drop_prefix root_prefix name else name in
                   let suffix x = x = key || (String.length x > String.length key && String.sub x (String.length x - String.length key - 1) (String.length key + 1) = "." ^ key) in
                   if user && List.exists suffix !Desugar.uncommon_fields then
                     type_err pos
                       (Msg.p "E0446" "there is no accessor `%s` (it is not created because the field is not shared by all constructors; use `case`)" name)
-                  else type_err pos (Msg.p "E0447" "the name `%s` is not defined" (if has_prefix prelude_prefix key then drop_prefix prelude_prefix key else key)))
+                  else
+                    let shown = if has_prefix prelude_prefix key then drop_prefix prelude_prefix key else key in
+                    match if user then foreign_hint shown else None with
+                    | Some hint -> type_err pos (Msg.p "E0546" "the name `%s` is not defined (%s)" shown hint)
+                    | None -> (
+                        match if user then similar_name shown else None with
+                        | Some s -> type_err pos (Msg.p "E0553" "the name `%s` is not defined (did you mean `%s`?)" shown s)
+                        | None -> type_err pos (Msg.p "E0447" "the name `%s` is not defined" shown)))
+
+(* `x <- e` in do: a Result in an Eff do is a Fail operation (A43-8). Decided when the definition's types are known *)
+and infer_dobind x =
+  let tx, cx = infer x in
+  match prune tx with
+  | TCon (d, [ err; a ]) when (match prelude_decl "Result" with Some r -> r == d | None -> false) ->
+      let out = new_var !level in
+      let h = { R.target = None } in
+      dobinds := (out, err, a, h, cx, A.pos_of x) :: !dobinds;
+      (out, R.Hole h)
+  | _ -> (tx, cx)
+
+(* handle c | E.op pats -> body ... (A43-4, A43-9, A43-10) *)
+and infer_handle c arms _pos =
+  let tc, cc = infer c in
+  let op_arms = List.filter (fun (a : A.harm) -> a.hop <> "pure") arms in
+  let pure_arm = List.find_opt (fun (a : A.harm) -> a.hop = "pure") arms in
+  (* resolve each operation: its key, effect, argument types and result type *)
+  let resolved =
+    List.map
+      (fun (a : A.harm) ->
+        let not_op () = type_err a.hop_pos (Msg.p "E0543" "`%s` is not an operation of an effect" a.hop) in
+        let scheme_type = function GAnn s | GDef { gsch = s; _ } -> let t, _, _ = instantiate !level s in t | _ -> not_op () in
+        let key, t =
+          match resolve_value_full ~pos:a.hop_pos a.hop with
+          | Some (e, Some (f, _)) ->
+              let last = match String.rindex_opt a.hop '.' with Some k -> String.sub a.hop (k + 1) (String.length a.hop - k - 1) | None -> a.hop in
+              let key = full_name f.npath last in
+              if not (Hashtbl.mem Desugar.op_keys key) then not_op ();
+              (key, scheme_type e)
+          | Some (e, None) ->
+              let key = if has_prefix prelude_prefix a.hop then drop_prefix prelude_prefix a.hop else a.hop in
+              if not (Hashtbl.mem Desugar.op_keys key) then not_op ();
+              (key, scheme_type e)
+          | None -> (
+              (* an Io operation: a built-in action *)
+              let key = if has_prefix prelude_prefix a.hop then drop_prefix prelude_prefix a.hop else a.hop in
+              match Prims.find key with
+              | Some (sig_, _, _) when List.mem key Prims.io_action_names && not (hidden_initial key) -> (key, prim_type key sig_)
+              | _ -> not_op ())
+        in
+        let is_io_op = (not (Hashtbl.mem Desugar.op_keys key)) && List.mem key Prims.io_action_names in
+        let ekey = String.sub key 0 (String.rindex key '.') in
+        let rec peel t = match prune t with TFun (x, y) -> let ps, r = peel y in (x :: ps, r) | r -> ([], r) in
+        let args, res = peel t in
+        match prune res with
+        | TCon (d, [ row; r ]) when d == d_eff -> (
+            let mine l = match prune l with TCon (e, _) -> if is_io_op then e == d_io_eff else e.dname = ekey | _ -> false in
+            match List.filter mine (fst (row_items row)) with
+            | l :: _ -> (
+                match prune l with
+                | TCon (e, eargs) ->
+                    (* type variables of the operation that are not parameters of the effect are fixed per call: rigid here *)
+                    let keep = List.concat_map free_vars eargs in
+                    let rig = ref [] in
+                    let f t =
+                      match t with
+                      | TVar v when not (List.memq v keep) -> (
+                          match List.assq_opt v !rig with
+                          | Some r -> Some r
+                          | None -> let r = TRigid (new_rigid (Option.value v.hint ~default:"a")) in rig := (v, r) :: !rig; Some r)
+                      | _ -> None
+                    in
+                    (a, key, e, eargs, List.map (copy_type f) args, copy_type f r)
+                | _ -> Errors.internal_at a.hop_pos "operation label")
+            | [] -> Errors.internal_at a.hop_pos "operation row")
+        | _ -> type_err a.hop_pos (Msg.p "E0543" "`%s` is not an operation of an effect" a.hop))
+      op_arms
+  in
+  (* the effects handled: the same effect in several arms has the same arguments *)
+  let effects = ref [] in
+  List.iter
+    (fun (a, _, e, eargs, _, _) ->
+      match List.assq_opt e !effects with
+      | Some args0 -> List.iter2 (fun x y -> unify_at x y a.A.hop_pos "the arms of `handle` use the effect with different types") args0 eargs
+      | None -> effects := (e, eargs) :: !effects)
+    resolved;
+  let effects = List.rev !effects in
+  let rho = new_var ~hint:"r" !level in
+  let all_handled e =
+    (* Io has many operations: handling some of them never removes Io *)
+    e != d_io_eff &&
+    let ekey = match List.find_opt (fun (_, _, e', _, _, _) -> e' == e) resolved with Some (_, k, _, _, _, _) -> String.sub k 0 (String.rindex k '.') | None -> "" in
+    let ops = Option.value (Hashtbl.find_opt Desugar.effect_ops ekey) ~default:[] in
+    List.for_all (fun k -> List.exists (fun (_, k', _, _, _, _) -> k' = k) resolved) ops
+  in
+  let in_row = List.fold_right (fun (e, args) acc -> TExt (TCon (e, args), acc)) effects rho in
+  let out_row = List.fold_right (fun (e, args) acc -> if all_handled e then acc else TExt (TCon (e, args), acc)) effects rho in
+  let a = new_var !level and b = new_var !level in
+  unify_at (TCon (d_eff, [ in_row; a ])) tc (A.pos_of c) "the value given to `handle` is not a computation with the effects of its arms";
+  if pure_arm = None then unify b a;
+  let out = TCon (d_eff, [ out_row; b ]) in
+  (* an arm: its lambda with the given parameter types. A body that is not Eff is wrapped in pure *)
+  let arm_code (fn : A.expr) ps =
+    match fn with
+    | A.Lam (_, body, _) ->
+        push_frame (FLam ps);
+        let tb, cb = infer body in
+        pop_frame ();
+        let wrap =
+          if is_eff_type tb then (unify_at out tb (A.pos_of body) "the arm of `handle` has a different type from the result of `handle`"; false)
+          else (unify_at b tb (A.pos_of body) "the arm of `handle` has a different type from the result of `handle`"; true)
+        in
+        (R.Lam (List.length ps, cb), wrap)
+    | _ -> Errors.internal_at (A.pos_of fn) "handle arm"
+  in
+  let op_codes =
+    List.map
+      (fun ((arm : A.harm), key, _, _, args, r) ->
+        let fn_params = match arm.hfn with A.Lam (ts, _, _) -> List.length ts | _ -> 0 in
+        if fn_params - 1 <> List.length args then
+          type_err arm.hop_pos (Msg.p "E0544" "the operation `%s` takes %d arguments, but the arm has %d patterns" arm.hop (List.length args) (fn_params - 1));
+        let code, wrap = arm_code arm.hfn (args @ [ TFun (r, out) ]) in
+        (key, code, wrap))
+      resolved
+  in
+  let pure_code = Option.map (fun (arm : A.harm) -> arm_code arm.hfn [ a ]) pure_arm in
+  (out, Prims.handle_code cc op_codes pure_code)
 
 (* ---- bindings inside expressions (local) ---- *)
-and locally_bound name =
-  List.exists (function FBind b -> b.bname = name | FGroup frs -> Array.exists (fun b -> b.bname = name) frs | _ -> false) !scope
+and locally_bound name = Hashtbl.mem local_count name
 
 (* the entry of a name for `@` (A8): not a local binding *)
 and group_entry name pos =
@@ -970,7 +1374,7 @@ and infer_letrec entries body pos =
            { bname = n; bpos = p; mono = Some mono; bscheme = None })
          entries)
   in
-  scope := FGroup frs :: !scope;
+  push_bind_frame (FGroup frs);
   let codes =
     List.mapi
       (fun j (n, _, ann, rhs) ->
@@ -994,10 +1398,10 @@ and infer_letrec entries body pos =
   List.iter
     (fun comp ->
       let cyclic = match comp with [ j ] -> List.mem j (succ j) | _ -> true in
-      if cyclic then List.iter (fun j -> let n, p, _, _ = arr.(j) in self_checks := (p, n, Option.get frs.(j).mono) :: !self_checks) comp)
+      if cyclic then List.iter (fun j -> let n, p, _, rhs = arr.(j) in self_checks := (p, n, rhs) :: !self_checks) comp)
     (sccs (List.init (Array.length arr) Fun.id) succ);
   let tb, cb = infer body in
-  scope := List.tl !scope;
+  pop_bind_frame ();
   (tb, R.BindN (codes, cb))
 
 and local_def name rhs body pos ann =
@@ -1008,14 +1412,39 @@ and local_def name rhs body pos ann =
   set_level (outer + 1);
   let mono = match ann with Some a -> a | None -> new_var !level in
   let fr = { bname = name; bpos = pos; mono = Some mono; bscheme = None } in
-  scope := FBind fr :: !scope;
+  push_bind_frame (FBind fr);
   if !recording && not !in_prelude && name <> "" && name.[0] <> '#' then rec_locals := (pos, name, mono) :: !rec_locals;
   let t, crhs = infer rhs in
   set_level outer;
   unify_at mono t (A.pos_of rhs) (Printf.sprintf "the types of the uses of `%s` do not match" name);
   let tb, cb = infer body in
-  scope := List.tl !scope;
+  pop_bind_frame ();
   (tb, R.Bind (crhs, cb))
+
+(* A43-8: decide each `x <- e` on a Result: a Fail operation in an Eff do (Fail.from-result e), otherwise the Result itself *)
+let process_dobinds () =
+  let l = List.rev !dobinds in
+  dobinds := [];
+  List.iter
+    (fun (out, err, a, (h : R.hole), cx, pos) ->
+      let result = match prelude_decl "Result" with Some d -> d | None -> Errors.internal "Result" in
+      (* undecided monad: an Eff do (the spec's `add-texts` is `Eff {Fail Error} Num`) *)
+      (let rec head t = match prune t with TApp (f, _) -> head f | t -> t in
+       match head out with
+       | TVar _ -> unify_at out (TCon (d_eff, [ new_var !level; a ])) pos "the lines of `do` have different types"
+       | _ -> ());
+      if is_eff_type out then begin
+        let tf, cf = infer (A.Var (prelude_prefix ^ "Fail.from-result", pos)) in
+        unify_at tf (TFun (TCon (result, [ err; a ]), out)) pos "`<-` on a Result in an Eff `do`: the failure type differs from the other `Fail` of the `do`";
+        h.target <- Some (R.App (cf, [ cx ]))
+      end
+      else begin
+        unify_at out (TCon (result, [ err; a ])) pos "the lines of `do` have different types";
+        h.target <- Some cx
+      end)
+    l
+
+let () = dobind_hook := process_dobinds
 
 (* ---- instance selection (constraint resolution) ---- *)
 let group_of p = match p.pgroup with Some g -> g | None -> assert false
@@ -1167,6 +1596,21 @@ and solve phs deferable owner =
     let g = group_of p in
     let t = p.pty in
     let ty () = show_type t in
+    (* the type at the hole of the declaration (`a` of `inspect: _a -> Text`), when there is exactly one *)
+    let hole_ty () =
+      let m = mark () in
+      let a, _, mapping = instantiate !level g.gscheme in
+      let r =
+        try
+          unify a t;
+          match List.filter (fun (v, _) -> is_hole_var v) mapping with
+          | [ (_, h) ] -> ((match prune h with TCon (d, _) when d == d_eff -> `Eff | TFun _ -> `Fun | _ -> `Other), show_type h)
+          | _ -> (`Other, ty ())
+        with Unify_fail -> (`Other, ty ())
+      in
+      rollback m;
+      r
+    in
     match owner with
     | Some o when List.memq o (all_insts g) && self_match o t ->
         (* use at the same type inside the instance body: a recursive call to that instance itself *)
@@ -1209,7 +1653,14 @@ and solve phs deferable owner =
               if candidates g t <> [] then
                 type_err p.ppos
                   (Msg.p "E0465" "`%s`: the type `%s` is not an instance of any implementation type, so no implementation can be selected" g.gname (ty ()))
-              else type_err p.ppos (Msg.p "E0466" "`%s` has no implementation for the type `%s`" g.gname (ty ()))
+              else (
+                match hole_ty () with
+                | `Eff, h ->
+                    type_err p.ppos
+                      (Msg.p "E0552" "`%s` has no implementation for the type `%s` (an `Eff` value is a computation, not its result: take its result with `<-` in a `do`)" g.gname h)
+                | `Fun, h when g.gname = "inspect" || g.gname = "display" ->
+                    type_err p.ppos (Msg.p "E0554" "`%s` has no implementation for the function type `%s` (is an argument missing?)" g.gname h)
+                | _, h -> type_err p.ppos (Msg.p "E0466" "`%s` has no implementation for the type `%s`" g.gname h))
           | cs ->
               type_err p.ppos
                 (Msg.p "E0467" "`%s`: the type `%s` matches %d implementations, and one cannot be chosen" g.gname (ty ()) (List.length cs))
@@ -1237,7 +1688,7 @@ let scheme_text s =
   if s.cons = [] then t
   else
     t ^ ("   ;; required implementations: ")
-    ^ String.concat ", " (List.map (fun (g, ct) -> g.gname ^ " : " ^ show_type ~names ct) s.cons)
+    ^ String.concat ", " (List.map (fun (g, ct) -> g.gname ^ ": " ^ show_type ~names ct) s.cons)
 
 (* types of prelude names (for rana doc) *)
 let prelude_type name =
@@ -1259,7 +1710,7 @@ let is_lam = function A.Lam _ -> true | _ -> false
 
 let process_plain name rhs =
   warn_hides name (A.pos_of rhs);
-  let slot = new_slot () in
+  let slot = new_slot ~name () in
   begin_def ();
   let ent = { stype = new_var 1; refs = [] } in
   Hashtbl.replace globals name (GSelf ent);
@@ -1268,6 +1719,7 @@ let process_plain name rhs =
   unify_at ent.stype t (A.pos_of rhs)
     (Printf.sprintf "the types of the recursive uses of `%s` do not match (a recursive function that takes a sum type value needs a type annotation)" name);
   let deferred = solve !pending (fun t -> List.exists (fun v -> v.level > 0) (free_vars t)) None in
+  close_rows (t :: List.map snd deferred);
   generalize t 0;
   List.iter
     (fun (g, ct) ->
@@ -1557,7 +2009,15 @@ let rec match_code scrut pat success fail pos =
             else
               let names = List.map (fun _ -> fresh "m") ps in
               let inner = List.fold_right2 (fun nm p acc -> match_code nm p acc fail pos) names ps success in
-              let body = List.fold_right (fun (k, nm) acc -> A.Bind (nm, A.Var ("#s" ^ string_of_int k, pos), acc, pos)) (List.mapi (fun i nm -> (i + 1, nm)) names) inner in
+              (* a field matched against a constructor pattern is annotated with that constructor's type, as the scrutinee
+                 is (bind_scrut); otherwise its type would be inferred from the application to the arms, as a function *)
+              let bind (k, nm, sub) acc =
+                let v = A.Var ("#s" ^ string_of_int k, pos) in
+                match sub with
+                | PCon (sc, _) -> A.LetRec ([ (nm, pos, Some (type_ref sc.c_type pos), v) ], acc, pos)
+                | _ -> A.Bind (nm, v, acc, pos)
+              in
+              let body = List.fold_right bind (List.mapi (fun i (nm, sub) -> (i + 1, nm, sub)) (List.combine names ps)) inner in
               A.SLam (a.c_arity, body, pos))
           all
       in
@@ -1588,6 +2048,7 @@ let rec nexp locals e =
   | A.At (x, t, p) -> A.At (nexp locals x, t, p)
   | A.Case (v, arms, p) -> expand_case locals (nexp locals v) arms p
   | A.Destr (pat, rhs, body, p) -> expand_destr locals pat (nexp locals rhs) body p
+  | A.Handle (c, arms, p) -> A.Handle (nexp locals c, List.map (fun (a : A.harm) -> { a with hfn = nexp locals a.hfn }) arms, p)
   | A.Sugar ("record", items, p) -> expand_new locals items p
   | A.Sugar ("copy", items, p) -> expand_copy locals items p
   | A.Sugar (_, _, p) -> Errors.internal_at p "unknown sugar"
@@ -1632,6 +2093,7 @@ and expand_case locals v (arms : A.arm list) p =
         alts)
     conv;
   (match missing p (List.rev !rows) 1 with
+  | Some [ PWild ] -> type_err p (Msg.p "E0549" "`case` does not handle every value: add a last arm `| _ -> ...` for the values not listed")
   | Some [ w ] -> type_err p (Msg.p "E0497" "`case` does not handle the case `%s`" (pat_text w))
   | Some _ -> type_err p (Msg.p "E0498" "`case` does not handle all cases")
   | None -> ());
@@ -1678,6 +2140,58 @@ and expand_case locals v (arms : A.arm list) p =
         | [ (arm, f) ] -> arm_code arm f
         | (arm, f) :: rest -> A.Bind (f, build rest, arm_code arm f, (snd arm).A.arm_pos)
       in
+      (* Every arm a single pattern without a guard, a constructor with only variables in it or a variable alone:
+         one application of the value to its arms (the general form below tries arms in order and so matches the value
+         again for each arm tried) *)
+      let simple_arm = function
+        | [ pt ], (a : A.arm) when a.guard = None -> (
+            match pt with PCon (_, ps) -> List.for_all wild_like ps | q -> wild_like q)
+        | _ -> false
+      in
+      let direct =
+        match ctor with
+        | Some c when m = 0 && List.for_all simple_arm conv ->
+            let all = all_ctors_of c in
+            let choice a = List.find_opt (function [ PCon (d, _) ], _ -> d.c_index = a.c_index | [ q ], _ -> wild_like q | _ -> false) conv in
+            let chosen = List.map choice all in
+            (* an arm no constructor reaches (unreachable, W0008) is left to the general form, which still checks its body *)
+            if List.exists Option.is_none chosen || not (List.for_all (fun arm -> List.exists (function Some a -> a == arm | None -> false) chosen) conv) then None
+            else
+              (* an arm with a variable pattern that several constructors reach is shared through one binding *)
+              let shared = ref [] in
+              let arms =
+                List.map2
+                  (fun (a : ctor_info) ch ->
+                    let pt, (arm : A.arm) = match ch with Some ([ pt ], arm) -> (pt, arm) | _ -> assert false in
+                    let vars = List.map fst (pat_vars pt) in
+                    let body () = nexp (vars @ locals) arm.body in
+                    let ap = arm.arm_pos in
+                    let lam b = if a.c_arity = 0 then b else A.SLam (a.c_arity, b, ap) in
+                    match pt with
+                    | PCon (_, ps) ->
+                        lam
+                          (List.fold_right
+                             (fun (k, q) acc -> match q with PVar (n, np) -> A.Bind (n, A.Var ("#s" ^ string_of_int k, np), acc, np) | _ -> acc)
+                             (List.mapi (fun i q -> (i + 1, q)) ps) (body ()))
+                    | q ->
+                        let name =
+                          match List.find_opt (fun (a', _, _) -> a' == arm) !shared with
+                          | Some (_, n, _) -> n
+                          | None ->
+                              let n = fresh "f" in
+                              let b = match q with PVar (v, vp) -> A.Bind (v, A.Var (x, vp), body (), vp) | _ -> body () in
+                              shared := (arm, n, b) :: !shared;
+                              n
+                        in
+                        lam (A.Var (name, ap)))
+                  all chosen
+              in
+              Some (List.fold_left (fun acc (_, n, b) -> A.Bind (n, b, acc, p)) (A.App (A.Var (x, p), arms, p)) !shared)
+        | _ -> None
+      in
+      match direct with
+      | Some code -> code
+      | None ->
       let code = A.Bind (last, A.Var (last, p), build (List.combine conv fails), p) in
       if m > 0 then A.Bind (bi, A.App (A.Var (prelude_prefix ^ "#List.back-info", p), [ A.Num (A.NNum (Rat.of_bigint (Z.of_int m)), p); A.Var (x, p) ], p), code, p)
       else code)
@@ -1832,7 +2346,7 @@ let infer_instance inst rhs what =
 (* an annotated name definition (polymorphic function). Annotation type variables are fixed throughout the body. Put the definition in slot and return the gdef *)
 (* poly_rec: treat references to itself as a name with the annotated type, with fresh type variables per reference (polymorphic recursion,
    using the dictionary arguments found in the previous round). false means monomorphic recursion *)
-(* constraints of an annotation (A8-6): `where a has show =`. Every implementation the body needs through a type variable
+(* constraints of an annotation (A8-6): `where a has inspect =`. Every implementation the body needs through a type variable
    of the annotation must be declared *)
 let check_constraints name declared deferred pos =
   let resolve n np =
@@ -1925,7 +2439,7 @@ let prelude_instances group defs =
   let insts =
     List.map
       (fun (rhs, pos, itype, derived) ->
-        let inst = new_instance group itype (new_slot ()) derived in
+        let inst = new_instance group itype (new_slot ~name:(group.gname ^ " @" ^ show_type itype) ()) derived in
         overlap_check group.gname group.insts itype pos;
         group.insts <- group.insts @ [ inst ];
         (inst, rhs))
@@ -1944,7 +2458,7 @@ let declaration_scheme ty pos =
   (match hs with
   | [] -> type_err pos (Msg.p "E0471" "a declaration of a name with per-type implementations needs a hole like `_a`")
   | [ _ ] -> ()
-  | _ -> type_err pos (Msg.p "E0427" "a declaration can use only one kind of hole (declarations like `_a -> _b` are not supported in 0.2)"));
+  | _ -> type_err pos (Msg.p "E0427" "a declaration can use only one kind of hole (declarations like `_a -> _b` are not supported)"));
   a
 
 (* the type of an implementation `name @T`: the declaration with its hole replaced by T *)
@@ -1968,6 +2482,7 @@ let impl_type (g : group) ty pos =
   | [] -> type_err pos (Msg.p "E0422" "`@` can only follow a name with per-type implementations (`%s` is not one)" g.gname)
 
 let check_prelude (items : Desugar.xitem list) =
+  effect_decls := [ d_io_eff ];
   reset ();
   self_checks := [];
   reset_externs ();
@@ -1988,7 +2503,7 @@ let check_prelude (items : Desugar.xitem list) =
           let rhs = nexp [] rhs in
           match Hashtbl.find_opt anns n with
           | Some (a, cons) ->
-              let slot = new_slot () in
+              let slot = new_slot ~name:n () in
               let g = infer_poly ~declared:cons n n a rhs slot (fun e -> Hashtbl.replace globals n e) in
               register g rhs
           | None -> process_plain n rhs)
@@ -1997,6 +2512,7 @@ let check_prelude (items : Desugar.xitem list) =
           | Some (GGroup g) -> prelude_instances g [ (nexp [] rhs, pos, impl_type g ty pos, derived <> None) ]
           | None when derived <> None -> Hashtbl.add waiting n x
           | _ -> type_err pos (Msg.p "E0477" "`%s` is not a name with per-type implementations (declare it with a hole, like `%s: _a -> Text`)" n n))
+      | Desugar.XEffect (n, k, pos) -> define_effect n k pos
       | Desugar.XNs _ | Desugar.XDeprecated _ -> ()
   in
   List.iter item items;
@@ -2041,12 +2557,12 @@ let head_ns t = match prune t with TCon (d, _) -> d.dns | _ -> None
 let cons_text s =
   let names = Hashtbl.create 8 in
   ignore (show_type ~names s.sty);
-  String.concat ", " (List.map (fun (g, ct) -> g.gname ^ " : " ^ show_type ~names ct) s.cons)
+  String.concat ", " (List.map (fun (g, ct) -> g.gname ^ ": " ^ show_type ~names ct) s.cons)
 
 type result = {
   main_ty : ty option;
   main_code : R.code option;
-  show_code : R.code option; (* code turning main.main into a string with show (when there is a show instance) *)
+  inspect_code : R.code option; (* code turning main.main into a string with inspect (when there is an inspect instance) *)
   all_codes : R.code array;
 }
 
@@ -2058,6 +2574,9 @@ let check_sources ?(need_main = true) ?(entry : (string * pos) option) (nss : De
   (* ---- tree of namespaces ---- *)
   let ns_list = ref [] in
   let rec build parent (x : Desugar.xns) =
+    (* the names of core types cannot name a namespace either (S3) *)
+    if List.mem x.xname Desugar.core_type_names then
+      type_err x.xpos (Msg.p "E0508" "`%s` is a core type of the language and cannot be the name of a namespace" x.xname);
     if Hashtbl.mem parent.nchildren x.xname then
       type_err x.xpos (Msg.p "E0454" "there are two namespaces named `%s`" (String.concat "." x.xpath));
     let ns = new_ns x.xpath (Some parent) in
@@ -2100,6 +2619,13 @@ let check_sources ?(need_main = true) ?(entry : (string * pos) option) (nss : De
                   Hashtbl.add ns.ntypes n (TDone (D d));
                   sums := (ns, d, k, body) :: !sums
               | _ -> Hashtbl.add ns.ntypes n (TAlias { an = k; abody = body; ans = ns; astate = `Todo }))
+          | Desugar.XEffect (n, k, pos) ->
+              if List.mem n reserved_types then type_err pos (Msg.p "E0415" "`%s` is a core type of the language and cannot be defined" n);
+              if Hashtbl.mem ns.ntypes n then type_err pos (Msg.p "E0419" "the type `%s` is defined twice in the same namespace" n);
+              if !recording then rec_defs := (full_name ns.npath n, pos) :: !rec_defs;
+              let d = { dname = full_name ns.npath n; arity = k; is_sum = false; ctors = []; cnames = []; dns = Some ns.npath } in
+              effect_decls := d :: !effect_decls;
+              Hashtbl.add ns.ntypes n (TDone (D d))
           | _ -> ())
         x.xitems;
       List.iter
@@ -2186,7 +2712,7 @@ let check_sources ?(need_main = true) ?(entry : (string * pos) option) (nss : De
           (fun n (_, pos, _) ->
             if not (Hashtbl.mem defs n) then
               type_err pos
-                (Msg.p "E0451" "the type annotation of `%s` has no definition (to declare per-type implementations, write a hole like `_a` in the type)" n))
+                (Msg.p "E0451" "`%s` has a type annotation but no binding of its value (write the value as another binding `%s: ...`; a hole like `_a` in the type declares per-type implementations)" n n))
           anns;
         let add_instance n g rhs pos itype derived_info =
           (* orphan implementations are errors (A8-5) *)
@@ -2208,7 +2734,7 @@ let check_sources ?(need_main = true) ?(entry : (string * pos) option) (nss : De
               (Msg.p "E0506" "orphan implementation: `%s @%s` must be written in the namespace that defines `%s` or the one that declares `%s` (or inside them)"
                  n (String.concat " " (List.map show_type ts)) (String.concat " " (List.map show_type ts)) n);
           overlap_check n (all_insts g) itype pos;
-          let inst = new_instance g itype (new_slot ()) (derived_info <> None) in
+          let inst = new_instance g itype (new_slot ~name:(n ^ " @" ^ show_type itype) ()) (derived_info <> None) in
           if List.memq rhs !cond_rhs then conditional := (inst, g) :: !conditional;
           g.insts <- g.insts @ [ inst ];
           user_insts := inst :: !user_insts;
@@ -2239,11 +2765,11 @@ let check_sources ?(need_main = true) ?(entry : (string * pos) option) (nss : De
                 match Hashtbl.find_opt anns n with
                 | Some (a, _, cons) ->
                     Hashtbl.replace ns.ndefs n (GAnn a);
-                    out := IPoly { po_name = n; po_ann = a; po_cons = cons; po_rhs = rhs'; po_ns = ns; po_slot = new_slot (); po_gen = gen; po_def = None } :: !out
+                    out := IPoly { po_name = n; po_ann = a; po_cons = cons; po_rhs = rhs'; po_ns = ns; po_slot = new_slot ~name:(String.concat "." (ns.npath @ [ n ])) (); po_gen = gen; po_def = None } :: !out
                 | None ->
                     Hashtbl.replace ns.ndefs n GPending;
                     incr next_id;
-                    out := IPlain { pl_name = n; pl_rhs = rhs'; pl_pos = pos; pl_ns = ns; pl_slot = new_slot (); pl_id = !next_id; pl_gen = gen; pl_def = None } :: !out)
+                    out := IPlain { pl_name = n; pl_rhs = rhs'; pl_pos = pos; pl_ns = ns; pl_slot = new_slot ~name:(String.concat "." (ns.npath @ [ n ])) (); pl_id = !next_id; pl_gen = gen; pl_def = None } :: !out)
             | _ -> ())
           x.xitems;
         (ns, List.rev !out))
@@ -2326,6 +2852,7 @@ let check_sources ?(need_main = true) ?(entry : (string * pos) option) (nss : De
           (Printf.sprintf "the types of the recursive uses of `%s` do not match (a recursive function that takes a sum type value needs a type annotation)" p.pl_name))
       results;
     let deferred = solve !pending (fun t -> List.exists (fun v -> v.level > 0) (free_vars t)) None in
+    close_rows (List.map (fun (_, _, t, _) -> t) results @ List.map snd deferred);
     List.iter (fun (_, _, t, _) -> generalize t 0) results;
     List.iter
       (fun (g, ct) ->
@@ -2345,10 +2872,17 @@ let check_sources ?(need_main = true) ?(entry : (string * pos) option) (nss : De
     end_def ()
   in
   (* ---- stage C: checking including instance selection. Repeat until the dictionary arguments stop changing ---- *)
+  (* compared between rounds; a fingerprint rather than the printed types, which can be exponentially long (C4) *)
   let signature () =
-    List.map (fun p -> match p.pl_def with Some g -> cons_text g.gsch | None -> "") plains
-    @ List.map (fun p -> match p.po_def with Some g -> cons_text g.gsch | None -> "") polys
-    @ List.map (fun i -> cons_text i.ischeme) !user_insts
+    let one s =
+      let st = new_sig_state () in
+      let r = type_sig st s.sty in
+      let cs = List.map (fun (g, ct) -> g.gname ^ ":" ^ string_of_int (type_sig st ct)) s.cons in
+      Buffer.contents st.sbuf ^ "|" ^ string_of_int r ^ "|" ^ String.concat "," cs
+    in
+    List.map (fun p -> match p.pl_def with Some g -> one g.gsch | None -> "") plains
+    @ List.map (fun p -> match p.po_def with Some g -> one g.gsch | None -> "") polys
+    @ List.map (fun i -> one i.ischeme) !user_insts
   in
   let rec iterate k prev =
     List.iter process_plains plain_sccs;
@@ -2399,10 +2933,8 @@ let check_sources ?(need_main = true) ?(entry : (string * pos) option) (nss : De
       if cyclic then
         List.iter
           (fun j ->
-            let _, _, pos, g = Hashtbl.find nodes keys.(j) in
-            match prune g.gsch.sty with
-            | TFun _ -> ()
-            | t -> self_ref_error pos (snd keys.(j)) t)
+            let _, rhs, pos, _ = Hashtbl.find nodes keys.(j) in
+            if not (self_ref_ok rhs) then self_ref_error pos (snd keys.(j)))
           comp)
     (sccs (List.init (Array.length keys) Fun.id) succ);
   (* ---- records: collecting tests, check output, printing values ---- *)
@@ -2425,7 +2957,7 @@ let check_sources ?(need_main = true) ?(entry : (string * pos) option) (nss : De
     ns_items ns_list;
   (* remove duplicate warnings *)
   warnings := List.sort_uniq compare !warnings;
-  (* ---- the entry (A20-1): `Io a` is run; otherwise a type with `show` is printed ---- *)
+  (* ---- the entry (A20-1): `Io a` is run; otherwise a type with `inspect` is printed ---- *)
   let main =
     match entry with
     | None -> None
@@ -2440,19 +2972,42 @@ let check_sources ?(need_main = true) ?(entry : (string * pos) option) (nss : De
         | Some g -> Some (entry, epos, g)
         | None -> type_err epos (Msg.p "E0458" "the entry `%s` is not defined (write the full name, like `Main.main`)" entry)
   in
-  let main_ty, main_code, show_code =
+  let main_ty, main_code, inspect_code =
     match main with
     | None ->
         if need_main then
-          raise (Error (Type_err, Msg.p "E0457" "there is no entry to run (write `project { entry: Main.main }`)", None));
+          raise (Error (Type_err, Msg.p "E0457" "there is no entry to run (write `project { entry: Main.main, },`)", None));
         (None, None, None)
     | Some (entry, epos, g) ->
         if g.gsch.cons <> [] then
           type_err epos
             (Msg.p "E0459" "type variables remain in the entry `%s`, so implementations cannot be selected (required: %s)" entry (cons_text g.gsch));
         let t, _, _ = instantiate 0 g.gsch in
-        let is_io = match prune t with TCon (d, _) -> d == d_io | _ -> false in
-        let show_code =
+        (* the definition of the entry, where errors about its effects point (not at `entry:` in project { }) *)
+        let dpos =
+          match List.find_opt (fun p -> match p.pl_def with Some g' -> g' == g | None -> false) plains with
+          | Some p -> p.pl_pos
+          | None -> (
+              match List.find_opt (fun p -> match p.po_def with Some g' -> g' == g | None -> false) polys with
+              | Some p -> A.pos_of p.po_rhs
+              | None -> epos)
+        in
+        (* an Eff entry: effects other than Io must be handled (A43-13) *)
+        let is_io =
+          match prune t with
+          | TCon (d, [ row; _ ]) when d == d_eff ->
+              let labels, tail = row_items row in
+              (match prune tail with TVar _ -> (try unify tail TEmpty with Unify_fail -> ()) | _ -> ());
+              (match List.find_opt (fun l -> match prune l with TCon (e, _) -> e != d_io_eff | _ -> true) labels with
+              | Some l ->
+                  type_err dpos
+                    (Msg.p "E0540" "the entry `%s` can raise the effect `%s`, which is not handled (handle it with `handle`, such as `Fail.catch`)" entry (show_type l))
+              | None -> ());
+              (match prune tail with TEmpty -> () | _ -> type_err dpos (Msg.p "E0541" "the effects of the entry `%s` are not known (write its type, like `%s: Io Unit`)" entry entry));
+              true
+          | _ -> false
+        in
+        let inspect_code =
           if is_io then None
           else
             let saved = !warnings in
@@ -2460,17 +3015,31 @@ let check_sources ?(need_main = true) ?(entry : (string * pos) option) (nss : De
               begin_def ();
               cur_ns := Some !root;
               let pos = { src = Errors.make_source "<main>" ""; off = 0 } in
-              let _, code = infer (A.App (A.Var ("#prelude.show", pos), [ A.Var ("#root." ^ entry, pos) ], pos)) in
+              let _, code = infer (A.App (A.Var ("#prelude.inspect", pos), [ A.Var ("#root." ^ entry, pos) ], pos)) in
               resolve_apps ();
               ignore (solve !pending (fun _ -> false) None);
               end_def ();
-              Some (R.Enter code)
+              Some (Optimize.code (R.Enter code))
             with Error _ -> end_def (); warnings := saved; None
         in
-        if (not is_io) && show_code = None then
-          type_err epos (Msg.p "E0460" "the entry `%s` has the type `%s`, which is neither `Io a` nor a type with `show`" entry (show_type t));
-        (Some t, Some (R.Global g.slot), show_code)
+        (* N102: a type that is not decided (E0460) and a decided type without `inspect` (E0545) have different codes *)
+        let rec undecided t =
+          match prune t with
+          | TVar _ -> true
+          | TCon (_, args) -> List.exists undecided args
+          | TApp (a, b) | TFun (a, b) | TExt (a, b) -> undecided a || undecided b
+          | _ -> false
+        in
+        if (not is_io) && inspect_code = None then begin
+          match prune t with
+          | TFun _ -> type_err epos (Msg.p "E0545" "the entry `%s` has the type `%s`, which is neither `Eff {Io} a` nor a type with `inspect`" entry (show_type t))
+          | _ when undecided t ->
+              type_err epos
+                (Msg.p "E0460" "the type `%s` of the entry `%s` is not decided, so it cannot be printed (write a type annotation or `@`)" (show_type t) entry)
+          | _ -> type_err epos (Msg.p "E0545" "the entry `%s` has the type `%s`, which is neither `Eff {Io} a` nor a type with `inspect`" entry (show_type t))
+        end;
+        (Some t, Some (R.Global g.slot), inspect_code)
   in
   cur_ns := None;
-  let codes = Array.init !ncodes (fun k -> match !codes.(k) with Some c -> c | None -> R.Enter (R.lit (R.VInt Z.zero))) in
-  { main_ty; main_code; show_code; all_codes = codes }
+  let codes = Array.init !ncodes (fun k -> match !codes.(k) with Some c -> Optimize.code c | None -> R.Enter (R.lit (R.VInt Z.zero))) in
+  { main_ty; main_code; inspect_code; all_codes = codes }

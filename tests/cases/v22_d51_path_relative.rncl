@@ -1,9 +1,9 @@
 ;; expect: ["Some \".\"" "None" "None" "None" "Some \"b/c\"" "True" "False" "Some \"x\""]
 ;; D51: path.relative-to (normalizes both, then compares part by part; "." if equal), path.under?
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
-  main: [(show (Path.relative-to "src" "src/")) (show (Path.relative-to "src" "src2/a")) (show (Path.relative-to "/a" "a/b")) (show (Path.relative-to "a/b" "a")) (show (Path.relative-to "/a/./" "/a//b/c")) (show (Path.under? "src" "src/lib/../a")) (show (Path.under? "src" "src/../a")) (show (Path.relative-to "." "x"))]
-}
+Main: {
+  main: [(inspect (Path.relative-to "src" "src/")) (inspect (Path.relative-to "src" "src2/a")) (inspect (Path.relative-to "/a" "a/b")) (inspect (Path.relative-to "a/b" "a")) (inspect (Path.relative-to "/a/./" "/a//b/c")) (inspect (Path.under? "src" "src/lib/../a")) (inspect (Path.under? "src" "src/../a")) (inspect (Path.relative-to "." "x"))],
+},

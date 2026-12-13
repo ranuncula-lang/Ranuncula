@@ -49,9 +49,21 @@ let diag text ~severity ~code msg (pos : Errors.pos option) =
 
 (* message has the form "kind [code]: text" (same as natively) *)
 let warnings text =
-  List.map (fun (p, (m : Msg.t)) -> diag text ~severity:"warning" ~code:m.code (Errors.head Errors.Warning m ^ ": " ^ m.text) (Some p)) !Driver.warning_list
+  List.map (fun (p, (m : Msg.t)) -> diag text ~severity:"warning" ~code:m.code (Errors.head Errors.Warning m ^ ": " ^ Errors.safe ~keep_tab:false m.text) (Some p)) !Driver.warning_list
 
-let error_diag text k (m : Msg.t) pos = diag text ~severity:"error" ~code:m.code (Errors.head k m ^ ": " ^ m.text) pos
+let error_diag text k (m : Msg.t) pos =
+  let d = diag text ~severity:"error" ~code:m.code (Errors.head k m ^ ": " ^ Errors.safe ~keep_tab:false m.text) pos in
+  (* related positions of the error (N113): related = [{ from, to, message }] in UTF-16 *)
+  let rel = List.filter (fun ((q : Errors.pos), _) -> q.src.name = source_name) !Errors.related in
+  if rel <> [] then begin
+    let u = utf16_index text in
+    let item ((q : Errors.pos), note) =
+      Js.Unsafe.obj
+        [| ("from", Js.Unsafe.inject (u q.off)); ("to", Js.Unsafe.inject (u (Highlight.token_end text q.off))); ("message", js_str (Errors.safe ~keep_tab:false note)) |]
+    in
+    Js.Unsafe.set d "related" (js_arr (List.map item rel))
+  end;
+  d
 
 (* failures from outside OCaml during a run (JS RangeError etc.) *)
 let other_error text e =
@@ -92,7 +104,7 @@ let source_text source =
       (Js.Unsafe.obj
          [|
            ("severity", js_str "error");
-           ("message", js_str (Errors.head Errors.Syntax m ^ ": " ^ m.text));
+           ("message", js_str (Errors.head Errors.Syntax m ^ ": " ^ Errors.safe ~keep_tab:false m.text));
            ("from", Js.Unsafe.inject i);
            ("to", Js.Unsafe.inject (i + 1));
            ("code", js_str m.code);
@@ -196,7 +208,7 @@ let tokenize source =
 let nesting_limit _ =
   let m = Driver.nesting_limit_msg () in
   Js.Unsafe.obj
-    [| ("severity", js_str "error"); ("message", js_str (Errors.head Errors.Syntax m ^ ": " ^ m.text)); ("from", Js.Unsafe.inject 0); ("to", Js.Unsafe.inject 0); ("code", js_str m.code) |]
+    [| ("severity", js_str "error"); ("message", js_str (Errors.head Errors.Syntax m ^ ": " ^ Errors.safe ~keep_tab:false m.text)); ("from", Js.Unsafe.inject 0); ("to", Js.Unsafe.inject 0); ("code", js_str m.code) |]
 
 let provide name bytes = Sysio.provide (Js.to_string name) (Typed_array.String.of_uint8Array bytes)
 

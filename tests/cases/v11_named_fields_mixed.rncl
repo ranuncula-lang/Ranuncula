@@ -1,9 +1,9 @@
 ;; error: E0335
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
-  type T: C (x Num) Num
-  main: 1
-}
+Main: {
+  type T: | C (x Num) Num,
+  main: 1,
+},

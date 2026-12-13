@@ -1,10 +1,10 @@
 ;; expect: ["True" "[0 1 2 3]" "Set.of [1 2 3]"]
 ;; D42 / example of spec "Set"
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
-  s: Set.of [3 1 2]
-  main: [(show (Set.has? 2 s)) (show (Set.to-list (Set.insert 0 s))) (show s)]
-}
+Main: {
+  s: Set.of [3 1 2],
+  main: [(inspect (Set.has? 2 s)) (inspect (Set.to-list (Set.insert 0 s))) (inspect s)],
+},

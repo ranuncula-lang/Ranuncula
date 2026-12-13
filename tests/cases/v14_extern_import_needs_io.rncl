@@ -1,11 +1,11 @@
 ;; error: E0436
 ;; spec "Purity": declaring a function of a module with imports with a type without Io is an error
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 
-ns Main {
-  count: Unit -> Num
-  count: extern "wasm_modules/ext_wasi.wasm" "count"
-  main: count Unit
-}
+Main: {
+  count: Unit -> Num,
+  count: extern "wasm_modules/ext_wasi.wasm" "count",
+  main: count Unit,
+},

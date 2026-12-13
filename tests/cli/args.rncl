@@ -1,8 +1,8 @@
 ;; D49: Io.args returns only the arguments passed to the program, in order
 project {
-  entry: Main.main
-}
+  entry: Main.main,
+},
 main: do {
-  args <- Io.args
-  Io.println (show args)
-}
+  args <- Io.args,
+  Io.println (inspect args),
+},

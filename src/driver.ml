@@ -57,7 +57,7 @@ let run_tests codes =
   String.concat "\n" (lines @ [ Printf.sprintf ";; tests: %d, passed: %d" (List.length lines) passed ])
 
 (* the version shared by Ranuncula and Rana (Major.Patch.Fix; reference "Versioning") *)
-let version = "0.8.0"
+let version = "0.8.1"
 
 (* Major.Patch of the running Rana; the #project spec item is compared with it *)
 let version_mp = match String.split_on_char '.' version with a :: b :: _ -> a ^ "." ^ b | _ -> version
@@ -388,11 +388,18 @@ let default_max_memory () =
 let max_memory_msg what v =
   Msg.p "E0802" "invalid value for %s: %s (write a whole number of at least 1K with the unit K, M or G, such as 512M, or `none` for no limit)" what v
 
-(* the limit from RANA_MAX_MEMORY, or the default. An invalid value is the error E0802 (N118), raised as a syntax error
-   without a position *)
+(* the default limit. RANA_MAX_MEMORY is read by memory_from_env, only where the limit applies (N123) *)
 let setup_memory () =
-  Runtime.max_memory :=
-    (match Sys.getenv_opt "RANA_MAX_MEMORY" with
-    | Some s -> (match parse_size s with Some v -> v | None -> raise (Errors.Error (Errors.Syntax, max_memory_msg "RANA_MAX_MEMORY" (Errors.safe s), None)))
-    | None -> default_max_memory ());
+  Runtime.max_memory := default_max_memory ();
   Gc.set { (Gc.get ()) with Gc.minor_heap_size = 4 * 1024 * 1024; Gc.space_overhead = 200 }
+
+(* the limit from RANA_MAX_MEMORY, if it is set. Called only by the subcommands that evaluate (run, test, repl, -e) and
+   only when --max-memory is not given (N123, N124). An invalid value is the error E0802 (N118), raised as a syntax error
+   without a position *)
+let memory_from_env () =
+  match Sys.getenv_opt "RANA_MAX_MEMORY" with
+  | Some s -> (
+      match parse_size s with
+      | Some v -> Runtime.max_memory := v
+      | None -> raise (Errors.Error (Errors.Syntax, max_memory_msg "RANA_MAX_MEMORY" (Errors.safe s), None)))
+  | None -> ()

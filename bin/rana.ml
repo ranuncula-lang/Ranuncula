@@ -5,7 +5,8 @@
    With FILE, only that file is read (its #project is ignored with a warning; N56), and the file's folder is the project folder.
    Without it, the current folder is read as the project folder (reference "Sources to read").
    Everything after FILE (or -e SOURCE, or --) is passed to the program as arguments seen by io.args.
-   SIZE has the form 512M or 2G, or none for no limit. It can also be set with the environment variable RANA_MAX_MEMORY *)
+   SIZE has the form 512M or 2G, or none for no limit. It can also be set with the environment variable RANA_MAX_MEMORY,
+   which is read only by the subcommands that evaluate and only when --max-memory is not given *)
 open Ranuncula
 
 let usage () =
@@ -21,13 +22,14 @@ let usage () =
 let exit_code_of = function Errors.Runtime -> 3 | _ -> 2
 
 let () =
-  (try Driver.setup_memory () with Errors.Error (_, m, _) -> Tools.cli_error m);
+  Driver.setup_memory ();
+  let memory_from_env () = try Driver.memory_from_env () with Errors.Error (_, m, _) -> Tools.cli_error m in
   let args = List.tl (Array.to_list Sys.argv) in
   (* tool commands (outside the reference): fmt, repl, doc, lsp *)
   (match args with
   | [ "--version" ] -> print_endline (Printf.sprintf "rana %s (%s)" Driver.version Driver.language_label); exit 0
   | "fmt" :: r -> Tools.fmt r
-  | "repl" :: r -> Tools.repl r
+  | "repl" :: r -> memory_from_env (); Tools.repl r
   | "doc" :: r -> Tools.doc r
   | "lsp" :: r -> Lsp.main r
   | _ -> ());
@@ -39,17 +41,24 @@ let () =
     | r -> (Driver.Run, r)
   in
   (* options for rana itself (written before FILE and -e) *)
+  let given = ref false in
   let rec opts = function
     | ("-h" | "--help") :: _ -> print_endline (usage ()); exit 0
     | "--max-memory" :: v :: r -> (
         match Driver.parse_size v with
-        | Some n -> Runtime.max_memory := n; opts r
+        | Some n -> Runtime.max_memory := n; given := true; opts r
         | None -> Tools.cli_error (Driver.max_memory_msg "--max-memory" (Errors.safe v)))
     | r -> r
   in
   (* target to run: FILE, -e SOURCE, or the current folder if neither. Everything after it is arguments for the program *)
+  let rest = opts args in
+  (* RANA_MAX_MEMORY is checked only where the limit applies: subcommands that evaluate (run, test and -e with every
+     subcommand; `rana check` of files does not evaluate and uses no limit) and only when --max-memory does not override
+     it (N123, N124). The tool commands fmt, lsp and doc ignore it *)
+  let evaluates = match rest with "-e" :: _ -> true | _ -> mode <> Driver.Check in
+  if evaluates && not !given then memory_from_env ();
   let target, prog_args =
-    match opts args with
+    match rest with
     (* N101: with every subcommand, -e SOURCE is one REPL input *)
     | "-e" :: e :: r -> Prims.program_args := r; if mode = Driver.Test then Tools.test_once e else Tools.eval_once e
     | "--" :: r -> (`Dir, r)

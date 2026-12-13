@@ -70,7 +70,7 @@ let repl_cmd inputs = Printf.sprintf "printf '%%s\\n' %s | %s repl 2>&1 | tail -
 
 let () =
   (* exit codes: 0 for success, 2 for errors of the check stage, 3 for runtime failures, n for Io.exit n (1 outside 0-255) *)
-  check "--version" (r "--version") 0 (Some "rana 0.8.0 (Ranuncula 0.8 Beta)");
+  check "--version" (r "--version") 0 (Some "rana 0.8.1 (Ranuncula 0.8 Beta)");
   (* -e is one REPL input for every subcommand (N92, N101): an expression is evaluated and shown, bindings are defined; no entry is needed *)
   check "normal exit" (r ("-e " ^ src "+ 1 2")) 0 (Some "3");
   check "syntax error is 2" (r ("-e " ^ src "(1")) 2 None;
@@ -172,6 +172,21 @@ let () =
     (fun v -> check_err ("N118: RANA_MAX_MEMORY=" ^ v ^ " is E0802") (Printf.sprintf "RANA_MAX_MEMORY=%s %s" (src v) (r "-e 1")) 2 "" ("error [E0802]: invalid value for RANA_MAX_MEMORY: " ^ v))
     [ "abc"; "0"; "64m"; "-1G"; "" ];
   List.iter (fun v -> check ("N118: RANA_MAX_MEMORY=" ^ v) (Printf.sprintf "RANA_MAX_MEMORY=%s %s" v (r "-e 1")) 0 (Some "1")) [ "none"; "64M" ];
+  (* N123: RANA_MAX_MEMORY is checked only by the subcommands that evaluate (run, test, repl, -e); rana check of files
+     does not evaluate and uses no limit, so it ignores it, as fmt, lsp and doc do. N124: --max-memory overrides it unchecked *)
+  let ok_src = file "x: 1,\n" in
+  let bad = "RANA_MAX_MEMORY=bad " in
+  check "N123: check of a file ignores RANA_MAX_MEMORY" (bad ^ r ("check " ^ ok_src)) 0 (Some "Main.x: Num");
+  check "N123: fmt ignores RANA_MAX_MEMORY" (bad ^ r ("fmt --check " ^ ok_src)) 0 None;
+  check "N123: doc ignores RANA_MAX_MEMORY" (bad ^ r ("doc " ^ ok_src)) 0 None;
+  check "N123: lsp ignores RANA_MAX_MEMORY"
+    (Printf.sprintf "printf 'Content-Length: 44\\r\\n\\r\\n%s' | %s%s" {|{"jsonrpc":"2.0","id":1,"method":"shutdown"}|} bad (r "lsp")) 0
+    (Some "Content-Length: 38\r\n\r\n{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":null}");
+  List.iter
+    (fun (name, cmd) -> check_err ("N123: " ^ name ^ " checks RANA_MAX_MEMORY") (bad ^ cmd) 2 "" "error [E0802]: invalid value for RANA_MAX_MEMORY: bad")
+    [ ("run", r ("run " ^ ok_src)); ("test", r ("test " ^ ok_src)); ("check -e", r "check -e 1"); ("test -e", r "test -e 1"); ("repl", "echo :quit | " ^ bad ^ r "repl") ];
+  check "N124: --max-memory overrides an invalid RANA_MAX_MEMORY unchecked" (bad ^ r "--max-memory 1G -e 1") 0 (Some "1");
+  check "N124: --max-memory none with an invalid RANA_MAX_MEMORY" (bad ^ r ("run --max-memory none " ^ file "project { entry: Main.main, },\nmain: 2,\n")) 0 (Some "2");
   check_err "N118: the limit of RANA_MAX_MEMORY applies" (Printf.sprintf "RANA_MAX_MEMORY=64M %s" (r ("-e " ^ src "Text.repeat 100000000 \"abcdefgh\" |> Text.length"))) 3 "" "R0001";
   check "N118: --max-memory none lifts the limit of RANA_MAX_MEMORY" (Printf.sprintf "RANA_MAX_MEMORY=64M %s" (r ("--max-memory none -e " ^ src "Text.repeat 10000000 \"abcdefgh\" |> Text.length"))) 0 (Some "80000000");
   (* N119: inspect round trip: pasting the result of inspect as source gives the same value *)

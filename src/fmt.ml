@@ -41,7 +41,14 @@ let scan text start =
   let toks = ref [] in
   let i = ref start and nl = ref 0 and sp = ref 0 in
   let line_start = ref (let k = ref start in while !k > 0 && text.[!k - 1] <> '\n' do decr k done; !k) in
-  let column j = let c = ref 0 in for k = !line_start to j - 1 do if Char.code text.[k] land 0xC0 <> 0x80 then incr c done; !c in
+  (* C6: the column is counted on from the last token of the same line, so a long line costs linear time *)
+  let col_pos = ref (-1) and col_val = ref 0 in
+  let column j =
+    if !col_pos < !line_start || !col_pos > j then (col_pos := !line_start; col_val := 0);
+    for k = !col_pos to j - 1 do if Char.code text.[k] land 0xC0 <> 0x80 then incr col_val done;
+    col_pos := j;
+    !col_val
+  in
   (* lambda parameters: the depth of brackets where a `\` was seen, until its `.` *)
   let depth = ref 0 and lam = ref None in
   let push_at j k s = toks := { k; s; nl = !nl; sp = !sp; c = column j } :: !toks; nl := 0; sp := 0 in

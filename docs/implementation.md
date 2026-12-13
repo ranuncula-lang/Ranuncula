@@ -54,6 +54,8 @@ Some forms need types to expand, so the checker expands them: `case`, `#record(`
 3. expands `case` into applications of the value to its arms (section 5);
 4. produces `Runtime.code` for each definition. The code refers to variables by position, not by name.
 
+Types (`src/types.ml`) are graphs, not trees: instantiating a scheme shares the types it is applied to, so `f1: \x. f0 (f0 x)` and the like can have a type whose printed form doubles at each step. Every traversal that may meet such a type (occurs check, unification, free variables, copying, comparison, the fingerprint `type_sig` used to see whether instance selection has settled) visits each shared node once, keyed by physical identity (`Types.PH`). Printing stops after `Types.show_budget` nodes. Local names are looked up through `local_count` first, so a name no local binds (such as `Io.println`) does not walk the whole scope; this keeps a long `do` block close to linear.
+
 Errors are raised as `Errors.Error (kind, message, position)` with a message from `Msg.p "E0xxx" "text"`. All texts are in `src/msg/messages.tsv`; see [12. Common changes](#12-common-changes).
 
 ## 5. The intermediate code

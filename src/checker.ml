@@ -108,6 +108,26 @@ let pending_apps_reset_hook = ref (fun () -> ())
 let pending_apps_reset () = !pending_apps_reset_hook ()
 let level = ref 0
 let scope : frame list ref = ref [] (* head is the innermost *)
+let scope_len = ref 0 (* List.length !scope, kept so that depth () is O(1) (C5) *)
+let push_frame f = scope := f :: !scope; incr scope_len
+let pop_frame () = match !scope with _ :: rest -> scope := rest; decr scope_len | [] -> ()
+
+(* C5: how many frames of scope bind each name, so that a name no local binds (a global such as `Io.println`) is not
+   looked up through every frame. Kept by push_bind_frame and pop_bind_frame *)
+let local_count : (string, int) Hashtbl.t = Hashtbl.create 64
+let frame_names = function FBind b -> [ b.bname ] | FGroup frs -> Array.to_list (Array.map (fun b -> b.bname) frs) | _ -> []
+let push_bind_frame f =
+  List.iter (fun n -> Hashtbl.replace local_count n (1 + Option.value (Hashtbl.find_opt local_count n) ~default:0)) (frame_names f);
+  push_frame f
+let pop_bind_frame () =
+  match !scope with
+  | f :: rest ->
+      List.iter
+        (fun n -> match Hashtbl.find_opt local_count n with Some c when c > 1 -> Hashtbl.replace local_count n (c - 1) | _ -> Hashtbl.remove local_count n)
+        (frame_names f);
+      scope := rest; decr scope_len
+  | [] -> ()
+let reset_scope l = scope := l; scope_len := List.length l; Hashtbl.reset local_count; List.iter (fun f -> List.iter (fun n -> Hashtbl.replace local_count n (1 + Option.value (Hashtbl.find_opt local_count n) ~default:0)) (frame_names f)) l
 let pending : ph list ref = ref []
 let globals : (string, entry) Hashtbl.t = Hashtbl.create 64 (* prelude names *)
 
@@ -284,13 +304,13 @@ let warn_hides_entry name pos = function
 let warn_hides name pos = warn_hides_entry name pos (resolve_value name)
 
 let reset () =
-  level := 0; scope := []; pending := []; Hashtbl.reset globals; tenv := base_tenv;
+  level := 0; reset_scope []; pending := []; Hashtbl.reset globals; tenv := base_tenv;
   root := new_ns [] None; cur_ns := None; local_types := SMap.empty;
   codes := [||]; ncodes := 0; Hashtbl.reset slot_names; printable := []; report := []; in_prelude := true; clear_trail ();
   warnings := []; Hashtbl.reset deprecated; prelude_globals := None; prelude_tenv := None; user_defs := []
 
 let set_level l = level := l; unfold_level := l
-let depth () = List.length !scope - 1 (* distance to the dictionary frame (the outermost) *)
+let depth () = !scope_len - 1 (* distance to the dictionary frame (the outermost) *)
 
 let is_type_name n =
   let upper c = c >= 'A' && c <= 'Z' in
@@ -430,9 +450,9 @@ let add_ph group t pos =
   p
 
 let begin_def () =
-  scope := [ FDicts ]; set_level 1; pending := []; pending_apps_reset ();
+  reset_scope [ FDicts ]; set_level 1; pending := []; pending_apps_reset ();
   def_vm := { vlevel = 1; vars = []; order = [] }
-let end_def () = clear_trail (); scope := []; set_level 0; pending := []
+let end_def () = clear_trail (); reset_scope []; set_level 0; pending := []
 
 let instantiate lvl sch =
   let mapping = ref [] in
@@ -463,12 +483,27 @@ let open_rows t =
    so inferred types read `Eff {Io (Fail Error)} Num` (A43-6). Uses reopen it *)
 let close_rows (ts : ty list) =
   let count = Hashtbl.create 16 in
+  (* C4: a node reached a second time (shared) makes every variable under it occur more than once; each node is
+     visited at most twice *)
+  let seen = PH.create 16 and many_seen = PH.create 16 in
+  let rec many t =
+    match prune t with
+    | TVar v -> Hashtbl.replace count v.vid 2
+    | t when composite t && PH.mem many_seen t -> ()
+    | t -> (
+        if composite t then PH.add many_seen t ();
+        match t with TCon (_, args) -> List.iter many args | TFun (a, b) | TApp (a, b) | TExt (a, b) -> many a; many b | _ -> ())
+  in
   let rec cnt t =
     match prune t with
     | TVar v -> Hashtbl.replace count v.vid (1 + Option.value (Hashtbl.find_opt count v.vid) ~default:0)
-    | TCon (_, args) -> List.iter cnt args
-    | TFun (a, b) | TApp (a, b) | TExt (a, b) -> cnt a; cnt b
-    | TRigid _ | TParam _ | TEmpty -> ()
+    | t when composite t && PH.mem seen t -> many t
+    | t -> (
+        if composite t then PH.add seen t ();
+        match t with
+        | TCon (_, args) -> List.iter cnt args
+        | TFun (a, b) | TApp (a, b) | TExt (a, b) -> cnt a; cnt b
+        | _ -> ())
   in
   List.iter cnt ts;
   let rec go pos t =
@@ -490,14 +525,14 @@ let replace_rigids pairs t =
 
 (* ---- type expressions ---- *)
 let vm_get vm name =
-  if name = "_" then (let v = new_var vm.vlevel in vm.order <- vm.order @ [ v ]; v)
+  if name = "_" then (let v = new_var vm.vlevel in vm.order <- v :: vm.order; v)
   else
     match List.assoc_opt name vm.vars with
     | Some v -> v
     | None ->
         let v = new_var ~hint:name vm.vlevel in
         vm.vars <- (name, v) :: vm.vars;
-        vm.order <- vm.order @ [ v ];
+        vm.order <- v :: vm.order;
         v
 
 let rec resolve_type name pos : tdef option =
@@ -1026,16 +1061,16 @@ let rec infer e =
       (app.result, R.App (cf, List.map snd targs))
   | A.Lam (types, body, _) ->
       let ps = List.map (conv_type (Some !def_vm)) types in
-      scope := FLam ps :: !scope;
+      push_frame (FLam ps);
       let tb, cb = infer body in
-      scope := List.tl !scope;
+      pop_frame ();
       (fun_chain ps tb, R.Lam (List.length ps, cb))
   | A.SLam (n, body, pos) ->
       let ps = List.init n (fun _ -> new_var !level) in
       ignore pos;
-      scope := FSLam ps :: !scope;
+      push_frame (FSLam ps);
       let tb, cb = infer body in
-      scope := List.tl !scope;
+      pop_frame ();
       (fun_chain ps tb, R.Lam (n, cb))
   | A.Bind (name, rhs, body, pos) -> local_def name rhs body pos None
   | A.LetRec (entries, body, pos) -> infer_letrec entries body pos
@@ -1103,7 +1138,7 @@ and infer_var name pos =
         | _ :: rest -> find_local (i + 1) rest
         | [] -> None
       in
-      match find_local 0 !scope with
+      match if Hashtbl.mem local_count name then find_local 0 !scope else None with
       | Some r -> r
       | None -> (
           match resolve_value_full ~pos name with
@@ -1263,9 +1298,9 @@ and infer_handle c arms _pos =
   let arm_code (fn : A.expr) ps =
     match fn with
     | A.Lam (_, body, _) ->
-        scope := FLam ps :: !scope;
+        push_frame (FLam ps);
         let tb, cb = infer body in
-        scope := List.tl !scope;
+        pop_frame ();
         let wrap =
           if is_eff_type tb then (unify_at out tb (A.pos_of body) "the arm of `handle` has a different type from the result of `handle`"; false)
           else (unify_at b tb (A.pos_of body) "the arm of `handle` has a different type from the result of `handle`"; true)
@@ -1287,8 +1322,7 @@ and infer_handle c arms _pos =
   (out, Prims.handle_code cc op_codes pure_code)
 
 (* ---- bindings inside expressions (local) ---- *)
-and locally_bound name =
-  List.exists (function FBind b -> b.bname = name | FGroup frs -> Array.exists (fun b -> b.bname = name) frs | _ -> false) !scope
+and locally_bound name = Hashtbl.mem local_count name
 
 (* the entry of a name for `@` (A8): not a local binding *)
 and group_entry name pos =
@@ -1340,7 +1374,7 @@ and infer_letrec entries body pos =
            { bname = n; bpos = p; mono = Some mono; bscheme = None })
          entries)
   in
-  scope := FGroup frs :: !scope;
+  push_bind_frame (FGroup frs);
   let codes =
     List.mapi
       (fun j (n, _, ann, rhs) ->
@@ -1367,7 +1401,7 @@ and infer_letrec entries body pos =
       if cyclic then List.iter (fun j -> let n, p, _, rhs = arr.(j) in self_checks := (p, n, rhs) :: !self_checks) comp)
     (sccs (List.init (Array.length arr) Fun.id) succ);
   let tb, cb = infer body in
-  scope := List.tl !scope;
+  pop_bind_frame ();
   (tb, R.BindN (codes, cb))
 
 and local_def name rhs body pos ann =
@@ -1378,13 +1412,13 @@ and local_def name rhs body pos ann =
   set_level (outer + 1);
   let mono = match ann with Some a -> a | None -> new_var !level in
   let fr = { bname = name; bpos = pos; mono = Some mono; bscheme = None } in
-  scope := FBind fr :: !scope;
+  push_bind_frame (FBind fr);
   if !recording && not !in_prelude && name <> "" && name.[0] <> '#' then rec_locals := (pos, name, mono) :: !rec_locals;
   let t, crhs = infer rhs in
   set_level outer;
   unify_at mono t (A.pos_of rhs) (Printf.sprintf "the types of the uses of `%s` do not match" name);
   let tb, cb = infer body in
-  scope := List.tl !scope;
+  pop_bind_frame ();
   (tb, R.Bind (crhs, cb))
 
 (* A43-8: decide each `x <- e` on a Result: a Fail operation in an Eff do (Fail.from-result e), otherwise the Result itself *)
@@ -2838,10 +2872,17 @@ let check_sources ?(need_main = true) ?(entry : (string * pos) option) (nss : De
     end_def ()
   in
   (* ---- stage C: checking including instance selection. Repeat until the dictionary arguments stop changing ---- *)
+  (* compared between rounds; a fingerprint rather than the printed types, which can be exponentially long (C4) *)
   let signature () =
-    List.map (fun p -> match p.pl_def with Some g -> cons_text g.gsch | None -> "") plains
-    @ List.map (fun p -> match p.po_def with Some g -> cons_text g.gsch | None -> "") polys
-    @ List.map (fun i -> cons_text i.ischeme) !user_insts
+    let one s =
+      let st = new_sig_state () in
+      let r = type_sig st s.sty in
+      let cs = List.map (fun (g, ct) -> g.gname ^ ":" ^ string_of_int (type_sig st ct)) s.cons in
+      Buffer.contents st.sbuf ^ "|" ^ string_of_int r ^ "|" ^ String.concat "," cs
+    in
+    List.map (fun p -> match p.pl_def with Some g -> one g.gsch | None -> "") plains
+    @ List.map (fun p -> match p.po_def with Some g -> one g.gsch | None -> "") polys
+    @ List.map (fun i -> one i.ischeme) !user_insts
   in
   let rec iterate k prev =
     List.iter process_plains plain_sccs;

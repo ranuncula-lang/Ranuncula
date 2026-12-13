@@ -18,6 +18,10 @@ export const overrides = {
   "err_sugar_pos.rncl": { error: "E0548", errorAt: [8, 14] },
   "v30_e0540_at_definition.rncl": { error: "E0540", errorAt: [9, 1] },
   "v31_n113_e0616_related.rncl": { error: "E0616", errorAt: [5, 1] },
+  "v32_s3_core_type_namespace.rncl": { error: "E0508", errorAt: [5, 1] },
+  "v32_s3_core_type_namespace_nested.rncl": { error: "E0508", errorAt: [6, 3] },
+  "v32_s4_no_hint.rncl": { error: "E0296", errorAt: [6, 11] },
+  "v32_s4_rect_hint.rncl": { error: "E0509", errorAt: [6, 9] },
 
   // Extensions with WASI or other imports
   "n32_extern_shared_instance.rncl": wasi,
@@ -26,6 +30,7 @@ export const overrides = {
   "v14_extern_import_needs_io.rncl": wasi,
   "v14_extern_io_not_run.rncl": wasi,
   "v14_extern_io_state.rncl": wasi,
+  "v32_a1_run_io_extern.rncl": wasi,
   "v14_extern_unknown_import.rncl": { error: importErr + " (import: env.host_thing)" },
   "v15_extern_io_constant_args.rncl": wasi,
   "v15_extern_io_constant_not_run.rncl": wasi,

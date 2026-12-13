@@ -40,9 +40,35 @@ pub struct Host {
     wasi_env: Vec<(String, String)>,
 }
 
+/// B4: by default wasmtime reserves more than 4 GiB of address space per linear memory (plus guard pages), which fails
+/// under an address-space limit such as `ulimit -v`. Under such a limit, reserve only what the memory needs (it is moved
+/// when it grows, and accesses are bounds-checked explicitly, which is slower), so the address space used follows the
+/// memory actually used. Without a limit, keep the default (faster: no explicit bounds checks).
+fn address_space_limited() -> bool {
+    // Linux: the line "Max address space  <soft>  <hard>  bytes" of /proc/self/limits
+    match std::fs::read_to_string("/proc/self/limits") {
+        Ok(s) => s
+            .lines()
+            .find(|l| l.starts_with("Max address space"))
+            .and_then(|l| l.split_whitespace().nth(3))
+            .map_or(false, |soft| soft != "unlimited" && soft.parse::<u64>().map_or(false, |n| n < (64u64 << 30))),
+        Err(_) => false,
+    }
+}
+
 fn engine() -> &'static Engine {
     static E: OnceLock<Engine> = OnceLock::new();
-    E.get_or_init(Engine::default)
+    E.get_or_init(|| {
+        if !address_space_limited() {
+            return Engine::default();
+        }
+        let mut c = wasmtime::Config::new();
+        c.memory_reservation(0);
+        c.memory_guard_size(0);
+        c.memory_reservation_for_growth(1 << 20);
+        c.memory_may_move(true);
+        Engine::new(&c).unwrap_or_default()
+    })
 }
 
 unsafe fn slice<'a>(p: *const u8, n: usize) -> &'a [u8] {

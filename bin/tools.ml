@@ -29,9 +29,11 @@ let fmt args =
   | Some a -> cli_error ~usage:"usage: rana fmt [--check] [FILE...]" (Msg.p "E0801" "unknown option: %s" a)
   | None -> ());
   let format name text =
-    match parse_check name text with
-    | () -> Fmt.format text
+    (* B2: nesting too deep for the parser or the formatter is E0601, as in rana check *)
+    match parse_check name text; Fmt.format text with
+    | out -> out
     | exception Errors.Error (k, msg, pos) -> prerr_endline (Errors.render k msg pos); exit 2
+    | exception Stack_overflow -> prerr_endline (Errors.render Errors.Syntax (Driver.nesting_limit_msg ()) None); exit 2
   in
   let need = ref false in
   if files = [] then begin

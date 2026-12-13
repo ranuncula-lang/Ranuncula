@@ -119,7 +119,12 @@ let num_pow a e =
       else if Z.equal x Z.minus_one then VInt (if Z.is_even y then Z.one else Z.minus_one)
       (* the limit is 2^40 (compared in Z; the browser build with 31-bit int cannot build 1 lsl 40) *)
       else if Z.gt y Num.pow_big || not (Z.fits_int y) then Runtime.out_of_memory ()
-      else VInt (Z.pow x (Z.to_int y))
+      else
+        (* B1, C1: the size of the result before Z.pow (GMP cannot hold more than about 2^37 bits) *)
+        let bits = Z.mul (Z.of_int (Z.numbits x)) y in
+        if Z.gt bits Num.pow_bits_max then Runtime.out_of_memory ();
+        Runtime.check_alloc (Z.div bits (Z.of_int 8));
+        VInt (Z.pow x (Z.to_int y))
   | _ -> num_v (Num.pow ~too_big:Runtime.out_of_memory (numq a) (int e))
 
 let num_text th = match force th with VInt i -> Z.to_string i | VRat q -> Num.to_text q | _ -> "?"
@@ -385,7 +390,7 @@ let seed th = Xoshiro.of_bytes (txt th)
 let exit_code c = if Z.geq c Z.zero && Z.leq c (Z.of_int 255) then Z.to_int c else 1
 
 (* a function that takes its argument unevaluated and returns an Io value holding the operation *)
-let action ?(fails = false) aname parity arun = (parity, fun args -> VIo (IoAct ({ aname; arun; afails = fails }, args)))
+let action ?(fails = false) ?(stdio = false) aname parity arun = (parity, fun args -> VIo (IoAct ({ aname; arun; afails = fails; astdio = stdio }, args)))
 
 (* ---- running a computation (A43): operations, deep handlers and resume ----
    The frames of the running computation are a list (top first), not the OCaml stack, so loops such as
@@ -489,9 +494,9 @@ let test_run_io lines comp =
       set_input input;
       out_fn := Buffer.add_string out;
       err_fn := (fun _ -> ());
-      let allowed = [ "Io.print"; "Io.println"; "Io.eprint"; "Io.read-line"; "Io.read-all" ] in
+      (* allowed by the operation itself, never by its name: an extern function named like a built-in is not allowed (A1) *)
       let perform a args =
-        if List.mem a.aname allowed then a.arun args
+        if a.astdio then a.arun args
         else Errors.runtime_err (Msg.p "R0010" "Test.run-io: the operation `%s` is not standard input or output (handle it with `handle`)" a.aname)
       in
       let v = run_eff ~perform comp in
@@ -549,13 +554,13 @@ let run_program prog args input =
 
 let io_table : (string * (string * (int * (thunk list -> value)))) list =
   [
-    ("Io.print", ("Text -> Io Unit", action "Io.print" 1 (fun l -> !out_fn (txt (arg l 0)); unit_v)));
-    ("Io.println", ("Text -> Io Unit", action "Io.println" 1 (fun l -> !out_fn (txt (arg l 0) ^ "\n"); unit_v)));
-    ("Io.eprint", ("Text -> Io Unit", action "Io.eprint" 1 (fun l -> !err_fn (txt (arg l 0) ^ "\n"); unit_v)));
+    ("Io.print", ("Text -> Io Unit", action ~stdio:true "Io.print" 1 (fun l -> !out_fn (txt (arg l 0)); unit_v)));
+    ("Io.println", ("Text -> Io Unit", action ~stdio:true "Io.println" 1 (fun l -> !out_fn (txt (arg l 0) ^ "\n"); unit_v)));
+    ("Io.eprint", ("Text -> Io Unit", action ~stdio:true "Io.eprint" 1 (fun l -> !err_fn (txt (arg l 0) ^ "\n"); unit_v)));
     ( "Io.read-line",
-      ("Io (Maybe Text)", action "Io.read-line" 0 (fun _ -> match !read_line_fn () with Some s -> some_v (ready (VText (utf8_lossy (strip_cr s)))) | None -> none_v)) );
+      ("Io (Maybe Text)", action ~stdio:true "Io.read-line" 0 (fun _ -> match !read_line_fn () with Some s -> some_v (ready (VText (utf8_lossy (strip_cr s)))) | None -> none_v)) );
     (* if standard input is not valid UTF-8, invalid parts become U+FFFD (N44, 0.18.0) *)
-    ("Io.read-all", ("Io Text", action "Io.read-all" 0 (fun _ -> VText (utf8_lossy (!read_all_fn ())))));
+    ("Io.read-all", ("Io Text", action ~stdio:true "Io.read-all" 0 (fun _ -> VText (utf8_lossy (!read_all_fn ())))));
     ( "Io.read-file", ( "Text -> Eff {Io (Fail Error)} Text", action ~fails:true "Io.read-file" 1 (fun l -> read_file (txt (arg l 0)))));
     (* D64: read and write the content as raw bytes (not checked as UTF-8) *)
     ("Io.read-all-bytes", ("Io Bytes", action "Io.read-all-bytes" 0 (fun _ -> VBytes (!read_all_fn ()))));
@@ -750,7 +755,10 @@ let table : (string * (string * int * (thunk list -> value))) list =
             let n = int n and s = txt s in
             if Z.sign n <= 0 || s = "" then VText ""
             else if Z.gt (Z.mul n (Z.of_int (String.length s))) (Z.of_int (Sys.max_string_length / 2)) then Runtime.out_of_memory ()
-            else VText (Textfns.repeat (Z.to_int n) s)) ) );
+            else (
+              (* C1: the size of the result before it is made *)
+              Runtime.check_alloc (Z.mul n (Z.of_int (String.length s)));
+              VText (Textfns.repeat (Z.to_int n) s))) ) );
     ("Text.reverse", ("Text -> Text", 1, fun l -> VText (Textfns.reverse (txt (arg l 0)))));
     (* paths (reference "Paths", D51): pure functions treating paths as strings *)
     ("Path.join", ("Text -> Text -> Text", 2, bin (fun a b -> VText (Pathfns.join (txt a) (txt b)))));

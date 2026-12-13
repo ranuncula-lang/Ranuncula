@@ -63,7 +63,7 @@ and io =
   | IoResume of resumption * thunk
 
 (* afails: the action returns a Result value; Err e becomes the operation Fail.fail e (A43-2) *)
-and action = { aname : string; arun : thunk list -> value; afails : bool }
+and action = { aname : string; arun : thunk list -> value; afails : bool; astdio : bool (* a built-in standard input/output operation (Test.run-io; A1) *) }
 
 (* arms of a handler: operation name, arm function (taking the arguments and resume), whether its value is wrapped in pure *)
 and handler = { hops : (string * thunk * bool) list; hpure : (thunk * bool) option }
@@ -107,6 +107,14 @@ let max_memory_kb = ref 0
 let out_of_memory () = Errors.runtime_err (Msg.p "R0001" "out of memory")
 
 let over_count = ref 0
+
+(* C1: a value of about `bytes` bytes (a Z.t) that is about to be made at once. Fails with R0001 before the allocation when it
+   alone exceeds the memory limit *)
+let check_alloc (bytes : Z.t) =
+  let limit_kb = if !max_memory_kb > 0 then !max_memory_kb else !max_memory / 1024 in
+  if limit_kb > 0 && Z.gt bytes (Z.mul (Z.of_int limit_kb) (Z.of_int 1024)) then out_of_memory ()
+
+let () = Num.size_check := check_alloc
 
 (* called right before evaluation starts (after type checking). The browser build takes its memory baseline here *)
 let eval_start : (unit -> unit) ref = ref (fun () -> ())

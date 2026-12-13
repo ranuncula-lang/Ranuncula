@@ -75,13 +75,19 @@ let under base p = relative_to base p <> None
 let seg_match pat s =
   (String.length s = 0 || s.[0] <> '.' || (String.length pat > 0 && pat.[0] = '.'))
   &&
+  (* C3: the usual greedy match that returns to the last `*` only, O(length of pat * length of s) at worst *)
   let n = String.length pat and m = String.length s in
-  let rec go i j =
-    if i = n then j = m
-    else if pat.[i] = '*' then go (i + 1) j || (j < m && go i (j + 1))
-    else j < m && pat.[i] = s.[j] && go (i + 1) (j + 1)
-  in
-  go 0 0
+  let i = ref 0 and j = ref 0 and star = ref (-1) and mark = ref 0 and result = ref None in
+  while !result = None do
+    if !j < m && !i < n && pat.[!i] <> '*' && pat.[!i] = s.[!j] then (incr i; incr j)
+    else if !i < n && pat.[!i] = '*' then (star := !i; mark := !j; incr i)
+    else if !j < m && !star >= 0 then (i := !star + 1; incr mark; j := !mark)
+    else if !j < m then result := Some false
+    else (
+      while !i < n && pat.[!i] = '*' do incr i done;
+      result := Some (!i = n))
+  done;
+  !result = Some true
 
 let has_star s = String.contains s '*'
 
@@ -101,7 +107,11 @@ let glob ~list_dir ~is_dir ~is_link ~exists pattern =
         let results = Hashtbl.create 16 in
         let names dir = match list_dir (fs dir) with Ok l -> List.filter String.is_valid_utf_8 l | Error _ -> [] in
         (* add what matches segs inside dir (dir is a path in result form; unreadable folders are skipped) *)
+        (* C3: a folder is visited once for each rest of the pattern (several `**` reach it in many ways) *)
+        let seen = Hashtbl.create 64 in
         let rec walk dir segs =
+          if not (Hashtbl.mem seen (dir, List.length segs)) then begin
+          Hashtbl.replace seen (dir, List.length segs) ();
           match segs with
           | [] -> if dir <> "" then Hashtbl.replace results dir ()
           | [ "**" ] ->
@@ -122,6 +132,7 @@ let glob ~list_dir ~is_dir ~is_link ~exists pattern =
                 (fun n -> if seg_match s n then let p = join dir n in if r = [] then walk p [] else if is_dir p then walk p r)
                 (names dir)
           | s :: r -> let p = join dir s in if r = [] then (if exists p then walk p []) else if is_dir p then walk p r
+          end
         in
         walk base rest;
         Ok (List.sort compare (Hashtbl.fold (fun k () acc -> k :: acc) results []))

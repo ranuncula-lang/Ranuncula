@@ -8,9 +8,25 @@
    Positions are UTF-8 code units if the client offers utf-8 in positionEncodings, otherwise UTF-16 code units (the LSP default). All strings are English (as in Rana itself) *)
 open Ranuncula
 
-(* ---- sending and receiving (Content-Length framing) ---- *)
-let inbuf = Buffer.create 65536
+(* ---- sending and receiving (Content-Length framing) ----
+   C7: the input is kept in one byte buffer with a start and a stop; a message is taken by moving the start, and the
+   search for the end of the headers resumes where it stopped, so receiving is linear in the size of the input *)
+let buf = ref (Bytes.create 65536)
+let bstart = ref 0 and bstop = ref 0 and scanned = ref 0
 let in_eof = ref false
+
+let append chunk n =
+  if !bstop + n > Bytes.length !buf then begin
+    let live = !bstop - !bstart in
+    let nb = if live + n <= Bytes.length !buf / 2 then !buf else Bytes.create (max 65536 (2 * (live + n))) in
+    Bytes.blit !buf !bstart nb 0 live;
+    scanned := max 0 (!scanned - !bstart);
+    bstart := 0;
+    bstop := live;
+    buf := nb
+  end;
+  Bytes.blit chunk 0 !buf !bstop n;
+  bstop := !bstop + n
 
 let fill timeout =
   (* wait up to timeout seconds and read what is available. true if something was read *)
@@ -19,34 +35,48 @@ let fill timeout =
   | _ ->
       let chunk = Bytes.create 65536 in
       let n = try Unix.read Unix.stdin chunk 0 65536 with Unix.Unix_error (Unix.EINTR, _, _) -> -1 in
-      if n = 0 then (in_eof := true; false) else (if n > 0 then Buffer.add_subbytes inbuf chunk 0 n; n > 0)
+      if n = 0 then (in_eof := true; false) else (if n > 0 then append chunk n; n > 0)
   | exception Unix.Unix_error (Unix.EINTR, _, _) -> false
 
-(* take one complete message from the buffer if there is one *)
+(* take one message from the buffer if one is complete: `Body text, or `Bad reason for headers without a valid
+   Content-Length (B3; the headers are dropped) *)
 let take_message () =
-  let s = Buffer.contents inbuf in
-  let rec find_sep i = if i + 3 >= String.length s then None else if String.sub s i 4 = "\r\n\r\n" then Some i else find_sep (i + 1) in
-  match find_sep 0 with
-  | None -> None
-  | Some h ->
-      let headers = String.split_on_char '\n' (String.sub s 0 h) in
+  let b = !buf in
+  let rec find_sep i =
+    if i + 3 >= !bstop then None
+    else if Bytes.get b i = '\r' && Bytes.get b (i + 1) = '\n' && Bytes.get b (i + 2) = '\r' && Bytes.get b (i + 3) = '\n' then Some i
+    else find_sep (i + 1)
+  in
+  match find_sep (max !bstart !scanned) with
+  | None ->
+      scanned := max !bstart (!bstop - 3);
+      None
+  | Some h -> (
+      scanned := h;
+      let headers = String.split_on_char '\n' (Bytes.sub_string b !bstart (h - !bstart)) in
       let len =
         List.find_map
           (fun l ->
             match String.index_opt l ':' with
             | Some k when String.lowercase_ascii (String.trim (String.sub l 0 k)) = "content-length" ->
-                int_of_string_opt (String.trim (String.sub l (k + 1) (String.length l - k - 1)))
+                let v = String.trim (String.sub l (k + 1) (String.length l - k - 1)) in
+                Some (if v <> "" && String.for_all (fun c -> c >= '0' && c <= '9') v then int_of_string_opt v else None)
             | _ -> None)
           headers
       in
-      let len = Option.value len ~default:0 in
-      if String.length s < h + 4 + len then None
-      else begin
-        let body = String.sub s (h + 4) len in
-        Buffer.clear inbuf;
-        Buffer.add_string inbuf (String.sub s (h + 4 + len) (String.length s - h - 4 - len));
-        Some body
-      end
+      match len with
+      | None | Some None ->
+          bstart := h + 4;
+          scanned := !bstart;
+          Some (`Bad "missing or invalid Content-Length")
+      | Some (Some len) ->
+          if !bstop - (h + 4) < len then None
+          else begin
+            let body = Bytes.sub_string b (h + 4) len in
+            bstart := h + 4 + len;
+            scanned := !bstart;
+            Some (`Body body)
+          end)
 
 let send v =
   let body = Json.to_string v in
@@ -613,10 +643,19 @@ let main args =
   | _ -> ());
   let rec loop () =
     (match take_message () with
-    | Some body -> (
+    | Some (`Bad m) -> respond_error Json.Null (-32700) ("parse error: " ^ m)
+    | Some (`Body body) -> (
+        (* B3: no message stops the server. A body that cannot be read is -32700, a failure while handling it -32603 *)
         match Json.parse body with
-        | msg -> (try handle msg with Stack_overflow | Not_found | Invalid_argument _ | Failure _ as e -> if Json.member "id" msg <> Json.Null then respond_error (Json.member "id" msg) (-32603) (Printexc.to_string e))
-        | exception Json.Parse_error m -> respond_error Json.Null (-32700) ("parse error: " ^ m))
+        | msg -> (
+            try handle msg with
+            | Exit -> raise Exit
+            | e -> (
+                let id = try Json.member "id" msg with _ -> Json.Null in
+                try if id <> Json.Null then respond_error id (-32603) (Printexc.to_string e) with _ -> ()))
+        | exception Json.Parse_error m -> respond_error Json.Null (-32700) ("parse error: " ^ m)
+        | exception (Stack_overflow | Out_of_memory) -> respond_error Json.Null (-32700) "parse error: nested too deeply"
+        | exception e -> respond_error Json.Null (-32700) ("parse error: " ^ Printexc.to_string e))
     | None ->
         if !in_eof then exit (if !shutdown then 0 else 1);
         (* if documents are waiting to be checked, wait delay seconds for further input. If none comes, check *)

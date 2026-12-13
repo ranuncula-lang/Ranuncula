@@ -56,3 +56,11 @@
  (modules lsp_test json)
  (libraries ranuncula rana_platform_native unix)
  (deps ../bin/rana.exe))
+
+(test
+ (name adversarial_test)
+ (modules adversarial_test)
+ (libraries unix)
+ (deps
+  ../bin/rana.exe
+  (source_tree cases)))

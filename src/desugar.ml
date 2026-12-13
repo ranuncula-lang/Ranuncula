@@ -102,6 +102,9 @@ let apply_alias al name =
       match List.assoc_opt first al with Some repl -> repl ^ String.sub name k (String.length name - k) | None -> name)
   | _ -> ( match List.assoc_opt name al with Some repl -> repl | None -> name)
 
+(* the names of core types (0.1: no namespace can define them again); they cannot name a namespace or an alias (S3, N117) *)
+let core_type_names = [ "Type"; "Num"; "Float"; "Text"; "Bytes"; "Array"; "Io"; "Eff" ]
+
 let alias_target target pos =
   if List.mem target !user_namespaces then "#root." ^ target
   else if List.mem target initial_namespaces then "#prelude." ^ target
@@ -114,6 +117,8 @@ let aliases_of items =
       | S.INsAlias (a, ap, target, tp) ->
           if Hashtbl.mem seen a then syntax_err ap (Msg.p "E0344" "the alias `%s` is defined twice in the same place" a);
           Hashtbl.replace seen a ();
+          if List.mem a core_type_names then
+            raise (Errors.Error (Errors.Type_err, Msg.p "E0508" "`%s` is a core type of the language and cannot be the name of a namespace" a, Some ap));
           if List.mem a !user_namespaces || List.mem a initial_namespaces then
             warnings := (ap, Msg.p "W0006" "the alias `%s` hides the namespace with the same name (`%s.x` refers to names through the alias)" a a) :: !warnings;
           Some (a, alias_target target tp)

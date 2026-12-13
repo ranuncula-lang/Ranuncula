@@ -102,7 +102,11 @@ let run_case path =
     (result = Ok want, Printf.sprintf "expected %s / actual %s" want (show result))
   else if starts_with ";; error: " first then
     let want = String.sub first 10 (String.length first - 10) in
-    ((match result with Error e -> matches want e | Ok _ -> false), Printf.sprintf "expected error %s / actual %s" want (show result))
+    (* `;; note: text` lines: the rendered error also contains these notes (N121) *)
+    let notes = List.filter_map (fun l -> if starts_with ";; note: " l then Some (": note: " ^ String.sub l 9 (String.length l - 9)) else None) lines in
+    let has e sub = let n = String.length sub in let rec go i = i + n <= String.length e && (String.sub e i n = sub || go (i + 1)) in go 0 in
+    ( (match result with Error e -> matches want e && List.for_all (has (snd e)) notes | Ok _ -> false),
+      Printf.sprintf "expected error %s%s / actual %s" want (String.concat "" (List.map (fun n -> " and" ^ n) notes)) (show result) )
   else (false, "no ;; expect: or ;; error: (or ;; out: lines) on the first line")
 
 let () =

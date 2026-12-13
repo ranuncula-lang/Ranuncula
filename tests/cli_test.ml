@@ -70,7 +70,7 @@ let repl_cmd inputs = Printf.sprintf "printf '%%s\\n' %s | %s repl 2>&1 | tail -
 
 let () =
   (* exit codes: 0 for success, 2 for errors of the check stage, 3 for runtime failures, n for Io.exit n (1 outside 0-255) *)
-  check "--version" (r "--version") 0 (Some "rana 0.7.0 (Ranuncula 0.7 Beta)");
+  check "--version" (r "--version") 0 (Some "rana 0.8.0 (Ranuncula 0.8 Beta)");
   (* -e is one REPL input for every subcommand (N92, N101): an expression is evaluated and shown, bindings are defined; no entry is needed *)
   check "normal exit" (r ("-e " ^ src "+ 1 2")) 0 (Some "3");
   check "syntax error is 2" (r ("-e " ^ src "(1")) 2 None;
@@ -154,12 +154,36 @@ let () =
   check_err "A3: a type error points into the input" (r ("-e " ^ src "+ 1 \"a\"")) 2 "" "<repl>:1:5: type error [E0403]";
   check_err "A3: an entry error points at the input" (r ("-e " ^ src "map")) 2 "" "<repl>:1:1: type error [E0459]";
   check_err "A3: definitions and expressions mixed" (r ("-e " ^ src "x: 1, + x 1")) 2 "" "<repl>:1:7: syntax error [E0806]";
+  check "N121: the S4 hint in the REPL is a note of E0296"
+    (repl_cmd [ "type Rect: | Rect Num Num"; "r: Rect 1 1" ]) 0
+    (Some "rana> ;; Rect\nrana> <repl>:1:9: syntax error [E0296]: `r: Rect ...` is read as a type annotation, because its right side starts with the type name `Rect`, and a type cannot contain what follows\n  r: Rect 1 1\n          ^\n<repl>:1:1: note: `r: Rect 1 1` is read as a type annotation, because its right side starts with a type name; if it is meant as a value, wrap the right side in parentheses: `r: (Rect 1 1)`\n  r: Rect 1 1\n  ^\nrana>");
   check "A3: a comment at the end of -e" (r ("-e " ^ src "+ 1 2 ; three")) 0 (Some "3");
   (* S6: --max-memory takes a positive decimal integer with an optional K, M or G *)
   List.iter
     (fun v -> check_err ("S6: --max-memory " ^ v ^ " is E0802") (r ("--max-memory " ^ src v ^ " -e 1")) 2 "" ("error [E0802]: invalid value for --max-memory: " ^ v))
     [ "0"; "1023"; "-5"; "0x100"; "1g"; "2KB"; "1_000K"; "99999999999999999999"; "8589934591G"; " 1G"; "" ];
   List.iter (fun v -> check ("S6: --max-memory " ^ v) (r ("--max-memory " ^ v ^ " -e 1")) 0 (Some "1")) [ "1024"; "1K"; "64M"; "2G" ];
+  (* N118: `none` means no limit; RANA_MAX_MEMORY has the same form and an invalid value is E0802, not ignored *)
+  List.iter (fun v -> check ("N118: --max-memory " ^ v) (r ("--max-memory " ^ v ^ " -e 1")) 0 (Some "1")) [ "none" ];
+  List.iter
+    (fun v -> check_err ("N118: --max-memory " ^ v ^ " is E0802") (r ("--max-memory " ^ src v ^ " -e 1")) 2 "" ("error [E0802]: invalid value for --max-memory: " ^ v))
+    [ "None"; "NONE"; "0K"; "64m"; "1k" ];
+  List.iter
+    (fun v -> check_err ("N118: RANA_MAX_MEMORY=" ^ v ^ " is E0802") (Printf.sprintf "RANA_MAX_MEMORY=%s %s" (src v) (r "-e 1")) 2 "" ("error [E0802]: invalid value for RANA_MAX_MEMORY: " ^ v))
+    [ "abc"; "0"; "64m"; "-1G"; "" ];
+  List.iter (fun v -> check ("N118: RANA_MAX_MEMORY=" ^ v) (Printf.sprintf "RANA_MAX_MEMORY=%s %s" v (r "-e 1")) 0 (Some "1")) [ "none"; "64M" ];
+  check_err "N118: the limit of RANA_MAX_MEMORY applies" (Printf.sprintf "RANA_MAX_MEMORY=64M %s" (r ("-e " ^ src "Text.repeat 100000000 \"abcdefgh\" |> Text.length"))) 3 "" "R0001";
+  check "N118: --max-memory none lifts the limit of RANA_MAX_MEMORY" (Printf.sprintf "RANA_MAX_MEMORY=64M %s" (r ("--max-memory none -e " ^ src "Text.repeat 10000000 \"abcdefgh\" |> Text.length"))) 0 (Some "80000000");
+  (* N119: inspect round trip: pasting the result of inspect as source gives the same value *)
+  let lit =
+    "\"" ^ String.concat "" (List.map (Printf.sprintf "\\u{%X}") (List.init 32 Fun.id @ [ 0x7F ] @ List.init 32 (fun i -> 0x80 + i)))
+    ^ " \\\" \\\\ \\\\( { } \\u{A0} \\u{200B} \\u{1F600} \\n\\t\\r end\""
+  in
+  List.iter
+    (fun (name, v) ->
+      let _, printed = sh (r ("-e " ^ src ("Io.println (inspect (" ^ v ^ "))"))) in
+      check ("N119: inspect round trip of " ^ name) (r ("-e " ^ src ("= (" ^ printed ^ ") (" ^ v ^ ")"))) 0 (Some "True"))
+    [ ("a text with every control character", lit); ("a list", "[" ^ lit ^ " \"b\"]"); ("Some", "Some " ^ lit); ("Pair", "Pair " ^ lit ^ " 1") ];
   check "D65: failure reason of test" (r ("test " ^ file "t: Test.eq \"a\" 1 2,")) 1 (Some "FAIL Main.t: a: actual 1, expected 2\n;; tests: 1, passed: 0");
   (* rana repl (tool): remembering definitions, multi-line input, continuation lines, :type, running Io *)
   check "repl: Num and Bytes" (repl_cmd [ "/ 1 3"; "0.5f"; "Bytes.of [1 2]"; ":type Bytes.of []"; "Debug.trace \"t\" 1" ]) 0

@@ -2575,7 +2575,7 @@ let check_sources ?(need_main = true) ?(entry : (string * pos) option) (nss : De
   let ns_list = ref [] in
   let rec build parent (x : Desugar.xns) =
     (* the names of core types cannot name a namespace either (S3) *)
-    if List.mem x.xname ("Eff" :: List.filter (fun n -> n <> "->" && n <> "Sum" && n <> "Fields") reserved_types) then
+    if List.mem x.xname Desugar.core_type_names then
       type_err x.xpos (Msg.p "E0508" "`%s` is a core type of the language and cannot be the name of a namespace" x.xname);
     if Hashtbl.mem parent.nchildren x.xname then
       type_err x.xpos (Msg.p "E0454" "there are two namespaces named `%s`" (String.concat "." x.xpath));

@@ -13,7 +13,7 @@ const check = (name, ok, got) => {
   console.log(`${ok ? "ok  " : "FAIL"} ${name}${ok ? "" : ` (${JSON.stringify(got)})`}`);
 };
 const keys = (d) => Object.keys(d).sort().join(",");
-check("version and languageVersion", rana.version === "0.7.0" && rana.languageVersion === "Ranuncula 0.7 Beta" && rana.specVersion === undefined, [rana.version, rana.languageVersion]);
+check("version and languageVersion", rana.version === "0.8.0" && rana.languageVersion === "Ranuncula 0.8 Beta" && rana.specVersion === undefined, [rana.version, rana.languageVersion]);
 const prog = (body) => "project {\n  entry: Main.main,\n},\n" + body;
 const bad = prog("not: \\(b Bool). b,\nmain: nothing,");
 
@@ -42,5 +42,10 @@ r = rana.check("x: 1,\ny: 2,\nMain: { z: 3, },");
 e = r.diagnostics.find((d) => d.severity === "error");
 check("related position of E0616", e.code === "E0616" && e.from === 12 && e.related?.length === 1 && e.related[0].from === 0 && e.related[0].to === 1
   && e.related[0].message === "the bindings outside a namespace begin here" && keys(e) === "code,from,message,related,severity,to", e);
+// N121: the hint of S4 is a note (related) of the original error, which keeps its code
+r = rana.check("type Rect: | Rect Num Num,\nr: Rect 1 1,");
+e = r.diagnostics.find((d) => d.severity === "error");
+check("S4 hint as a related note", e.code === "E0296" && e.related?.length === 1 && e.related[0].from === 27
+  && e.related[0].message.startsWith("`r: Rect 1 1` is read as a type annotation") && e.related[0].message.endsWith("`r: (Rect 1 1)`"), e);
 console.log(`diagnostics: ${total - fails}/${total} passed`);
 if (fails) process.exit(1);

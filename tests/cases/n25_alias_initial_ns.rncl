@@ -1,6 +1,7 @@
 ;; expect: 5
 ;; warning: W0006
 ;; N25 (decided in 0.12.0): an alias with the same name as an initial-environment namespace also takes precedence, with a warning
+;; since 0.8 (N117) an alias named after a core type (Num, Io) is the error E0508, so a library namespace (List) is used here
 project {
   entry: Main.main,
 },
@@ -10,6 +11,6 @@ Util: {
 },
 
 Main: {
-  Num: Util,
-  main: Num.x,
+  List: Util,
+  main: List.x,
 },

@@ -57,7 +57,7 @@ let run_tests codes =
   String.concat "\n" (lines @ [ Printf.sprintf ";; tests: %d, passed: %d" (List.length lines) passed ])
 
 (* the version shared by Ranuncula and Rana (Major.Patch.Fix; reference "Versioning") *)
-let version = "0.7.0"
+let version = "0.8.0"
 
 (* Major.Patch of the running Rana; the #project spec item is compared with it *)
 let version_mp = match String.split_on_char '.' version with a :: b :: _ -> a ^ "." ^ b | _ -> version
@@ -89,7 +89,7 @@ let check_project (p : project) =
         raise (Errors.Error (Errors.Syntax, Msg.p "E0609" "`entry` is the full name of a definition, such as `Main.main`", Some vp));
       if n = "spec" then (
         let ok = match String.split_on_char '.' v with [ _; _ ] | [ _; _; _ ] as l -> List.for_all (fun x -> x <> "" && String.for_all (fun c -> c >= '0' && c <= '9') x) l | _ -> false in
-        if not ok then raise (Errors.Error (Errors.Syntax, Msg.p "E0610" "`spec` is a version such as `0.7` or `0.7.1`", Some vp))))
+        if not ok then raise (Errors.Error (Errors.Syntax, Msg.p "E0610" "`spec` is a version such as `0.8` or `0.8.1`", Some vp))))
     p.entries
 
 let project_warnings (p : project) =
@@ -236,8 +236,22 @@ let run_sources_once ?(mode = Run) ?(single = false) (sources : (string * string
 
 (* S4: a binding read as a type annotation, because its right side starts with a type name, that fails (no value binding
    after it, or not a correct type) gets the hint "wrap the right side in parentheses" only when the program checks with
-   the right side in parentheses. Returns the hint message for the error at p *)
-let s4_hint ~single sources (p : Errors.pos) =
+   the right side in parentheses. The hint is a note at the binding added to the original error, which keeps its code
+   (N121). Returns the position of the binding and the note for the error with code at p *)
+(* the note of the hint, kept under the code of the error it is added to (N116, N121) *)
+let s4_note code name rhs =
+  match code with
+  | "E0296" -> Msg.note "E0296" "`%s: %s` is read as a type annotation, because its right side starts with a type name; if it is meant as a value, wrap the right side in parentheses: `%s: (%s)`" name rhs name rhs
+  | "E0451" -> Msg.note "E0451" "`%s: %s` is read as a type annotation, because its right side starts with a type name; if it is meant as a value, wrap the right side in parentheses: `%s: (%s)`" name rhs name rhs
+  | "E0407" -> Msg.note "E0407" "`%s: %s` is read as a type annotation, because its right side starts with a type name; if it is meant as a value, wrap the right side in parentheses: `%s: (%s)`" name rhs name rhs
+  | "E0262" -> Msg.note "E0262" "`%s: %s` is read as a type annotation, because its right side starts with a type name; if it is meant as a value, wrap the right side in parentheses: `%s: (%s)`" name rhs name rhs
+  | "E0408" -> Msg.note "E0408" "`%s: %s` is read as a type annotation, because its right side starts with a type name; if it is meant as a value, wrap the right side in parentheses: `%s: (%s)`" name rhs name rhs
+  | _ -> Msg.note "E0409" "`%s: %s` is read as a type annotation, because its right side starts with a type name; if it is meant as a value, wrap the right side in parentheses: `%s: (%s)`" name rhs name rhs
+
+(* whether the last error of run_sources got the hint of S4 as a note *)
+let s4_hinted = ref false
+
+let s4_hint ~single sources ~code (p : Errors.pos) =
   match List.assoc_opt p.src.name sources with
   | None -> None
   | Some text -> (
@@ -289,26 +303,25 @@ let s4_hint ~single sources (p : Errors.pos) =
                       let name = match tok i with Lexer.Name v -> v | _ -> "" in
                       let rhs = String.concat " " (List.filter (( <> ) "") (String.split_on_char ' ' (String.map (fun c -> if Lexer.is_space c then ' ' else c) rhs))) in
                       let rhs = if String.length rhs > 40 then String.sub rhs 0 37 ^ "..." else rhs in
-                      Some
-                        (Msg.p "E0509"
-                           "`%s: %s` is read as a type annotation, because its right side starts with a type name; if it is meant as a value, wrap the right side in parentheses: `%s: (%s)`"
-                           name rhs name rhs))))
+                      Some (toks.(i).pos, s4_note code name rhs))))
 
 (* the errors that a right side read as a type annotation by mistake can cause (S4) *)
 let s4_codes = [ "E0296"; "E0451"; "E0407"; "E0262"; "E0408"; "E0409" ]
 
 let run_sources ?(mode = Run) ?(single = false) sources =
+  s4_hinted := false;
   try run_sources_once ~mode ~single sources
-  with Errors.Error (k, m, Some p) as e when List.mem m.code s4_codes -> (
+  with Errors.Error (_, m, Some p) as e when List.mem m.code s4_codes -> (
     let saved = (!warning_list, !warnings, !Errors.related, !Checker.recording) in
     Checker.recording := false;
-    let hint = try s4_hint ~single sources p with _ -> None in
+    let hint = try s4_hint ~single sources ~code:m.code p with _ -> None in
     let w, ws, rel, recd = saved in
     warning_list := w;
     warnings := ws;
     Errors.related := rel;
     Checker.recording := recd;
-    match hint with Some m' -> raise (Errors.Error (k, m', Some p)) | None -> raise e)
+    (match hint with Some (bp, note) -> Errors.related := rel @ [ (bp, note) ]; s4_hinted := true | None -> ());
+    raise e)
 
 let run_source ?mode name text = run_sources ?mode ~single:true [ (name, text) ]
 
@@ -330,11 +343,13 @@ let project_sources dir =
 let current_dir_sources () = project_sources "."
 
 (* memory limit (reference "Recursion depth"). Default is half of physical memory. Change with RANA_MAX_MEMORY or --max-memory *)
-(* S6: a positive decimal integer, optionally followed by one of the units K, M and G. Signs, spaces, `_`, hexadecimal,
-   values that do not fit in an int and values below 1K are None *)
+(* S6, N118: a positive decimal integer, optionally followed by one of the units K, M and G (uppercase only), or `none`
+   (no limit, Some 0). Signs, spaces, `_`, hexadecimal, lowercase units, values that do not fit in an int and values below
+   1K (0 included) are None *)
 let parse_size s =
   let n = String.length s in
-  if n = 0 then None
+  if s = "none" then Some 0 (* no limit (N118) *)
+  else if n = 0 then None
   else
     let mult, digits =
       match s.[n - 1] with
@@ -367,11 +382,17 @@ let default_max_memory () =
           go ())
     with _ -> None
   in
-  match Sys.getenv_opt "RANA_MAX_MEMORY" with
-  | Some s -> (match parse_size s with Some v -> v | None -> 0)
   (* 4 GiB does not fit in a 31-bit int (browser build), so use max_int there *)
-  | None -> Option.value ~default:(if Sys.int_size > 33 then 4 * 1024 * 1024 * 1024 else max_int) from_meminfo
+  Option.value ~default:(if Sys.int_size > 33 then 4 * 1024 * 1024 * 1024 else max_int) from_meminfo
 
+let max_memory_msg what v =
+  Msg.p "E0802" "invalid value for %s: %s (write a whole number of at least 1K with the unit K, M or G, such as 512M, or `none` for no limit)" what v
+
+(* the limit from RANA_MAX_MEMORY, or the default. An invalid value is the error E0802 (N118), raised as a syntax error
+   without a position *)
 let setup_memory () =
-  Runtime.max_memory := default_max_memory ();
+  Runtime.max_memory :=
+    (match Sys.getenv_opt "RANA_MAX_MEMORY" with
+    | Some s -> (match parse_size s with Some v -> v | None -> raise (Errors.Error (Errors.Syntax, max_memory_msg "RANA_MAX_MEMORY" (Errors.safe s), None)))
+    | None -> default_max_memory ());
   Gc.set { (Gc.get ()) with Gc.minor_heap_size = 4 * 1024 * 1024; Gc.space_overhead = 200 }

@@ -278,7 +278,8 @@ let text_to_num th =
   | _ -> invalid_number ()
 
 (* helpers for the inspect format (reference "inspect format") *)
-(* inspect form of Text (reference "inspect format", 0.26 C-3): quotes, backslashes, line feeds, tabs and carriage returns are escaped. Other control characters and
+(* inspect form of Text (reference "inspect format", 0.26 C-3): quotes, backslashes, line feeds, tabs and carriage returns are escaped. Other control characters
+   (C0 U+0000-U+001F and U+007F, C1 U+0080-U+009F; N119, the same range as the escaping of diagnostics, S5) and
    invisible characters (except U+0020) become \u{uppercase hex}. Parts of emoji sequences (U+200D, U+FE0F, tag characters) are kept *)
 let quote_text s =
   let b = Buffer.create (String.length s + 2) in

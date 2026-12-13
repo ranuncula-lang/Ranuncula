@@ -170,8 +170,6 @@ let defined_names input = match classify input with `Defs names -> Some names | 
 let last_error_kind : Errors.kind option ref = ref None
 let once = ref false (* rana -e: Io.exit ends rana with its code *)
 
-let last_code = ref ""
-
 let session () =
   let defs : (string list * string) list ref = ref [] in
   let shown = Hashtbl.create 16 in
@@ -219,7 +217,6 @@ let session () =
     | exception Errors.Error (k, msg, pos) ->
         warn segs;
         last_error_kind := Some k;
-        last_code := msg.code;
         Errors.related := List.filter_map (fun (q, n) -> Option.map (fun q -> (q, n)) (remap segs q)) !Errors.related;
         Error (Errors.render k msg (Option.bind pos (remap segs)))
     | exception (Stack_overflow | Out_of_memory) -> last_error_kind := Some Errors.Runtime; Error (Errors.render Errors.Runtime (Msg.p "R0001" "out of memory") None)
@@ -255,7 +252,7 @@ let session () =
           defs := old @ [ ([], with_comma input) ];
           let r = run Driver.Check (program `Defs) in
           defs := old;
-          match r with Error e when !last_code = "E0509" -> prerr_endline e; false | _ -> syntax_error err)
+          match r with Error e when !Driver.s4_hinted -> prerr_endline e; false | _ -> syntax_error err)
       | `Error err -> syntax_error err
       | `Empty -> true
       | `Defs names -> (

@@ -20,8 +20,12 @@ export const overrides = {
   "v31_n113_e0616_related.rncl": { error: "E0616", errorAt: [5, 1] },
   "v32_s3_core_type_namespace.rncl": { error: "E0508", errorAt: [5, 1] },
   "v32_s3_core_type_namespace_nested.rncl": { error: "E0508", errorAt: [6, 3] },
+  "v33_n117_core_alias.rncl": { error: "E0508", errorAt: [8, 3] },
+  "v33_n117_core_alias_eff.rncl": { error: "E0508", errorAt: [6, 3] },
   "v32_s4_no_hint.rncl": { error: "E0296", errorAt: [6, 11] },
-  "v32_s4_rect_hint.rncl": { error: "E0509", errorAt: [6, 9] },
+  "v32_s4_rect_hint.rncl": { error: "E0296", errorAt: [7, 9] },
+  "v32_s4_unit_hint.rncl": { error: "E0451", errorAt: [5, 1] },
+  "s2_rhs_ctor_annotation.rncl": { error: "E0296", errorAt: [9, 10] },
 
   // Extensions with WASI or other imports
   "n32_extern_shared_instance.rncl": wasi,

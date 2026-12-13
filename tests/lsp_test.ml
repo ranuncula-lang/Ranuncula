@@ -248,6 +248,23 @@ let () =
          | _ -> false)
        d)
     (Json.to_string (Json.List d));
+  (* N121: the hint of S4 is relatedInformation of the original error (E0296), at the binding *)
+  change su 30 "type Rect: | Rect Num Num,\nr: Rect 1 1,\n";
+  let d = diagnostics_for su in
+  report "diagnostics: the S4 hint is relatedInformation of E0296"
+    (List.exists
+       (fun d ->
+         code_of d = "E0296"
+         &&
+         match Json.member "relatedInformation" d with
+         | Json.List [ r ] ->
+             Json.path r [ "location"; "range"; "start"; "line" ] = Json.Int 1
+             && Json.path r [ "location"; "range"; "start"; "character" ] = Json.Int 0
+             && str (Json.member "message" r)
+                = "`r: Rect 1 1` is read as a type annotation, because its right side starts with a type name; if it is meant as a value, wrap the right side in parentheses: `r: (Rect 1 1)`"
+         | _ -> false)
+       d)
+    (Json.to_string (Json.List d));
   (* quickfix for a missing `,` (E0119): insert `,` at the end of the item, before the line break *)
   change su 10 "x: 1\nmain: + x 1,\n";
   let d = diagnostics_for su in

@@ -1,4 +1,5 @@
-;; error: E0509
+;; error: :9:10: syntax error [E0296]
+;; note: `p: Point 0 0` is read as a type annotation
 ;; spec 0.2 "Deciding the right side" (A13-2): a right side starting with a type name is an annotation, so (Point 0 0) needs parentheses
 project {
   entry: Main.main,

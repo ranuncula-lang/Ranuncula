@@ -5,7 +5,7 @@
    With FILE, only that file is read (its #project is ignored with a warning; N56), and the file's folder is the project folder.
    Without it, the current folder is read as the project folder (reference "Sources to read").
    Everything after FILE (or -e SOURCE, or --) is passed to the program as arguments seen by io.args.
-   SIZE has the form 512M or 2G (0 means no limit). It can also be set with the environment variable RANA_MAX_MEMORY *)
+   SIZE has the form 512M or 2G, or none for no limit. It can also be set with the environment variable RANA_MAX_MEMORY *)
 open Ranuncula
 
 let usage () =
@@ -21,7 +21,7 @@ let usage () =
 let exit_code_of = function Errors.Runtime -> 3 | _ -> 2
 
 let () =
-  Driver.setup_memory ();
+  (try Driver.setup_memory () with Errors.Error (_, m, _) -> Tools.cli_error m);
   let args = List.tl (Array.to_list Sys.argv) in
   (* tool commands (outside the reference): fmt, repl, doc, lsp *)
   (match args with
@@ -44,7 +44,7 @@ let () =
     | "--max-memory" :: v :: r -> (
         match Driver.parse_size v with
         | Some n -> Runtime.max_memory := n; opts r
-        | None -> Tools.cli_error (Msg.p "E0802" "invalid value for --max-memory: %s" v))
+        | None -> Tools.cli_error (Driver.max_memory_msg "--max-memory" (Errors.safe v)))
     | r -> r
   in
   (* target to run: FILE, -e SOURCE, or the current folder if neither. Everything after it is arguments for the program *)

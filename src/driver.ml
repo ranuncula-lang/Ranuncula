@@ -41,7 +41,8 @@ let run_tests codes =
             | 0, _ -> (name, true, "")
             | _, [ reason ] ->
                 let r = match Runtime.force reason with Runtime.VText s -> s | _ -> "?" in
-                (name, false, r)
+                (* the reason is text of the program: control characters are escaped (S5) *)
+                (name, false, Errors.safe ~keep_tab:false r)
             | _ -> (name, false, "")
             | exception Errors.Error (k, msg, pos) -> test_runtime_failed := true; (name, false, Errors.render k msg pos)
             | exception (Stack_overflow | Out_of_memory) -> test_runtime_failed := true; (name, false, Errors.render Errors.Runtime (Msg.p "R0001" "out of memory") None)))
@@ -56,7 +57,7 @@ let run_tests codes =
   String.concat "\n" (lines @ [ Printf.sprintf ";; tests: %d, passed: %d" (List.length lines) passed ])
 
 (* the version shared by Ranuncula and Rana (Major.Patch.Fix; reference "Versioning") *)
-let version = "0.6.1"
+let version = "0.7.0"
 
 (* Major.Patch of the running Rana; the #project spec item is compared with it *)
 let version_mp = match String.split_on_char '.' version with a :: b :: _ -> a ^ "." ^ b | _ -> version
@@ -88,7 +89,7 @@ let check_project (p : project) =
         raise (Errors.Error (Errors.Syntax, Msg.p "E0609" "`entry` is the full name of a definition, such as `Main.main`", Some vp));
       if n = "spec" then (
         let ok = match String.split_on_char '.' v with [ _; _ ] | [ _; _; _ ] as l -> List.for_all (fun x -> x <> "" && String.for_all (fun c -> c >= '0' && c <= '9') x) l | _ -> false in
-        if not ok then raise (Errors.Error (Errors.Syntax, Msg.p "E0610" "`spec` is a version such as `0.6` or `0.6.1`", Some vp))))
+        if not ok then raise (Errors.Error (Errors.Syntax, Msg.p "E0610" "`spec` is a version such as `0.7` or `0.7.1`", Some vp))))
     p.entries
 
 let project_warnings (p : project) =
@@ -109,7 +110,7 @@ let project_warnings (p : project) =
 let duplicate_ns_msg n = Msg.p "E0611" "the namespace `%s` is written in two files (write each namespace `Name: { }` in one file)" n
 
 (* sources: list of (file name, content). With several sources, each holds only `ns` and `project` (spec "Files and namespaces") *)
-let run_sources ?(mode = Run) ?(single = false) (sources : (string * string) list) =
+let run_sources_once ?(mode = Run) ?(single = false) (sources : (string * string) list) =
   Printer.name_cache := [];
   io_ran := false;
   Desugar.reset ();
@@ -147,13 +148,15 @@ let run_sources ?(mode = Run) ?(single = false) (sources : (string * string) lis
               if !loose <> [] then begin
                 let p = Syntax.item_pos (List.hd (List.rev !loose)) in
                 (match !loose_file with
-                | Some other ->
+                | Some (other, op) ->
+                    (* the first binding of the other file is the related position (N115) *)
+                    Errors.related := [ (op, Msg.note "E0615" "the bindings outside a namespace of the other file begin here") ];
                     raise
                       (Errors.Error
                          ( Errors.Syntax,
                            Msg.p "E0615" "bindings outside a namespace are written in two files, `%s` and `%s` (only one file of a program can have them; wrap the bindings of the other file in `Name: { },`)" other fname,
                            Some p ))
-                | None -> loose_file := Some fname);
+                | None -> loose_file := Some (fname, p));
                 let items = List.rev !loose in
                 nss := ("Main", { p with off = 0 }, items) :: !nss;
                 loose_main := Some (fname, items, p)
@@ -167,7 +170,7 @@ let run_sources ?(mode = Run) ?(single = false) (sources : (string * string) lis
               match List.find_opt (fun (n, _, items) -> n = "Main" && items != loose_items) nss with
               | Some (_, p, _) ->
                   (* the first binding outside a namespace is the related position (N113) *)
-                  Errors.related := [ (lp, "the bindings outside a namespace begin here") ];
+                  Errors.related := [ (lp, Msg.note "E0616" "the bindings outside a namespace begin here") ];
                   raise
                     (Errors.Error
                        ( Errors.Syntax,
@@ -231,6 +234,82 @@ let run_sources ?(mode = Run) ?(single = false) (sources : (string * string) lis
       | Stack_overflow -> Errors.runtime_err (Msg.p "R0002" "out of memory (the value to display is nested too deeply)")
       | Out_of_memory -> Runtime.out_of_memory ())
 
+(* S4: a binding read as a type annotation, because its right side starts with a type name, that fails (no value binding
+   after it, or not a correct type) gets the hint "wrap the right side in parentheses" only when the program checks with
+   the right side in parentheses. Returns the hint message for the error at p *)
+let s4_hint ~single sources (p : Errors.pos) =
+  match List.assoc_opt p.src.name sources with
+  | None -> None
+  | Some text -> (
+      match Lexer.tokenize (Errors.make_source p.src.name text) with
+      | exception Errors.Error _ -> None
+      | toks -> (
+          let toks = Array.of_list toks in
+          let n = Array.length toks in
+          let tok i = if i < n then toks.(i).Lexer.tok else Lexer.Eof in
+          let item_start i = i = 0 || (match tok (i - 1) with Lexer.Comma | Lexer.Sym "{" -> true | _ -> false) in
+          (* the binding `name: Type ...` that starts at or before p *)
+          let rec find i best =
+            if i >= n || toks.(i).pos.off > p.off then best
+            else
+              let best =
+                match (tok i, tok (i + 1), tok (i + 2)) with
+                | Lexer.Name v, Lexer.Sym ":", Lexer.Name h when item_start i && Syntax.is_lower_start v && Syntax.is_upper_name h -> Some i
+                | _ -> best
+              in
+              find (i + 1) best
+          in
+          match find 0 None with
+          | None -> None
+          | Some i -> (
+              let opens = [ "("; "["; "{"; "%{"; "#record("; "#copy("; "#re(" ] and closes = [ ")"; "]"; "}" ] in
+              let rec stop j depth =
+                if j >= n then None
+                else
+                  match tok j with
+                  | Lexer.Sym o when List.mem o opens -> stop (j + 1) (depth + 1)
+                  | Lexer.Sym c when List.mem c closes -> if depth = 0 then None else stop (j + 1) (depth - 1)
+                  | Lexer.Kw "where" when depth = 0 -> None
+                  | (Lexer.Comma | Lexer.Kw "deprecated") when depth = 0 -> Some j
+                  | Lexer.Eof -> None
+                  | _ -> stop (j + 1) depth
+              in
+              match stop (i + 2) 0 with
+              | None -> None
+              | Some j ->
+                  let a = toks.(i + 2).pos.off and z = toks.(j).pos.off in
+                  if p.off > z then None
+                  else
+                    let rhs = String.sub text a (z - a) in
+                    let fixed = String.sub text 0 a ^ "(" ^ rhs ^ ")" ^ String.sub text z (String.length text - z) in
+                    let sources' = List.map (fun (nm, t) -> if nm = p.src.name then (nm, fixed) else (nm, t)) sources in
+                    let ok = match run_sources_once ~mode:Check ~single sources' with _ -> true | exception _ -> false in
+                    if not ok then None
+                    else
+                      let name = match tok i with Lexer.Name v -> v | _ -> "" in
+                      let rhs = String.concat " " (List.filter (( <> ) "") (String.split_on_char ' ' (String.map (fun c -> if Lexer.is_space c then ' ' else c) rhs))) in
+                      let rhs = if String.length rhs > 40 then String.sub rhs 0 37 ^ "..." else rhs in
+                      Some
+                        (Msg.p "E0509"
+                           "`%s: %s` is read as a type annotation, because its right side starts with a type name; if it is meant as a value, wrap the right side in parentheses: `%s: (%s)`"
+                           name rhs name rhs))))
+
+(* the errors that a right side read as a type annotation by mistake can cause (S4) *)
+let s4_codes = [ "E0296"; "E0451"; "E0407"; "E0262"; "E0408"; "E0409" ]
+
+let run_sources ?(mode = Run) ?(single = false) sources =
+  try run_sources_once ~mode ~single sources
+  with Errors.Error (k, m, Some p) as e when List.mem m.code s4_codes -> (
+    let saved = (!warning_list, !warnings, !Errors.related, !Checker.recording) in
+    Checker.recording := false;
+    let hint = try s4_hint ~single sources p with _ -> None in
+    let w, ws, rel, recd = saved in
+    warning_list := w;
+    warnings := ws;
+    Errors.related := rel;
+    Checker.recording := recd;
+    match hint with Some m' -> raise (Errors.Error (k, m', Some p)) | None -> raise e)
+
 let run_source ?mode name text = run_sources ?mode ~single:true [ (name, text) ]
 
 (* ---- sources to read (reference "Sources to read") ---- *)
@@ -251,19 +330,28 @@ let project_sources dir =
 let current_dir_sources () = project_sources "."
 
 (* memory limit (reference "Recursion depth"). Default is half of physical memory. Change with RANA_MAX_MEMORY or --max-memory *)
+(* S6: a positive decimal integer, optionally followed by one of the units K, M and G. Signs, spaces, `_`, hexadecimal,
+   values that do not fit in an int and values below 1K are None *)
 let parse_size s =
-  let s = String.trim s in
   let n = String.length s in
   if n = 0 then None
   else
-    let mult, body =
-      match Char.uppercase_ascii s.[n - 1] with
+    let mult, digits =
+      match s.[n - 1] with
       | 'K' -> (1024, String.sub s 0 (n - 1))
       | 'M' -> (1024 * 1024, String.sub s 0 (n - 1))
       | 'G' -> (1024 * 1024 * 1024, String.sub s 0 (n - 1))
       | _ -> (1, s)
     in
-    Option.map (fun v -> v * mult) (int_of_string_opt body)
+    if digits = "" || not (String.for_all (fun c -> c >= '0' && c <= '9') digits) then None
+    else
+      (* the value without overflow: stop as soon as it exceeds max_int / mult *)
+      let limit = max_int / mult in
+      let rec go i v = if i = String.length digits then Some v else
+          let d = Char.code digits.[i] - 48 in
+          if v > (limit - d) / 10 then None else go (i + 1) ((v * 10) + d)
+      in
+      match go 0 0 with Some v when v * mult >= 1024 -> Some (v * mult) | _ -> None
 
 let default_max_memory () =
   let from_meminfo =

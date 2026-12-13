@@ -187,7 +187,7 @@ let diagnostic text kind (m : Msg.t) off =
       ("severity", Json.Int (severity kind));
       ("code", Json.String m.code);
       ("source", Json.String "rana");
-      ("message", Json.String (Errors.kind_text kind ^ ": " ^ m.text));
+      ("message", Json.String (Errors.kind_text kind ^ ": " ^ Errors.safe ~keep_tab:false m.text));
     ]
 
 let check_time = ref 0.0
@@ -243,7 +243,7 @@ let check path =
                             Json.Assoc
                               [
                                 ("location", Json.Assoc [ ("uri", Json.String (path_to_uri qp)); ("range", token_range qt qoff) ]);
-                                ("message", Json.String note);
+                                ("message", Json.String (Errors.safe ~keep_tab:false note));
                               ])
                           (place q))
                       rel

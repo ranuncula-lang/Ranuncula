@@ -6,6 +6,7 @@ The list of diagnostics (check errors and warnings) and runtime failures that Ra
 - A code never changes meaning once assigned. A code no longer used is kept as "retired" and never reused for another meaning.
 - Texts are English only (0.27.1). The output form is `file:line:column: kind [code]: text`, where kind is one of `syntax error`, `type error`, `runtime error` and `warning`.
 - Names, types, numbers and so on are filled in at `%s` and `%d`.
+- A row `code.note` is the note shown at a related position of the diagnostic `code` (N116). Notes have no code of their own.
 
 ## E: check errors (exit code 2)
 
@@ -20,11 +21,11 @@ The list of diagnostics (check errors and warnings) and runtime failures that Ra
 | E0107 | implementation limit: the exponent of the number literal `%s` is too large (the exponent of a Num literal must be at most %d in absolute value) | lexical |
 | E0108 | malformed number literal `%s` | lexical |
 | E0109 | `%s`: a token starting with `%` must have the form `%n` (a decimal number without a leading 0) | retired (0.2.0; was: lexical) |
-| E0110 | `%s` is not part of Ranuncula 0.6 (use %s) | lexical |
+| E0110 | `%s` is not part of Ranuncula 0.7 (use %s) | lexical |
 | E0111 | `%s`: `#` can only start `#record(`, `#copy(` and `#re(` | lexical |
 | E0112 | malformed full name `%s` (write names joined by single `.`) | lexical |
 | E0113 | unclosed `{` in a string (write a literal `{` as `\{`) | retired (0.5.0; was: lexical) |
-| E0114 | `%s`: positional references `%n` are not part of Ranuncula 0.6 (name the parameters) | lexical |
+| E0114 | `%s`: positional references `%n` are not part of Ranuncula 0.7 (name the parameters) | lexical |
 | E0115 | `%s`: the version form can only be the value of `spec` in `project { }` | lexical |
 | E0116 | a tab cannot be used to indent a line (indent with spaces) | retired (0.5.0; was: lexical) |
 | E0117 | `,` cannot be used inside brackets (separate elements with spaces, and wrap applications in parentheses) | lexical |
@@ -132,10 +133,10 @@ The list of diagnostics (check errors and warnings) and runtime failures that Ra
 | E0293 | `deprecated` is written twice | syntax |
 | E0294 | this `}` has no matching `{` | syntax |
 | E0295 | an item cannot start with `deprecated` (write `deprecated "..."` before the `,` of a binding or a type definition) | syntax |
-| E0296 | `%s: %s ...` is read as a type annotation, because its right side starts with the type name `%s`; to apply the constructor, write `%s: (%s ...)` | syntax |
+| E0296 | `%s: %s ...` is read as a type annotation, because its right side starts with the type name `%s`, and a type cannot contain what follows | syntax |
 | E0297 | `%s` is a reserved word and cannot be a name | syntax |
 | E0298 | write `\|` before every constructor of a type, also the first one (`type %s: \| %s ...`) | syntax |
-| E0299 | `ns` is not part of Ranuncula 0.6 (bind a namespace with `%s: { ... },`) | syntax |
+| E0299 | `ns` is not part of Ranuncula 0.7 (bind a namespace with `%s: { ... },`) | syntax |
 | E0301 | invalid namespace name in `#as` | retired (0.2.0; was: sugar) |
 | E0302 | the target of the namespace alias, `%s`, is not a namespace (write its full name from the root) | sugar |
 | E0303 | the alias `%s` must start with a lowercase ASCII letter and must not contain `.` | retired (0.2.0; was: sugar) |
@@ -269,7 +270,7 @@ The list of diagnostics (check errors and warnings) and runtime failures that Ra
 | E0448 | the type annotation `%s` is not immediately followed by a definition of the same name | retired (0.2.0; was: name) |
 | E0449 | the binding name `%s` must not contain `.` | name |
 | E0450 | the definition name `%s` must not contain `.` (`.` only separates namespaces in full names) | retired (0.2.0; was: name) |
-| E0451 | the type annotation of `%s` has no definition (to declare per-type implementations, write a hole like `_a` in the type) | name |
+| E0451 | `%s` has a type annotation but no binding of its value (write the value as another binding `%s: ...`; a hole like `_a` in the type declares per-type implementations) | name |
 | E0452 | `%s` is defined twice | retired (0.2.0; was: name) |
 | E0453 | in the namespace `%s`, `%s` is defined twice | name |
 | E0454 | there are two namespaces named `%s` | name |
@@ -326,6 +327,8 @@ The list of diagnostics (check errors and warnings) and runtime failures that Ra
 | E0505 | `%s` is declared with a hole, so write its implementations as `%s @Type: ...` | instance |
 | E0506 | orphan implementation: `%s @%s` must be written in the namespace that defines `%s` or the one that declares `%s` (or inside them) | instance |
 | E0507 | in the namespace `%s`, `%s` is declared twice | name |
+| E0508 | `%s` is a core type of the language and cannot be the name of a namespace | type |
+| E0509 | `%s: %s` is read as a type annotation, because its right side starts with a type name; if it is meant as a value, wrap the right side in parentheses: `%s: (%s)` | type |
 | E0511 | write the fields of `#%s(` as `(field expression)` | #record( and #copy( |
 | E0512 | `#%s(` can only be used with constructors that have named fields (the fields of `%s` have no names) | #record( and #copy( |
 | E0513 | `#%s(`: `%s` is not a constructor | #record( and #copy( |
@@ -368,13 +371,15 @@ The list of diagnostics (check errors and warnings) and runtime failures that Ra
 | E0607 | the source contains an unpaired surrogate (U+%04X) | project and loading |
 | E0608 | `%s` is written twice in `project { }` | project and loading |
 | E0609 | `entry` is the full name of a definition, such as `Main.main` | project and loading |
-| E0610 | `spec` is a version such as `0.6` or `0.6.1` | project and loading |
+| E0610 | `spec` is a version such as `0.7` or `0.7.1` | project and loading |
 | E0611 | the namespace `%s` is written in two files (write each namespace `Name: { }` in one file) | project and loading |
 | E0612 | in a program of several files, a file holds only `ns Name { }` and `project { }` | retired (0.4.0; was: project and loading) |
 | E0613 | the namespace `%s` is written twice in this file (bindings outside a namespace are the namespace `Main`) | project and loading |
 | E0614 | unknown item `%s` in `project { }` (the items are `entry` and `spec`) | project and loading |
 | E0615 | bindings outside a namespace are written in two files, `%s` and `%s` (only one file of a program can have them; wrap the bindings of the other file in `Name: { },`) | project and loading |
+| E0615.note | the bindings outside a namespace of the other file begin here | note |
 | E0616 | `Main: { }` binds the namespace `Main`, which already holds the bindings outside a namespace in `%s` (move those bindings into `Main: { }`, or use another name) | project and loading |
+| E0616.note | the bindings outside a namespace begin here | note |
 | E0701 | the module `%s` uses ABI version %d (ranuncula_abi_version); Rana supports %d | extension module |
 | E0702 | the module `%s` does not export ranuncula_abi_version : () -> i32, which returns its ABI version | extension module |
 | E0703 | cannot call ranuncula_abi_version of the module `%s`: %s | extension module |
@@ -385,6 +390,10 @@ The list of diagnostics (check errors and warnings) and runtime failures that Ra
 | E0803 | cannot read the file: %s | command line |
 | E0804 | no .rncl files to load | command line |
 | E0805 | the value of --lang must be en or ja: %s | retired (0.27.1; --lang was removed) |
+| E0806 | an input is either one expression or a sequence of definitions (`project { }` and expressions among definitions are not accepted) | command line |
+| E0807 | `:type` takes one expression | command line |
+| E0808 | the input ends before this bracket, string or `\(` is closed | command line |
+| E0809 | this `%c` closes no bracket | command line |
 | E0999 | internal error (checking): %s | internal error |
 
 ## W: warnings

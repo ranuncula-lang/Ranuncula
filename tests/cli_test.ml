@@ -51,13 +51,26 @@ let file s =
   Out_channel.with_open_bin f (fun oc -> output_string oc s);
   Filename.quote f
 
+(* S5: everything printed (standard output and error) contains want and no control character other than line feed and tab *)
+let check_safe name cmd want_code want =
+  incr total;
+  let outf = Filename.temp_file "rana_cli" ".out" in
+  let code = Sys.command (Printf.sprintf "%s > %s 2>&1" cmd (Filename.quote outf)) in
+  let out = read outf in
+  Sys.remove outf;
+  let has s sub = let n = String.length sub in let rec go i = i + n <= String.length s && (String.sub s i n = sub || go (i + 1)) in go 0 in
+  let raw = String.exists (fun c -> (Char.code c < 0x20 && c <> '\n' && c <> '\t') || Char.code c = 0x7F) out in
+  let ok = code = want_code && has out want && not raw in
+  if not ok then incr fails;
+  Printf.printf "%s %s (exit code %d, output %s)\n" (if ok then "ok  " else "FAIL") name code (String.escaped (String.trim out))
+
 (* passes the check (A35: a constructor application) but needs its own result when evaluated *)
 let loop_expr = "{ xs: Cons (+ 1 (List.sum xs)) Nil, xs, }"
 let repl_cmd inputs = Printf.sprintf "printf '%%s\\n' %s | %s repl 2>&1 | tail -n +2" (String.concat " " (List.map Filename.quote inputs)) (Filename.quote rana)
 
 let () =
   (* exit codes: 0 for success, 2 for errors of the check stage, 3 for runtime failures, n for Io.exit n (1 outside 0-255) *)
-  check "--version" (r "--version") 0 (Some "rana 0.6.1 (Ranuncula 0.6 Beta)");
+  check "--version" (r "--version") 0 (Some "rana 0.7.0 (Ranuncula 0.7 Beta)");
   (* -e is one REPL input for every subcommand (N92, N101): an expression is evaluated and shown, bindings are defined; no entry is needed *)
   check "normal exit" (r ("-e " ^ src "+ 1 2")) 0 (Some "3");
   check "syntax error is 2" (r ("-e " ^ src "(1")) 2 None;
@@ -123,6 +136,30 @@ let () =
     "ok   Main.t\n;; tests: 1, passed: 1" "<repl>:1:1: warning [W0016]";
   check "N111: test -e with definitions only" (r ("test -e " ^ src "f: \\x. x,")) 0 (Some ";; tests: 0, passed: 0");
   check "N111: test -e with a syntax error is 2" (r ("test -e " ^ src "{ a: 1, a }")) 2 None;
+  (* S5: control characters from the program are escaped in diagnostics and test reports *)
+  let esc = "\027[2J" in
+  check_safe "S5: source line with a raw escape" (r ("check " ^ file ("y: zz, ; " ^ esc ^ "\n"))) 2 "; \\u{1B}[2J";
+  check_safe "S5: deprecated explanation" (r ("check " ^ file ("A: { f: 1 deprecated \"old" ^ esc ^ "\", },\nx: A.f,\n"))) 0 "A.f is deprecated. old\\u{1B}[2J";
+  check_safe "S5: FAIL line" (r ("test " ^ file ("t: Test.eq \"a" ^ esc ^ "\" 1 2,\n"))) 1 "FAIL Main.t: a\\u{1B}[2J: actual 1, expected 2";
+  check_safe "S5: error text of a regular expression" (r ("check " ^ file "x: #re(\"(\\u{1B}[31m\"),\n")) 2 "(\\u{1B}[31m";
+  check_safe "S5: string value in a runtime failure" (r ("-e " ^ src "Text.to-num \"\\u{1B}\" |> Result.get-or 0")) 0 "0";
+  check_safe "S5: C1 control (U+009B)" (r ("check " ^ file ("y: zz, ; \xc2\x9b2J\n"))) 2 "; \\u{9B}2J";
+  (* S2, D2, A3: input of the REPL and -e *)
+  check "S2: a line of only spaces does nothing, an earlier input is not run again" (repl_cmd [ "+ 1 2"; "   "; "  |> inspect" ]) 0 None;
+  check "D2: a parenthesis in a string in an interpolation" (repl_cmd [ "Text.length \"\\(\"(\")\""; "+ 1 2" ]) 0 (Some "rana> 1\nrana> 3\nrana>");
+  check "S2: an open bracket continues" (repl_cmd [ "(+ 1"; " 2)"; "\"a"; "b\"" ]) 0 (Some "rana> ....> 3\nrana> ....> \"a\\nb\"\nrana>");
+  check_err "A3: the input cannot close the wrapping" (r ("-e " ^ src "1), x: (2")) 2 "" "<repl>:1:2: syntax error [E0809]: this `)` closes no bracket";
+  check_err "A3: an open bracket in -e" (r ("-e " ^ src "[1 2")) 2 "" "<repl>:1:1: syntax error [E0808]";
+  check_err "A3: a missing value points at the end of the input" (r ("-e " ^ src "f: \\x.")) 2 "" "<repl>:1:7: syntax error [E0262]";
+  check_err "A3: a type error points into the input" (r ("-e " ^ src "+ 1 \"a\"")) 2 "" "<repl>:1:5: type error [E0403]";
+  check_err "A3: an entry error points at the input" (r ("-e " ^ src "map")) 2 "" "<repl>:1:1: type error [E0459]";
+  check_err "A3: definitions and expressions mixed" (r ("-e " ^ src "x: 1, + x 1")) 2 "" "<repl>:1:7: syntax error [E0806]";
+  check "A3: a comment at the end of -e" (r ("-e " ^ src "+ 1 2 ; three")) 0 (Some "3");
+  (* S6: --max-memory takes a positive decimal integer with an optional K, M or G *)
+  List.iter
+    (fun v -> check_err ("S6: --max-memory " ^ v ^ " is E0802") (r ("--max-memory " ^ src v ^ " -e 1")) 2 "" ("error [E0802]: invalid value for --max-memory: " ^ v))
+    [ "0"; "1023"; "-5"; "0x100"; "1g"; "2KB"; "1_000K"; "99999999999999999999"; "8589934591G"; " 1G"; "" ];
+  List.iter (fun v -> check ("S6: --max-memory " ^ v) (r ("--max-memory " ^ v ^ " -e 1")) 0 (Some "1")) [ "1024"; "1K"; "64M"; "2G" ];
   check "D65: failure reason of test" (r ("test " ^ file "t: Test.eq \"a\" 1 2,")) 1 (Some "FAIL Main.t: a: actual 1, expected 2\n;; tests: 1, passed: 0");
   (* rana repl (tool): remembering definitions, multi-line input, continuation lines, :type, running Io *)
   check "repl: Num and Bytes" (repl_cmd [ "/ 1 3"; "0.5f"; "Bytes.of [1 2]"; ":type Bytes.of []"; "Debug.trace \"t\" 1" ]) 0
@@ -131,9 +168,10 @@ let () =
     (repl_cmd [ "f: \\(n Num). ("; "  + n 1"; ")"; "f 41"; ":type f"; "[1 (f 2)"; " 3]"; "Io.println \"hi\""; "f: \\(n Num). * n 10"; "f 4"; "g 1"; "Io.exit 3" ])
     0
     (Some
-       "rana> ....> ....> ;; f\nrana> 42\nrana> Num -> Num\nrana> ....> [1 3 3]\nrana> hi\nrana> ;; f\nrana> 40\nrana> <repl>:4:1: type error [E0447]: the name `g` is not defined\n  g 1\n  ^\nrana> [exit 3]\nrana>");
-  check "repl: a continuation line continues the previous input" (repl_cmd [ "type Color: | Red | Green"; "  derive inspect"; "[Red Green]"; "[1 2 3]"; "  |> List.sum" ]) 0
-    (Some "rana> ;; Color Green Red\nrana> ;; Color Green Red\nrana> [Red Green]\nrana> [1 2 3]\nrana> 6\nrana>");
+       "rana> ....> ....> ;; f\nrana> 42\nrana> Num -> Num\nrana> ....> [1 3 3]\nrana> hi\nrana> ;; f\nrana> 40\nrana> <repl>:1:1: type error [E0447]: the name `g` is not defined\n  g 1\n  ^\nrana> [exit 3]\nrana>");
+  (* S2: an indented line is a new input; only an open bracket, string or interpolation continues an input *)
+  check "repl: an indented line does not continue the previous input" (repl_cmd [ "type Color: | Red | Green"; "  derive inspect"; "[1 2 3]"; "  |> List.sum" ]) 0
+    (Some "rana> ;; Color Green Red\nrana> <repl>:1:3: syntax error [E0262]: expected an expression, but found `derive`\n    derive inspect\n    ^\nrana> [1 2 3]\nrana> <repl>:1:3: type error [E0459]: type variables remain in the entry `Main.repl-input`, so implementations cannot be selected (required: List.sum: List _a -> _a)\n    |> List.sum\n    ^\nrana>");
   (* rana doc (tool): prints ;;; docs, names and types as Markdown. Also for the prelude *)
   check "doc" (r "doc cli/doc/geo.rncl") 0 (Some (String.trim (read "cli/doc/geo.md")));
   check "doc --prelude" (r "doc --prelude | grep -c '^### '") 0 None;

@@ -21,7 +21,8 @@ errors = []
 table = {}
 for code, en, cat in rows:
     if code in table: errors.append(f'{code}: duplicate code')
-    if not re.fullmatch(r'[EWR]\d{4}', code): errors.append(f'{code}: malformed code')
+    if not re.fullmatch(r'[EWR]\d{4}(\.note)?', code): errors.append(f'{code}: malformed code')
+    if code.endswith('.note') and code[:-5] not in table: errors.append(f'{code}: the note comes before its diagnostic or has none')
     table[code] = (en, cat)
 
 srcs = glob.glob('src/*.ml') + glob.glob('src/*/*.ml') + glob.glob('src/platform/*/*.ml') + glob.glob('bin/*.ml') + glob.glob('browser/*.ml')
@@ -53,6 +54,14 @@ for f in srcs:
             errors.append(f'{f}: {code} is a retired code')
         elif table[code][0] != en:
             errors.append(f'{f}: the text of {code} differs from the table: {en}')
+    # notes of related positions (N116): Msg.note "code" "text" is listed as code.note
+    for m in re.finditer(r'Msg\.note\s+"([EWR]\d{4})"\s+"((?:[^"\\]|\\.)*)"', s, re.S):
+        code, en = m.group(1) + '.note', m.group(2)
+        used.add(code)
+        if code not in table:
+            errors.append(f'{f}: {code} is not in the table')
+        elif table[code][0] != en:
+            errors.append(f'{f}: the text of {code} differs from the table: {en}')
     for i, lit in literals(s):
         if re.search(r'[^\x00-\x7f]', lit):
             errors.append(f'{f}:{s.count(chr(10), 0, i) + 1}: non-ASCII character in a string: {lit[:40]}')
@@ -73,7 +82,8 @@ with open('docs/errors.md', 'w', encoding='utf-8') as o:
     o.write('- The first letter of a code is its kind: `E` is a check error (lexical, syntax, type, name, loading), `W` a warning, `R` a runtime failure.\n')
     o.write('- A code never changes meaning once assigned. A code no longer used is kept as "retired" and never reused for another meaning.\n')
     o.write('- Texts are English only (0.27.1). The output form is `file:line:column: kind [code]: text`, where kind is one of `syntax error`, `type error`, `runtime error` and `warning`.\n')
-    o.write('- Names, types, numbers and so on are filled in at `%s` and `%d`.\n\n')
+    o.write('- Names, types, numbers and so on are filled in at `%s` and `%d`.\n')
+    o.write('- A row `code.note` is the note shown at a related position of the diagnostic `code` (N116). Notes have no code of their own.\n\n')
     for k in 'EWR':
         o.write(f'## {k}: {kinds[k]}\n\n| Code | Text | Category |\n|---|---|---|\n')
         for code, en, cat in rows:
@@ -84,4 +94,4 @@ with open('docs/errors.md', 'w', encoding='utf-8') as o:
 if errors:
     print('\n'.join(errors), file=sys.stderr)
     sys.exit(1)
-print(f'{len(rows)} codes ({sum(1 for r in rows if retired(r[2]))} retired)')
+print(f'{sum(1 for r in rows if not r[0].endswith(".note"))} codes ({sum(1 for r in rows if retired(r[2]))} retired), {sum(1 for r in rows if r[0].endswith(".note"))} notes')

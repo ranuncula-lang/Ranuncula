@@ -35,7 +35,7 @@
         {
           default = ocamlPackages.buildDunePackage {
             pname = "rana";
-            version = "0.6.1";
+            version = "0.7.0";
             src = ./.;
             duneVersion = "3";
             buildInputs = [ ocamlPackages.zarith ];

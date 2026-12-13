@@ -1,0 +1,7 @@
+;; error: :6:9: syntax error [E0509]
+;; S4: `r: Rect 1 1` is not a correct type; read as a value it checks, so the hint is given (at the place of the error)
+project { entry: Main.main, },
+type Rect: | Rect Num Num
+  derive inspect,
+r: Rect 1 1,
+main: r,

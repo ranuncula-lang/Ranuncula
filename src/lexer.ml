@@ -1,4 +1,4 @@
-(* Lexical analysis (Ranuncula 0.6, "Lexical rules" and "Separating items" (A48))
+(* Lexical analysis (Ranuncula 0.7, "Lexical rules" and "Separating items" (A48))
 
    - `;` starts a comment up to the end of the line.
    - Whitespace is a space, a tab and a line break (LF or CRLF). Line breaks and indentation have no meaning.
@@ -171,7 +171,7 @@ let rec lex ?(internal = false) ~interp src start =
     end
     else if len > 1 && w.[0] = '~' then (push (Name "~") off (off + 1); word_tokens (String.sub w 1 (len - 1)) (off + 1))
     else if is_digit w.[0] && (match String.split_on_char '.' w with [ _; _; _ ] as l -> List.for_all (fun x -> x <> "" && String.for_all is_digit x) l | _ -> false) then
-      (* the version form 0.6.1: only the value of `spec` in project { } (checked by the parser) *)
+      (* the version form 0.7.1: only the value of `spec` in project { } (checked by the parser) *)
       push (Name w) off (off + len)
     else if is_digit w.[0] || (w.[0] = '-' && len > 1 && is_digit w.[1]) then begin
       match Numlit.parse_full w with
@@ -187,10 +187,10 @@ let rec lex ?(internal = false) ~interp src start =
     else begin
       check_invisible src off (off + len);
       if w.[0] = '%' && not internal then
-        syntax_err pos (Msg.p "E0114" "`%s`: positional references `%%n` are not part of Ranuncula 0.6 (name the parameters)" w);
+        syntax_err pos (Msg.p "E0114" "`%s`: positional references `%%n` are not part of Ranuncula 0.7 (name the parameters)" w);
       if w.[0] = '#' && not internal then begin
         match List.assoc_opt w removed_sugars with
-        | Some repl -> syntax_err pos (Msg.p "E0110" "`%s` is not part of Ranuncula 0.6 (use %s)" w repl)
+        | Some repl -> syntax_err pos (Msg.p "E0110" "`%s` is not part of Ranuncula 0.7 (use %s)" w repl)
         | None -> syntax_err pos (Msg.p "E0111" "`%s`: `#` can only start `#record(`, `#copy(` and `#re(`" w)
       end;
       if String.contains w '.' && w.[0] <> '#' && List.exists (fun s -> s = "") (String.split_on_char '.' w) then
@@ -291,6 +291,11 @@ and read_string ~internal src start =
                 | _ -> bad ())
             | _ -> bad ())
         | _ -> bad ())
+    (* a line break in the source is one LF in the value, also when the source uses CRLF (S1) *)
+    | '\r' when i + 1 < n && t.[i + 1] = '\n' -> Buffer.add_char b '\n'; go (i + 2)
+    | '\r' ->
+        syntax_err { src; off = i }
+          (Msg.p "E0120" "a carriage return (U+000D) must be followed by a line feed (whitespace is only space, tab and line break)")
     | c -> Buffer.add_char b c; go (i + 1)
   in
   let j = go (start + 1) in
@@ -315,5 +320,5 @@ let tok_text = function
   | Num q -> Num.to_text q
   | Float f -> Printf.sprintf "%g" f
   | Str _ | Interp _ -> "string"
-  | Comma -> "`,`"
+  | Comma -> ","
   | Eof -> "end of input"

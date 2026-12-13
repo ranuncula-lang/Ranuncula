@@ -1,6 +1,6 @@
-# Learning Ranuncula 0.6
+# Learning Ranuncula 0.7
 
-This tutorial walks through Ranuncula 0.6 with small complete programs. Every program here runs as shown with this version of Rana; the output is under each program. The full definition of the language is [the 0.6 specification](ranuncula-0.6-spec.typ) and [the reference](reference.typ); this text only shows how the pieces are used.
+This tutorial walks through Ranuncula 0.7 with small complete programs. Every program here runs as shown with this version of Rana; the output is under each program. The full definition of the language is [the 0.7 specification](ranuncula-0.7-spec.typ) and [the reference](reference.typ); this text only shows how the pieces are used.
 
 1. [Running a program](#1-running-a-program)
 2. [Values and names](#2-values-and-names)

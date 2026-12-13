@@ -1,13 +1,13 @@
 ;; error: E0447
-;; 0.13.0 (addition to N22): even if the found namespace num has no add, it does not go back to the initial environment's num
+;; 0.13.0 (addition to N22): even if the found namespace List has no length, it does not go back to the initial environment's List
 project {
   entry: Main.main,
 },
 
-Num: {
+List: {
   x: 1,
 },
 
 Main: {
-  main: Num.add 1 2,
+  main: List.length [1],
 },

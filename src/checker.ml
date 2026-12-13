@@ -2540,6 +2540,9 @@ let check_sources ?(need_main = true) ?(entry : (string * pos) option) (nss : De
   (* ---- tree of namespaces ---- *)
   let ns_list = ref [] in
   let rec build parent (x : Desugar.xns) =
+    (* the names of core types cannot name a namespace either (S3) *)
+    if List.mem x.xname ("Eff" :: List.filter (fun n -> n <> "->" && n <> "Sum" && n <> "Fields") reserved_types) then
+      type_err x.xpos (Msg.p "E0508" "`%s` is a core type of the language and cannot be the name of a namespace" x.xname);
     if Hashtbl.mem parent.nchildren x.xname then
       type_err x.xpos (Msg.p "E0454" "there are two namespaces named `%s`" (String.concat "." x.xpath));
     let ns = new_ns x.xpath (Some parent) in
@@ -2675,7 +2678,7 @@ let check_sources ?(need_main = true) ?(entry : (string * pos) option) (nss : De
           (fun n (_, pos, _) ->
             if not (Hashtbl.mem defs n) then
               type_err pos
-                (Msg.p "E0451" "the type annotation of `%s` has no definition (to declare per-type implementations, write a hole like `_a` in the type)" n))
+                (Msg.p "E0451" "`%s` has a type annotation but no binding of its value (write the value as another binding `%s: ...`; a hole like `_a` in the type declares per-type implementations)" n n))
           anns;
         let add_instance n g rhs pos itype derived_info =
           (* orphan implementations are errors (A8-5) *)

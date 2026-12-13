@@ -7,3 +7,7 @@ type t = { code : string; text : string }
 
 (* the text of code. fmt is a Printf format *)
 let p code fmt = Printf.ksprintf (fun text -> { code; text }) fmt
+
+(* the note of a related position of the diagnostic code (N116). Notes have no code of their own: messages.tsv lists them
+   as `code.note` next to their diagnostic *)
+let note (_code : string) text = text

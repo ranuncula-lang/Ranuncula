@@ -202,6 +202,28 @@ let () =
   change mu 3 main_src;
   report "diagnostics: cleared after the fix" (diagnostics_for mu = []) "";
   ignore (diagnostics_for gu);
+  (* N115: bindings outside a namespace in two files are E0615; the first binding of the other file is its relatedInformation *)
+  let extra = write "proj/extra.rncl" "c: 3,\n" in
+  change mu 4 "b: 2,\n";
+  let d = diagnostics_for mu in
+  report "diagnostics: E0615 with the other file as relatedInformation"
+    (List.exists
+       (fun d ->
+         code_of d = "E0615"
+         && Json.path d [ "range"; "start"; "line" ] = Json.Int 0
+         &&
+         match Json.member "relatedInformation" d with
+         | Json.List [ r ] ->
+             str (Json.path r [ "location"; "uri" ]) = uri extra
+             && Json.path r [ "location"; "range"; "start"; "line" ] = Json.Int 0
+             && str (Json.member "message" r) = "the bindings outside a namespace of the other file begin here"
+         | _ -> false)
+       d)
+    (Json.to_string (Json.List d));
+  Sys.remove extra;
+  change mu 5 main_src;
+  report "diagnostics: cleared after E0615" (diagnostics_for mu = []) "";
+  ignore (diagnostics_for gu);
   (* warnings carry codes too. Single-source mode *)
   open_doc su "not: \\(b Bool) . b,\nmain: not True,\n";
   let d = diagnostics_for su in
@@ -271,7 +293,7 @@ let () =
   report "definition: null for an initial-environment name" (result (request 11 "textDocument/definition" (at mu 4 (col m 4 "+"))) = Json.Null) "";
   (* completion *)
   let typing = String.concat "\n" (List.mapi (fun i l -> if i = 8 then "    List.ma" else l) (String.split_on_char '\n' main_src)) in
-  change mu 4 typing;
+  change mu 6 typing;
   let ls = labels (request 12 "textDocument/completion" (at mu 8 11)) in
   report "completion: List. lists List.* with types"
     (List.mem ("List.map-index", "(Num -> a -> b) -> List a -> List b") ls && List.for_all (fun (l, _) -> String.length l > 5 && String.sub l 0 5 = "List.") ls)
@@ -282,7 +304,7 @@ let () =
     (String.concat " " (List.map (fun (a, b) -> a ^ "=" ^ b) ls));
   let ls = labels (request 14 "textDocument/completion" (at mu 3 (col m 3 "G.a" + 2))) in
   report "completion: namespace alias G." (List.mem ("G.area", "Num -> Num") ls && List.mem_assoc "G.sq" ls) (String.concat " " (List.map fst ls));
-  change mu 5 main_src;
+  change mu 7 main_src;
   (* formatting *)
   let ugly = "x  :   1,\nmain :  (+ x  1)  ,\n" in
   change su 2 ugly;

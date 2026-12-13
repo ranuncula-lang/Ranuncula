@@ -4,12 +4,12 @@ project {
 },
 
 Colors: {
-  Text: {
+  Shade: {
     f: 1,
   },
 },
 
 Main: {
-  Ct: Colors.Text,
+  Ct: Colors.Shade,
   main: Ct.f,
 },

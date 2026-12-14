@@ -392,6 +392,8 @@ let doc args =
     else if files = [] then (try Driver.current_dir_sources () with Errors.Error (k, m, p) -> fail k m p)
     else List.map (fun f -> (f, try read_file f with Sys_error m -> cli_error (Msg.p "E0803" "cannot read the file: %s" m))) files
   in
+  (* `libs` paths start from the folder of the program (A60) *)
+  (match files with f :: _ when not prelude -> Extern.base_dir := Filename.dirname f | _ -> ());
   (* types: check and collect the same output as rana check *)
   let check program = ignore (Driver.run_sources ~mode:Driver.Check ~single:(List.length program = 1) program); List.rev !Checker.report in
   let report =
@@ -405,6 +407,8 @@ let doc args =
   let b = Buffer.create 4096 in
   let pr fmt = Printf.bprintf b fmt in
   let single = List.length sources = 1 in
+  (* the files of the libraries are documented after the program's own files (A60) *)
+  let lib_sources = if prelude then [] else List.map (fun (n, p) -> (n, try read_file p with Sys_error _ -> "")) !Driver.lib_files in
   List.iter
     (fun (name, text) ->
       let defs =
@@ -429,9 +433,13 @@ let doc args =
               if path <> [] && !cur_ns <> Some path then (cur_ns := Some path; pr "\n## Namespace `%s`\n" (String.concat "." path));
               (* the description is filled in later (it may be written before either the annotation or the definition) *)
               pr "\n### `%s`\n\n```\n" n;
-              let show full = match types full with [] -> pr "%s\n" full | ts -> List.iter (fun t -> pr "%s: %s\n" full t) ts in
+              let show ?(ctor = false) full =
+                (* a constructor with the name of its type: its `Type` line is already printed *)
+                let ts = List.filter (fun t -> not (ctor && t = "Type")) (types full) in
+                match ts with [] -> pr "%s\n" full | ts -> List.iter (fun t -> pr "%s: %s\n" full t) ts
+              in
               (match ctor_names with
-              | Some cs -> pr "%s: Type\n" full; List.iter (fun c -> show (String.concat "." (path @ [ c ]))) cs
+              | Some cs -> pr "%s: Type\n" full; List.iter (fun c -> show ~ctor:true (String.concat "." (path @ [ c ]))) cs
               | None -> show full);
               pr "```\n\x00%s\x00" full)
         defs;
@@ -463,5 +471,5 @@ let doc args =
       end;
       print_string (Buffer.contents b);
       Buffer.clear b)
-    sources;
+    (sources @ lib_sources);
   exit 0

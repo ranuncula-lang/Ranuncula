@@ -57,7 +57,7 @@ let run_tests codes =
   String.concat "\n" (lines @ [ Printf.sprintf ";; tests: %d, passed: %d" (List.length lines) passed ])
 
 (* the version shared by Ranuncula and Rana (Major.Patch.Fix; reference "Versioning") *)
-let version = "0.8.1"
+let version = "0.9.0"
 
 (* Major.Patch of the running Rana; the #project spec item is compared with it *)
 let version_mp = match String.split_on_char '.' version with a :: b :: _ -> a ^ "." ^ b | _ -> version
@@ -72,29 +72,35 @@ let nesting_limit_msg () =
 let io_ran = ref false
 
 (* read the project { } entries (spec "project { }") *)
-type project = { entries : (string * Errors.pos * string * Errors.pos) list; ppos : Errors.pos }
+type project = { entries : (string * Errors.pos * string * Errors.pos * (string * Errors.pos) list option) list; ppos : Errors.pos }
 
 let project_entry (p : project) =
-  List.find_map (fun (n, _, v, vp) -> if n = "entry" then Some (v, vp) else None) p.entries
+  List.find_map (fun (n, _, v, vp, _) -> if n = "entry" then Some (v, vp) else None) p.entries
+
+(* the folders of `libs` (A60), with the position of each string *)
+let project_libs (p : project) =
+  List.concat_map (fun (n, _, _, _, l) -> if n = "libs" then Option.value l ~default:[] else []) p.entries
 
 let check_project (p : project) =
   let seen = Hashtbl.create 4 in
   List.iter
-    (fun (n, kp, v, vp) ->
-      if n <> "entry" && n <> "spec" then raise (Errors.Error (Errors.Syntax, Msg.p "E0614" "unknown item `%s` in `project { }` (the items are `entry` and `spec`)" n, Some kp));
+    (fun (n, kp, v, vp, lst) ->
+      if n <> "entry" && n <> "spec" && n <> "libs" then raise (Errors.Error (Errors.Syntax, Msg.p "E0614" "unknown item `%s` in `project { }` (the items are `entry`, `spec` and `libs`)" n, Some kp));
       if Hashtbl.mem seen n then raise (Errors.Error (Errors.Syntax, Msg.p "E0608" "`%s` is written twice in `project { }`" n, Some kp));
       Hashtbl.add seen n ();
       let upper = v <> "" && v.[0] >= 'A' && v.[0] <= 'Z' in
-      if n = "entry" && not (upper && String.contains v '.') then
+      if n = "entry" && not (upper && String.contains v '.' && lst = None) then
         raise (Errors.Error (Errors.Syntax, Msg.p "E0609" "`entry` is the full name of a definition, such as `Main.main`", Some vp));
+      if n = "libs" && lst = None then
+        raise (Errors.Error (Errors.Syntax, Msg.p "E0617" "`libs` is a list of folders, such as `libs: [\"../geo-lib\"]`", Some vp));
       if n = "spec" then (
-        let ok = match String.split_on_char '.' v with [ _; _ ] | [ _; _; _ ] as l -> List.for_all (fun x -> x <> "" && String.for_all (fun c -> c >= '0' && c <= '9') x) l | _ -> false in
-        if not ok then raise (Errors.Error (Errors.Syntax, Msg.p "E0610" "`spec` is a version such as `0.8` or `0.8.1`", Some vp))))
+        let ok = lst = None && match String.split_on_char '.' v with [ _; _ ] | [ _; _; _ ] as l -> List.for_all (fun x -> x <> "" && String.for_all (fun c -> c >= '0' && c <= '9') x) l | _ -> false in
+        if not ok then raise (Errors.Error (Errors.Syntax, Msg.p "E0610" "`spec` is a version such as `0.9` or `0.9.1`", Some vp))))
     p.entries
 
 let project_warnings (p : project) =
   List.filter_map
-    (fun (n, _, v, pos) ->
+    (fun (n, _, v, pos, _) ->
       if n <> "spec" then None
       else
         (* compare the first two numbers (from 1.0, the first one) with the running Rana *)
@@ -106,6 +112,27 @@ let project_warnings (p : project) =
         in
         if differs then Some (pos, Msg.p "W0010" "the project spec %s differs from the version %s of the running Rana" v version_mp) else None)
     p.entries
+
+(* ---- sources to read (reference "Sources to read") ---- *)
+let read_file f = In_channel.with_open_bin f In_channel.input_all
+let is_rncl f = Filename.check_suffix f ".rncl"
+let hidden f = f <> "" && f.[0] = '_'
+
+let direct_rncl dir =
+  Sys.readdir dir |> Array.to_list
+  |> List.filter (fun f -> is_rncl f && (not (hidden f)) && not (Sys.is_directory (Filename.concat dir f)))
+  |> List.sort compare
+  |> List.map (Filename.concat dir)
+
+(* the files read from the folders of `libs` by the last run_sources: (name used in positions, path). The LSP server and
+   `rana doc` use it (A60) *)
+let lib_files : (string * string) list ref = ref []
+
+(* how a file of a library is read (the LSP server reads the text of open editors) *)
+let read_lib_file : (string -> string) ref = ref read_file
+
+(* the folder of the program, which `libs` paths start from (the folder of the file with `project { }`) *)
+let base_dir () = !Extern.base_dir
 
 let duplicate_ns_msg n = Msg.p "E0611" "the namespace `%s` is written in two files (write each namespace `Name: { }` in one file)" n
 
@@ -133,6 +160,52 @@ let run_sources_once ?(mode = Run) ?(single = false) (sources : (string * string
           let toks = List.map (fun (n, t) -> Lexer.tokenize (Errors.make_source n t)) sources in
           List.iter Syntax.collect_types toks;
           let parsed = List.map (fun t -> Syntax.parse_source t) toks in
+          (* A60: the folders of `libs`. Their files are read, and the type names they define are known before the
+             program is parsed again *)
+          lib_files := [];
+          let libs =
+            List.concat_map
+              (List.concat_map (function Syntax.IProject (entries, ppos) -> (try project_libs { entries; ppos } with _ -> []) | _ -> []))
+              parsed
+          in
+          let lib_sources =
+            let seen = Hashtbl.create 4 in
+            List.map
+              (fun (path, (pos : Errors.pos)) ->
+                let dir = if Filename.is_relative path then Filename.concat (base_dir ()) path else path in
+                let exists = try Sys.file_exists dir && Sys.is_directory dir with _ -> false in
+                if not exists then raise (Errors.Error (Errors.Syntax, Msg.p "E0618" "the library folder `%s` does not exist (paths in `libs` start from the folder of the file with `project { }`)" (Errors.safe path), Some pos));
+                let key = dir in
+                if Hashtbl.mem seen key then raise (Errors.Error (Errors.Syntax, Msg.p "E0619" "the library folder `%s` is written twice in `libs`" (Errors.safe path), Some pos));
+                Hashtbl.add seen key ();
+                let files = try direct_rncl dir with Sys_error _ -> [] in
+                let srcs = List.map (fun f -> (f, try !read_lib_file f with Sys_error m -> raise (Errors.Error (Errors.Syntax, Msg.p "E0803" "cannot read the file: %s" m, Some pos)))) files in
+                lib_files := !lib_files @ List.map (fun (f, _) -> (f, f)) srcs;
+                (path, srcs))
+              libs
+          in
+          let lib_toks = List.map (fun (path, srcs) -> (path, List.map (fun (n, t) -> Lexer.tokenize (Errors.make_source n t)) srcs)) lib_sources in
+          List.iter (fun (_, ts) -> List.iter Syntax.collect_types ts) lib_toks;
+          let parsed = if lib_toks = [] then parsed else List.map (fun t -> Syntax.parse_source t) toks in
+          (* a library file holds only namespace bindings; the libraries of a library are not read (A60) *)
+          let lib_nss =
+            List.concat_map
+              (fun (path, ts) ->
+                List.concat_map
+                  (fun t ->
+                    List.map
+                      (function
+                        | Syntax.INs (name, p, items) -> (name, p, items, path)
+                        | it ->
+                            raise
+                              (Errors.Error
+                                 ( Errors.Syntax,
+                                   Msg.p "E0620" "a file of the library `%s` can only have namespace bindings `Name: { },` directly inside it (no `project { }` and no bindings of `Main`)" (Errors.safe path),
+                                   Some (Syntax.item_pos it) )))
+                      (Syntax.parse_source t))
+                  ts)
+              lib_toks
+          in
           let projects = ref [] and nss = ref [] in
           (* bindings outside `ns` are the namespace Main; only one file may have them (spec "Files", N92) *)
           let loose_file = ref None and loose_main = ref None in
@@ -163,6 +236,18 @@ let run_sources_once ?(mode = Run) ?(single = false) (sources : (string * string
               end)
             sources parsed;
           let nss = List.rev !nss in
+          (* A60: a namespace of a library is at the top level; one bound twice (by the program or another library) is an error *)
+          let lib_seen = Hashtbl.create 16 in
+          List.iter (fun (n, _, _) -> Hashtbl.replace lib_seen n None) nss;
+          List.iter
+            (fun (n, p, _, path) ->
+              match Hashtbl.find_opt lib_seen n with
+              | Some None -> raise (Errors.Error (Errors.Syntax, Msg.p "E0621" "the namespace `%s` of the library `%s` is also bound by the program" n (Errors.safe path), Some p))
+              | Some (Some other) when other <> path ->
+                  raise (Errors.Error (Errors.Syntax, Msg.p "E0622" "the namespace `%s` is bound by two libraries, `%s` and `%s`" n (Errors.safe other) (Errors.safe path), Some p))
+              | _ -> Hashtbl.replace lib_seen n (Some path))
+            lib_nss;
+          let nss = nss @ List.map (fun (n, p, items, _) -> (n, p, items)) lib_nss in
           (* bindings outside a namespace and an explicit `Main: { }` both bind Main (spec "Files", N105):
              reported at the explicit Main, wherever the loose bindings are *)
           (match !loose_main with
@@ -326,15 +411,6 @@ let run_sources ?(mode = Run) ?(single = false) sources =
 let run_source ?mode name text = run_sources ?mode ~single:true [ (name, text) ]
 
 (* ---- sources to read (reference "Sources to read") ---- *)
-let read_file f = In_channel.with_open_bin f In_channel.input_all
-let is_rncl f = Filename.check_suffix f ".rncl"
-let hidden f = f <> "" && f.[0] = '_'
-
-let direct_rncl dir =
-  Sys.readdir dir |> Array.to_list
-  |> List.filter (fun f -> is_rncl f && (not (hidden f)) && not (Sys.is_directory (Filename.concat dir f)))
-  |> List.sort compare
-  |> List.map (Filename.concat dir)
 
 (* the files of a project folder: the direct .rncl files, except those starting with `_` (spec "Files to read") *)
 let project_sources dir =

@@ -624,6 +624,131 @@ let type_app ?(partial = false) name args pos =
       subst_params tmpl args
 
 (* partial: the outermost type may lack arguments (the type after `@` for a hole like _m) *)
+let gen_vars_of t =
+  let seen = ref [] in
+  let rec go t =
+    match prune t with
+    | TVar v when v.level = generic -> if not (List.memq v !seen) then seen := v :: !seen
+    | TFun (a, b) -> go a; go b
+    | TCon (_, args) -> List.iter go args
+    | TApp (f, x) -> go f; go x
+    | _ -> ()
+  in
+  go t;
+  List.rev !seen
+
+(* ---- (has name...) (A61) ----
+   A type `(has n1 n2 ...)` is a type constant (a decl of arity 0) per set of names; the same set is the same type.
+   A value of it is an array: the value itself, then the implementation of each name for its type (in the order of the
+   groups below). For each name, an implementation for the type calls the implementation in the array *)
+let has_info : (decl * group list) list ref = ref []
+
+(* implementations added to groups by (has ...) types; removed when a new program is checked *)
+let has_added : (group * instance) list ref = ref []
+
+let is_has_decl d = List.exists (fun (d', _) -> d' == d) !has_info
+let has_groups d = List.assq d !has_info
+
+(* whether a (has ...) type occurs in t *)
+let has_inside t =
+  !has_info <> []
+  &&
+  let seen = PH.create 16 in
+  let rec go t =
+    match prune t with
+    | TCon (d, []) -> is_has_decl d
+    | t when composite t && PH.mem seen t -> false
+    | t -> (
+        if composite t then PH.add seen t ();
+        match t with
+        | TFun (a, b) | TApp (a, b) | TExt (a, b) -> go a || go b
+        | TCon (_, args) -> List.exists go args
+        | _ -> false)
+  in
+  go t
+
+let reset_has () =
+  List.iter (fun (g, i) -> g.insts <- List.filter (fun j -> j != i) g.insts) !has_added;
+  has_added := [];
+  has_info := []
+
+(* the argument position k (of n) where the hole of g's declaration is the whole argument, when the hole occurs exactly
+   there and nowhere else (not in the result). Only such names can be listed in (has ...) *)
+let has_position (g : group) =
+  match List.filter is_hole_var (gen_vars_of g.gscheme.sty) with
+  | [ h ] ->
+      let rec params t = match prune t with TFun (a, b) -> let ps, r = params b in (a :: ps, r) | r -> ([], r) in
+      let ps, r = params g.gscheme.sty in
+      let occurs t = List.memq h (free_vars t) in
+      let direct = List.filter_map (fun (i, p) -> match prune p with TVar v when v == h -> Some i | _ -> None) (List.mapi (fun i p -> (i, p)) ps) in
+      (match direct with
+      | [ k ] when (not (occurs r)) && List.for_all (fun (i, p) -> i = k || not (occurs p)) (List.mapi (fun i p -> (i, p)) ps) -> Some (h, k, List.length ps)
+      | _ -> None)
+  | _ -> None
+
+let has_pack_prim n = R.VPrim ({ R.pname = "#has-pack"; parity = n; pstrict = []; pfn = (fun ts -> R.VArray (Array.of_list ts)) }, [])
+
+let has_get_prim i =
+  R.VPrim
+    ( { R.pname = "#has-get"; parity = 1; pstrict = [ 0 ];
+        pfn = (function [ t ] -> (match R.force t with R.VArray a -> R.VTail a.(i) | _ -> Errors.internal "(has ...) value") | _ -> Errors.internal "(has ...) value") },
+      [] )
+
+(* a value of (has A) made from a value of (has B) where A's names are among B's: positions of A's names in B's array *)
+let has_narrow_prim idx =
+  R.VPrim
+    ( { R.pname = "#has-narrow"; parity = 1; pstrict = [ 0 ];
+        pfn = (function [ t ] -> (match R.force t with R.VArray a -> R.VArray (Array.of_list (a.(0) :: List.map (fun j -> a.(j)) idx)) | _ -> Errors.internal "(has ...) value") | _ -> Errors.internal "(has ...) value") },
+      [] )
+
+let has_type (named : (group * string * pos) list) pos =
+  let gs = List.sort_uniq (fun (a : group) b -> compare a.gname b.gname) (List.map (fun (g, _, _) -> g) named) in
+  ignore pos;
+  match List.find_opt (fun (_, gs') -> List.length gs' = List.length gs && List.for_all2 ( == ) gs gs') !has_info with
+  | Some (d, _) -> TCon (d, [])
+  | None ->
+      let d = { dname = "(has " ^ String.concat " " (List.map (fun (g : group) -> g.gname) gs) ^ ")"; arity = 0; is_sum = false; ctors = []; cnames = []; dns = None } in
+      has_info := (d, gs) :: !has_info;
+      let self = TCon (d, []) in
+      List.iteri
+        (fun i (g : group) ->
+          match has_position g with
+          | None -> ()
+          | Some (h, k, n) ->
+              let itype = copy_type (function TVar v when v == h -> Some self | _ -> None) g.gscheme.sty in
+              let slot = new_slot ~name:(g.gname ^ " @" ^ d.dname) () in
+              let args = List.init n (fun j -> if j = k then R.App (R.lit (has_get_prim 0), [ R.Ref (0, k) ]) else R.Ref (0, j)) in
+              !codes.(slot) <- Some (R.Enter (R.Lam (n, R.App (R.App (R.lit (has_get_prim (i + 1)), [ R.Ref (0, k) ]), args))));
+              let inst =
+                { igroup = g; iderived = false; islot = slot; ischeme = { sty = itype; cons = [] }; skolems = []; gens = gen_vars_of itype;
+                  ipending = []; ibody = R.lit (R.VInt Z.zero); state = `Done; self_refs = [] }
+              in
+              g.insts <- g.insts @ [ inst ];
+              has_added := (g, inst) :: !has_added)
+        gs;
+      self
+
+(* the names of (has ...): each must have per-type implementations, with the hole once as an argument and not in the result *)
+let has_names (items : A.expr list) =
+  let seen = Hashtbl.create 4 in
+  List.map
+    (fun it ->
+      let n, np = match it with A.Var (n, np) -> (n, np) | e -> type_err (A.pos_of e) (Msg.p "E0555" "write names after `has`, such as `(has inspect display)`") in
+      let shown = if has_prefix root_prefix n then drop_prefix root_prefix n else if has_prefix prelude_prefix n then drop_prefix prelude_prefix n else n in
+      let g =
+        match (if !cur_ns = None then Hashtbl.find_opt globals n else resolve_value n) with
+        | Some (GGroup g) -> (match g.gparent with Some p -> p | None -> g)
+        | _ -> type_err np (Msg.p "E0556" "`(has %s)`: `%s` is not a name with per-type implementations" shown shown)
+      in
+      if Hashtbl.mem seen g.gname then type_err np (Msg.p "E0557" "`%s` is written twice in `(has ...)`" shown);
+      Hashtbl.add seen g.gname ();
+      if has_position g = None then
+        type_err np
+          (Msg.p "E0558" "`%s` cannot be listed in `(has ...)`: the hole of its declaration `%s` must be one whole argument, and must not be in the result or another argument"
+             shown (show_type g.gscheme.sty));
+      (g, shown, np))
+    items
+
 let rec conv_type ?nparams ?(partial = false) (vm : varmap option) e =
   match e with
   | A.App (A.Var ("#ann", _), [ t ], _) -> conv_type ?nparams ~partial vm t
@@ -643,6 +768,7 @@ let rec conv_type ?nparams ?(partial = false) (vm : varmap option) e =
             match vm with
             | None -> type_err pos (Msg.p "E0412" "the type variable `%s` cannot be used here" name)
             | Some vm -> vm_get vm name))
+  | A.App (A.Var ("#has", _), items, pos) -> has_type (has_names items) pos
   | A.App (A.Var ("#row", _), items, pos) ->
       (* an effect row (A43): effects and the tail (Var "#closed" or a type variable) *)
       let rev = List.rev items in
@@ -897,6 +1023,14 @@ let self_checks : (pos * string * A.expr) list ref = ref []
 let dobinds : (ty * ty * ty * R.hole * R.code * pos) list ref = ref []
 let dobind_hook = ref (fun () -> ())
 
+(* A61: places where a value meets a type written in an annotation with (has ...): the type of the value, the type of the
+   place, the hole for the code, the code of the value, the position, the depth of frames there, and whether the value is
+   the right side of `<-` (`#dobind`). Decided after the definition is inferred: a value is wrapped where a (has ...) type
+   meets another type *)
+let coercions : (ty * ty * R.hole * R.code * pos * int * bool) list ref = ref []
+let coerce_sites_ref : (A.expr -> A.expr) ref = ref Fun.id
+let coerce_hook = ref (fun () -> ())
+
 let prelude_decl name =
   let tenv_ = match !prelude_tenv with Some t -> t | None -> !tenv in
   match SMap.find_opt name tenv_ with Some (D d) -> Some d | _ -> None
@@ -906,6 +1040,7 @@ let check_self_refs_hook = ref (fun () -> ())
 let rec resolve_apps () =
   resolve_apps_loop ();
   if !dobinds <> [] then (!dobind_hook (); resolve_apps_loop ());
+  if !coercions <> [] then (!coerce_hook (); resolve_apps_loop ());
   !check_self_refs_hook ()
 
 and resolve_apps_loop () =
@@ -935,7 +1070,7 @@ let rigidify_var t = match prune t with TVar v -> let r = new_rigid (Option.valu
 let rec free_names bound e acc =
   match e with
   | A.Var (n, _) ->
-      if List.mem n bound || n = "_" || pct_index n <> None || has_prefix prelude_prefix n || has_prefix "#extern:" n then acc
+      if List.mem n bound || n = "_" || n = "#coerce" || pct_index n <> None || has_prefix prelude_prefix n || has_prefix "#extern:" n then acc
       else n :: acc
   | A.App (f, args, _) -> List.fold_left (fun acc a -> free_names bound a acc) (free_names bound f acc) args
   | A.Lam (_, body, _) | A.SLam (_, body, _) -> free_names bound body acc
@@ -1023,6 +1158,13 @@ let rec infer e =
   | A.Num (A.NFloat f, _) -> (TCon (d_float, []), R.lit (R.VFloat f))
   | A.Str (s, _) -> (TCon (d_text, []), R.lit (R.VText s))
   | A.App (A.Var ("#dobind", _), [ x ], _) -> infer_dobind x
+  | A.App (A.Var ("#coerce", _), [ x ], pos) ->
+      let x, is_bind = match x with A.App (A.Var ("#dobind", _), [ y ], _) -> (y, true) | x -> (x, false) in
+      let tx, cx = infer x in
+      let u = new_var !level in
+      let h = { R.target = None } in
+      coercions := (tx, u, h, cx, pos, depth (), is_bind) :: !coercions;
+      (u, R.Hole h)
   | A.App (f, args, _) ->
       (* reference "Rules of arithmetic": warn when a non-integer number literal is the exponent of ^ (the exponent is truncated) *)
       (match (f, args) with
@@ -1033,7 +1175,21 @@ let rec infer e =
           warn qp (Msg.p "W0007" "the exponent %s of `^` is not an integer (it is truncated to %s; use math.pow for approximate powers)" (Num.to_text q) (Z.to_string (Num.trunc q)))
       | _ -> ());
       let tf, cf = infer f in
-      let targs = List.map (fun a -> let ta, ca = infer a in ((ta, A.pos_of a), ca)) args in
+      (* A61: an argument at a parameter whose written type has (has ...) is a place that wraps values *)
+      let params =
+        if !has_info = [] then []
+        else
+          let rec split t = match prune t with TFun (a, b) -> a :: split b | _ -> [] in
+          split tf
+      in
+      let targs =
+        List.mapi
+          (fun i a ->
+            let a = match List.nth_opt params i with Some pt when has_inside pt -> !coerce_sites_ref a | _ -> a in
+            let ta, ca = infer a in
+            ((ta, A.pos_of a), ca))
+          args
+      in
       let internal = match f with A.Var (n, _) -> n <> "" && (n.[0] = '#' || n.[0] = '%') && not (has_prefix prelude_prefix n) && not (has_prefix root_prefix n) | _ -> false in
       let fname = match f with A.Var (n, _) when not internal -> Some (if has_prefix root_prefix n then drop_prefix root_prefix n else if has_prefix prelude_prefix n then drop_prefix prelude_prefix n else n) | _ -> None in
       let app = { head = tf; args = List.map fst targs; result = new_var !level; alevel = !level; apos = A.pos_of f; internal; fname; nargs = List.length args;
@@ -1445,6 +1601,111 @@ let process_dobinds () =
     l
 
 let () = dobind_hook := process_dobinds
+
+(* A61: the code that turns a value of type t (code c) into one of type u, where u may contain (has ...) types.
+   dep is the depth of frames at the place (for dictionary arguments of the implementations) *)
+let coerce_mismatch u t pos =
+  flow_at u t pos "the value does not fit the type written in the annotation"
+
+let rec coerce t u c pos dep =
+  let t = prune t and u = prune u in
+  match (t, u) with
+  | _ when not (has_inside u) -> coerce_mismatch u t pos; c
+  | TVar _, _ -> coerce_mismatch u t pos; c
+  | _ when same_type t u -> c
+  | TCon (d1, []), TCon (d2, []) when is_has_decl d1 && is_has_decl d2 ->
+      (* (has A) from (has B): the names of A must be among those of B *)
+      let gs1 = has_groups d1 and gs2 = has_groups d2 in
+      let idx =
+        List.map
+          (fun g ->
+            let rec find i = function x :: r -> if x == g then i else find (i + 1) r | [] -> -1 in
+            let i = find 1 gs1 in
+            if i < 0 then type_err pos (Msg.p "E0559" "a value of the type `%s` cannot be used as `%s`: it has no `%s`" d1.dname d2.dname g.gname);
+            i)
+          gs2
+      in
+      R.App (R.lit (has_narrow_prim idx), [ c ])
+  | _, TCon (d, []) when is_has_decl d ->
+      (* wrap the value with the implementations of the names for its type (an error if one is missing) *)
+      let impls =
+        List.map
+          (fun (g : group) ->
+            let gt, _, mapping = instantiate !level g.gscheme in
+            (match List.find_opt (fun (v, _) -> is_hole_var v) mapping with Some (_, hv) -> unify hv t | None -> ());
+            let p = new_ph (Some g) gt pos dep in
+            pending := p :: !pending;
+            R.Hole p.hole)
+          (has_groups d)
+      in
+      R.App (R.lit (has_pack_prim (List.length impls + 1)), c :: impls)
+  | TCon (d1, _), TCon (d2, _) when d1 == d2 -> (
+      let decl n = match prelude_decl n with Some d -> d == d1 | None -> false in
+      let via ?ty helper =
+        let g = match prelude_value helper with Some (GDef g) -> g | _ -> Errors.internal ("missing " ^ helper) in
+        let ht = match ty with Some t -> t | None -> let ht, _, _ = instantiate !level g.gsch in ht in
+        let rec split t = match prune t with TFun (a, b) -> let ps, r = split b in (a :: ps, r) | r -> ([], r) in
+        let ps, r = split ht in
+        let fs = List.filteri (fun i _ -> i < List.length ps - 1) ps and tv = List.nth ps (List.length ps - 1) in
+        coerce_mismatch tv t pos;
+        coerce_mismatch r u pos;
+        let fcodes =
+          List.map (fun f -> match prune f with TFun (a, b) -> R.Lam (1, coerce a b (R.Ref (0, 0)) pos (dep + 1)) | _ -> Errors.internal "coerce") fs
+        in
+        R.App (R.Global g.slot, fcodes @ [ c ])
+      in
+      if decl "List" then via "#has-list"
+      else if decl "Maybe" then via "#has-maybe"
+      else if decl "Result" then via "#has-result"
+      else if decl "Pair" then via "#has-pair"
+      else if d1 == d_array then via "#has-array"
+      else if d1 == d_map then via "#has-map"
+      else if d1 == d_eff then (
+        match (t, u) with
+        | TCon (_, [ trow; _ ]), TCon (_, [ urow; _ ]) ->
+            let fail = prelude_decl "Fail" in
+            let fail_of r = List.find_map (fun l -> match prune l with TCon (fd, [ x ]) when Some fd = fail -> Some x | _ -> None) (fst (row_items r)) in
+            let t_open = match prune (snd (row_items trow)) with TVar _ -> true | _ -> false in
+            (match fail_of urow with
+            | Some x when has_inside x && (fail_of trow <> None || t_open) ->
+                (* (e -> f) -> (a -> b) -> Eff {(Fail e) ..r} a -> Eff {(Fail f) ..r} b: the handler of the failures of
+                   the computation fails again outside it *)
+                let fd = Option.get fail in
+                let v () = new_var !level in
+                let e = v () and f = v () and a = v () and b = v () and r = v () in
+                let ty = fun_chain [ TFun (e, f); TFun (a, b); TCon (d_eff, [ TExt (TCon (fd, [ e ]), r); a ]) ] (TCon (d_eff, [ TExt (TCon (fd, [ f ]), r); b ])) in
+                via ~ty "#has-eff"
+            | _ -> via "#has-eff-map")
+        | _ -> coerce_mismatch u t pos; c)
+      else (coerce_mismatch u t pos; c))
+  | _ -> coerce_mismatch u t pos; c
+
+let process_coercions () =
+  let l = List.rev !coercions in
+  coercions := [];
+  List.iter
+    (fun (t, u, (h : R.hole), c, pos, dep, is_bind) ->
+      let result = prelude_decl "Result" in
+      let t, c =
+        match prune t with
+        | TCon (d, [ err; a ]) when is_bind && Some d = result ->
+            (* `x <- e` with e a Result: in an Eff `do` a Fail operation (A43-8), decided by the type of the place *)
+            let rec head t = match prune t with TApp (f, _) -> head f | t -> t in
+            (match head u with TVar _ -> unify_at u (TCon (d_eff, [ new_var !level; new_var !level ])) pos "the lines of `do` have different types" | _ -> ());
+            if is_eff_type u then begin
+              let g = match prelude_value "Fail.from-result" with Some (GDef g) -> g | _ -> Errors.internal "Fail.from-result" in
+              let ft, _, _ = instantiate !level g.gsch in
+              let out = new_var !level in
+              unify_at ft (TFun (TCon (d, [ err; a ]), out)) pos "`<-` on a Result in an Eff `do`";
+              (open_rows out, R.App (R.Global g.slot, [ c ]))
+            end
+            else (t, c)
+        | _ -> (t, c)
+      in
+      h.target <- Some (coerce t u c pos dep))
+    l
+
+let () = coerce_hook := process_coercions
 
 (* ---- instance selection (constraint resolution) ---- *)
 let group_of p = match p.pgroup with Some g -> g | None -> assert false
@@ -2035,16 +2296,64 @@ let bind_scrut v (c : ctor_info option) body_of pos =
 
 let bool_type pos = A.Var (prelude_prefix ^ "Bool", pos)
 
+(* A61: mark the places of a right side checked against an annotation with (has ...): the value of a lambda body, of a
+   block, of a `case` arm, the elements of list and map literals, and the lines of `do` (the right sides of `<-` and the
+   last line). A marked value is wrapped when its type is not the (has ...) type of the place *)
+let coerce_sites e =
+  let pre n = prelude_prefix ^ n in
+  let wrap e = A.App (A.Var ("#coerce", A.pos_of e), [ e ], A.pos_of e) in
+  let rec go e =
+    match e with
+    | A.Lam (ts, b, p) -> A.Lam (ts, go b, p)
+    | A.SLam (n, b, p) -> A.SLam (n, go b, p)
+    | A.Bind (n, r, b, p) -> A.Bind (n, r, go b, p)
+    | A.LetRec (es, b, p) -> A.LetRec (es, go b, p)
+    | A.Destr (pt, r, b, p) -> A.Destr (pt, r, go b, p)
+    | A.Case (v, arms, p) -> A.Case (v, List.map (fun (a : A.arm) -> { a with body = go a.body }) arms, p)
+    | A.App (A.Var (n, fp), [ (A.Lam _ as k); m ], p) when n = pre "then" -> A.App (A.Var (n, fp), [ go k; wrap m ], p)
+    | A.App (A.Var (n, fp), [ x; _ ], _) when n = pre "Cons" && fp.off = (A.pos_of x).off -> list e
+    | A.App (A.Var (n, _), [ _ ], _) when n = pre "#List.concat" -> list e
+    | A.App (A.Var (n, fp), [ l ], p) when n = pre "Map.of" -> A.App (A.Var (n, fp), [ list l ], p)
+    | A.Var (n, _) when n = pre "Nil" -> e
+    | e -> wrap e
+  and list e =
+    match e with
+    | A.App (A.Var (n, fp), [ x; rest ], p) when n = pre "Cons" ->
+        (* an element is a place of its own (also a list literal inside it, whose elements are places too) *)
+        let x = match go x with A.App (A.Var ("#coerce", _), _, _) as w -> w | x' -> wrap x' in
+        A.App (A.Var (n, fp), [ x; list rest ], p)
+    | A.App (A.Var (n, fp), [ l ], p) when n = pre "#List.concat" -> A.App (A.Var (n, fp), [ chunks l ], p)
+    | e -> e
+  and chunks e =
+    match e with
+    | A.App (A.Var (n, fp), [ x; rest ], p) when n = pre "Cons" -> A.App (A.Var (n, fp), [ list x; chunks rest ], p)
+    | e -> e
+  in
+  go e
+
+let () = coerce_sites_ref := coerce_sites
+
+(* whether a type expression contains (has ...) *)
+let rec has_in_type_expr = function
+  | A.App (A.Var ("#has", _), _, _) -> true
+  | A.App (f, args, _) -> has_in_type_expr f || List.exists has_in_type_expr args
+  | _ -> false
+
 let rec nexp locals e =
   match e with
   | A.Var _ | A.Num _ | A.Str _ -> e
+  | A.App ((A.Lam ([ ty ], A.Var ("%1", _), _) as f), [ x ], p) when has_in_type_expr ty ->
+      (* an annotation inside `do` (A40) with (has ...) *)
+      A.App (nexp locals f, [ nexp locals (coerce_sites x) ], p)
   | A.App (f, args, p) -> A.App (nexp locals f, List.map (nexp locals) args, p)
   | A.Lam (ts, body, p) -> A.Lam (ts, nexp locals body, p)
   | A.SLam (n, body, p) -> A.SLam (n, nexp locals body, p)
   | A.Bind (n, rhs, body, p) -> let l = n :: locals in A.Bind (n, nexp l rhs, nexp l body, p)
   | A.LetRec (entries, body, p) ->
       let l = List.map (fun (n, _, _, _) -> n) entries @ locals in
-      A.LetRec (List.map (fun (n, np, a, rhs) -> (n, np, a, nexp l rhs)) entries, nexp l body, p)
+      A.LetRec
+        ( List.map (fun (n, np, a, rhs) -> (n, np, a, nexp l (match a with Some t when has_in_type_expr t -> coerce_sites rhs | _ -> rhs))) entries,
+          nexp l body, p )
   | A.At (x, t, p) -> A.At (nexp locals x, t, p)
   | A.Case (v, arms, p) -> expand_case locals (nexp locals v) arms p
   | A.Destr (pat, rhs, body, p) -> expand_destr locals pat (nexp locals rhs) body p
@@ -2568,6 +2877,7 @@ type result = {
 
 let check_sources ?(need_main = true) ?(entry : (string * pos) option) (nss : Desugar.xns list) =
   in_prelude := false;
+  reset_has ();
   let cond_rhs = ref [] and conditional = ref [] in
   build_ctor_tbl ();
   Hashtbl.reset ns_names;
@@ -2645,26 +2955,7 @@ let check_sources ?(need_main = true) ?(entry : (string * pos) option) (nss : De
           | _ -> ())
         x.xitems)
     ns_list;
-  List.iter
-    (fun (ns, d, k, body) ->
-      cur_ns := Some ns;
-      let ctors = match body with A.App (_, args, _) -> args | _ -> [] in
-      d.ctors <-
-        List.map
-          (function
-            | A.Var ("Fields", _) -> []
-            | A.App (A.Var ("Fields", _), fs, _) -> List.map (conv_type ~nparams:k None) fs
-            | c -> type_err (A.pos_of c) (Msg.p "E0439" "invalid constructor"))
-          ctors)
-    (List.rev !sums);
-  List.iter
-    (fun (ns, _) ->
-      cur_ns := Some ns;
-      Hashtbl.iter (fun n t -> match t with TAlias a -> ignore (force_alias n a (A.pos_of a.abody)) | TDone _ -> ()) ns.ntypes)
-    ns_list;
-  (* ---- stage A: declarations, implementations, annotated and plain definitions ---- *)
-  let next_id = ref 0 in
-  let user_insts = ref [] in
+  (* declarations with holes are registered before the fields of types are read: a field can be `(has name)` (A61) *)
   let rec outer_entry (ns : nsenv) name =
     match ns.nparent with
     | Some p when p != !root -> (match Hashtbl.find_opt p.ndefs name with Some e -> Some e | None -> outer_entry p name)
@@ -2688,6 +2979,26 @@ let check_sources ?(need_main = true) ?(entry : (string * pos) option) (nss : De
           | _ -> ())
         x.xitems)
     ns_list;
+  List.iter
+    (fun (ns, d, k, body) ->
+      cur_ns := Some ns;
+      let ctors = match body with A.App (_, args, _) -> args | _ -> [] in
+      d.ctors <-
+        List.map
+          (function
+            | A.Var ("Fields", _) -> []
+            | A.App (A.Var ("Fields", _), fs, _) -> List.map (conv_type ~nparams:k None) fs
+            | c -> type_err (A.pos_of c) (Msg.p "E0439" "invalid constructor"))
+          ctors)
+    (List.rev !sums);
+  List.iter
+    (fun (ns, _) ->
+      cur_ns := Some ns;
+      Hashtbl.iter (fun n t -> match t with TAlias a -> ignore (force_alias n a (A.pos_of a.abody)) | TDone _ -> ()) ns.ntypes)
+    ns_list;
+  (* ---- stage A: declarations, implementations, annotated and plain definitions ---- *)
+  let next_id = ref 0 in
+  let user_insts = ref [] in
   let ns_items =
     List.map
       (fun (ns, (x : Desugar.xns)) ->
@@ -2760,7 +3071,11 @@ let check_sources ?(need_main = true) ?(entry : (string * pos) option) (nss : De
                 add_instance n g rhs pos (impl_type g ty pos) derived_info
             | Desugar.XDef (n, rhs, pos) -> (
                 let gen = List.memq rhs !Desugar.generated in
-                let rhs' = nexp [] rhs in
+                let rhs' =
+                  match Hashtbl.find_opt anns n with
+                  | Some (a, _, _) when has_inside a.sty -> nexp [] (coerce_sites rhs)
+                  | _ -> nexp [] rhs
+                in
                 (match outer_entry ns n with Some e when n.[0] <> '#' -> warn_hides_entry n pos (Some e) | _ -> ());
                 match Hashtbl.find_opt anns n with
                 | Some (a, _, cons) ->

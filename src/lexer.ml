@@ -1,4 +1,4 @@
-(* Lexical analysis (Ranuncula 0.8, "Lexical rules" and "Separating items" (A48))
+(* Lexical analysis (Ranuncula 0.9, "Lexical rules" and "Separating items" (A48))
 
    - `;` starts a comment up to the end of the line.
    - Whitespace is a space, a tab and a line break (LF or CRLF). Line breaks and indentation have no meaning.
@@ -187,10 +187,10 @@ let rec lex ?(internal = false) ~interp src start =
     else begin
       check_invisible src off (off + len);
       if w.[0] = '%' && not internal then
-        syntax_err pos (Msg.p "E0114" "`%s`: positional references `%%n` are not part of Ranuncula 0.8 (name the parameters)" w);
+        syntax_err pos (Msg.p "E0114" "`%s`: positional references `%%n` are not part of Ranuncula 0.9 (name the parameters)" w);
       if w.[0] = '#' && not internal then begin
         match List.assoc_opt w removed_sugars with
-        | Some repl -> syntax_err pos (Msg.p "E0110" "`%s` is not part of Ranuncula 0.8 (use %s)" w repl)
+        | Some repl -> syntax_err pos (Msg.p "E0110" "`%s` is not part of Ranuncula 0.9 (use %s)" w repl)
         | None -> syntax_err pos (Msg.p "E0111" "`%s`: `#` can only start `#record(`, `#copy(` and `#re(`" w)
       end;
       if String.contains w '.' && w.[0] <> '#' && List.exists (fun s -> s = "") (String.split_on_char '.' w) then

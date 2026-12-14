@@ -137,6 +137,7 @@ let rec lower_ty al params t =
   | S.TRow (effs, tail, p) ->
       let tail = match tail with Some (v, vp) -> lower_ty al params (S.TVar (v, vp)) | None -> Var ("#closed", p) in
       App (Var ("#row", p), List.map (lower_ty al params) effs @ [ tail ], p)
+  | S.THas (names, p) -> App (Var ("#has", p), List.map (fun (n, np) -> Var (apply_alias al n, np)) names, p)
 
 let rec has_hole = function
   | S.TVar (v, _) -> String.length v > 1 && v.[0] = '_'
@@ -144,6 +145,7 @@ let rec has_hole = function
   | S.TApp (h, args, _) -> has_hole h || List.exists has_hole args
   | S.TArrow (a, b, _) -> has_hole a || has_hole b
   | S.TRow (effs, _, _) -> List.exists has_hole effs
+  | S.THas _ -> false
 
 (* ---- literals ---- *)
 let num_text = function NNum q -> Rat.to_string q | NFloat f -> Printf.sprintf "%h" f

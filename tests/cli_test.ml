@@ -70,7 +70,7 @@ let repl_cmd inputs = Printf.sprintf "printf '%%s\\n' %s | %s repl 2>&1 | tail -
 
 let () =
   (* exit codes: 0 for success, 2 for errors of the check stage, 3 for runtime failures, n for Io.exit n (1 outside 0-255) *)
-  check "--version" (r "--version") 0 (Some "rana 0.8.1 (Ranuncula 0.8 Beta)");
+  check "--version" (r "--version") 0 (Some "rana 0.9.0 (Ranuncula 0.9 Beta)");
   (* -e is one REPL input for every subcommand (N92, N101): an expression is evaluated and shown, bindings are defined; no entry is needed *)
   check "normal exit" (r ("-e " ^ src "+ 1 2")) 0 (Some "3");
   check "syntax error is 2" (r ("-e " ^ src "(1")) 2 None;
@@ -94,6 +94,21 @@ let () =
   check "folder: rana check works" (r "check cli/prog | grep Lib.x") 0 (Some "Lib.x: Num");
   check_err "folder: rana run without project { } is an error" (r "run cli/prog/lib.rncl") 2 "" "[E0457]";
   check "folder: rana check of a file without project { }" (r "check cli/prog/lib.rncl") 0 (Some "Lib.x: Num");
+  (* A60: libs *)
+  check "libs: the folders are read from the folder of the file with project { }" (r "cli/libs/app/main.rncl") 0 (Some "Point 3 4\n25\n\"a\"");
+  check "libs: started from another folder" ("cd cli/libs/app && " ^ r "main.rncl") 0 (Some "Point 3 4\n25\n\"a\"");
+  check "libs: a program folder" (r "cli/libs/app") 0 (Some "Point 3 4\n25\n\"a\"");
+  check "libs: `_` files and subfolders of a library are not read" (r "check cli/libs/app/main.rncl | grep -c -E 'Hidden|Sub'") 1 (Some "0");
+  check "libs: rana check shows the names of the libraries" (r "check cli/libs/app/main.rncl | grep Geo.dist2") 0 (Some "Geo.dist2: Geo.Point -> Num");
+  check "libs: rana doc documents the libraries" (r "doc cli/libs/app/main.rncl") 0 (Some (String.trim (read "cli/libs/app.md")));
+  check_err "libs: a namespace of a library bound by the program" (r "cli/libs/clash/main.rncl") 2 "" "[E0621]";
+  check_err "libs: a namespace bound by two libraries" (r "cli/libs/twice/main.rncl") 2 "" "[E0622]";
+  check_err "libs: a library with bindings of Main" (r "cli/libs/onefile/main.rncl") 2 "" "[E0620]";
+  check_err "libs: a library with project { } (the libs of a library are not read)" (r "cli/libs/uses-withproj/main.rncl") 2 "" "[E0620]";
+  check_err "libs: a folder that does not exist" (r "cli/libs/missing/main.rncl") 2 "" "main.rncl:1:36: syntax error [E0618]";
+  check_err "libs: not a list" (r "cli/libs/notlist/main.rncl") 2 "" "[E0617]";
+  check_err "libs: a folder written twice" (r "cli/libs/same/main.rncl") 2 "" "[E0619]";
+  check_err "libs: a list value of another item" (r ("check " ^ file "project { entry: Main.main, spec: [\"0.9\"], },\nmain: 1,\n")) 2 "" "[E0610]";
   (* exit codes of rana test (D57): 0 if all succeed (including no tests), 1 on failure, 2 for check errors, 3 for a runtime failure during evaluation *)
   check "test: all succeed is 0" (r ("test " ^ file "t: Test.eq \"a\" 1 1,")) 0 None;
   check "test: no tests is 0" (r ("test " ^ file "main: 0,")) 0 None;

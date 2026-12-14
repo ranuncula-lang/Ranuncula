@@ -346,6 +346,20 @@ let () =
     && (change (uri pa) 2 "main: 1,\n"; diagnostics_for (uri pa) = [])
     && (ignore (write "proj2/0.rncl" "y: 2,\n"); change (uri pa) 3 "main: y,\n"; List.exists (fun d -> code_of d = "E0615") (diagnostics_for (uri pa))))
     "";
+  (* A60: the folders of `libs` are part of the program: names defined there are found, errors there are reported there *)
+  let lib = write "proj3/lib/l.rncl" "Lib: {\n  twice: \\(x Num). * x 2,\n},\n" in
+  let app_src = "project { entry: Main.main, libs: [\"../lib\"], },\nmain: Lib.twice 21,\n" in
+  let app = uri (write "proj3/app/main.rncl" app_src) in
+  open_doc app app_src;
+  report "libs: no diagnostics for a program using a library" (diagnostics_for app = [] && diagnostics_for (uri lib) = []) "";
+  let rd = def_at (request 40 "textDocument/definition" (at app 1 (col app_src 1 "twice"))) in
+  report "libs: definition of a name of a library" (rd = (uri lib, Some 1, Some 2)) (let a, _, _ = rd in a);
+  let h = hover_text (request 41 "textDocument/hover" (at app 1 (col app_src 1 "twice"))) in
+  report "libs: hover on a name of a library" (contains h "Num -> Num") h;
+  ignore (write "proj3/lib/l.rncl" "Lib: {\n  twice: \\(x Num). * x \"2\",\n},\n");
+  change app 2 (app_src ^ "\n");
+  let ds = diagnostics_for (uri lib) in
+  report "libs: an error in a library is reported in the library's file" (List.exists (fun d -> code_of d = "E0403") ds) (String.concat ";" (List.map Json.to_string ds));
   (* unknown requests are errors; exit *)
   report "unknown request gives -32601" (Json.path (request 17 "foo/bar" Json.Null) [ "error"; "code" ] = Json.Int (-32601)) "";
   report "shutdown" (result (request 18 "shutdown" Json.Null) = Json.Null) "";

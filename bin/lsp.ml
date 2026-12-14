@@ -234,8 +234,10 @@ let check path =
         [ path ]
     | Ok (dir, files) ->
         let files = List.map (fun (n, p) -> (n, p, read_text p)) files in
-        let by_name n = List.find_map (fun (n', p, t) -> if n' = n then Some (p, t) else None) files in
+        let all_files = ref files in
+        let by_name n = List.find_map (fun (n', p, t) -> if n' = n then Some (p, t) else None) !all_files in
         Extern.base_dir := (match dir with Some d -> d | None -> Filename.dirname path);
+        Driver.read_lib_file := (fun f -> match Hashtbl.find_opt docs (normalize f) with Some t -> t | None -> Driver.read_file f);
         Checker.recording := true;
         Checker.rec_refs := [];
         Checker.rec_locals := [];
@@ -254,6 +256,13 @@ let check path =
           | exception e -> `Err (Errors.Runtime, Msg.p "R0999" "internal error: %s" (Printexc.to_string e), None)
         in
         Checker.recording := false;
+        (* the files of the folders of `libs` are part of the unit: their diagnostics and names are reported too (A60) *)
+        all_files :=
+          files
+          @ List.filter_map
+              (fun (n, p) -> let p = normalize p in if List.exists (fun (_, q, _) -> q = p) files then None else Some (n, p, read_text p))
+              !Driver.lib_files;
+        let files = !all_files in
         let place (pos : Errors.pos) = Option.map (fun (p, t) -> (p, t, pos.off)) (by_name pos.src.name) in
         List.iter
           (fun (pos, m) -> match place pos with Some (p, t, off) -> add p (diagnostic t Errors.Warning m off) | None -> ())

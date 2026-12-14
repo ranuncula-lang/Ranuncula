@@ -62,6 +62,8 @@ export const overrides = {
   "v23_n64_glob_trailing.rncl": { out: ["cases/glob_fixture/sub/**", "**/glob_fixture/**/*.txt"].map(na) },
   "v23_n65_glob_symlink.rncl": { out: ["cases/glob_fixture/**/*.txt", "cases/glob_fixture/loop/a.*"].map(na) },
   "v24_n71_glob_dot_prefix.rncl": { out: ["./cases/glob_fixture/*.txt", "./cases/./glob_fixture/a.txt"].map(na) },
+  // 0.9: Fail (has display) from Io.read-text; the browser version has no files
+  "v34_a61_has_fail_io.rncl": { out: ['Err "IoError \\"v34-missing.txt: not available in the browser version\\""', 'Pair [] (Err "bad")'] },
   "v26_a3_dir_needs_ns/main.rncl": { skip: "reads several sources from a folder; the browser version receives only one source" },
   "v26_c9_read_line_crlf.rncl": { stdin: "a\r\nb\nc" },
   "v27_n80_read_line_lone_cr.rncl": { stdin: "a\nb\r" },

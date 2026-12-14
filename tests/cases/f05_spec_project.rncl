@@ -1,4 +1,4 @@
 ;; expect: 1
 ;; spec 0.5 "project { }"
-project { entry: Main.main, spec: 0.8, },
+project { entry: Main.main, spec: 0.9, },
 main: 1,

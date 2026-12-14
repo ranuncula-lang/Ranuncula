@@ -56,6 +56,8 @@ Some forms need types to expand, so the checker expands them: `case`, `#record(`
 
 Types (`src/types.ml`) are graphs, not trees: instantiating a scheme shares the types it is applied to, so `f1: \x. f0 (f0 x)` and the like can have a type whose printed form doubles at each step. Every traversal that may meet such a type (occurs check, unification, free variables, copying, comparison, the fingerprint `type_sig` used to see whether instance selection has settled) visits each shared node once, keyed by physical identity (`Types.PH`). Printing stops after `Types.show_budget` nodes. Local names are looked up through `local_count` first, so a name no local binds (such as `Io.println`) does not walk the whole scope; this keeps a long `do` block close to linear.
 
+Two kinds of decisions wait until the end of a definition, because they depend on types found later: the right side of `x <- e` in a `do` (`#dobind`: a `Result` there is the operation `Fail.from-result` in an `Eff do`), and the places where a value meets a written `(has ...)` type (`#coerce`, A61). A right side checked against an annotation with `(has ...)` is first marked by `coerce_sites` (the value of a lambda body, of a block, of each `case` arm, the elements of list and map literals, the lines of `do`); each mark records the inferred type of the value and a fresh type for the place, and `process_coercions` then compares them: where a `(has ...)` type meets another type the value is wrapped (`coerce`), with one placeholder per name of the `(has ...)` type, resolved like any other use of the name. A `(has ...)` value is an array of the value and its implementations, and each name gets an implementation for the `(has ...)` type that calls the one in the array (`has_type`).
+
 Errors are raised as `Errors.Error (kind, message, position)` with a message from `Msg.p "E0xxx" "text"`. All texts are in `src/msg/messages.tsv`; see [12. Common changes](#12-common-changes).
 
 ## 5. The intermediate code
@@ -157,7 +159,7 @@ An `Eff` value describes a computation (`Runtime.io`): `IoPure`, `IoThen`, an ac
 
 1. Wall-clock time: run a program a few times and keep the minimum; small differences are noise.
 2. Instruction counts are steadier: `valgrind --tool=callgrind rana file.rncl` and then `callgrind_annotate callgrind.out.N` show where the time goes, by OCaml function. Functions named `caml_*` are the OCaml runtime: `caml_modify` is the write barrier, `do_some_marking` and `caml_oldify_*` are the garbage collector.
-3. `OCAMLRUNPARAM=v=0x400 rana file.rncl` prints garbage collector statistics at the end. A large `top_heap_words` usually means that the program keeps unevaluated thunks alive (see section 14 of the [tutorial](tutorial.md)).
+3. `OCAMLRUNPARAM=v=0x400 rana file.rncl` prints garbage collector statistics at the end. A large `top_heap_words` usually means that the program keeps unevaluated thunks alive (see section 15 of the [tutorial](tutorial.md)).
 
 ## 12. Common changes
 

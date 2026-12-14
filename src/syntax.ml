@@ -1,4 +1,4 @@
-(* Surface syntax of Ranuncula 0.8 and its parser
+(* Surface syntax of Ranuncula 0.9 and its parser
 
    The parser works on the token list of Lexer. Every item of a block (the file, a namespace `Name: { }`, `{ }`, `do { }`,
    `project { }` and `effect Name { }`) ends with a Comma token (A48); line breaks and indentation have no meaning.
@@ -15,6 +15,7 @@ type ty =
   | TApp of ty * ty list * pos
   | TArrow of ty * ty * pos
   | TRow of ty list * (string * pos) option * pos (* effect row {(E1 a) E2 ..r} (A43, A51) *)
+  | THas of (string * pos) list * pos (* (has name...) (A61) *)
 
 type pat =
   | PWild of pos
@@ -69,7 +70,8 @@ and item =
   | IAlias of string * pos * (string * pos) list * ty * deprec
   | INs of string * pos * item list
   | INsAlias of string * pos * string * pos
-  | IProject of (string * pos * string * pos) list * pos (* key, value text *)
+  | IProject of (string * pos * string * pos * (string * pos) list option) list * pos
+    (* key, value text, and for a list value (`libs: ["a" "b"]`, A60) its strings *)
   | IExpr of expr
   | IEffect of edef
 
@@ -101,7 +103,7 @@ let item_pos = function
   | IEffect e -> e.epos
   | IExpr e -> pos_of e
 
-let ty_pos = function TName (_, p) | TVar (_, p) | TApp (_, _, p) | TArrow (_, _, p) | TRow (_, _, p) -> p
+let ty_pos = function TName (_, p) | TVar (_, p) | TApp (_, _, p) | TArrow (_, _, p) | TRow (_, _, p) | THas (_, p) -> p
 
 let pat_pos = function PWild p | PVar (_, p) | PNum (_, p) | PStr (_, p) | PCon (_, p, _) | PList (_, _, _, p) -> p
 
@@ -259,6 +261,20 @@ and parse_tatom s =
   match t.tok with
   | Name n when is_upper_name n -> advance s; TName (n, t.pos)
   | Name n when is_lower_start n -> advance s; TVar (n, t.pos)
+  | Sym "(" when (peek_at s 1).tok = Kw "has" ->
+      (* (has name...) (A61): the names are those with per-type implementations, separated by spaces *)
+      advance s;
+      advance s;
+      let names = ref [] in
+      let rec go () =
+        match peek s with
+        | { tok = Name n; pos; _ } when n <> "|>" && n <> ">>" -> advance s; names := (n, pos) :: !names; go ()
+        | _ -> ()
+      in
+      go ();
+      if !names = [] then syntax_err (peek s).pos (Msg.p "E0389" "write the names after `has`, such as `(has inspect)`");
+      ignore (expect_sym s ")" "`)` after the names of `(has ...)`");
+      THas (List.rev !names, t.pos)
   | Sym "(" ->
       advance s;
       let ty = with_nest s 0 (fun () -> parse_type s) in
@@ -699,7 +715,8 @@ and classify s k =
   if e = k then syntax_err s.toks.(k).pos (Msg.p "E0281" "the right side of the binding is empty");
   match s.toks.(k).tok with
   | Sym "\\" | Kw ("case" | "do" | "extern" | "handle") | Sym "{" -> `Value
-  | Sym "(" when matching s k = Some (e - 1) -> `Value
+  | Sym "(" when matching s k = Some (e - 1) && (k + 1 >= Array.length s.toks || s.toks.(k + 1).tok <> Kw "has") -> `Value
+  | Sym "(" when k + 1 < Array.length s.toks && s.toks.(k + 1).tok = Kw "has" -> `Ann
   | _ ->
       let rec arrow j depth =
         if j >= e then false
@@ -753,7 +770,7 @@ and parse_item ?(block = false) s =
   let t = peek s in
   match (t.tok, (peek_at s 1).tok) with
   | Name "ns", Name n when is_upper_name n ->
-      syntax_err t.pos (Msg.p "E0299" "`ns` is not part of Ranuncula 0.8 (bind a namespace with `%s: { ... },`)" n)
+      syntax_err t.pos (Msg.p "E0299" "`ns` is not part of Ranuncula 0.9 (bind a namespace with `%s: { ... },`)" n)
   | Name name, Sym ":" when is_upper_name name && not (String.contains name '.') -> (
       (* a namespace `Name: { ... }` or an alias of a namespace `Name: Full.Name` (A50) *)
       advance s;
@@ -779,9 +796,21 @@ and parse_item ?(block = false) s =
                 let kt = next s in
                 advance s;
                 let vt = next s in
-                let text = String.sub vt.pos.src.text vt.pos.off (vt.stop - vt.pos.off) in
-                (match vt.tok with Name _ | Num _ | Float _ -> () | _ -> syntax_err vt.pos (Msg.p "E0287" "invalid value in `project { }`"));
-                (key, kt.pos, text, vt.pos)
+                (match vt.tok with
+                | Sym "[" ->
+                    (* a list of strings (A60) *)
+                    let rec strs acc =
+                      match next s with
+                      | { tok = Str str; pos; _ } -> strs ((str, pos) :: acc)
+                      | { tok = Sym "]"; _ } -> List.rev acc
+                      | t -> syntax_err t.pos (Msg.p "E0287" "invalid value in `project { }`")
+                    in
+                    let l = strs [] in
+                    (key, kt.pos, "", vt.pos, Some l)
+                | Name _ | Num _ | Float _ ->
+                    let text = String.sub vt.pos.src.text vt.pos.off (vt.stop - vt.pos.off) in
+                    (key, kt.pos, text, vt.pos, None)
+                | _ -> syntax_err vt.pos (Msg.p "E0287" "invalid value in `project { }`"))
             | _ -> expected s "`key: value` in `project { }`")
       in
       IProject (entries, t.pos)

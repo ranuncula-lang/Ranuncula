@@ -1,6 +1,6 @@
-# Learning Ranuncula 0.8
+# Learning Ranuncula 0.9
 
-This tutorial walks through Ranuncula 0.8 with small complete programs. Every program here runs as shown with this version of Rana; the output is under each program. The full definition of the language is [the 0.8 specification](ranuncula-0.8-spec.typ) and [the reference](reference.typ); this text only shows how the pieces are used.
+This tutorial walks through Ranuncula 0.9 with small complete programs. Every program here runs as shown with this version of Rana; the output is under each program. The full definition of the language is [the 0.9 specification](ranuncula-0.9-spec.typ) and [the reference](reference.typ); this text only shows how the pieces are used.
 
 1. [Running a program](#1-running-a-program)
 2. [Values and names](#2-values-and-names)
@@ -13,9 +13,10 @@ This tutorial walks through Ranuncula 0.8 with small complete programs. Every pr
 9. [Failure as an effect](#9-failure-as-an-effect)
 10. [Your own effects](#10-your-own-effects)
 11. [Namespaces and implementations per type](#11-namespaces-and-implementations-per-type)
-12. [Tests](#12-tests)
-13. [Reading error messages](#13-reading-error-messages)
-14. [Writing fast programs](#14-writing-fast-programs)
+12. [Values chosen by what they can do](#12-values-chosen-by-what-they-can-do)
+13. [Tests](#13-tests)
+14. [Reading error messages](#14-reading-error-messages)
+15. [Writing fast programs](#15-writing-fast-programs)
 
 ## 1. Running a program
 
@@ -768,7 +769,76 @@ True
 3. `Main: { ... },` can be written explicitly; it is the same namespace as the bindings outside any namespace.
 4. `List.has?` uses `=`, so it works for `Point` once `Point` has `=`.
 
-## 12. Tests
+## 12. Values chosen by what they can do
+
+A list holds values of one type. When the values have different types but can all do the same things, write the type as `(has ...)` with the names they need:
+
+```
+project { entry: Main.main, },
+
+Shape: {
+  type Circle: | Circle Num,
+  type Rect: | Rect Num Num,
+
+  area: _a -> Num,
+  area @Circle: \(Circle r). * 3 (* r r),
+  area @Rect: \(Rect w h). * w h,
+
+  display @Circle: \(Circle r). "circle \(r)",
+  display @Rect: \(Rect w h). "rect \(w)x\(h)",
+},
+
+shapes: List (has Shape.area display),
+shapes: [(Shape.Circle 2) (Shape.Rect 3 4) (Shape.Circle 1)],
+
+main: do {
+  Io.println (inspect (map Shape.area shapes)),
+  Io.println (Text.join ", " (map display shapes)),
+},
+```
+
+```
+[12 12 3]
+circle 2, rect 3x4, circle 1
+```
+
+1. `(has Shape.area display)` is the type of a value of any type that has an implementation of `Shape.area` and of `display`. Only those names can be used on it.
+2. A value becomes `(has ...)` only where the type is written: here the annotation of `shapes`. Each element keeps its own implementations, chosen when it is put in the list.
+3. A name can be listed when its type has the hole `_a` once as a whole argument and not in the result, like `area: _a -> Num`. `=` and `<` take two values of the same type, so they cannot be listed.
+4. If an element has no implementation of a listed name, the error is at that element.
+
+A parameter can have a `(has ...)` type too; each argument is wrapped where it is passed:
+
+```
+project { entry: Main.main, },
+
+describe: (has display) -> Text,
+describe: \x. "<\(display x)>",
+
+main: do {
+  Io.println (describe 42),
+  Io.println (describe "hi"),
+  Io.println (describe True),
+},
+```
+
+```
+<42>
+<hi>
+<True>
+```
+
+A program can use namespaces from other folders. `libs` in `project { }` lists them, starting from the folder of the file with `project { }`:
+
+```
+;; app/main.rncl, next to the folder geo-lib
+project { entry: Main.main, libs: ["../geo-lib"], },
+```
+
+1. Every `.rncl` file directly in a library folder is read. It can only have namespaces such as `Geo: { ... },`.
+2. The `libs` of a library are not read, and two libraries cannot bind the same namespace.
+
+## 13. Tests
 
 ```
 project { entry: Main.main, },
@@ -828,7 +898,7 @@ FAIL Main.wrong: a wrong expectation: actual 2, expected 3
 
 `rana test` exits with 1 here because `wrong` fails.
 
-## 13. Reading error messages
+## 14. Reading error messages
 
 Errors have the form `file:line:col: kind [code]: text`, followed by the line and a `^` under the position. The code is listed with its text in [errors.md](errors.md). For example, `rana check` of this program:
 
@@ -856,7 +926,7 @@ The `^` points at `"two"`: `+ 1` fixed the type to `Num`, so a `Text` cannot be 
 8. `` the name `fatc` is not defined (did you mean `fact`?) `` (E0553): a misspelled name; the suggestion is the closest defined name.
 9. `` `inspect` has no implementation for the function type `Num -> Num` `` (E0554): an argument is missing, so the value is still a function.
 
-## 14. Writing fast programs
+## 15. Writing fast programs
 
 Rana evaluates lazily: an argument is computed when it is first needed, and only once. This makes infinite lists like `List.iterate` possible, but it also means that a loop that only builds up an unevaluated sum keeps every step in memory. Some habits:
 

@@ -364,6 +364,8 @@ E0556	`(has %s)`: `%s` is not a name with per-type implementations	type
 E0557	`%s` is written twice in `(has ...)`	type
 E0558	`%s` cannot be listed in `(has ...)`: the hole of its declaration `%s` must be one whole argument, and must not be in the result or another argument	type
 E0559	a value of the type `%s` cannot be used as `%s`: it has no `%s`	type
+E0560	`%s` has no implementation of `%s`, so it cannot be packed as `%s`	instance
+E0561	`%s` has no implementation of `%s`, which `%s` needs to be packed as `%s`	instance
 E0601	implementation limit: the expression is nested too deeply to check (split deeply nested parentheses, long `|>` chains or `do` blocks, or `case` with many arms)	project and loading
 E0602	there are two `project { }`s (a program has at most one)	project and loading
 E0603	both proj.rncl and main.rncl contain `#project`	retired (0.2.0; was: project and loading)
@@ -388,6 +390,7 @@ E0619	the library folder `%s` is written twice in `libs`	project and loading
 E0620	a file of the library `%s` can only have namespace bindings `Name: { },` directly inside it (no `project { }` and no bindings of `Main`)	project and loading
 E0621	the namespace `%s` of the library `%s` is also bound by the program	project and loading
 E0622	the namespace `%s` is bound by two libraries, `%s` and `%s`	project and loading
+E0623	the alias `%s: %s,` directly in a file of the library `%s` would be a binding of `Main`; write it inside a namespace of the library, such as `Lib: { %s: %s, },`	project and loading
 E0701	the module `%s` uses ABI version %d (ranuncula_abi_version); Rana supports %d	extension module
 E0702	the module `%s` does not export ranuncula_abi_version : () -> i32, which returns its ABI version	extension module
 E0703	cannot call ranuncula_abi_version of the module `%s`: %s	extension module

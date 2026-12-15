@@ -57,7 +57,7 @@ let run_tests codes =
   String.concat "\n" (lines @ [ Printf.sprintf ";; tests: %d, passed: %d" (List.length lines) passed ])
 
 (* the version shared by Ranuncula and Rana (Major.Patch.Fix; reference "Versioning") *)
-let version = "0.9.0"
+let version = "0.9.1"
 
 (* Major.Patch of the running Rana; the #project spec item is compared with it *)
 let version_mp = match String.split_on_char '.' version with a :: b :: _ -> a ^ "." ^ b | _ -> version
@@ -175,7 +175,8 @@ let run_sources_once ?(mode = Run) ?(single = false) (sources : (string * string
                 let dir = if Filename.is_relative path then Filename.concat (base_dir ()) path else path in
                 let exists = try Sys.file_exists dir && Sys.is_directory dir with _ -> false in
                 if not exists then raise (Errors.Error (Errors.Syntax, Msg.p "E0618" "the library folder `%s` does not exist (paths in `libs` start from the folder of the file with `project { }`)" (Errors.safe path), Some pos));
-                let key = dir in
+                (* the same folder written in two ways is the same library (N131) *)
+                let key = match Sysio.real_path dir with Ok p -> p | Error _ -> dir in
                 if Hashtbl.mem seen key then raise (Errors.Error (Errors.Syntax, Msg.p "E0619" "the library folder `%s` is written twice in `libs`" (Errors.safe path), Some pos));
                 Hashtbl.add seen key ();
                 let files = try direct_rncl dir with Sys_error _ -> [] in
@@ -196,6 +197,12 @@ let run_sources_once ?(mode = Run) ?(single = false) (sources : (string * string
                     List.map
                       (function
                         | Syntax.INs (name, p, items) -> (name, p, items, path)
+                        | Syntax.INsAlias (name, p, target, _) ->
+                            raise
+                              (Errors.Error
+                                 ( Errors.Syntax,
+                                   Msg.p "E0623" "the alias `%s: %s,` directly in a file of the library `%s` would be a binding of `Main`; write it inside a namespace of the library, such as `Lib: { %s: %s, },`" name (Errors.safe target) (Errors.safe path) name (Errors.safe target),
+                                   Some p ))
                         | it ->
                             raise
                               (Errors.Error

@@ -1,4 +1,4 @@
-;; error: E0466
+;; error: E0560
 ;; spec "(has ...)" (A61)
 project { entry: Main.main, },
 

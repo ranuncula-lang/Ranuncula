@@ -61,6 +61,7 @@ and ph = {
   ppos : pos;
   depth : int;
   mutable is_self : bool;
+  mutable packing : (string * ty) option; (* the (has ...) type and the type of the value packed here (A61) *)
 }
 
 type frame =
@@ -442,7 +443,7 @@ let new_slot ?name () =
   !ncodes - 1
 
 let new_ph ?(depth_ = 0) group t pos hops =
-  { hole = { R.target = None }; pgroup = group; pty = t; hops; ppos = pos; depth = depth_; is_self = false }
+  { hole = { R.target = None }; pgroup = group; pty = t; hops; ppos = pos; depth = depth_; is_self = false; packing = None }
 
 let add_ph group t pos =
   let p = new_ph (Some group) t pos (depth ()) in
@@ -1634,6 +1635,7 @@ let rec coerce t u c pos dep =
             let gt, _, mapping = instantiate !level g.gscheme in
             (match List.find_opt (fun (v, _) -> is_hole_var v) mapping with Some (_, hv) -> unify hv t | None -> ());
             let p = new_ph (Some g) gt pos dep in
+            p.packing <- Some (d.dname, t);
             pending := p :: !pending;
             R.Hole p.hole)
           (has_groups d)
@@ -1799,7 +1801,7 @@ let rec commit p inst owner =
     (* instances using each other (mutually recursive types etc.): resolve with the dictionary arguments found in the previous round, until a fixed point *)
     let it, cons, _ = instantiate !level inst.ischeme in
     unify it p.pty;
-    let subs = List.map (fun (g, ct) -> new_ph ~depth_:(p.depth + 1) (Some g) ct p.ppos p.hops) cons in
+    let subs = List.map (fun (g, ct) -> let q = new_ph ~depth_:(p.depth + 1) (Some g) ct p.ppos p.hops in q.packing <- p.packing; q) cons in
     p.hole.target <-
       Some (if subs = [] then R.Global inst.islot else R.App (R.Global inst.islot, List.map (fun s -> R.Hole s.hole) subs));
     subs
@@ -1820,7 +1822,7 @@ let rec commit p inst owner =
   else begin
     let it, cons, _ = instantiate !level inst.ischeme in
     unify it p.pty;
-    let subs = List.map (fun (g, ct) -> new_ph ~depth_:(p.depth + 1) (Some g) ct p.ppos p.hops) cons in
+    let subs = List.map (fun (g, ct) -> let q = new_ph ~depth_:(p.depth + 1) (Some g) ct p.ppos p.hops in q.packing <- p.packing; q) cons in
     List.iter
       (fun s ->
         if s.depth > max_depth then
@@ -1916,6 +1918,13 @@ and solve phs deferable owner =
                   (Msg.p "E0465" "`%s`: the type `%s` is not an instance of any implementation type, so no implementation can be selected" g.gname (ty ()))
               else (
                 match hole_ty () with
+                | _, h when p.packing <> None ->
+                    let hs, vt = Option.get p.packing in
+                    let vts = show_type vt in
+                    if vts = h then type_err p.ppos (Msg.p "E0560" "`%s` has no implementation of `%s`, so it cannot be packed as `%s`" h g.gname hs)
+                    else
+                      type_err p.ppos
+                        (Msg.p "E0561" "`%s` has no implementation of `%s`, which `%s` needs to be packed as `%s`" h g.gname vts hs)
                 | `Eff, h ->
                     type_err p.ppos
                       (Msg.p "E0552" "`%s` has no implementation for the type `%s` (an `Eff` value is a computation, not its result: take its result with `<-` in a `do`)" g.gname h)

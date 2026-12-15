@@ -70,7 +70,7 @@ let repl_cmd inputs = Printf.sprintf "printf '%%s\\n' %s | %s repl 2>&1 | tail -
 
 let () =
   (* exit codes: 0 for success, 2 for errors of the check stage, 3 for runtime failures, n for Io.exit n (1 outside 0-255) *)
-  check "--version" (r "--version") 0 (Some "rana 0.9.0 (Ranuncula 0.9 Beta)");
+  check "--version" (r "--version") 0 (Some "rana 0.9.1 (Ranuncula 0.9 Beta)");
   (* -e is one REPL input for every subcommand (N92, N101): an expression is evaluated and shown, bindings are defined; no entry is needed *)
   check "normal exit" (r ("-e " ^ src "+ 1 2")) 0 (Some "3");
   check "syntax error is 2" (r ("-e " ^ src "(1")) 2 None;
@@ -108,6 +108,12 @@ let () =
   check_err "libs: a folder that does not exist" (r "cli/libs/missing/main.rncl") 2 "" "main.rncl:1:36: syntax error [E0618]";
   check_err "libs: not a list" (r "cli/libs/notlist/main.rncl") 2 "" "[E0617]";
   check_err "libs: a folder written twice" (r "cli/libs/same/main.rncl") 2 "" "[E0619]";
+  check_err "libs: the same folder written in another way (N131)" (r "cli/libs/same2/main.rncl") 2 "" "[E0619]";
+  check_err "libs: the same folder through `..` (N131)" (r "cli/libs/same3/main.rncl") 2 "" "[E0619]";
+  check_err "libs: the same folder through a symbolic link (N131)"
+    ("(ln -sfn json cli/libs/jsonlink && " ^ r "cli/libs/symlink/main.rncl" ^ "; s=$?; rm -f cli/libs/jsonlink; exit $s)")
+    2 "" "[E0619]";
+  check_err "libs: an alias directly in a library file (N132)" (r "cli/libs/withalias/main.rncl") 2 "" "[E0623]";
   check_err "libs: a list value of another item" (r ("check " ^ file "project { entry: Main.main, spec: [\"0.9\"], },\nmain: 1,\n")) 2 "" "[E0610]";
   (* exit codes of rana test (D57): 0 if all succeed (including no tests), 1 on failure, 2 for check errors, 3 for a runtime failure during evaluation *)
   check "test: all succeed is 0" (r ("test " ^ file "t: Test.eq \"a\" 1 1,")) 0 None;

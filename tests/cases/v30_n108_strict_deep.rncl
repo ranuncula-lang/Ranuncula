@@ -11,10 +11,10 @@ iter: \(n Num) p. strict (strict-deep p) (case n
   | _ -> iter (- n 1) (step p)),
 
 main: [
-  (List.length (strict-deep [1 2 (+ 1 2)]))
-  (Map.size (strict-deep %{"a" 1 "b" (+ 1 1)}))
-  (Text.length (Maybe.get-or "" (strict-deep (Some "a"))))
+  (length (strict-deep [1 2 (+ 1 2)]))
+  (length (strict-deep %{"a" 1 "b" (+ 1 1)}))
+  (length (Maybe.get-or "" (strict-deep (Some "a"))))
   (P.x (iter 2 (P 1 2)))
-  (Array.length (strict-deep (Array.of [(- 2 1)])))
+  (length (strict-deep (Array.of [(- 2 1)])))
   ((strict-deep (\x. + x 1)) 6)
 ],

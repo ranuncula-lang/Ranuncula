@@ -5,5 +5,5 @@ project {
 },
 
 Main: {
-  main: Text.length "a\nb",
+  main: length "a\nb",
 },

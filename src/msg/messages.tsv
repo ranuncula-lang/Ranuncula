@@ -11,11 +11,11 @@ E0106	number literal `%s`: the denominator of the fraction is 0	lexical
 E0107	implementation limit: the exponent of the number literal `%s` is too large (the exponent of a Num literal must be at most %d in absolute value)	lexical
 E0108	malformed number literal `%s`	lexical
 E0109	`%s`: a token starting with `%%` must have the form `%%n` (a decimal number without a leading 0)	retired (0.2.0; was: lexical)
-E0110	`%s` is not part of Ranuncula 0.9 (use %s)	lexical
+E0110	`%s` is not part of Ranuncula 0.10 (use %s)	lexical
 E0111	`%s`: `#` can only start `#record(`, `#copy(` and `#re(`	lexical
 E0112	malformed full name `%s` (write names joined by single `.`)	lexical
 E0113	unclosed `{` in a string (write a literal `{` as `\\{`)	retired (0.5.0; was: lexical)
-E0114	`%s`: positional references `%%n` are not part of Ranuncula 0.9 (name the parameters)	lexical
+E0114	`%s`: positional references `%%n` are not part of Ranuncula 0.10 (name the parameters)	lexical
 E0115	`%s`: the version form can only be the value of `spec` in `project { }`	lexical
 E0116	a tab cannot be used to indent a line (indent with spaces)	retired (0.5.0; was: lexical)
 E0117	`,` cannot be used inside brackets (separate elements with spaces, and wrap applications in parentheses)	lexical
@@ -28,6 +28,7 @@ E0123	expected `,` or the rest of the item, but found `%s` (every item of a bloc
 E0124	this `,` ends no item (write `,` once after each item)	syntax
 E0125	this `(` is not closed: expected `)`, but found `%s` on line %d	syntax
 E0126	`if` only starts the guard of a `case` arm (`| p if condition -> e`); to choose between two values, write `case condition | True -> a | False -> b`	syntax
+E0127	`>>` is not part of Ranuncula 0.10: write `|>` or a lambda (`f >> g` is `\\x. x |> f |> g`)	lexical
 E0201	an expression that is not a binding appears to the left of `,`	retired (0.2.0; was: syntax)
 E0202	the `(` of the %s has no matching `)`	retired (0.2.0; was: syntax)
 E0203	`)` expected	retired (0.2.0; was: syntax)
@@ -128,7 +129,7 @@ E0296	`%s: %s ...` is read as a type annotation, because its right side starts w
 E0296.note	`%s: %s` is read as a type annotation, because its right side starts with a type name; if it is meant as a value, wrap the right side in parentheses: `%s: (%s)`	note
 E0297	`%s` is a reserved word and cannot be a name	syntax
 E0298	write `|` before every constructor of a type, also the first one (`type %s: | %s ...`)	syntax
-E0299	`ns` is not part of Ranuncula 0.9 (bind a namespace with `%s: { ... },`)	syntax
+E0299	`ns` is not part of Ranuncula 0.10 (bind a namespace with `%s: { ... },`)	syntax
 E0301	invalid namespace name in `#as`	retired (0.2.0; was: sugar)
 E0302	the target of the namespace alias, `%s`, is not a namespace (write its full name from the root)	sugar
 E0303	the alias `%s` must start with a lowercase ASCII letter and must not contain `.`	retired (0.2.0; was: sugar)
@@ -213,6 +214,9 @@ E0385	the operation `%s` is declared twice	effect
 E0386	`,` cannot be used in an effect row (separate the effects with spaces, and wrap applied effects in parentheses: `{Io (Fail Error)}`)	syntax
 E0388	`%s: ...`: a name starting with an uppercase letter binds a namespace (`%s: { ... }`) or an alias of a namespace (`%s: Full.Name`); types are defined with `type`	syntax
 E0389	write the names after `has`, such as `(has inspect)`	syntax
+E0390	`!` marks a strict field and can only be written before the type of a field of a constructor in `type` (`type Point: | Point !Num !Num,`)	syntax
+E0391	write a type after `!` (`!Num`, `!(List Num)`)	syntax
+E0392	after `!` comes one type; wrap an applied type in parentheses: `(%s !(List Num))`	syntax
 E0401	`%s`: `%%` must be followed by a decimal number without a leading 0	type
 E0402	%s: `%s` and `%s` do not match	type
 E0403	%s: where `%s` is expected, a value of type `%s` cannot be used%s	type
@@ -242,7 +246,7 @@ E0423	`@` must follow a name	type
 E0424	`@` takes a type, not the type variable `%s`	type
 E0425	`%s` uses `%s` for the type variable `%s`, so its annotation needs `where %s has %s`	type
 E0426	`where ... has %s`: `%s` is not a name with per-type implementations	type
-E0427	a declaration can use only one kind of hole (declarations like `_a -> _b` are not supported)	type
+E0427	a declaration can use only one kind of hole (declarations like `_a -> _b` are not supported)	retired (0.10.0; was: type)
 E0428	the type `%s` does not fit the hole of `%s`	type
 E0429	the names bound by this pattern are not functions (the type is `%s`) but the right side refers to them, directly or through other bindings	retired (0.4.0; was: type)
 E0430	a type parameter cannot be used here	type
@@ -366,6 +370,12 @@ E0558	`%s` cannot be listed in `(has ...)`: the hole of its declaration `%s` mus
 E0559	a value of the type `%s` cannot be used as `%s`: it has no `%s`	type
 E0560	`%s` has no implementation of `%s`, so it cannot be packed as `%s`	instance
 E0561	`%s` has no implementation of `%s`, which `%s` needs to be packed as `%s`	instance
+E0562	`%s` is not part of Ranuncula 0.10 (use `%s`%s)	name
+E0563	the declaration of `%s` has %d kinds of holes, so its implementation is written with %d types after `@` (`%s %s: ...`)	type
+E0564	`%s` has %d kinds of holes, so write a type after `@` for each of them, or none (`%s %s`)	type
+E0565	`%s`: the types of its holes are not all decided here (the type is `%s`); write them with `@`, such as `%s %s`	instance
+E0566	`where ... has %s`: `%s` has two or more kinds of holes, so it cannot be a constraint (A58)	type
+E0567	`%s` cannot be listed in `(has ...)`: its declaration `%s` has two or more kinds of holes (A58)	type
 E0601	implementation limit: the expression is nested too deeply to check (split deeply nested parentheses, long `|>` chains or `do` blocks, or `case` with many arms)	project and loading
 E0602	there are two `project { }`s (a program has at most one)	project and loading
 E0603	both proj.rncl and main.rncl contain `#project`	retired (0.2.0; was: project and loading)
@@ -375,7 +385,7 @@ E0606	`#project` sources: `%s` is not a .rncl file	retired (0.2.0; was: project 
 E0607	the source contains an unpaired surrogate (U+%04X)	project and loading
 E0608	`%s` is written twice in `project { }`	project and loading
 E0609	`entry` is the full name of a definition, such as `Main.main`	project and loading
-E0610	`spec` is a version such as `0.9` or `0.9.1`	project and loading
+E0610	`spec` is a version such as `0.10` or `0.10.1`	project and loading
 E0611	the namespace `%s` is written in two files (write each namespace `Name: { }` in one file)	project and loading
 E0612	in a program of several files, a file holds only `ns Name { }` and `project { }`	retired (0.4.0; was: project and loading)
 E0613	the namespace `%s` is written twice in this file (bindings outside a namespace are the namespace `Main`)	project and loading

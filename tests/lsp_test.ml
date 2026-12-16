@@ -101,7 +101,7 @@ let labels m = match Json.path m [ "result"; "items" ] with Json.List l -> List.
 (* ---- positions in lines with emoji, full-width characters and characters outside the BMP ---- *)
 
 (* line 0 a comment, lines 1-3 definitions, line 4 main. 😀 and 𝒳 are outside the BMP (4 bytes, 2 UTF-16 units), 全 and 角 are full-width (3 bytes, 1 unit) *)
-let uni_src body = ";; 😀 全角 𝒳\na😀: 1,\n全角: \"😀𝒳\",\nf: \\(全 Num) (𝒳 Num) . + 𝒳 (+ 全 a😀),\nmain: + (f (Text.length 全角) 1) " ^ body ^ ",\n"
+let uni_src body = ";; 😀 全角 𝒳\na😀: 1,\n全角: \"😀𝒳\",\nf: \\(全 Num) (𝒳 Num) . + 𝒳 (+ 全 a😀),\nmain: + (f (length 全角) 1) " ^ body ^ ",\n"
 
 (* UTF-16 code units of the first b bytes of s *)
 let units16 s b =
@@ -148,7 +148,7 @@ let unicode_session ~id offered =
   let nb = col bad 4 "nothing" in
   report (name "unicode: diagnostic range") (List.exists (fun d -> range_is d (4, c bad 4 nb) (4, c bad 4 (nb + 7))) d) (Json.to_string (Json.List d));
   (* completion: the cursor right after a😀 at the end of the line; the edit replaces a😀 *)
-  let typing = String.concat "\n" (List.filteri (fun i _ -> i < 4) (String.split_on_char '\n' src)) ^ "\nmain: + (Text.length 全角) a😀" in
+  let typing = String.concat "\n" (List.filteri (fun i _ -> i < 4) (String.split_on_char '\n' src)) ^ "\nmain: + (length 全角) a😀" in
   change u 3 typing;
   let e = String.length (line_of typing 4) in
   let m = request (id + 4) "textDocument/completion" (at u 4 (c typing 4 e)) in
@@ -158,12 +158,12 @@ let unicode_session ~id offered =
     (match it with Some i -> range_is (Json.member "textEdit" i) (4, c typing 4 (col typing 4 "a😀")) (4, c typing 4 e) | None -> false)
     (Json.to_string m);
   (* formatting: the edit covers the whole document; the last line has no line break *)
-  let ugly = "main  :  (Text.length  \"全角😀\") ," in
+  let ugly = "main  :  (length  \"全角😀\") ," in
   change u 4 ugly;
   let r = request (id + 5) "textDocument/formatting" (Json.Assoc [ ("textDocument", doc u) ]) in
   report (name "unicode: formatting range and text")
     (match result r with
-    | Json.List [ e ] -> range_is e (0, 0) (0, c ugly 0 (String.length ugly)) && str (Json.member "newText" e) = "main: (Text.length \"全角😀\"),\n"
+    | Json.List [ e ] -> range_is e (0, 0) (0, c ugly 0 (String.length ugly)) && str (Json.member "newText" e) = "main: (length \"全角😀\"),\n"
     | _ -> false)
     (Json.to_string r);
   ignore (request (id + 6) "shutdown" Json.Null);

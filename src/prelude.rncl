@@ -1,4 +1,4 @@
-; Ranuncula 0.9.1 standard prelude (Rana)
+; Ranuncula 0.10.0 standard prelude (Rana)
 ; Contents of the reference sections "Built-in types and operations", "Standard types", "inspect format" and "Tests".
 ; The prelude is not in a namespace a user writes; its names are visible everywhere.
 ; It is checked in order: a definition can only use the names defined above it.
@@ -65,6 +65,22 @@ map @(Result e): \f r. case r
   | Err e -> Err e,
 map @(Eff r): \f c. #Eff.then c (\x. #Eff.pure (f x)),
 
+; ---- filter, length and to-list (A59): common names ----
+filter: (a -> Bool) -> _m a -> _m a,
+length: _a -> Num,
+to-list: _m a -> List a,
+
+filter @List: #List.filter,
+filter @Maybe: \p m. case m
+  | Some x if (p x) -> m
+  | _ -> None,
+length @(List a): #List.length,
+length @Text: #Text.length, ; the number of grapheme clusters
+to-list @List: \xs. xs,
+to-list @Maybe: \m. case m
+  | Some x -> [x]
+  | None -> [],
+
 ; ---- Fail (A43): failure as an effect ----
 effect Fail e {
   fail: e -> a,
@@ -127,11 +143,9 @@ Maybe: {
     | None -> d,
 },
 
-; ---- pipelines (A10-2): `a |> f` is `|> a f`, `f >> g` is `>> f g` ----
+; ---- pipeline (A10-2): `a |> f` is `|> a f` ----
 |>: a -> (a -> b) -> b,
 |>: \x f. f x,
->>: (a -> b) -> (b -> c) -> a -> c,
->>: \f g x. g (f x),
 
 ; ---- operations (per-type implementations) ----
 +: _a -> _a -> _a,
@@ -185,8 +199,8 @@ inspect @Bytes: #Bytes.inspect, ; the form Bytes.of [0 255]
 inspect @(List a): \xs. + "[" (+ (#inspect-elems xs) "]"),
 
 ; = and inspect of Array
-= @(Array a): \a b. = (Array.to-list a) (Array.to-list b),
-inspect @(Array a): \xs. + "Array.of [" (+ (#inspect-elems (Array.to-list xs)) "]"),
+= @(Array a): \a b. = (#Array.to-list a) (#Array.to-list b),
+inspect @(Array a): \xs. + "Array.of [" (+ (#inspect-elems (#Array.to-list xs)) "]"),
 
 ; ---- ordering (reference "Order and comparison") ----
 type Order: | Lt | Eq | Gt
@@ -333,12 +347,10 @@ Set: {
   difference: \a b. #Set.difference compare a b,
   subset?: Set a -> Set a -> Bool where a has compare,
   subset?: \a b. #Set.subset? compare a b,
-  filter: (a -> Bool) -> Set a -> Set a where a has compare,
-  filter: \p s. #Set.filter compare p s,
 },
 
-= @(Set a): \a b. = (Set.to-list a) (Set.to-list b),
-inspect @(Set a): \s. + "Set.of [" (+ (#inspect-elems (Set.to-list s)) "]"),
+= @(Set a): \a b. = (#Set.to-list a) (#Set.to-list b),
+inspect @(Set a): \s. + "Set.of [" (+ (#inspect-elems (#Set.to-list s)) "]"),
 
 ; ---- Regex: = compares the pattern strings, inspect gives the form #re("...") ----
 = @Regex: \a b. Text.eq? (#Regex.pattern a) (#Regex.pattern b),
@@ -371,7 +383,7 @@ inspect @Regex: \r. + "#re(" (+ (#Text.quote (#Regex.pattern r)) ")"),
 #List.back-split: \m info xs. case info
   | Pair len last -> (case Num.lt? len m
     | True -> None
-    | False -> Some (Pair (#list-take (Num.sub len m) xs) (#list-drop (Num.sub (List.length last) m) last))),
+    | False -> Some (Pair (#list-take (Num.sub len m) xs) (#list-drop (Num.sub (#List.length last) m) last))),
 
 List: {
   ;;; The list itself (`X.of` for every collection; `[1 2]` and `List.of [1 2]` are the same).
@@ -511,7 +523,7 @@ List: {
   split-at: Num -> List a -> Pair (List a) (List a),
   split-at: \n xs. Pair (List.take n xs) (List.drop n xs),
   partition: (a -> Bool) -> List a -> Pair (List a) (List a),
-  partition: \p xs. Pair (List.filter p xs) (List.filter (\x. not (p x)) xs),
+  partition: \p xs. Pair (#List.filter p xs) (#List.filter (\x. not (p x)) xs),
   zip-with: (a -> b -> c) -> List a -> List b -> List c,
   zip-with: \f xs ys. case xs
     | [] -> []
@@ -577,82 +589,89 @@ Array: {
   range-by: Num -> Num -> Num -> Array Num,
   range-by: \s a b. Array.of (List.range-by s a b),
   indices: Array a -> Array Num,
-  indices: \xs. Array.of (List.range 0 (Num.sub (Array.length xs) 1)),
+  indices: \xs. Array.of (List.range 0 (Num.sub (#Array.length xs) 1)),
   repeat: Num -> a -> Array a,
   repeat: \n x. Array.of (List.repeat n x),
   empty?: Array a -> Bool,
-  empty?: \xs. Num.eq? (Array.length xs) 0,
+  empty?: \xs. Num.eq? (#Array.length xs) 0,
   head: Array a -> Maybe a,
   head: \xs. Array.get 0 xs,
   last: Array a -> Maybe a,
-  last: \xs. Array.get (Num.sub (Array.length xs) 1) xs,
+  last: \xs. Array.get (Num.sub (#Array.length xs) 1) xs,
   find: (a -> Bool) -> Array a -> Maybe a,
-  find: \p xs. List.find p (Array.to-list xs),
+  find: \p xs. List.find p (#Array.to-list xs),
   has?: a -> Array a -> Bool where a has =,
-  has?: \x xs. List.has? x (Array.to-list xs),
+  has?: \x xs. List.has? x (#Array.to-list xs),
   any?: (a -> Bool) -> Array a -> Bool,
-  any?: \p xs. List.any? p (Array.to-list xs),
+  any?: \p xs. List.any? p (#Array.to-list xs),
   all?: (a -> Bool) -> Array a -> Bool,
-  all?: \p xs. List.all? p (Array.to-list xs),
+  all?: \p xs. List.all? p (#Array.to-list xs),
   count: (a -> Bool) -> Array a -> Num,
-  count: \p xs. List.count p (Array.to-list xs),
+  count: \p xs. List.count p (#Array.to-list xs),
   map-index: (Num -> a -> b) -> Array a -> Array b,
-  map-index: \f xs. Array.of (List.map-index f (Array.to-list xs)),
-  filter: (a -> Bool) -> Array a -> Array a,
-  filter: \p xs. Array.of (List.filter p (Array.to-list xs)),
+  map-index: \f xs. Array.of (List.map-index f (#Array.to-list xs)),
   filter-map: (a -> Maybe b) -> Array a -> Array b,
-  filter-map: \f xs. Array.of (List.filter-map f (Array.to-list xs)),
+  filter-map: \f xs. Array.of (List.filter-map f (#Array.to-list xs)),
   concat-map: (a -> Array b) -> Array a -> Array b,
-  concat-map: \f xs. Array.of (List.concat-map (\x. Array.to-list (f x)) (Array.to-list xs)),
+  concat-map: \f xs. Array.of (List.concat-map (\x. #Array.to-list (f x)) (#Array.to-list xs)),
   reverse: Array a -> Array a,
-  reverse: \xs. Array.of (List.reverse (Array.to-list xs)),
+  reverse: \xs. Array.of (List.reverse (#Array.to-list xs)),
   append: Array a -> Array a -> Array a,
-  append: \xs ys. Array.of (List.append (Array.to-list xs) (Array.to-list ys)),
+  append: \xs ys. Array.of (List.append (#Array.to-list xs) (#Array.to-list ys)),
   concat: Array (Array a) -> Array a,
-  concat: \xss. Array.of (List.concat-map Array.to-list (Array.to-list xss)),
+  concat: \xss. Array.of (List.concat-map #Array.to-list (#Array.to-list xss)),
   take: Num -> Array a -> Array a,
-  take: \n xs. Array.of (List.take n (Array.to-list xs)),
+  take: \n xs. Array.of (List.take n (#Array.to-list xs)),
   drop: Num -> Array a -> Array a,
-  drop: \n xs. Array.of (List.drop n (Array.to-list xs)),
+  drop: \n xs. Array.of (List.drop n (#Array.to-list xs)),
   take-while: (a -> Bool) -> Array a -> Array a,
-  take-while: \p xs. Array.of (List.take-while p (Array.to-list xs)),
+  take-while: \p xs. Array.of (List.take-while p (#Array.to-list xs)),
   drop-while: (a -> Bool) -> Array a -> Array a,
-  drop-while: \p xs. Array.of (List.drop-while p (Array.to-list xs)),
+  drop-while: \p xs. Array.of (List.drop-while p (#Array.to-list xs)),
   split-at: Num -> Array a -> Pair (Array a) (Array a),
   split-at: \n xs. Pair (Array.take n xs) (Array.drop n xs),
   partition: (a -> Bool) -> Array a -> Pair (Array a) (Array a),
-  partition: \p xs. Pair (Array.filter p xs) (Array.filter (\x. not (p x)) xs),
+  partition: \p xs. Pair (Array.of (#List.filter p (#Array.to-list xs))) (Array.of (#List.filter (\x. not (p x)) (#Array.to-list xs))),
   zip: Array a -> Array b -> Array (Pair a b),
-  zip: \xs ys. Array.of (List.zip (Array.to-list xs) (Array.to-list ys)),
+  zip: \xs ys. Array.of (List.zip (#Array.to-list xs) (#Array.to-list ys)),
   zip-with: (a -> b -> c) -> Array a -> Array b -> Array c,
-  zip-with: \f xs ys. Array.of (List.zip-with f (Array.to-list xs) (Array.to-list ys)),
+  zip-with: \f xs ys. Array.of (List.zip-with f (#Array.to-list xs) (#Array.to-list ys)),
   intersperse: a -> Array a -> Array a,
-  intersperse: \s xs. Array.of (List.intersperse s (Array.to-list xs)),
+  intersperse: \s xs. Array.of (List.intersperse s (#Array.to-list xs)),
   unique: Array a -> Array a where a has compare,
-  unique: \xs. Array.of (List.unique (Array.to-list xs)),
+  unique: \xs. Array.of (List.unique (#Array.to-list xs)),
   chunk: Num -> Array a -> Array (Array a),
-  chunk: \n xs. Array.of (map Array.of (List.chunk n (Array.to-list xs))),
+  chunk: \n xs. Array.of (map Array.of (List.chunk n (#Array.to-list xs))),
   sort: Array a -> Array a where a has compare,
-  sort: \xs. Array.of (List.sort (Array.to-list xs)),
+  sort: \xs. Array.of (List.sort (#Array.to-list xs)),
   sort-by: (a -> a -> Order) -> Array a -> Array a,
-  sort-by: \f xs. Array.of (List.sort-by f (Array.to-list xs)),
+  sort-by: \f xs. Array.of (List.sort-by f (#Array.to-list xs)),
   fold-right: (a -> b -> b) -> b -> Array a -> b,
-  fold-right: \f b xs. List.fold-right f b (Array.to-list xs),
+  fold-right: \f b xs. List.fold-right f b (#Array.to-list xs),
   sum: Array a -> a where a has List.sum,
-  sum: \xs. List.sum (Array.to-list xs),
+  sum: \xs. List.sum (#Array.to-list xs),
   product: Array a -> a where a has List.product,
-  product: \xs. List.product (Array.to-list xs),
+  product: \xs. List.product (#Array.to-list xs),
   maximum: Array a -> Maybe a where a has compare,
-  maximum: \xs. List.maximum (Array.to-list xs),
+  maximum: \xs. List.maximum (#Array.to-list xs),
   minimum: Array a -> Maybe a where a has compare,
-  minimum: \xs. List.minimum (Array.to-list xs),
+  minimum: \xs. List.minimum (#Array.to-list xs),
 },
 
-map @Array: \f xs. Array.of (map f (Array.to-list xs)),
-fold @Array: \f z xs. fold f z (Array.to-list xs),
+map @Array: \f xs. Array.of (map f (#Array.to-list xs)),
+fold @Array: \f z xs. fold f z (#Array.to-list xs),
 map @(Map k): #Map.map,
-fold @(Map k): \f z m. fold f z (Map.values m),
+fold @(Map k): \f z m. fold f z (#Map.values m),
 fold @Set: #Set.fold,
+filter @Array: \p xs. Array.of (#List.filter p (#Array.to-list xs)),
+filter @Set: #Set.filter, ; the order stays, so no comparison is needed
+filter @(Map k): #Map.filter, ; by the values; the keys of the kept values stay
+length @(Array a): #Array.length,
+length @(Set a): #Set.size,
+length @(Map k v): #Map.size, ; the number of pairs
+to-list @Array: #Array.to-list,
+to-list @Set: #Set.to-list, ; in order
+to-list @(Map k): #Map.values, ; the values in the order of the keys
 then @List: \f xs. List.concat-map f xs,
 pure @List: \x. [x],
 
@@ -762,7 +781,7 @@ Test: {
 #has-pair: \f g p. case p
   | Pair x y -> Pair (f x) (g y),
 #has-array: (a -> b) -> Array a -> Array b,
-#has-array: \f xs. Array.of (#List.map f (Array.to-list xs)),
+#has-array: \f xs. Array.of (#List.map f (#Array.to-list xs)),
 #has-map: (v -> w) -> Map k v -> Map k w,
 #has-map: #Map.map,
 #has-eff-map: (a -> b) -> Eff r a -> Eff r b,

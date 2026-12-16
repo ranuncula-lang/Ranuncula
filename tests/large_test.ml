@@ -38,7 +38,7 @@ let () =
   let xs = String.concat " " (List.init n string_of_int) in
   let src =
     Printf.sprintf
-      "%sxs: [%s],\nys: Array.of [%s],\nsum: \\(l List Num) (k Num). strict k (case l\n  | [] -> k\n  | [x ..r] -> sum r (+ k x)),\nmain: [(sum xs 0) (Array.length ys)],\n"
+      "%sxs: [%s],\nys: Array.of [%s],\nsum: \\(l List Num) (k Num). strict k (case l\n  | [] -> k\n  | [x ..r] -> sum r (+ k x)),\nmain: [(sum xs 0) (length ys)],\n"
       head xs xs
   in
   (match run "list" src with
@@ -48,7 +48,7 @@ let () =
   let src = head ^ lines 20_000 (fun i -> Printf.sprintf "N%d: {\n  v: %d,\n},\n" i i) ^ "main: N19999.v,\n" in
   (match run "ns" src with Ok out, t -> report "20,000 namespaces" (out = "19999") t | Error m, _ -> report "20,000 namespaces" false m);
   (* 4. a string literal of 100,000 characters *)
-  let src = head ^ "main: Text.length \"" ^ String.concat "" (List.init n (fun _ -> "\xE3\x81\x82")) ^ "\",\n" in
+  let src = head ^ "main: length \"" ^ String.concat "" (List.init n (fun _ -> "\xE3\x81\x82")) ^ "\",\n" in
   (match run "str" src with Ok out, t -> report "string of 100,000 characters" (out = "100000") t | Error m, _ -> report "string of 100,000 characters" false m);
   (* 5. nesting depth is an implementation limit: a stack overflow becomes a diagnostic (no crash) *)
   let src = head ^ "inc: \\(x Num). + x 1,\nmain: 0 " ^ String.concat " " (List.init n (fun _ -> "|> inc")) ^ ",\n" in
@@ -69,13 +69,13 @@ let () =
       | Ok out, t -> report ("1,000,000 elements: " ^ name) (out = want) (out ^ ", " ^ t)
       | Error msg, _ -> report ("1,000,000 elements: " ^ name) false msg)
     [
-      ("List.length", "List.length xs", "1000000");
-      ("map", "List.length (map (\\(x Num). + x 1) xs)", "1000000");
+      ("length", "length xs", "1000000");
+      ("map", "length (map (\\(x Num). + x 1) xs)", "1000000");
       ("fold", "fold (\\(a Num) (b Num). + a b) 0 xs", "500000500000");
       ("List.sum", "List.sum xs", "500000500000");
-      ("List.reverse", "List.length (List.reverse xs)", "1000000");
+      ("List.reverse", "length (List.reverse xs)", "1000000");
       ("List.sort", "List.head (List.sort (List.reverse xs))", "Some 1");
-      ("List.fold-right", "List.length (List.fold-right (\\(x Num) (r List Num). Cons x r) [] xs)", "1000000");
+      ("List.fold-right", "length (List.fold-right (\\(x Num) (r List Num). Cons x r) [] xs)", "1000000");
       ("List.iterate and List.take", "List.sum (List.take 1000000 (List.iterate (\\(x Num). + x 1) 1))", "500000500000");
     ];
   if !fails > 0 then (Printf.printf "large inputs: %d failed\n" !fails; exit 1) else print_endline "large inputs: all passed"

@@ -16,4 +16,4 @@ g: \(m Maybe Text). case m
 h: \xs. case xs
   | [] -> 0
   | [x ..r] -> + x (h r),
-main: [(f (C 1 2)) (Text.length (g (Some "b"))) (h [1 2 3 4]) (Text.length (g None)) (f (B 7)) (f D)],
+main: [(f (C 1 2)) (length (g (Some "b"))) (h [1 2 3 4]) (length (g None)) (f (B 7)) (f D)],

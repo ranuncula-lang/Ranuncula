@@ -60,9 +60,9 @@ let () =
   expect "B1: ^ 2 (^ 2 36)" (r ("-e " ^ q "^ 2 (^ 2 36)")) 3 "R0001" 5.;
   expect "B1: ^ 1 (^ 2 100) is still computed" (r ("-e " ^ q "^ 1 (^ 2 100)")) 0 "1" 5.;
   (* C1: the size of a result is estimated before memory is taken *)
-  expect "C1: Text.repeat beyond --max-memory" (r ("--max-memory 64M -e " ^ q "Text.repeat 100000000 \"abcdefgh\" |> Text.length")) 3 "R0001" 5.;
-  expect "C1: a power beyond --max-memory" (r ("--max-memory 64M -e " ^ q "Num.to-text (^ 3 1000000000) |> Text.length")) 3 "R0001" 5.;
-  expect "C1: Text.repeat within --max-memory" (r ("--max-memory 64M -e " ^ q "Text.repeat 1000000 \"ab\" |> Text.length")) 0 "2000000" 5.;
+  expect "C1: Text.repeat beyond --max-memory" (r ("--max-memory 64M -e " ^ q "Text.repeat 100000000 \"abcdefgh\" |> length")) 3 "R0001" 5.;
+  expect "C1: a power beyond --max-memory" (r ("--max-memory 64M -e " ^ q "Num.to-text (^ 3 1000000000) |> length")) 3 "R0001" 5.;
+  expect "C1: Text.repeat within --max-memory" (r ("--max-memory 64M -e " ^ q "Text.repeat 1000000 \"ab\" |> length")) 0 "2000000" 5.;
   (* B2: formatting deeply nested input stops with E0601 *)
   let deep = temp ".rncl" ("x: " ^ String.make 100_000 '(' ^ "1" ^ String.make 100_000 ')' ^ ",\n") in
   expect "B2: fmt of 100,000 nested parentheses" (r ("fmt --check " ^ q deep)) 2 "E0601" 20.;

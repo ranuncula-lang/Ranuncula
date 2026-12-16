@@ -36,7 +36,7 @@ report("run 100,000 lines", r.value === "2", r.thrown ?? `${r.value}, ${t}`);
 
 // 2. [ ] and Array.of with 100,000 elements
 const xs = range(n, String).join(" ");
-src = `${head}xs: [${xs}],\nys: Array.of [${xs}],\nsum: \\(l List Num) (k Num). strict k (case l\n  | [] -> k\n  | [x ..r] -> sum r (+ k x)),\nmain: [(sum xs 0) (Array.length ys)],\n`;
+src = `${head}xs: [${xs}],\nys: Array.of [${xs}],\nsum: \\(l List Num) (k Num). strict k (case l\n  | [] -> k\n  | [x ..r] -> sum r (+ k x)),\nmain: [(sum xs 0) (length ys)],\n`;
 // (This test checks the stack. A value with 200,000 elements exceeds the default 256MB limit, so the limit is set to 1GB)
 [r, t] = time(() => rana.run(src, { maxMemoryBytes: 1024 * 1024 * 1024 }));
 report("[ ] and Array.of with 100,000 elements", r.value === "[4999950000 100000]", r.thrown ?? `${r.value ?? errs(r)}, ${t}`);
@@ -47,7 +47,7 @@ src = head + range(20000, (i) => `N${i}: {\n  v: ${i},\n},\n`).join("") + "main:
 report("20,000 namespaces", r.value === "19999", r.thrown ?? `${r.value ?? errs(r)}, ${t}`);
 
 // 4. A string literal of 100,000 characters
-src = `${head}main: Text.length "${"あ".repeat(n)}",\n`;
+src = `${head}main: length "${"あ".repeat(n)}",\n`;
 [r, t] = time(() => rana.run(src));
 report("a string of 100,000 characters", r.value === "100000", r.thrown ?? `${r.value ?? errs(r)}, ${t}`);
 
@@ -65,13 +65,13 @@ report("usable after hitting the limit", r.value === "1", r.thrown ?? String(r.v
 // 6. Lists with 1,000,000 elements (D46): List.* does not use stack in proportion to the list length.
 //    Infinite lists built with List.iterate and List.take also work (a value has 1,000,000 elements, so the limit is set to 1GB)
 for (const [name, e, want] of [
-  ["List.length", "List.length xs", "1000000"],
-  ["map", "List.length (map (\\(x Num). + x 1) xs)", "1000000"],
+  ["length", "length xs", "1000000"],
+  ["map", "length (map (\\(x Num). + x 1) xs)", "1000000"],
   ["fold", "fold (\\(a Num) (b Num). + a b) 0 xs", "500000500000"],
   ["List.sum", "List.sum xs", "500000500000"],
-  ["List.reverse", "List.length (List.reverse xs)", "1000000"],
+  ["List.reverse", "length (List.reverse xs)", "1000000"],
   ["List.sort", "List.head (List.sort (List.reverse xs))", "Some 1"],
-  ["List.fold-right", "List.length (List.fold-right (\\(x Num) (r List Num). Cons x r) [] xs)", "1000000"],
+  ["List.fold-right", "length (List.fold-right (\\(x Num) (r List Num). Cons x r) [] xs)", "1000000"],
   ["List.iterate and List.take", "List.sum (List.take 1000000 (List.iterate (\\(x Num). + x 1) 1))", "500000500000"],
 ]) {
   src = `${head}xs: List.range 1 1000000,\nmain: ${e},\n`;

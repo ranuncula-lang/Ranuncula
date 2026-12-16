@@ -510,20 +510,20 @@ let expand_type ~al ~path (d : S.tdef) =
                  c.cfields)
           else None
         in
-        (c.cname, c.cpos, fs, names))
+        (c.cname, c.cpos, fs, names, c.cstrict))
       d.tctors
   in
   let nparams = List.length params in
   let key = full_name path d.tname in
   let info =
-    { si_full = key; si_path = path; si_nparams = nparams; si_ctors = List.map (fun (c, _, fs, names) -> (full_name path c, fs, names)) ctors }
+    { si_full = key; si_path = path; si_nparams = nparams; si_ctors = List.map (fun (c, _, fs, names, _) -> (full_name path c, fs, names)) ctors }
   in
   Hashtbl.replace sum_table key info;
   (* 1. the core type *)
-  let fields_of (_, cp, fs, _) = if fs = [] then Var ("Fields", cp) else App (Var ("Fields", cp), fs, cp) in
+  let fields_of (_, cp, fs, _, _) = if fs = [] then Var ("Fields", cp) else App (Var ("Fields", cp), fs, cp) in
   let sum = App (Var ("Sum", p), List.map fields_of ctors, p) in
   let rhs = if nparams = 0 then sum else Lam (List.map (fun (_, vp) -> Var ("Type", vp)) d.tparams, sum, p) in
-  sum_ctors := (rhs, List.map (fun (c, _, _, _) -> c) ctors) :: !sum_ctors;
+  sum_ctors := (rhs, List.map (fun (c, _, _, _, _) -> c) ctors) :: !sum_ctors;
   (* 2. constructors: annotation and definition. %k becomes a type variable *)
   let rec subst e =
     match e with
@@ -540,12 +540,15 @@ let expand_type ~al ~path (d : S.tdef) =
   let ctor_items =
     List.concat
       (List.mapi
-         (fun i (c, cp, fs, _) ->
+         (fun i (c, cp, fs, _, strict) ->
            let n = List.length fs in
            let ann = List.fold_right (fun f acc -> App (Var ("->", cp), [ subst f; acc ], cp)) fs (self_ty cp) in
            let fname j = "#f" ^ string_of_int j in
            let arm = pct (i + 1) cp in
            let arms = Lam (holes m cp, (if n = 0 then arm else App (arm, List.init n (fun j -> Var (fname (j + 1), cp)), cp)), cp) in
+           (* strict fields (A62): when the value of the constructor is evaluated, its `!` fields are evaluated first (to their
+              outer form, as `strict`). A partial application evaluates nothing until every argument is there *)
+           let arms = List.fold_right (fun (j, b) acc -> if b then App (Var ("#strict", cp), [ Var (fname j, cp); acc ], cp) else acc) (List.mapi (fun j b -> (j + 1, b)) strict) arms in
            let def =
              if n = 0 then arms
              else Lam (holes n cp, List.fold_right (fun j acc -> Bind (fname j, pct j cp, acc, cp)) (List.init n (fun j -> j + 1)) arms, cp)
@@ -555,8 +558,8 @@ let expand_type ~al ~path (d : S.tdef) =
          ctors)
   in
   (* 3. accessors (A17-1): only for fields every constructor has with the same type *)
-  let all_named = List.filter_map (fun (_, _, fs, names) -> Option.map (fun ns -> List.combine ns fs) names) ctors in
-  let field_names = List.sort_uniq compare (List.concat_map (fun (_, _, _, names) -> Option.value names ~default:[]) ctors) in
+  let all_named = List.filter_map (fun (_, _, fs, names, _) -> Option.map (fun ns -> List.combine ns fs) names) ctors in
+  let field_names = List.sort_uniq compare (List.concat_map (fun (_, _, _, names, _) -> Option.value names ~default:[]) ctors) in
   let common f =
     List.length all_named = m
     && match List.assoc_opt f (List.hd all_named) with
@@ -569,7 +572,7 @@ let expand_type ~al ~path (d : S.tdef) =
     let ann = App (Var ("->", p), [ self_ty p; subst t0 ], p) in
     let arms =
       List.map
-        (fun (c, cp, _, names) ->
+        (fun (c, cp, _, names, _) ->
           let names = Option.get names in
           let pat = PCon ("#" ^ (match path with None -> "prelude." ^ c | Some ps -> "root." ^ String.concat "." (ps @ [ c ])), cp,
                           List.map (fun nm -> APat (if nm = f then PVar ("#x", cp) else PWild cp)) names) in

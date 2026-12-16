@@ -9,5 +9,5 @@ List: {
 },
 
 Main: {
-  main: List.length [1],
+  main: List.sum [1],
 },

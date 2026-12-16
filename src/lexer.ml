@@ -1,4 +1,4 @@
-(* Lexical analysis (Ranuncula 0.9, "Lexical rules" and "Separating items" (A48))
+(* Lexical analysis (Ranuncula 0.10, "Lexical rules" and "Separating items" (A48))
 
    - `;` starts a comment up to the end of the line.
    - Whitespace is a space, a tab and a line break (LF or CRLF). Line breaks and indentation have no meaning.
@@ -163,6 +163,10 @@ let rec lex ?(internal = false) ~interp src start =
       (* `\x y. body`: a `.` right after the last parameter ends the parameters *)
       word_tokens (String.sub w 0 (len - 1)) off; push (Sym ".") (off + len - 1) (off + len))
     else if w.[0] = '.' then (push (Sym ".") off (off + 1); word_tokens (String.sub w 1 (len - 1)) (off + 1))
+    else if w.[0] = '!' && (len = 1 || not (String.contains "+-*/=<>!&|^%~?." w.[1])) then (
+      (* `!` before the type of a constructor field (A62); `!=` and other symbol names stay names *)
+      push (Sym "!") off (off + 1);
+      if len > 1 then word_tokens (String.sub w 1 (len - 1)) (off + 1))
     else if (not (is_digit w.[0])) && w.[0] <> '-' && w.[0] <> '#' && String.contains w '.' && not (upper_start w) then begin
       (* `\x.body`: a lowercase name followed by `.` *)
       let k = String.index w '.' in
@@ -186,11 +190,13 @@ let rec lex ?(internal = false) ~interp src start =
     else if is_keyword w then push (Kw w) off (off + len)
     else begin
       check_invisible src off (off + len);
+      if w = ">>" then
+        syntax_err pos (Msg.p "E0127" "`>>` is not part of Ranuncula 0.10: write `|>` or a lambda (`f >> g` is `\\x. x |> f |> g`)");
       if w.[0] = '%' && not internal then
-        syntax_err pos (Msg.p "E0114" "`%s`: positional references `%%n` are not part of Ranuncula 0.9 (name the parameters)" w);
+        syntax_err pos (Msg.p "E0114" "`%s`: positional references `%%n` are not part of Ranuncula 0.10 (name the parameters)" w);
       if w.[0] = '#' && not internal then begin
         match List.assoc_opt w removed_sugars with
-        | Some repl -> syntax_err pos (Msg.p "E0110" "`%s` is not part of Ranuncula 0.9 (use %s)" w repl)
+        | Some repl -> syntax_err pos (Msg.p "E0110" "`%s` is not part of Ranuncula 0.10 (use %s)" w repl)
         | None -> syntax_err pos (Msg.p "E0111" "`%s`: `#` can only start `#record(`, `#copy(` and `#re(`" w)
       end;
       if String.contains w '.' && w.[0] <> '#' && List.exists (fun s -> s = "") (String.split_on_char '.' w) then

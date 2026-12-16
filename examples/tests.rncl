@@ -10,5 +10,5 @@ fact: \n. case n
 
 fact-5: Test.eq "fact 5 is 120" (fact 5) 120,
 sum-empty: Test.check "the sum of an empty list is 0" (= (List.sum []) 0),
-flag-length: Test.eq "a flag emoji is one character" (Text.length "🇯🇵") 1,
+flag-length: Test.eq "a flag emoji is one character" (length "🇯🇵") 1,
 main: fact 10,

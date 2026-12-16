@@ -1,6 +1,6 @@
-# Learning Ranuncula 0.9
+# Learning Ranuncula 0.10
 
-This tutorial walks through Ranuncula 0.9 with small complete programs. Every program here runs as shown with this version of Rana; the output is under each program. The full definition of the language is [the 0.9 specification](ranuncula-0.9-spec.typ) and [the reference](reference.typ); this text only shows how the pieces are used.
+This tutorial walks through Ranuncula 0.10 with small complete programs. Every program here runs as shown with this version of Rana; the output is under each program. The full definition of the language is [the 0.10 specification](ranuncula-0.10-spec.typ) and [the reference](reference.typ); this text only shows how the pieces are used.
 
 1. [Running a program](#1-running-a-program)
 2. [Values and names](#2-values-and-names)
@@ -102,7 +102,7 @@ main: [answer (* answer 2)],
 ```
 
 1. `name: expression,` binds a name. The bindings of a file can be in any order, and a name can be used before its binding.
-2. A function goes before its arguments: `+ 40 2`, not `40 + 2`. There are no infix operators except `|>` and `>>` (section 4).
+2. A function goes before its arguments: `+ 40 2`, not `40 + 2`. There are no infix operators except `|>` (section 4).
 3. Numbers (`Num`) are exact: `/ 1 3` is one third, not 0.333…, and integers have no size limit. `Float` numbers are written with `f` (`1.5f`).
 4. Text is written in double quotes. `"\(expression)"` puts the `display` form of a value into the text: `"x is \(+ 1 2)"` is `"x is 3"`.
 
@@ -115,7 +115,7 @@ project { entry: Main.main, },
 
 third: / 1 3,
 big: ^ 2 100,
-empty?: \xs. = 0 (List.length xs),
+empty?: \xs. = 0 (length xs),
 
 main: do {
   Io.println (inspect third),
@@ -203,7 +203,7 @@ xs: [3 1 4 1 5 9 2 6],
 main: [
   (List.sort xs)
   (map (\x. * x 10) xs)
-  (List.filter (\x. > x 3) xs)
+  (filter (\x. > x 3) xs)
   [1 ..= 5]
   [1 .. 5]
 ],
@@ -215,14 +215,14 @@ main: [
 
 1. Elements are separated by spaces, not commas. All elements have the same type.
 2. `[a ..= b]` counts from `a` to `b`; `[a .. b]` stops before `b`.
-3. `map` and `fold` work on lists and other collections (`Array`, `Maybe`, `Map`...). The functions for lists are in the namespace `List` (`List.filter`, `List.sort`, `List.length`); `rana doc --prelude` lists them with their types.
+3. `map`, `fold`, `filter`, `length` and `to-list` work on lists and other collections (`Array`, `Maybe`, `Set`, `Map`...), and `length` also on `Text`. Other functions for lists are in the namespace `List` (`List.sort`, `List.zip`); `rana doc --prelude` lists them with their types.
 
 `x |> f` is `f x`, so a chain of steps reads from left to right:
 
 ```
 project { entry: Main.main, },
 
-total: xs |> List.filter (\x. = 0 (mod x 2)) |> map (\x. * x x) |> fold + 0,
+total: xs |> filter (\x. = 0 (mod x 2)) |> map (\x. * x x) |> fold + 0,
 xs: [1 ..= 10],
 main: total,
 ```
@@ -231,18 +231,18 @@ main: total,
 220
 ```
 
-`f >> g` is the function that applies `f` and then `g`. The next program uses it together with `fold` and a few more list functions:
+A function that does one step and then another can be written as a lambda with `|>` inside. The next program uses one together with `fold` and a few more list functions:
 
 ```
 project { entry: Main.main, },
 
 words: ["pear" "fig" "apple" "kiwi"],
-shout: Text.upper >> \t. "\(t)!",
+shout: \t. t |> Text.upper |> \u. "\(u)!",
 
 main: do {
   Io.println (inspect (fold + 0 [1 2 3 4])),
-  Io.println (inspect (List.length words)),
-  Io.println (inspect (map Text.length words)),
+  Io.println (inspect (length words)),
+  Io.println (inspect (map length words)),
   Io.println (inspect (map shout words)),
   Io.println (inspect (map (\x. * x 2) (Some 21))),
   Io.println (inspect (List.zip [1 2 3] words)),
@@ -259,7 +259,7 @@ Some 42
 ```
 
 1. `fold f start xs` combines the elements with `f`, beginning with `start`: `+ (+ (+ (+ 0 1) 2) 3) 4`.
-2. `shout` is `Text.upper` followed by adding `!`.
+2. `shout` is `Text.upper` followed by adding `!`. There is no operator that joins two functions; write a lambda.
 3. `map` on `Some 21` changes the value inside; on `None` it gives `None`.
 4. `List.zip` pairs the elements of two lists and stops at the end of the shorter one.
 
@@ -279,6 +279,8 @@ main: do {
   Io.println (inspect tags),
   Io.println (inspect (Array.get 1 arr)),
   Io.println (inspect (Array.get 5 arr)),
+  Io.println (inspect [(length prices) (length tags) (length arr)]),
+  Io.println (inspect (to-list (filter (\p. < p 100) prices))),
 },
 ```
 
@@ -289,11 +291,14 @@ None
 Set.of ["a" "b"]
 Some 20
 None
+[2 2 3]
+[90]
 ```
 
 1. A lookup that can miss gives a `Maybe` (section 7): `Map.get` of a missing key and `Array.get` past the end give `None`.
 2. Values never change. `Map.insert` gives a new map, and `prices` stays as it was.
 3. A set keeps each element once, in sorted order. Positions in an `Array` start at 0.
+4. `length`, `filter` and `to-list` are the same names for every collection. On a `Map`, `filter` looks at the values and keeps their keys, and `to-list` gives the values in the order of the keys.
 
 ## 5. case and patterns
 
@@ -432,6 +437,26 @@ rei
 2. `"\(Money 120)"` uses `display @Money`. Section 11 explains the `@Type` form.
 3. `Pair.fst` and `Pair.snd` take the two parts of a `Pair`.
 
+Fields are evaluated only when they are needed. A `!` before the type of a field makes it strict: the field is evaluated as soon as the value is. This keeps a running total from piling up unevaluated sums:
+
+```
+project { entry: Main.main, },
+
+type Stats: | Stats (count !Num) (total !Num) derive inspect,
+
+add: \(Stats c t) x. Stats (+ c 1) (+ t x),
+stats: fold add (Stats 0 0) [1 ..= 100000],
+
+main: stats,
+```
+
+```
+#record(Stats (count 100000) (total 5000050000))
+```
+
+1. Without `!`, each `Stats` would hold `+ c 1` and `+ t x` unevaluated, and the final value would keep 100,000 pending additions.
+2. `!` changes only when a field is evaluated: `=`, `inspect` and patterns are the same. Write `!(List Num)` for a type with arguments.
+
 ## 7. Maybe, Result and do
 
 A function that can have no answer returns `Maybe`; one that can fail with a reason returns `Result`:
@@ -520,7 +545,7 @@ main: do {
   Io.println "What is your name?",
   line <- Io.read-line,
   name: Maybe.get-or "stranger" line,
-  Io.println "Hello, \(name)! Your name has \(Text.length name) characters.",
+  Io.println "Hello, \(name)! Your name has \(length name) characters.",
 },
 ```
 
@@ -545,7 +570,7 @@ project { entry: Main.main, },
 
 main: do {
   lines <- Io.read-lines,
-  Io.println "\(List.length lines) lines",
+  Io.println "\(length lines) lines",
   Io.println (Text.join ", " (map Text.upper lines)),
   args <- Io.args,
   Io.println "arguments: \(inspect args)",
@@ -599,7 +624,7 @@ project { entry: Main.main, },
 count-lines: Text -> Eff {Io (Fail Error)} Num,
 count-lines: \path. do {
   text <- Io.read-file path,
-  pure (List.length (Text.lines text)),
+  pure (length (Text.lines text)),
 },
 
 main: do {
@@ -768,6 +793,30 @@ True
 2. `S: Geo.Shapes,` lets `Main` write `S.origin`.
 3. `Main: { ... },` can be written explicitly; it is the same namespace as the bindings outside any namespace.
 4. `List.has?` uses `=`, so it works for `Point` once `Point` has `=`.
+
+A declaration can have more than one hole. Each implementation then names a type for every hole, in the order the holes appear:
+
+```
+project { entry: Main.main, },
+
+convert: _a -> _b,
+convert @Num @Text: \n. "#\(n)",
+convert @Text @Num: \s. Result.get-or 0 (Text.to-num s),
+
+label: Text,
+label: convert 7,
+count: Num,
+count: convert "41",
+
+main: [label (display (+ count 1)) (convert @Num @Text 3)],
+```
+
+```
+["#7" "42" "#3"]
+```
+
+1. The types of both holes choose the implementation: `label` must be `Text`, so `convert 7` is `convert @Num @Text`.
+2. At a use, write `@` for every hole or for none. If a hole is not decided by the end of the definition, it is an error: `display (convert 7)` does not say which type to convert to.
 
 ## 12. Values chosen by what they can do
 
@@ -948,7 +997,7 @@ Rana evaluates lazily: an argument is computed when it is first needed, and only
    ```
 
    `strict-deep` never finishes on data without an end, such as `List.iterate (+ 1) 0`, or on a value made by referring to itself, such as `ones: Cons 1 ones`: use it only on values that you know are finite.
-3. Prefer the library functions (`fold`, `List.sum`, `List.length`, `List.sort`, `map`, `List.filter`) to hand-written recursion: many of them are built into Rana.
+3. Prefer the library functions (`fold`, `List.sum`, `length`, `List.sort`, `map`, `filter`) to hand-written recursion: many of them are built into Rana.
 4. A recursive call in the last position of a function (or of a `case` arm) does not use stack.
 5. `case` with constructor patterns such as `| [] ->` and `| [x ..rest] ->` inspects the value once, however many arms there are.
 6. `rana check` shows when a function takes an implementation as a hidden argument (`;; required implementations`). Giving the function a type annotation with concrete types removes that cost.

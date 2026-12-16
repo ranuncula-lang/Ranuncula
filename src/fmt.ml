@@ -2,9 +2,9 @@
 
    The tokens and the line breaks of the source are kept (no line break is added or removed, except blank lines); only the
    spaces between tokens and the indentation change. A source with a syntax error, such as a missing `,`, is not formatted.
-   Rules (specification 0.9 "Tools"):
+   Rules (specification 0.10 "Tools"):
    - One space between tokens on a line. No space right after an opening bracket (`(` `[` `%{` `#record(` `#copy(` `#re(`),
-     right before a closing bracket, right after `\` and `@`, and before `:`, `,` and the `.` that ends the parameters of a
+     right before a closing bracket, right after `\`, `@` and the `!` of a strict field, and before `:`, `,` and the `.` that ends the parameters of a
      lambda. One space after `:`, `,` and that `.` (`\x. body`). A `{ }` of a block has one space inside (`{ a: 1, + a 1, }`);
      the `{ }` of an effect row has none (`Eff {Io (Fail Error)} a`). After `..` a space is kept only if one was written.
    - At most one blank line is kept. Blank lines at the start and at the end of the file are removed.
@@ -30,7 +30,7 @@ let width s =
         acc + if !wide then 2 else 1)
       0 (Grapheme.clusters s)
 
-type kind = Word | Open | Close | Comma | Colon | Glue (* `\` and `@`: no space after *) | LamDot (* `.` after lambda parameters *) | Str | Comment
+type kind = Word | Open | Close | Comma | Colon | Glue (* `\`, `@` and `!`: no space after *) | LamDot (* `.` after lambda parameters *) | Str | Comment
 
 (* a token, the number of line breaks before it, the number of spaces before it on its line and its column in the source (code points) *)
 type tk = { k : kind; s : string; nl : int; sp : int; c : int }
@@ -79,7 +79,8 @@ let scan text start =
     else begin
       let e = word_end !i in
       let w = String.sub text !i (e - !i) in
-      if (w = "%" && e < n && text.[e] = '{') || ((w = "#record" || w = "#copy" || w = "#re") && e < n && text.[e] = '(') then (
+      if w = "!" then (push Glue w; i := e) (* the mark of a strict field (A62): `!(List Num)` *)
+      else if (w = "%" && e < n && text.[e] = '{') || ((w = "#record" || w = "#copy" || w = "#re") && e < n && text.[e] = '(') then (
         push Open (w ^ String.make 1 text.[e]);
         incr depth;
         i := e + 1)

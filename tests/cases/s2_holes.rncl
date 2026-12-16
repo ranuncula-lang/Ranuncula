@@ -7,7 +7,7 @@ project {
 Ex: {
   mul: _a -> Num -> Num,           ; hole _a: an implementation per type
   mul @Num: \x y. * x y,
-  mul @Text: \x y. Text.length (Text.repeat y x),
+  mul @Text: \x y. length (Text.repeat y x),
 
   eq: _a -> _a -> Bool,            ; the same hole is the same type (A8-2)
   eq @Num: \x y. = x y,

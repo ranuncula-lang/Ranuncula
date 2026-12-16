@@ -1,4 +1,4 @@
-(* Surface syntax of Ranuncula 0.9 and its parser
+(* Surface syntax of Ranuncula 0.10 and its parser
 
    The parser works on the token list of Lexer. Every item of a block (the file, a namespace `Name: { }`, `{ }`, `do { }`,
    `project { }` and `effect Name { }`) ends with a Comma token (A48); line breaks and indentation have no meaning.
@@ -88,7 +88,7 @@ and tdef = {
 
 and edef = { ename : string; epos : pos; eparams : (string * pos) list; eops : (string * pos * ty) list }
 
-and ctor = { cname : string; cpos : pos; cfields : field list }
+and ctor = { cname : string; cpos : pos; cfields : field list; cstrict : bool list (* the fields marked with `!` (A62) *) }
 and field = FPos of ty | FNamed of string * pos * ty
 
 let pos_of = function
@@ -254,7 +254,7 @@ and parse_tapp s =
   while tatom_start s do args := parse_tatom s :: !args done;
   if !args = [] then head else TApp (head, List.rev !args, ty_pos head)
 
-and tatom_start s = match (peek s).tok with Name n -> n <> "|>" && n <> ">>" | Sym ("(" | "{") -> true | _ -> false
+and tatom_start s = match (peek s).tok with Name n -> n <> "|>" | Sym ("(" | "{") -> true | _ -> false
 
 and parse_tatom s =
   let t = peek s in
@@ -268,7 +268,7 @@ and parse_tatom s =
       let names = ref [] in
       let rec go () =
         match peek s with
-        | { tok = Name n; pos; _ } when n <> "|>" && n <> ">>" -> advance s; names := (n, pos) :: !names; go ()
+        | { tok = Name n; pos; _ } when n <> "|>" -> advance s; names := (n, pos) :: !names; go ()
         | _ -> ()
       in
       go ();
@@ -317,7 +317,7 @@ let rec parse_pat s =
       PCon (n, t.pos, List.rev !args)
   | _ -> parse_patom s
 
-and pat_start s = match (peek s).tok with Name n -> n <> "|>" && n <> ">>" | Num _ | Float _ | Str _ | Sym ("(" | "[") -> true | _ -> false
+and pat_start s = match (peek s).tok with Name n -> n <> "|>" | Num _ | Float _ | Str _ | Sym ("(" | "[") -> true | _ -> false
 
 and parse_parg s =
   match ((peek s).tok, (peek_at s 1).tok) with
@@ -375,7 +375,7 @@ let prefix_start s = match (peek s).tok with Sym "\\" | Kw ("case" | "do" | "ext
 
 let atom_start s =
   match (peek s).tok with
-  | Name n -> n <> "|>" && n <> ">>"
+  | Name n -> n <> "|>"
   | Num _ | Float _ | Str _ | Interp _ -> true
   | Sym ("(" | "[" | "{" | "%{" | "#record(" | "#copy(" | "#re(") -> true
   | _ -> false
@@ -383,27 +383,13 @@ let atom_start s =
 let rec parse_expr s = parse_pipe s
 
 and parse_pipe s =
-  let l = ref (parse_comp s) in
+  let l = ref (parse_app s) in
   let rec loop () =
     match (peek s).tok with
     | Name "|>" ->
         let t = next s in
-        let r = parse_comp s in
-        l := EApp (EVar ("|>", t.pos), [ !l; r ], t.pos);
-        loop ()
-    | _ -> ()
-  in
-  loop ();
-  !l
-
-and parse_comp s =
-  let l = ref (parse_app s) in
-  let rec loop () =
-    match (peek s).tok with
-    | Name ">>" ->
-        let t = next s in
         let r = parse_app s in
-        l := EApp (EVar (">>", t.pos), [ !l; r ], t.pos);
+        l := EApp (EVar ("|>", t.pos), [ !l; r ], t.pos);
         loop ()
     | _ -> ()
   in
@@ -415,7 +401,7 @@ and parse_app s =
   else begin
     let head =
       match (peek s).tok with
-      | Name ("|>" | ">>" as n) -> let t = next s in EVar (n, t.pos)
+      | Name ("|>" as n) -> let t = next s in EVar (n, t.pos)
       | Kw "resume" ->
           let t = next s in
           if not (atom_start s) then syntax_err t.pos (Msg.p "E0374" "write the value to resume with after `resume` (`resume v`)");
@@ -770,7 +756,7 @@ and parse_item ?(block = false) s =
   let t = peek s in
   match (t.tok, (peek_at s 1).tok) with
   | Name "ns", Name n when is_upper_name n ->
-      syntax_err t.pos (Msg.p "E0299" "`ns` is not part of Ranuncula 0.9 (bind a namespace with `%s: { ... },`)" n)
+      syntax_err t.pos (Msg.p "E0299" "`ns` is not part of Ranuncula 0.10 (bind a namespace with `%s: { ... },`)" n)
   | Name name, Sym ":" when is_upper_name name && not (String.contains name '.') -> (
       (* a namespace `Name: { ... }` or an alias of a namespace `Name: Full.Name` (A50) *)
       advance s;
@@ -856,6 +842,9 @@ and parse_item ?(block = false) s =
       binding_name s t n;
       advance s;
       let ty = parse_tatom s in
+      (* `name @T1 @T2: ...`: an implementation of a declaration with two or more kinds of holes (A58) *)
+      let rec more acc = match (peek s).tok with Sym "@" -> advance s; more (parse_tatom s :: acc) | _ -> List.rev acc in
+      let ty = match more [] with [] -> ty | rest -> TApp (TName ("#ats", t.pos), ty :: rest, t.pos) in
       ignore (expect_sym s ":" "`:` after the implementation's type");
       IImpl (n, t.pos, ty, parse_expr s)
   | Name n, Sym ":" -> (
@@ -909,20 +898,34 @@ and parse_typedef s =
     let ct = next s in
     match ct.tok with
     | Name c when is_upper_name c && not (String.contains c '.') ->
-        let fields = ref [] in
+        let fields = ref [] and strict = ref [] in
+        let bang () = match (peek s).tok with Sym "!" -> advance s; true | _ -> false in
         let rec go () =
           match ((peek s).tok, (peek_at s 1).tok) with
           | Sym "(", Name f when is_lower_start f && (peek_at s 2).tok <> Sym ")" && (match (peek_at s 2).tok with Sym "->" -> false | _ -> true) ->
               advance s;
               let ft = next s in
-              let ty = parse_type s in
+              let b = bang () in
+              (* `(name !Type)`: after `!` comes a type atom, like a positional field *)
+              let ty = if b then parse_tatom s else parse_type s in
+              (match (peek s).tok with
+              | Sym ")" -> ()
+              | _ when b -> syntax_err (peek s).pos (Msg.p "E0392" "after `!` comes one type; wrap an applied type in parentheses: `(%s !(List Num))`" f)
+              | _ -> ());
               ignore (expect_sym s ")" "`)`");
               fields := FNamed (f, ft.pos, ty) :: !fields;
+              strict := b :: !strict;
               go ()
-          | _ -> if tatom_start s then (fields := FPos (parse_tatom s) :: !fields; go ())
+          | Sym "!", _ ->
+              let bt = next s in
+              if not (tatom_start s) then syntax_err bt.pos (Msg.p "E0391" "write a type after `!` (`!Num`, `!(List Num)`)");
+              fields := FPos (parse_tatom s) :: !fields;
+              strict := true :: !strict;
+              go ()
+          | _ -> if tatom_start s then (fields := FPos (parse_tatom s) :: !fields; strict := false :: !strict; go ())
         in
         go ();
-        { cname = c; cpos = ct.pos; cfields = List.rev !fields }
+        { cname = c; cpos = ct.pos; cfields = List.rev !fields; cstrict = List.rev !strict }
     | _ -> syntax_err ct.pos (Msg.p "E0291" "a constructor name starts with an uppercase letter")
   in
   let ctors = ref [ ctor () ] in
@@ -950,7 +953,24 @@ and parse_typedef s =
 
 (* a whole source: items, each ending with `,`. With ~exprs, an expression item is read as IExpr instead of
    being the error E0290 (rana test -e; N111) *)
+(* `!` marks a strict field (A62) and can only be written in the constructors of `type`: the definitions from `type` to
+   its `,` are where the parser reads it, and a `!` anywhere else is an error here, before other syntax errors *)
+let check_bangs toks =
+  let depth = ref 0 and in_type = ref None in
+  List.iter
+    (fun (t : token) ->
+      match t.tok with
+      | Kw "type" when !in_type = None -> in_type := Some !depth
+      | Sym ("(" | "[" | "{" | "%{" | "#record(" | "#copy(" | "#re(") -> incr depth
+      | Sym (")" | "]" | "}") -> decr depth; (match !in_type with Some d when !depth < d -> in_type := None | _ -> ())
+      | Sym "," -> (match !in_type with Some d when d = !depth -> in_type := None | _ -> ())
+      | Sym "!" when !in_type = None ->
+          syntax_err t.pos (Msg.p "E0390" "`!` marks a strict field and can only be written before the type of a field of a constructor in `type` (`type Point: | Point !Num !Num,`)")
+      | _ -> ())
+    toks
+
 let parse_source ?(internal = false) ?(exprs = false) toks =
+  check_bangs toks;
   let s = { toks = Array.of_list toks; i = 0; internal; nest = 0 } in
   let items = ref [] in
   let rec go () =

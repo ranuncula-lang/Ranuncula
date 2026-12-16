@@ -7,5 +7,5 @@ project {
 
 Main: {
   k: Debug.trace "forced" 0,
-  main: Io.println (inspect (Set.size (Set.insert k Set.empty))),
+  main: Io.println (inspect (length (Set.insert k Set.empty))),
 },

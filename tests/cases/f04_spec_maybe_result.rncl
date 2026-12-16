@@ -13,7 +13,7 @@ main: [
   (inspect (Maybe.flatten (Some None) |> map (\x. + x 1)))
   (inspect (Maybe.to-result "e" (Some 1)))
   (inspect (Maybe.to-result "e" None |> map (\x. + x 1)))
-  (inspect (Result.map-err Text.length (Err "abc") |> map (\x. + x 1)))
+  (inspect (Result.map-err length (Err "abc") |> map (\x. + x 1)))
   (inspect (Result.get-or 5 r))
   (inspect (Result.get-or 5 (Ok 6) |> \x. x))
   (inspect (Result.flatten rr))

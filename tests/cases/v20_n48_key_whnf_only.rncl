@@ -6,5 +6,5 @@ project {
 
 Main: {
   k: Debug.trace "forced" 0,
-  main: Io.println (inspect (Map.size (Map.singleton (Some k) "v"))),
+  main: Io.println (inspect (length (Map.singleton (Some k) "v"))),
 },

@@ -709,7 +709,7 @@ let table : (string * (string * int * (thunk list -> value))) list =
     ("#Test.eq-reason", ("Text -> Text -> Text -> Text", 3, fun l -> VText (Printf.sprintf "%s: actual %s, expected %s" (txt (arg l 0)) (txt (arg l 1)) (txt (arg l 2)))));
     ("#Float.inf", ("Float", 0, fun _ -> VFloat Float.infinity));
     ("Text.concat", ("Text -> Text -> Text", 2, bin (fun a b -> VText (txt a ^ txt b))));
-    ("Text.length", ("Text -> Num", 1, fun l -> VInt (Z.of_int (Grapheme.length (txt (arg l 0))))));
+    ("#Text.length", ("Text -> Num", 1, fun l -> VInt (Z.of_int (Grapheme.length (txt (arg l 0))))));
     ( "Text.get",
       ( "Num -> Text -> Maybe Text", 2,
         bin (fun i t ->
@@ -738,7 +738,7 @@ let table : (string * (string * int * (thunk list -> value))) list =
     ("Text.split", ("Text -> Text -> List Text", 2, bin (fun sep s -> texts (Textfns.split (txt sep) (txt s)))));
     ("Text.lines", ("Text -> List Text", 1, fun l -> texts (Textfns.lines (txt (arg l 0)))));
     ("Text.words", ("Text -> List Text", 1, fun l -> texts (Textfns.words (txt (arg l 0)))));
-    ("Text.chars", ("Text -> List Text", 1, fun l -> texts (Textfns.graphemes (txt (arg l 0)))));
+    ("Text.graphemes", ("Text -> List Text", 1, fun l -> texts (Textfns.graphemes (txt (arg l 0)))));
     ("Text.trim", ("Text -> Text", 1, fun l -> VText (Textfns.trim (txt (arg l 0)))));
     ("Text.trim-start", ("Text -> Text", 1, fun l -> VText (Textfns.trim_start (txt (arg l 0)))));
     ("Text.trim-end", ("Text -> Text", 1, fun l -> VText (Textfns.trim_end (txt (arg l 0)))));
@@ -828,10 +828,11 @@ let table : (string * (string * int * (thunk list -> value))) list =
        not the elements. Chunks are literals of cons and nil, so evaluating the skeleton cannot fail *)
     ( "#List.concat",
       ("List (List a) -> List a", 1, fun l -> list_of_thunks (List.concat_map list_items (list_items (arg l 0)))) );
-    ("Array.to-list", ("Array a -> List a", 1, fun l -> list_of_thunks (Array.to_list (arr (arg l 0)))));
+    ("#Array.to-list", ("Array a -> List a", 1, fun l -> list_of_thunks (Array.to_list (arr (arg l 0)))));
     ("Array.of", ("List a -> Array a", 1, fun l -> VArray (Array.of_list (list_items (arg l 0)))));
     (* strict a b: evaluate a to weak head normal form, then return b (b is evaluated in tail position) *)
     ("strict", ("a -> b -> b", 2, fun l -> VTail (arg l 1)));
+    ("#strict", ("a -> b -> b", 2, fun l -> VTail (arg l 1)));
     ("strict-deep", ("a -> a", 1, strict_deep));
     ("Random.seed-of", ("Num -> Seed", 1, fun l -> seed_v (Xoshiro.seed_of (int (arg l 0)))));
     ( "Random.int",
@@ -844,7 +845,7 @@ let table : (string * (string * int * (thunk list -> value))) list =
         fun l ->
           let v, s = Xoshiro.float (seed (arg l 0)) in
           pair_v (ready (VFloat v)) (ready (seed_v s)) ) );
-    ("Array.length", ("Array a -> Num", 1, fun l -> VInt (Z.of_int (Array.length (arr (arg l 0))))));
+    ("#Array.length", ("Array a -> Num", 1, fun l -> VInt (Z.of_int (Array.length (arr (arg l 0))))));
     (* ---- Bytes (reference "Bytes", D64) ---- *)
     ("Bytes.length", ("Bytes -> Num", 1, fun l -> VInt (Z.of_int (String.length (byt (arg l 0))))));
     ( "Bytes.get",
@@ -899,7 +900,7 @@ let table : (string * (string * int * (thunk list -> value))) list =
   ]
 
 (* positions of arguments not evaluated before the call (other arguments are strict) *)
-let lazy_args = ref [ ("Array.push", [ 0 ]); ("Array.set", [ 1 ]); ("strict", [ 1 ]); ("Debug.trace", [ 1 ]) ]
+let lazy_args = ref [ ("Array.push", [ 0 ]); ("Array.set", [ 1 ]); ("strict", [ 1 ]); ("#strict", [ 1 ]); ("Debug.trace", [ 1 ]) ]
 
 let table = table @ List.map (fun (n, (t, (k, f))) -> (n, (t, k, f))) io_table
 let io_names = List.map fst io_table

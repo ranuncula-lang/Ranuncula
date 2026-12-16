@@ -7,6 +7,6 @@ prog: do {
   x <- Io.read-line,
   rest <- Io.read-lines,
   Io.println "rest: \(inspect rest)",
-  pure (+ 2 (List.length rest |> \n. - n 1)),
+  pure (+ 2 (length rest |> \n. - n 1)),
 },
 main: Test.run-io ["1" "2" "3"] prog,

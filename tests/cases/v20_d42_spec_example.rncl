@@ -6,5 +6,5 @@ project {
 
 Main: {
   s: Set.of [3 1 2],
-  main: [(inspect (Set.has? 2 s)) (inspect (Set.to-list (Set.insert 0 s))) (inspect s)],
+  main: [(inspect (Set.has? 2 s)) (inspect (to-list (Set.insert 0 s))) (inspect s)],
 },

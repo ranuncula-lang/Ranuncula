@@ -9,5 +9,5 @@ Main: {
   m: Map.empty,
   s: Set Float,
   s: Set.empty,
-  main: [(inspect (Map.size m)) (inspect (Map.to-list m)) (inspect m) (inspect (Set.size s)) (inspect s)],
+  main: [(inspect (length m)) (inspect (Map.to-list m)) (inspect m) (inspect (length s)) (inspect s)],
 },

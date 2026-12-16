@@ -6,5 +6,5 @@ project {
 },
 
 Main: {
-  main: [(Text.length "🇯🇵🇺🇸") (Text.length "🇯🇵🇺") (Text.length "👨‍👩‍👧") (Text.length "é") (Text.length "क्ष") (Text.length "क्‍ष") (Text.length "각") (Text.length "a‍b") (Text.length "👍🏽") (Text.length "") (Text.length "؀a")],
+  main: [(length "🇯🇵🇺🇸") (length "🇯🇵🇺") (length "👨‍👩‍👧") (length "é") (length "क्ष") (length "क्‍ष") (length "각") (length "a‍b") (length "👍🏽") (length "") (length "؀a")],
 },

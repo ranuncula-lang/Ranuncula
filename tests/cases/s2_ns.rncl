@@ -9,7 +9,7 @@ Math: {
   sq: \x. * x x,
   _half: \x. / x 2,       ; not visible outside
   Stats: {
-    mean: \xs. / (List.sum xs) (List.length xs),
+    mean: \xs. / (List.sum xs) (length xs),
   },
 },
 a: Math.sq 3,

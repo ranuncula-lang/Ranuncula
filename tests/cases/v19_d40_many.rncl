@@ -12,7 +12,7 @@ Main: {
       | True -> m
       | False -> drop (+ i 2) (Map.remove i m),
   m: build 0 Map.empty,
-  main: [(inspect (Map.size m)) (inspect (fold (\(p3 Num) (p2 Num). + p2 p3) 0 m)) (inspect (case Map.keys m
+  main: [(inspect (length m)) (inspect (fold (\(p3 Num) (p2 Num). + p2 p3) 0 m)) (inspect (case Map.keys m
       | Cons a (Cons b (Cons c _)) -> [a b c]
-      | _ -> [])) (inspect (Map.size (drop 0 m)))],
+      | _ -> [])) (inspect (length (drop 0 m)))],
 },

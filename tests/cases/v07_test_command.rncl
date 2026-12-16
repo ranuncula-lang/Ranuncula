@@ -17,7 +17,7 @@ Main: {
       | False -> * p1 (fact (- p1 1)),
   fact-5: Test.eq "fact 5" (fact 5) 120,
   wrong: Test.eq "2 + 2" (+ 2 2) 5,
-  empty: Test.check "empty" (= (Text.length "") 0),
+  empty: Test.check "empty" (= (length "") 0),
   not-a-test: 1,
   type Mine: | Mine,
   main: 1,

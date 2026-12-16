@@ -323,6 +323,7 @@ let is_annotation _name rhs = A.is_ann rhs
 
 (* type variables of a declaration that are holes (_a, _m) *)
 let is_hole_var (v : tvar) = match v.hint with Some h -> String.length h > 1 && h.[0] = '_' | None -> false
+let hole_name (v : tvar) = Option.value v.hint ~default:"_a"
 
 (* `%` followed only by digits starting with 0 (`%0`, `%01`) is an error (reference "Positional references") *)
 let pct_invalid n =
@@ -389,6 +390,16 @@ let similar_name n =
   |> Option.map snd
 
 (* what to write instead of words from other languages that are not names in Rana (for E0546) *)
+(* names of namespaces replaced in 0.10 by the common names filter, length and to-list (A59) *)
+let removed_name = function
+  | "List.filter" | "Array.filter" | "Set.filter" -> Some ("filter", "")
+  | "Map.filter" -> Some ("filter", ", which keeps the pairs whose values satisfy the predicate")
+  | "List.length" | "Array.length" | "Text.length" | "Set.size" | "Map.size" -> Some ("length", "")
+  | "Array.to-list" | "Set.to-list" -> Some ("to-list", "")
+  | "Map.values" -> Some ("to-list", ", which gives the values in the order of the keys")
+  | "Text.chars" -> Some ("Text.graphemes", "")
+  | _ -> None
+
 let foreign_hint = function
   | "let" | "var" | "val" | "const" -> Some "to bind a name, use a block: `{ x: 1, + x x, }`"
   | "fn" | "fun" | "func" | "function" | "lambda" | "def" -> Some "write a function as `\\x. body`"
@@ -743,6 +754,8 @@ let has_names (items : A.expr list) =
       in
       if Hashtbl.mem seen g.gname then type_err np (Msg.p "E0557" "`%s` is written twice in `(has ...)`" shown);
       Hashtbl.add seen g.gname ();
+      if List.compare_length_with (List.filter is_hole_var (gen_vars_of g.gscheme.sty)) 1 > 0 then
+        type_err np (Msg.p "E0567" "`%s` cannot be listed in `(has ...)`: its declaration `%s` has two or more kinds of holes (A58)" shown (show_type g.gscheme.sty));
       if has_position g = None then
         type_err np
           (Msg.p "E0558" "`%s` cannot be listed in `(has ...)`: the hole of its declaration `%s` must be one whole argument, and must not be in the result or another argument"
@@ -1007,7 +1020,7 @@ let rec try_app app =
                 (Msg.p "E0547" "`%s` takes %d argument%s, but %d are given (its value with %d is `%s`, not a function)" f taken
                    (if taken = 1 then "" else "s") app.nargs taken (show_type t))
           | _ -> (
-              let is_op n = n <> "" && n <> "|>" && n <> ">>" && String.for_all (fun c -> String.contains "+-*/=<>!&|^%~" c) n in
+              let is_op n = n <> "" && n <> "|>" && String.for_all (fun c -> String.contains "+-*/=<>!&|^%~" c) n in
               match List.assoc_opt pos.off app.arg_vars with
               | Some op when is_op op ->
                   type_err pos (Msg.p "E0550" "`%s` is written before its arguments: `%s a b`, not `a %s b`" op op op)
@@ -1353,6 +1366,9 @@ and infer_entry ?(user = false) entry name pos =
                       (Msg.p "E0446" "there is no accessor `%s` (it is not created because the field is not shared by all constructors; use `case`)" name)
                   else
                     let shown = if has_prefix prelude_prefix key then drop_prefix prelude_prefix key else key in
+                    match if user then removed_name shown else None with
+                    | Some (r, note) -> type_err pos (Msg.p "E0562" "`%s` is not part of Ranuncula 0.10 (use `%s`%s)" shown r note)
+                    | None ->
                     match if user then foreign_hint shown else None with
                     | Some hint -> type_err pos (Msg.p "E0546" "the name `%s` is not defined (%s)" shown hint)
                     | None -> (
@@ -1489,6 +1505,9 @@ and group_entry name pos =
 
 (* name @Type: fix the hole of the name's declaration to Type *)
 and infer_at e ty pos =
+  (* `name @T1 @T2` is At (At (name, T1), T2): the types are written for all the holes, or none (A58) *)
+  let rec chain e acc = match e with A.At (e', t, _) -> chain e' (t :: acc) | _ -> (e, acc) in
+  let e, tys = chain e [ ty ] in
   match e with
   | A.Var (name, vp) -> (
       let g, occ =
@@ -1498,11 +1517,18 @@ and infer_at e ty pos =
         | _ -> type_err pos (Msg.p "E0422" "`@` can only follow a name with per-type implementations (`%s` is not one)" name)
       in
       let t, _, mapping = instantiate !level g.gscheme in
-      (match List.filter (fun (v, _) -> is_hole_var v) mapping with
-      | (_, hv) :: _ ->
-          let at = conv_at_type ty in
-          unify_at hv at pos (Printf.sprintf "the type after `@` does not fit the declaration of `%s`" name)
-      | [] -> type_err pos (Msg.p "E0422" "`@` can only follow a name with per-type implementations (`%s` is not one)" name));
+      (match List.filter is_hole_var (gen_vars_of g.gscheme.sty) with
+      | [] -> type_err pos (Msg.p "E0422" "`@` can only follow a name with per-type implementations (`%s` is not one)" name)
+      | hs ->
+          if List.compare_lengths hs tys <> 0 then
+            type_err pos
+              (Msg.p "E0564" "`%s` has %d kinds of holes, so write a type after `@` for each of them, or none (`%s %s`)" name (List.length hs) name
+                 (String.concat " " (List.mapi (fun i _ -> Printf.sprintf "@T%d" (i + 1)) hs)));
+          List.iter2
+            (fun h ty ->
+              let at = conv_at_type ty in
+              unify_at (List.assq h mapping) at pos (Printf.sprintf "the type after `@` does not fit the declaration of `%s`" name))
+            hs tys);
       let p = add_ph g t vp in
       (match occ with Some tn -> tn.occ <- p :: tn.occ | None -> ());
       (t, R.Hole p.hole))
@@ -1894,7 +1920,13 @@ and solve phs deferable owner =
           rollback m;
           r
         in
-        if var_headed then begin
+        let holes = List.filter is_hole_var (gen_vars_of g.gscheme.sty) in
+        if var_headed && List.compare_length_with holes 1 > 0 then
+          (* a name with two or more kinds of holes cannot stay as a constraint: every hole is decided here (A58) *)
+          type_err p.ppos
+            (Msg.p "E0565" "`%s`: the types of its holes are not all decided here (the type is `%s`); write them with `@`, such as `%s %s`" g.gname (ty ())
+               (short_group_name g.gname) (String.concat " " (List.mapi (fun i _ -> Printf.sprintf "@T%d" (i + 1)) holes)))
+        else if var_headed then begin
           (* even a use received through a dictionary is an error if the required type unifies with no instance type (reference "Instance selection") *)
           if not (unifiable_any g t) then
             type_err p.ppos (Msg.p "E0463" "no implementation of `%s` matches the type `%s` (it matches none of the implementation types)" g.gname (ty ()));
@@ -2672,7 +2704,18 @@ let check_constraints name declared deferred pos =
     | Some (GGroup g) -> (match g.gparent with Some p -> p | None -> g)
     | _ -> type_err np (Msg.p "E0426" "`where ... has %s`: `%s` is not a name with per-type implementations" n n)
   in
-  let decl = List.concat_map (fun (v, _, names) -> List.map (fun (n, np) -> (v, resolve n np)) names) declared in
+  let decl =
+    List.concat_map
+      (fun (v, _, names) ->
+        List.map
+          (fun (n, np) ->
+            let g = resolve n np in
+            if List.compare_length_with (List.filter is_hole_var (gen_vars_of g.gscheme.sty)) 1 > 0 then
+              type_err np (Msg.p "E0566" "`where ... has %s`: `%s` has two or more kinds of holes, so it cannot be a constraint (A58)" n n);
+            (v, g))
+          names)
+      declared
+  in
   List.iter
     (fun ((g : group), ct) ->
       let m = mark () in
@@ -2695,6 +2738,17 @@ let check_constraints name declared deferred pos =
     deferred
 
 let infer_poly ?(poly_rec = false) ?(declared = []) name gname (ann : scheme) rhs slot set_entry =
+  (* `where a has convert` with a name of two or more kinds of holes is an error before the body is checked (A58) *)
+  List.iter
+    (fun (_, _, names) ->
+      List.iter
+        (fun (n, np) ->
+          match (if !cur_ns = None then Hashtbl.find_opt globals n else resolve_value n) with
+          | Some (GGroup g) when List.compare_length_with (List.filter is_hole_var (gen_vars_of g.gscheme.sty)) 1 > 0 ->
+              type_err np (Msg.p "E0566" "`where ... has %s`: `%s` has two or more kinds of holes, so it cannot be a constraint (A58)" n n)
+          | _ -> ())
+        names)
+    declared;
   begin_def ();
   let dummy = { gname = name; gscheme = ann; insts = []; gparent = None; gns = None } in
   let tn = { tgroup = dummy; occ = [] } in
@@ -2769,35 +2823,44 @@ let prelude_instances group defs =
   List.iter (fun (inst, _) -> finalize_instance inst) insts;
   set_level 0
 
-(* a declaration with holes (A8): at most one kind of hole *)
+(* a declaration with holes (A8). Two or more kinds of holes are allowed (A58) *)
 let declaration_scheme ty pos =
   let a = annotation_scheme ty in
   let hs = List.filter is_hole_var (gen_vars a.sty) in
   (match hs with
   | [] -> type_err pos (Msg.p "E0471" "a declaration of a name with per-type implementations needs a hole like `_a`")
-  | [ _ ] -> ()
-  | _ -> type_err pos (Msg.p "E0427" "a declaration can use only one kind of hole (declarations like `_a -> _b` are not supported)"));
+  | _ -> ());
   a
 
 (* the type of an implementation `name @T`: the declaration with its hole replaced by T *)
 let impl_type (g : group) ty pos =
-  (match ty with
-  | A.Var (n, p) | A.App (A.Var (n, p), _, _) when not (is_type_name n) ->
-      type_err p (Msg.p "E0424" "`@` takes a type, not the type variable `%s`" n)
-  | _ -> ());
   let vm = { vlevel = generic; vars = []; order = [] } in
-  let t = conv_type ~partial:true (Some vm) ty in
+  (* `name @T1 @T2`: one type per kind of hole, in the order the holes first appear in the declaration (A58) *)
+  let tys = match ty with A.App (A.Var ("#ats", _), tys, _) -> tys | _ -> [ ty ] in
+  List.iter
+    (fun ty ->
+      match ty with
+      | A.Var (n, p) | A.App (A.Var (n, p), _, _) when not (is_type_name n) -> type_err p (Msg.p "E0424" "`@` takes a type, not the type variable `%s`" n)
+      | _ -> ())
+    tys;
+  let ts = List.map (conv_type ~partial:true (Some vm)) tys in
   match List.filter is_hole_var (gen_vars g.gscheme.sty) with
-  | h :: _ ->
-      let m = mark () in
-      (* the kind must fit: _m takes arguments only if T lacks them *)
-      let probe, _, mapping = instantiate 1 g.gscheme in
-      let ok = (try unify (List.assq h mapping) (copy_type (function TVar v when v.level = generic -> Some (new_var 1) | _ -> None) t); true with Unify_fail | Not_found -> false) in
-      ignore probe;
-      rollback m;
-      if not ok then type_err pos (Msg.p "E0428" "the type `%s` does not fit the hole of `%s`" (show_type t) g.gname);
-      copy_type (function TVar v when v == h -> Some t | _ -> None) g.gscheme.sty
   | [] -> type_err pos (Msg.p "E0422" "`@` can only follow a name with per-type implementations (`%s` is not one)" g.gname)
+  | hs ->
+      if List.compare_lengths hs ts <> 0 then
+        type_err pos
+          (Msg.p "E0563" "the declaration of `%s` has %d kinds of holes, so its implementation is written with %d types after `@` (`%s %s: ...`)" g.gname
+             (List.length hs) (List.length hs) (short_group_name g.gname) (String.concat " " (List.mapi (fun i _ -> Printf.sprintf "@T%d" (i + 1)) hs)));
+      List.iter2
+        (fun h t ->
+          let m = mark () in
+          (* the kind must fit: _m takes arguments only if T lacks them *)
+          let _, _, mapping = instantiate 1 g.gscheme in
+          let ok = (try unify (List.assq h mapping) (copy_type (function TVar v when v.level = generic -> Some (new_var 1) | _ -> None) t); true with Unify_fail | Not_found -> false) in
+          rollback m;
+          if not ok then type_err pos (Msg.p "E0428" "the type `%s` does not fit the hole of `%s`" (show_type t) g.gname))
+        hs ts;
+      copy_type (function TVar v -> (match List.assq_opt v (List.combine hs ts) with Some t -> Some t | None -> None) | _ -> None) g.gscheme.sty
 
 let check_prelude (items : Desugar.xitem list) =
   effect_decls := [ d_io_eff ];

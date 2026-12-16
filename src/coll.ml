@@ -178,20 +178,21 @@ let table : (string * (string * int * (thunk list -> value) * int list)) list =
     ( "#Map.get",
       ("(k -> k -> Order) -> k -> Map k v -> Maybe v", 3, (fun l -> match find (arg l 0) (arg l 1) (tree (arg l 2)) with Some v -> some_v v | None -> none_v), []) );
     ("#Map.has?", ("(k -> k -> Order) -> k -> Map k v -> Bool", 3, (fun l -> boolean (find (arg l 0) (arg l 1) (tree (arg l 2)) <> None)), []));
-    ("Map.size", ("Map k v -> Num", 1, (fun l -> VInt (Z.of_int (size (tree (arg l 0))))), []));
+    ("#Map.size", ("Map k v -> Num", 1, (fun l -> VInt (Z.of_int (size (tree (arg l 0))))), []));
     ("Map.to-list", ("Map k v -> List (Pair k v)", 1, (fun l -> list_of_thunks (List.map (fun (k, v) -> ready (pair_v k v)) (to_list (tree (arg l 0))))), []));
     ("Map.keys", ("Map k v -> List k", 1, (fun l -> list_of_thunks (List.map fst (to_list (tree (arg l 0))))), []));
-    ("Map.values", ("Map k v -> List v", 1, (fun l -> list_of_thunks (List.map snd (to_list (tree (arg l 0))))), []));
+    ("#Map.values", ("Map k v -> List v", 1, (fun l -> list_of_thunks (List.map snd (to_list (tree (arg l 0))))), []));
     ( "#Map.map",
       ( "(v -> w) -> Map k v -> Map k w", 2,
         (fun l -> let f = arg l 0 in
           let rec go = function Tip -> Tip | Bin (s, k, v, a, b) -> Bin (s, k, lazy_app f [ v ], go a, go b) in
           tv (go (tree (arg l 1)))),
         [ 0 ] ) );
-    ( "Map.filter",
-      ( "(k -> v -> Bool) -> Map k v -> Map k v", 2,
+    (* filter @(Map k): keeps the keys whose values satisfy the predicate (A59) *)
+    ( "#Map.filter",
+      ( "(v -> Bool) -> Map k v -> Map k v", 2,
         (fun l -> let p = force (arg l 0) in
-          tv (of_sorted (Array.of_list (List.filter (fun (k, v) -> to_bool (apply p [ k; v ])) (to_list (tree (arg l 1))))))),
+          tv (of_sorted (Array.of_list (List.filter (fun (_, v) -> to_bool (apply p [ v ])) (to_list (tree (arg l 1))))))),
         [] ) );
     ( "#Map.from-list-with",
       ( "(k -> k -> Order) -> (v -> v -> v) -> List (Pair k v) -> Map k v", 3,
@@ -218,8 +219,8 @@ let table : (string * (string * int * (thunk list -> value) * int list)) list =
     ("#Set.insert", ("(a -> a -> Order) -> a -> Set a -> Set a", 3, (fun l -> tv (insert (arg l 0) (fun _ ov -> ov) (arg l 1) unit_th (tree (arg l 2)))), []));
     ("#Set.remove", ("(a -> a -> Order) -> a -> Set a -> Set a", 3, (fun l -> tv (remove (arg l 0) (arg l 1) (tree (arg l 2)))), []));
     ("#Set.has?", ("(a -> a -> Order) -> a -> Set a -> Bool", 3, (fun l -> boolean (find (arg l 0) (arg l 1) (tree (arg l 2)) <> None)), []));
-    ("Set.size", ("Set a -> Num", 1, (fun l -> VInt (Z.of_int (size (tree (arg l 0))))), []));
-    ("Set.to-list", ("Set a -> List a", 1, (fun l -> list_of_thunks (List.map fst (to_list (tree (arg l 0))))), []));
+    ("#Set.size", ("Set a -> Num", 1, (fun l -> VInt (Z.of_int (size (tree (arg l 0))))), []));
+    ("#Set.to-list", ("Set a -> List a", 1, (fun l -> list_of_thunks (List.map fst (to_list (tree (arg l 0))))), []));
     ( "#Set.union",
       ("(a -> a -> Order) -> Set a -> Set a -> Set a", 3, (fun l -> tv (merge (arg l 0) true true true (to_list (tree (arg l 1))) (to_list (tree (arg l 2))))), []) );
     ( "#Set.intersection",
@@ -231,12 +232,12 @@ let table : (string * (string * int * (thunk list -> value) * int list)) list =
         (fun l -> let c = arg l 0 and a = tree (arg l 1) and b = tree (arg l 2) in
           boolean (size a <= size b && List.for_all (fun (k, _) -> find c k b <> None) (to_list a))),
         [] ) );
-    (* compare is not used, but the reference requires it (D42), so it is received from the prelude *)
+    (* filter @Set: the order of the kept elements does not change, so no comparison is needed *)
     ( "#Set.filter",
-      ( "(a -> a -> Order) -> (a -> Bool) -> Set a -> Set a", 3,
-        (fun l -> let p = force (arg l 1) in
-          tv (of_sorted (Array.of_list (List.filter (fun (k, _) -> to_bool (apply p [ k ])) (to_list (tree (arg l 2))))))),
-        [ 0 ] ) );
+      ( "(a -> Bool) -> Set a -> Set a", 2,
+        (fun l -> let p = force (arg l 0) in
+          tv (of_sorted (Array.of_list (List.filter (fun (k, _) -> to_bool (apply p [ k ])) (to_list (tree (arg l 1))))))),
+        [] ) );
     ( "#Set.fold",
       ( "(b -> a -> b) -> b -> Set a -> b", 3,
         (fun l -> let f = arg l 0 in strict_fold (fun (k, _) acc -> lazy_app f [ acc; k ]) (arg l 1) (to_list (tree (arg l 2)))),
@@ -269,7 +270,7 @@ let filter_fn l =
   let rec go th =
     match uncons th with
     | None -> nil_v
-    | Some (h, t) -> if to_bool (apply pv [ h ]) then cons_v h (lazy_app (self "List.filter") [ p; t ]) else go t
+    | Some (h, t) -> if to_bool (apply pv [ h ]) then cons_v h (lazy_app (self "#List.filter") [ p; t ]) else go t
   in
   go (arg l 1)
 
@@ -310,10 +311,10 @@ let list_table : (string * (string * int * (thunk list -> value) * int list)) li
     ("List.range", ("Num -> Num -> List Num", 2, range_fn, []));
     ("#List.range-until", ("Num -> Num -> List Num", 2, range_until_fn, []));
     ("#List.map", ("(a -> b) -> List a -> List b", 2, map_fn, [ 0 ]));
-    ("List.filter", ("(a -> Bool) -> List a -> List a", 2, filter_fn, []));
+    ("#List.filter", ("(a -> Bool) -> List a -> List a", 2, filter_fn, []));
     ("#List.unique", ("(a -> a -> Order) -> Set a -> List a -> List a", 3, unique_fn, []));
     ("#List.back-info", ("Num -> List a -> Pair Num (List a)", 2, back_info, []));
-    ("List.length", ("List a -> Num", 1, (fun l -> VInt (Z.of_int (list_length (arg l 0)))), []));
+    ("#List.length", ("List a -> Num", 1, (fun l -> VInt (Z.of_int (list_length (arg l 0)))), []));
     ( "List.reverse",
       ( "List a -> List a", 1,
         (fun l -> let rec go th acc = match uncons th with None -> acc | Some (h, t) -> go t (cons_v h (ready acc)) in go (arg l 0) nil_v),

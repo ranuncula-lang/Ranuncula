@@ -7,5 +7,5 @@ project {
 
 Main: {
   k: Debug.trace "forced" 0,
-  main: Io.println (inspect (Map.size (Map.of [(Pair k 1)]))),
+  main: Io.println (inspect (length (Map.of [(Pair k 1)]))),
 },

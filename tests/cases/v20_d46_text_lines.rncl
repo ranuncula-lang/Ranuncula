@@ -5,5 +5,5 @@ project {
 },
 
 Main: {
-  main: [(inspect (Text.lines "a\nb\n")) (inspect (Text.lines "a\r\nb\nc")) (inspect (Text.lines "a\n\nb")) (inspect (Text.lines "a\rb")) (inspect (Text.words "  a \t b\n")) (inspect (Text.chars "éx"))],
+  main: [(inspect (Text.lines "a\nb\n")) (inspect (Text.lines "a\r\nb\nc")) (inspect (Text.lines "a\n\nb")) (inspect (Text.lines "a\rb")) (inspect (Text.words "  a \t b\n")) (inspect (Text.graphemes "éx"))],
 },

@@ -70,7 +70,7 @@ let repl_cmd inputs = Printf.sprintf "printf '%%s\\n' %s | %s repl 2>&1 | tail -
 
 let () =
   (* exit codes: 0 for success, 2 for errors of the check stage, 3 for runtime failures, n for Io.exit n (1 outside 0-255) *)
-  check "--version" (r "--version") 0 (Some "rana 0.9.1 (Ranuncula 0.9 Beta)");
+  check "--version" (r "--version") 0 (Some "rana 0.10.0 (Ranuncula 0.10 Beta)");
   (* -e is one REPL input for every subcommand (N92, N101): an expression is evaluated and shown, bindings are defined; no entry is needed *)
   check "normal exit" (r ("-e " ^ src "+ 1 2")) 0 (Some "3");
   check "syntax error is 2" (r ("-e " ^ src "(1")) 2 None;
@@ -78,7 +78,7 @@ let () =
   check "missing case arm is 2" (r ("-e " ^ src "case (Some 1)\n  | None -> 0")) 2 None;
   check "A35: a value that is not a function and refers to itself is 2" (r ("-e " ^ src "x: + x 1")) 2 None;
   check "runtime failure (value needing its own result) is 3" (r ("-e " ^ src loop_expr)) 3 None;
-  check "out of memory is 3" (r ("--max-memory 64M -e " ^ src "List.length (List.reverse (List.range 1 100000000))")) 3 None;
+  check "out of memory is 3" (r ("--max-memory 64M -e " ^ src "length (List.reverse (List.range 1 100000000))")) 3 None;
   check "Io.exit 5 is 5" (r ("-e " ^ src "Io.exit 5")) 5 None;
   check "Io.exit 300 is 1" (r ("-e " ^ src "Io.exit 300")) 1 None;
   check "bindings with -e are defined" (r ("-e " ^ src "x: 20,\ny: 1,")) 0 (Some ";; x y");
@@ -167,7 +167,7 @@ let () =
   check_safe "S5: C1 control (U+009B)" (r ("check " ^ file ("y: zz, ; \xc2\x9b2J\n"))) 2 "; \\u{9B}2J";
   (* S2, D2, A3: input of the REPL and -e *)
   check "S2: a line of only spaces does nothing, an earlier input is not run again" (repl_cmd [ "+ 1 2"; "   "; "  |> inspect" ]) 0 None;
-  check "D2: a parenthesis in a string in an interpolation" (repl_cmd [ "Text.length \"\\(\"(\")\""; "+ 1 2" ]) 0 (Some "rana> 1\nrana> 3\nrana>");
+  check "D2: a parenthesis in a string in an interpolation" (repl_cmd [ "length \"\\(\"(\")\""; "+ 1 2" ]) 0 (Some "rana> 1\nrana> 3\nrana>");
   check "S2: an open bracket continues" (repl_cmd [ "(+ 1"; " 2)"; "\"a"; "b\"" ]) 0 (Some "rana> ....> 3\nrana> ....> \"a\\nb\"\nrana>");
   check_err "A3: the input cannot close the wrapping" (r ("-e " ^ src "1), x: (2")) 2 "" "<repl>:1:2: syntax error [E0809]: this `)` closes no bracket";
   check_err "A3: an open bracket in -e" (r ("-e " ^ src "[1 2")) 2 "" "<repl>:1:1: syntax error [E0808]";
@@ -208,8 +208,8 @@ let () =
     [ ("run", r ("run " ^ ok_src)); ("test", r ("test " ^ ok_src)); ("check -e", r "check -e 1"); ("test -e", r "test -e 1"); ("repl", "echo :quit | " ^ bad ^ r "repl") ];
   check "N124: --max-memory overrides an invalid RANA_MAX_MEMORY unchecked" (bad ^ r "--max-memory 1G -e 1") 0 (Some "1");
   check "N124: --max-memory none with an invalid RANA_MAX_MEMORY" (bad ^ r ("run --max-memory none " ^ file "project { entry: Main.main, },\nmain: 2,\n")) 0 (Some "2");
-  check_err "N118: the limit of RANA_MAX_MEMORY applies" (Printf.sprintf "RANA_MAX_MEMORY=64M %s" (r ("-e " ^ src "Text.repeat 100000000 \"abcdefgh\" |> Text.length"))) 3 "" "R0001";
-  check "N118: --max-memory none lifts the limit of RANA_MAX_MEMORY" (Printf.sprintf "RANA_MAX_MEMORY=64M %s" (r ("--max-memory none -e " ^ src "Text.repeat 10000000 \"abcdefgh\" |> Text.length"))) 0 (Some "80000000");
+  check_err "N118: the limit of RANA_MAX_MEMORY applies" (Printf.sprintf "RANA_MAX_MEMORY=64M %s" (r ("-e " ^ src "Text.repeat 100000000 \"abcdefgh\" |> length"))) 3 "" "R0001";
+  check "N118: --max-memory none lifts the limit of RANA_MAX_MEMORY" (Printf.sprintf "RANA_MAX_MEMORY=64M %s" (r ("--max-memory none -e " ^ src "Text.repeat 10000000 \"abcdefgh\" |> length"))) 0 (Some "80000000");
   (* N119: inspect round trip: pasting the result of inspect as source gives the same value *)
   let lit =
     "\"" ^ String.concat "" (List.map (Printf.sprintf "\\u{%X}") (List.init 32 Fun.id @ [ 0x7F ] @ List.init 32 (fun i -> 0x80 + i)))

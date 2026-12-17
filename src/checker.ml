@@ -390,14 +390,44 @@ let similar_name n =
   |> Option.map snd
 
 (* what to write instead of words from other languages that are not names in Rana (for E0546) *)
-(* names of namespaces replaced in 0.10 by the common names filter, length and to-list (A59) *)
-let removed_name = function
-  | "List.filter" | "Array.filter" | "Set.filter" -> Some ("filter", "")
-  | "Map.filter" -> Some ("filter", ", which keeps the pairs whose values satisfy the predicate")
-  | "List.length" | "Array.length" | "Text.length" | "Set.size" | "Map.size" -> Some ("length", "")
-  | "Array.to-list" | "Set.to-list" -> Some ("to-list", "")
-  | "Map.values" -> Some ("to-list", ", which gives the values in the order of the keys")
-  | "Text.chars" -> Some ("Text.graphemes", "")
+(* names removed or renamed in 0.10 (A59) and 0.11 (A68), and what to write instead (E0562) *)
+let removed_name n =
+  let use x = Some (Printf.sprintf "use `%s`" x) in
+  let ops = [ ("add", "+"); ("sub", "-"); ("mul", "*"); ("div", "/"); ("mod", "mod"); ("pow", "^"); ("neg", "~");
+              ("eq?", "="); ("lt?", "<"); ("gt?", ">"); ("le?", "<="); ("ge?", ">=") ] in
+  let ns, base = match String.rindex_opt n '.' with Some i -> (String.sub n 0 i, String.sub n (i + 1) (String.length n - i - 1)) | None -> ("", n) in
+  match n with
+  | "List.filter" | "Array.filter" | "Set.filter" -> use "filter"
+  | "Map.filter" -> Some "use `filter`, which keeps the pairs whose values satisfy the predicate, or `Map.filter-with-key`"
+  | "List.length" | "Array.length" | "Text.length" | "Set.size" | "Map.size" | "Bytes.length" -> use "length"
+  | "Array.to-list" | "Set.to-list" -> use "to-list"
+  | "Map.values" -> Some "use `to-list`, which gives the values in the order of the keys"
+  | "Text.chars" -> use "Text.graphemes"
+  | "List.concat-map" -> Some "use `then`, or `flatten (map f xs)`"
+  | "Array.concat-map" -> Some "use `flatten (map f xs)`"
+  | "List.concat" | "Array.concat" | "Maybe.flatten" | "Result.flatten" -> use "flatten"
+  | "List.append" | "Array.append" | "Text.concat" | "Bytes.concat" -> use "cat"
+  | "List.empty?" | "Array.empty?" | "Text.empty?" -> use "empty?"
+  | "List.reverse" | "Array.reverse" | "Text.reverse" -> use "reverse"
+  | "List.of" -> Some "a list is already a list: use it as it is"
+  | "Maybe.get-or" | "Result.get-or" -> use "get-or"
+  | "Io.all" -> use "collect"
+  | "Io.seed" -> Some "random numbers are the effect `Random`: use `Random.with-io` or `Random.with-seed`"
+  | "Num.to-text" | "Float.to-text" -> use "display"
+  | "inf" -> use "Float.inf"
+  | "-inf" -> use "~ Float.inf"
+  | "nan" -> use "Float.nan"
+  | "List.has?" | "Array.has?" | "Set.has?" -> use (ns ^ ".contains?")
+  | "Map.has?" -> use "Map.contains-key?"
+  | "List.map-index" | "Array.map-index" -> use (ns ^ ".map-with-index")
+  | "Map.to-list" -> use "Map.to-pairs"
+  | "Pair.fst" -> use "Pair.first"
+  | "Pair.snd" -> use "Pair.second"
+  | "Bytes.to-list" -> use "Bytes.to-nums"
+  | _ when (ns = "Num" || ns = "Float") && List.mem_assoc base ops -> use (List.assoc base ops)
+  (* the comparisons, also by their names before 0.16 (`Num.eq`) *)
+  | _ when (ns = "Num" || ns = "Float" || ns = "Text") && List.mem base [ "eq?"; "lt?"; "gt?"; "le?"; "ge?"; "eq"; "lt"; "gt"; "le"; "ge" ] ->
+      use (List.assoc (if base.[String.length base - 1] = '?' then base else base ^ "?") ops)
   | _ -> None
 
 let foreign_hint = function
@@ -1186,7 +1216,7 @@ let rec infer e =
         when (not (Num.is_int q)) && (not (locally_bound "^"))
              && (match (resolve_value "^", prelude_value "^") with Some a, Some b -> a == b | _ -> false) ->
           ignore fp;
-          warn qp (Msg.p "W0007" "the exponent %s of `^` is not an integer (it is truncated to %s; use math.pow for approximate powers)" (Num.to_text q) (Z.to_string (Num.trunc q)))
+          warn qp (Msg.p "W0007" "the exponent %s of `^` is not an integer (it is truncated to %s; use `Math.pow` for approximate powers)" (Num.to_text q) (Z.to_string (Num.trunc q)))
       | _ -> ());
       let tf, cf = infer f in
       (* A61: an argument at a parameter whose written type has (has ...) is a place that wraps values *)
@@ -1367,7 +1397,7 @@ and infer_entry ?(user = false) entry name pos =
                   else
                     let shown = if has_prefix prelude_prefix key then drop_prefix prelude_prefix key else key in
                     match if user then removed_name shown else None with
-                    | Some (r, note) -> type_err pos (Msg.p "E0562" "`%s` is not part of Ranuncula 0.10 (use `%s`%s)" shown r note)
+                    | Some r -> type_err pos (Msg.p "E0562" "`%s` is not part of Ranuncula 0.11 (%s)" shown r)
                     | None ->
                     match if user then foreign_hint shown else None with
                     | Some hint -> type_err pos (Msg.p "E0546" "the name `%s` is not defined (%s)" shown hint)
@@ -1924,7 +1954,7 @@ and solve phs deferable owner =
         if var_headed && List.compare_length_with holes 1 > 0 then
           (* a name with two or more kinds of holes cannot stay as a constraint: every hole is decided here (A58) *)
           type_err p.ppos
-            (Msg.p "E0565" "`%s`: the types of its holes are not all decided here (the type is `%s`); write them with `@`, such as `%s %s`" g.gname (ty ())
+            (Msg.p "E0565" "`%s`: the types of its holes are not all decided here (the type is `%s`); write them with `@`, such as `%s %s`, or write the type of the argument (`(x Num)` in the parameters of the lambda)" g.gname (ty ())
                (short_group_name g.gname) (String.concat " " (List.mapi (fun i _ -> Printf.sprintf "@T%d" (i + 1)) holes)))
         else if var_headed then begin
           (* even a use received through a dictionary is an error if the required type unifies with no instance type (reference "Instance selection") *)
@@ -1962,6 +1992,10 @@ and solve phs deferable owner =
                       (Msg.p "E0552" "`%s` has no implementation for the type `%s` (an `Eff` value is a computation, not its result: take its result with `<-` in a `do`)" g.gname h)
                 | `Fun, h when g.gname = "inspect" || g.gname = "display" ->
                     type_err p.ppos (Msg.p "E0554" "`%s` has no implementation for the function type `%s` (is an argument missing?)" g.gname h)
+                | _, "Text" when g.gname = "+" ->
+                    type_err p.ppos (Msg.p "E0568" "`+` adds only numbers (A68-27): join texts with `cat`")
+                | _, "Text" when g.gname = "List.sum" || g.gname = "Array.sum" ->
+                    type_err p.ppos (Msg.p "E0569" "`%s` has no implementation for the type `Text`: join texts with `Text.join \"\"`" g.gname)
                 | _, h -> type_err p.ppos (Msg.p "E0466" "`%s` has no implementation for the type `%s`" g.gname h))
           | cs ->
               type_err p.ppos
@@ -3104,7 +3138,9 @@ let check_sources ?(need_main = true) ?(entry : (string * pos) option) (nss : De
             let a, _, mapping = instantiate 1 g.gscheme in
             let b, _, _ = instantiate 1 { sty = itype; cons = [] } in
             (try unify a b with Unify_fail -> ());
-            let ts = List.filter_map (fun (v, t) -> if is_hole_var v then Some (copy_type (fun _ -> None) t) else None) mapping in
+            (* in the order the holes first appear in the declaration (A58) *)
+            let hs = List.filter is_hole_var (gen_vars g.gscheme.sty) in
+            let ts = List.filter_map (fun h -> Option.map (copy_type (fun _ -> None)) (List.assq_opt h mapping)) hs in
             rollback m;
             ts
           in
@@ -3114,8 +3150,10 @@ let check_sources ?(need_main = true) ?(entry : (string * pos) option) (nss : De
           in
           if orphan then
             type_err pos
-              (Msg.p "E0506" "orphan implementation: `%s @%s` must be written in the namespace that defines `%s` or the one that declares `%s` (or inside them)"
-                 n (String.concat " " (List.map show_type ts)) (String.concat " " (List.map show_type ts)) n);
+              (Msg.p "E0506" "orphan implementation: `%s @%s` must be written in the namespace that defines `%s`, or in the one that declares `%s` (or inside them)"
+                 n
+                 (String.concat " @" (List.map (fun t -> let s = show_type t in if String.contains s ' ' && s.[0] <> '(' && s.[0] <> '[' then "(" ^ s ^ ")" else s) ts))
+                 (String.concat "` or `" (List.map show_type ts)) n);
           overlap_check n (all_insts g) itype pos;
           let inst = new_instance g itype (new_slot ~name:(n ^ " @" ^ show_type itype) ()) (derived_info <> None) in
           if List.memq rhs !cond_rhs then conditional := (inst, g) :: !conditional;
@@ -3126,6 +3164,23 @@ let check_sources ?(need_main = true) ?(entry : (string * pos) option) (nss : De
         List.iter
           (function
             | Desugar.XDecl (n, _, _) -> (match Hashtbl.find_opt ns.ndefs n with Some (GGroup g) -> out := IDecl g :: !out | _ -> ())
+            | Desugar.XImpl (n, ty, rhs, pos, derived_info) when String.contains n '.' && not (has_prefix prelude_prefix n) ->
+                (* a full name on the left (A71): the name declared in another namespace (or the initial environment) *)
+                let shown = if has_prefix root_prefix n then drop_prefix root_prefix n else n in
+                let g =
+                  match resolve_value_full ~pos n with
+                  | Some (_, Some (f, q)) when private_violation f q n ->
+                      type_err pos (Msg.p "E0445" "`%s` is a private name (it starts with `_`) and cannot be referenced from outside the namespace `%s`" shown (String.concat "." f.npath))
+                  | Some (GGroup g, _) -> base_group g
+                  | Some _ ->
+                      let last = match String.rindex_opt shown '.' with Some k -> String.sub shown (k + 1) (String.length shown - k - 1) | None -> shown in
+                      type_err pos (Msg.p "E0477" "`%s` is not a name with per-type implementations (declare it with a hole, like `%s: _a -> Text`)" shown last)
+                  | None -> type_err pos (Msg.p "E0447" "the name `%s` is not defined" shown)
+                in
+                let is_cond = List.memq rhs !Desugar.derived_compare in
+                let rhs = nexp [] rhs in
+                if is_cond then cond_rhs := rhs :: !cond_rhs;
+                add_instance shown g rhs pos (impl_type g ty pos) derived_info
             | Desugar.XImpl (n, ty, rhs, pos, derived_info) ->
                 let g =
                   match Hashtbl.find_opt ns.ndefs n with

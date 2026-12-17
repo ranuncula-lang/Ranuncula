@@ -1,4 +1,4 @@
-;; expect: "Point 1 2"
+;; expect: "Main.Point 1 2"
 ;; A49: one constructor is written with `|` too
 project { entry: Main.main, },
 

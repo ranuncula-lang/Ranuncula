@@ -10,7 +10,7 @@ fact: \n. case n
   | n -> * n (fact (- n 1)),
 greet: do {
   line <- Io.read-line,
-  Io.println "hello, \(Maybe.get-or "" line)",
+  Io.println "hello, \(get-or "" line)",
 },
 fact-5: Test.eq "fact 5" (fact 5) 120,
 greet-test: Test.eq "greet" (Test.run-io ["rei"] greet) (Pair ["hello, rei"] Unit),

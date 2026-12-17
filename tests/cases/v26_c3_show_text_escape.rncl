@@ -8,5 +8,5 @@ project {
 },
 
 Main: {
-  main: Io.all [(Io.println (inspect "a\r\n\t\"\\")) (Io.println (inspect "\u{0}\u{7}​ㅤ﻿  ")) (Io.println (inspect " é 👨‍👩‍👧 ❤️ 🏴󠁧󠁢󠁥󠁮󠁧󠁿"))],
+  main: collect [(Io.println (inspect "a\r\n\t\"\\")) (Io.println (inspect "\u{0}\u{7}​ㅤ﻿  ")) (Io.println (inspect " é 👨‍👩‍👧 ❤️ 🏴󠁧󠁢󠁥󠁮󠁧󠁿"))],
 },

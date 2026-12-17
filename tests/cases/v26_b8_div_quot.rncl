@@ -5,5 +5,5 @@ project {
 },
 
 Main: {
-  main: Io.println (inspect [(Num.div 6 4) (Num.quot 6 4) (Num.div 1 0) (Num.quot 1 0) (Num.quot -7/2 1) (mod -7/2 1)]),
+  main: Io.println (inspect [(/ 6 4) (Num.quot 6 4) (/ 1 0) (Num.quot 1 0) (Num.quot -7/2 1) (mod -7/2 1)]),
 },

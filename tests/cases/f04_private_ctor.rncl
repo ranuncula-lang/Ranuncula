@@ -1,4 +1,4 @@
-;; expect: ["Some (_Positive 5)" "None" "5"]
+;; expect: ["Some (Pos._Positive 5)" "None" "5"]
 ;; spec example pos.rncl (A37, A45): a constructor starting with `_` is private; derive show shows the inner form
 project { entry: Main.main, },
 
@@ -14,4 +14,4 @@ Pos: {
   value: \(_Positive n). n,
 },
 
-main: [(inspect (Pos.make 5)) (inspect (Pos.make -1)) (inspect (Maybe.get-or 0 (map Pos.value (Pos.make 5))))],
+main: [(inspect (Pos.make 5)) (inspect (Pos.make -1)) (inspect (get-or 0 (map Pos.value (Pos.make 5))))],

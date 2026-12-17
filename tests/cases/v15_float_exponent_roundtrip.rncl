@@ -5,8 +5,8 @@ project {
 },
 
 Main: {
-  x: Float.div 1.0f 3e30f,
-  main: case Text.to-num (Float.to-text x)
-      | Ok y -> Float.eq? x (Num.to-float y)
+  x: / 1.0f 3e30f,
+  main: case Text.to-num (display x)
+      | Ok y -> = x (Num.to-float y)
       | _ -> False,
 },

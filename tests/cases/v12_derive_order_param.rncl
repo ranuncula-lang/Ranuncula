@@ -1,4 +1,4 @@
-;; expect: ["True" "T 1"]
+;; expect: ["True" "Main.T 1"]
 ;; fields of type variables require compare on the using side
 project {
   entry: Main.main,

@@ -5,5 +5,5 @@ project {
 },
 
 Main: {
-  main: [(Num.mod -7 2) (Num.mod 1 0) (Num.quot -7 2) (Num.quot 1 0)],
+  main: [(mod -7 2) (mod 1 0) (Num.quot -7 2) (Num.quot 1 0)],
 },

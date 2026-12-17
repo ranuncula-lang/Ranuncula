@@ -12,5 +12,5 @@ Main: {
   inspect @T: \t. case t
     | T s -> s,
   ts: ["a" "a b" "x , y" "" "[1] 2" "[1]" "-inf" "\"s\"" "("],
-  main: Io.all [(Io.println (inspect (map T ts))) (Io.println (Text.join " " (map (\(p3 Text). inspect (Some (T p3))) ["a" "a b" "x , y" "" "#record(X (a 1))"])))],
+  main: collect [(Io.println (inspect (map T ts))) (Io.println (Text.join " " (map (\(p3 Text). inspect (Some (T p3))) ["a" "a b" "x , y" "" "#record(X (a 1))"])))],
 },

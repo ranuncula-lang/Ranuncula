@@ -1,4 +1,4 @@
-;; expect: ["Some 5" "Some (Some 5)" "Ok -3" "[1 2]" "[(Some 1) None]" "-inf" "\"a\\n\"" "Array.of [1 2]"]
+;; expect: ["Some 5" "Some (Some 5)" "Ok -3" "[1 2]" "[(Some 1) None]" "(~ Float.inf)" "\"a\\n\"" "Array.of [1 2]"]
 ;; example of spec "show format"
 project {
   entry: Main.main,
@@ -7,5 +7,5 @@ project {
 Main: {
   r: Result Text Num,
   r: Ok -3,
-  main: [(inspect (Some 5)) (inspect (Some (Some 5))) (inspect r) (inspect [1 2]) (inspect [(Some 1) None]) (inspect (~ inf)) (inspect "a\n") (inspect (Array.of [1 2]))],
+  main: [(inspect (Some 5)) (inspect (Some (Some 5))) (inspect r) (inspect [1 2]) (inspect [(Some 1) None]) (inspect (~ Float.inf)) (inspect "a\n") (inspect (Array.of [1 2]))],
 },

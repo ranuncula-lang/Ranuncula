@@ -5,5 +5,5 @@ project {
 },
 
 Main: {
-  main: [(Float.to-num nan) (Float.to-num inf) (Float.to-num (~ inf)) (Float.to-num -2.7f) (Float.to-num (Float.pow 10.0f 30.0f)) (Float.to-num -0.25f)],
+  main: [(Float.to-num Float.nan) (Float.to-num Float.inf) (Float.to-num (~ Float.inf)) (Float.to-num -2.7f) (Float.to-num (^ 10.0f 30.0f)) (Float.to-num -0.25f)],
 },

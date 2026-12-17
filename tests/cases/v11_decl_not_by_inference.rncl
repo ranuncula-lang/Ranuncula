@@ -10,7 +10,7 @@ Main: {
   describe @Bool: \p1. "b",
   main: M.x,
   M: {
-    describe: \p2. Num.to-text p2,
+    describe: \p2. display p2,
     x: describe 3,
   },
 },

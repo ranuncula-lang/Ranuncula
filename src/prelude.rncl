@@ -1,4 +1,4 @@
-; Ranuncula 0.10.0 standard prelude (Rana)
+; Ranuncula 0.11.0 standard prelude (Rana)
 ; Contents of the reference sections "Built-in types and operations", "Standard types", "inspect format" and "Tests".
 ; The prelude is not in a namespace a user writes; its names are visible everywhere.
 ; It is checked in order: a definition can only use the names defined above it.
@@ -81,6 +81,65 @@ to-list @Maybe: \m. case m
   | Some x -> [x]
   | None -> [],
 
+; ---- flatten, collect, get-or, empty?, reverse, cat (A68): common names ----
+flatten: _m (_m a) -> _m a,
+collect: List (_m a) -> _m (List a),
+get-or: a -> _m a -> a,
+empty?: _a -> Bool,
+reverse: _a -> _a,
+cat: _a -> _a -> _a,
+
+#list-append: List a -> List a -> List a,
+#list-append: \xs ys. case xs
+  | [] -> ys
+  | [x ..r] -> Cons x (#list-append r ys),
+#list-flatten: List (List a) -> List a,
+#list-flatten: \xss. case xss
+  | [] -> []
+  | [xs ..r] -> #list-append xs (#list-flatten r),
+
+flatten @List: #list-flatten,
+flatten @Maybe: \m. case m
+  | Some inner -> inner
+  | None -> None,
+flatten @(Result e): \r. case r
+  | Ok inner -> inner
+  | Err e -> Err e,
+flatten @(Eff r): \c. #Eff.then c (\inner. inner),
+; the steps run from the front; Maybe and Result stop at the first None or Err (A68-22)
+collect @Maybe: \ms. case ms
+  | [] -> Some []
+  | [m ..r] -> (case m
+    | None -> None
+    | Some x -> (case collect r
+      | None -> None
+      | Some xs -> Some (Cons x xs))),
+collect @(Result e): \rs. case rs
+  | [] -> Ok []
+  | [r ..rest] -> (case r
+    | Err e -> Err e
+    | Ok x -> (case collect rest
+      | Err e -> Err e
+      | Ok xs -> Ok (Cons x xs))),
+collect @(Eff r): #Io.all,
+get-or @Maybe: \d m. case m
+  | Some x -> x
+  | None -> d,
+get-or @(Result e): \d r. case r
+  | Ok x -> x
+  | Err _ -> d,
+empty? @(List a): \xs. case xs
+  | [] -> True
+  | _ -> False,
+empty? @(Maybe a): \m. case m
+  | None -> True
+  | Some _ -> False,
+empty? @Text: #Text.empty?,
+reverse @(List a): #List.reverse,
+reverse @Text: #Text.reverse, ; reverses the order of the grapheme clusters
+cat @(List a): #list-append,
+cat @Text: #Text.concat,
+
 ; ---- Fail (A43): failure as an effect ----
 effect Fail e {
   fail: e -> a,
@@ -105,20 +164,10 @@ Fail: {
 },
 
 Result: {
-  get-or: a -> Result e a -> a,
-  get-or: \d r. case r
-    | Ok x -> x
-    | Err _ -> d,
-
   map-err: (e -> f) -> Result e a -> Result f a,
   map-err: \g r. case r
     | Ok x -> Ok x
     | Err e -> Err (g e),
-
-  flatten: Result e (Result e a) -> Result e a,
-  flatten: \r. case r
-    | Ok inner -> inner
-    | Err e -> Err e,
 
   to-maybe: Result e a -> Maybe a,
   to-maybe: \r. case r
@@ -132,15 +181,11 @@ Maybe: {
     | None -> Err e
     | Some x -> Ok x,
 
-  flatten: Maybe (Maybe a) -> Maybe a,
-  flatten: \m. case m
-    | Some (Some x) -> Some x
-    | _ -> None,
-
-  get-or: a -> Maybe a -> a,
-  get-or: \d m. case m
-    | Some x -> x
-    | None -> d,
+  ;;; `Maybe.or-else alt m` is `m` when it is `Some`, otherwise `alt` (A68-13).
+  or-else: Maybe a -> Maybe a -> Maybe a,
+  or-else: \alt m. case m
+    | Some _ -> m
+    | None -> alt,
 },
 
 ; ---- pipeline (A10-2): `a |> f` is `|> a f` ----
@@ -149,41 +194,45 @@ Maybe: {
 
 ; ---- operations (per-type implementations) ----
 +: _a -> _a -> _a,
-+ @Num: Num.add,
-+ @Float: Float.add,
-+ @Text: Text.concat,
++ @Num: #Num.add,
++ @Float: #Float.add,
 -: _a -> _a -> _a,
-- @Num: Num.sub,
-- @Float: Float.sub,
+- @Num: #Num.sub,
+- @Float: #Float.sub,
 *: _a -> _a -> _a,
-* @Num: Num.mul,
-* @Float: Float.mul,
+* @Num: #Num.mul,
+* @Float: #Float.mul,
 /: _a -> _a -> _a,
 / @Num: #Num.divide, ; exact division. Division by 0 gives 0
-/ @Float: Float.div,
+/ @Float: #Float.div,
 ^: _a -> _a -> _a,
-^ @Num: Num.pow, ; the exponent is truncated to an integer
-^ @Float: Float.pow,
+^ @Num: #Num.pow, ; the exponent is truncated to an integer
+^ @Float: #Float.pow,
 mod: _a -> _a -> _a,
-mod @Num: Num.mod, ; division by 0 gives 0
-mod @Float: Float.mod,
+mod @Num: #Num.mod, ; division by 0 gives 0
+mod @Float: #Float.mod,
 ~: _a -> _a,
-~ @Num: Num.neg,
-~ @Float: Float.neg,
+~ @Num: #Num.neg,
+~ @Float: #Float.neg,
 
 =: _a -> _a -> Bool,
-= @Num: Num.eq?,
-= @Float: Float.eq?,
-= @Text: Text.eq?,
+= @Num: #Num.eq?,
+= @Float: #Float.eq?,
+= @Text: #Text.eq?,
 = @Bytes: #Bytes.eq?,
-nan: #Float.nan,
-inf: #Float.inf,
--inf: Float.neg #Float.inf, ; the form inspect gives for negative infinity
+
+; Float.inf and Float.nan (A68-29)
+Float: {
+  inf: Float,
+  inf: #Float.inf,
+  nan: Float,
+  nan: #Float.nan,
+},
 
 ; ---- inspect (A32): a form that gives the same value when pasted back ----
 inspect: _a -> Text,
-inspect @Num: Num.to-text,
-inspect @Float: #Float.inspect, ; finite values end with f. nan, inf, -inf
+inspect @Num: #Num.to-text,
+inspect @Float: #Float.inspect, ; finite values end with f. Float.nan, Float.inf, (~ Float.inf)
 inspect @Text: #Text.quote,
 inspect @Bytes: #Bytes.inspect, ; the form Bytes.of [0 255]
 
@@ -191,16 +240,16 @@ inspect @Bytes: #Bytes.inspect, ; the form Bytes.of [0 255]
 #inspect-rest: List a -> Text where a has inspect,
 #inspect-rest: \xs. case xs
   | [] -> ""
-  | [x ..r] -> + " " (+ (#inspect-field (inspect x)) (#inspect-rest r)),
+  | [x ..r] -> cat " " (cat (#inspect-field (inspect x)) (#inspect-rest r)),
 #inspect-elems: List a -> Text where a has inspect,
 #inspect-elems: \xs. case xs
   | [] -> ""
-  | [x ..r] -> + (#inspect-field (inspect x)) (#inspect-rest r),
-inspect @(List a): \xs. + "[" (+ (#inspect-elems xs) "]"),
+  | [x ..r] -> cat (#inspect-field (inspect x)) (#inspect-rest r),
+inspect @(List a): \xs. cat "[" (cat (#inspect-elems xs) "]"),
 
 ; = and inspect of Array
 = @(Array a): \a b. = (#Array.to-list a) (#Array.to-list b),
-inspect @(Array a): \xs. + "Array.of [" (+ (#inspect-elems (#Array.to-list xs)) "]"),
+inspect @(Array a): \xs. cat "Array.of [" (cat (#inspect-elems (#Array.to-list xs)) "]"),
 
 ; ---- ordering (reference "Order and comparison") ----
 type Order: | Lt | Eq | Gt
@@ -220,11 +269,11 @@ partial-compare: _a -> _a -> Maybe Order,
 compare: _a -> _a -> Order,
 
 partial-compare @Num: \a b. Some (#Num.compare a b),
-partial-compare @Float: \a b. case Float.lt? a b
+partial-compare @Float: \a b. case #Float.lt? a b
   | True -> Some Lt
-  | False -> (case Float.gt? a b
+  | False -> (case #Float.gt? a b
     | True -> Some Gt
-    | False -> (case Float.eq? a b
+    | False -> (case #Float.eq? a b
       | True -> Some Eq
       | False -> None)),
 partial-compare @Text: \a b. Some (#Text.compare a b),
@@ -285,15 +334,11 @@ type Error:
 type Run: | Run (code Num) (out Text) (err Text)
   derive = inspect,
 
-type Pair a b: | Pair a b
-  derive = inspect <,
-
-Pair: {
-  fst: Pair a b -> a,
-  fst: \(Pair a _). a,
-  snd: Pair a b -> b,
-  snd: \(Pair _ b). b,
-},
+; the fields are named (A68-16), which makes Pair.first and Pair.second.
+; inspect keeps the positional form Pair 1 "a" (reference "inspect and display")
+type Pair a b: | Pair (first a) (second b)
+  derive = <,
+inspect @(Pair a b): \(Pair a b). cat "Pair " (cat (#inspect-field (inspect a)) (cat " " (#inspect-field (inspect b)))),
 
 ; ---- Map: the content is a built-in weight-balanced tree (src/coll.ml) ----
 ; functions comparing keys pass the compare implementation to the built-in
@@ -312,22 +357,29 @@ Map: {
   update: \f k m. #Map.update compare f k m,
   get: k -> Map k v -> Maybe v where k has compare,
   get: \k m. #Map.get compare k m,
-  has?: k -> Map k v -> Bool where k has compare,
-  has?: \k m. #Map.has? compare k m,
+  contains-key?: k -> Map k v -> Bool where k has compare,
+  contains-key?: \k m. #Map.has? compare k m,
   union-with: (v -> v -> v) -> Map k v -> Map k v -> Map k v where k has compare,
   union-with: \f a b. #Map.union-with compare f a b,
+  map-with-key: (k -> v -> w) -> Map k v -> Map k w,
+  map-with-key: #Map.map-with-key,
+  filter-with-key: (k -> v -> Bool) -> Map k v -> Map k v,
+  filter-with-key: #Map.filter-with-key,
+  ; from the smallest key, evaluating the intermediate value at each step like fold
+  fold-with-key: (b -> k -> v -> b) -> b -> Map k v -> b,
+  fold-with-key: \f z m. fold (\acc (Pair k v). f acc k v) z (Map.to-pairs m),
 },
 
 ; = and inspect: %{"apple" 120 "pear" 90}
-= @(Map k v): \a b. = (Map.to-list a) (Map.to-list b),
+= @(Map k v): \a b. = (Map.to-pairs a) (Map.to-pairs b),
 #inspect-map-elems: List (Pair k v) -> Text where k has inspect
   where v has inspect,
 #inspect-map-elems: \xs. case xs
   | [] -> ""
-  | [(Pair k v) ..r] -> + (#inspect-field (inspect k)) (+ " " (+ (#inspect-field (inspect v)) (case r
+  | [(Pair k v) ..r] -> cat (#inspect-field (inspect k)) (cat " " (cat (#inspect-field (inspect v)) (case r
     | [] -> ""
-    | _ -> + " " (#inspect-map-elems r)))),
-inspect @(Map k v): \m. + "%{" (+ (#inspect-map-elems (Map.to-list m)) "}"),
+    | _ -> cat " " (#inspect-map-elems r)))),
+inspect @(Map k v): \m. cat "%{" (cat (#inspect-map-elems (Map.to-pairs m)) "}"),
 
 ; ---- Set: the same built-in tree as Map. Functions comparing elements pass compare ----
 Set: {
@@ -337,8 +389,8 @@ Set: {
   insert: \x s. #Set.insert compare x s,
   remove: a -> Set a -> Set a where a has compare,
   remove: \x s. #Set.remove compare x s,
-  has?: a -> Set a -> Bool where a has compare,
-  has?: \x s. #Set.has? compare x s,
+  contains?: a -> Set a -> Bool where a has compare,
+  contains?: \x s. #Set.has? compare x s,
   union: Set a -> Set a -> Set a where a has compare,
   union: \a b. #Set.union compare a b,
   intersection: Set a -> Set a -> Set a where a has compare,
@@ -347,90 +399,88 @@ Set: {
   difference: \a b. #Set.difference compare a b,
   subset?: Set a -> Set a -> Bool where a has compare,
   subset?: \a b. #Set.subset? compare a b,
+  ;;; A set of the results; results that compare equal become one element (A66).
+  map: (a -> b) -> Set a -> Set b where b has compare,
+  map: \f s. #Set.from-list compare (#List.map f (#Set.to-list s)),
 },
 
 = @(Set a): \a b. = (#Set.to-list a) (#Set.to-list b),
-inspect @(Set a): \s. + "Set.of [" (+ (#inspect-elems (#Set.to-list s)) "]"),
+inspect @(Set a): \s. cat "Set.of [" (cat (#inspect-elems (#Set.to-list s)) "]"),
 
 ; ---- Regex: = compares the pattern strings, inspect gives the form #re("...") ----
-= @Regex: \a b. Text.eq? (#Regex.pattern a) (#Regex.pattern b),
-inspect @Regex: \r. + "#re(" (+ (#Text.quote (#Regex.pattern r)) ")"),
+= @Regex: \a b. #Text.eq? (#Regex.pattern a) (#Regex.pattern b),
+inspect @Regex: \r. cat "#re(" (cat (#Text.quote (#Regex.pattern r)) ")"),
 
 ; ---- List ----
 ; functions returning new lists build them lazily (so they combine with the infinite lists of List.iterate).
 ; functions that look at every element (length, reverse, fold, sum, ...) evaluate intermediate values with strict
 ; and loop in tail position, so they run in constant memory even on long lists
 #list-take: Num -> List a -> List a,
-#list-take: \n xs. case Num.gt? n 0
+#list-take: \n xs. case #Num.gt? n 0
   | True -> (case xs
     | [] -> []
-    | [x ..r] -> Cons x (#list-take (Num.sub n 1) r))
+    | [x ..r] -> Cons x (#list-take (#Num.sub n 1) r))
   | False -> [],
 #list-drop: Num -> List a -> List a,
-#list-drop: \n xs. case Num.gt? n 0
+#list-drop: \n xs. case #Num.gt? n 0
   | True -> (case xs
     | [] -> []
-    | [_ ..r] -> #list-drop (Num.sub n 1) r)
+    | [_ ..r] -> #list-drop (#Num.sub n 1) r)
   | False -> xs,
-#list-append: List a -> List a -> List a,
-#list-append: \xs ys. case xs
-  | [] -> ys
-  | [x ..r] -> Cons x (#list-append r ys),
+#list-concat-map: (a -> List b) -> List a -> List b,
+#list-concat-map: \f xs. case xs
+  | [] -> []
+  | [x ..r] -> #list-append (f x) (#list-concat-map f r),
 
 ; list patterns with elements after `..` (A22): Some (Pair front back) when the list has at least m elements.
 ; info is #List.back-info of the largest such m in the case
 #List.back-split: Num -> Pair Num (List a) -> List a -> Maybe (Pair (List a) (List a)),
 #List.back-split: \m info xs. case info
-  | Pair len last -> (case Num.lt? len m
+  | Pair len last -> (case #Num.lt? len m
     | True -> None
-    | False -> Some (Pair (#list-take (Num.sub len m) xs) (#list-drop (Num.sub (#List.length last) m) last))),
+    | False -> Some (Pair (#list-take (#Num.sub len m) xs) (#list-drop (#Num.sub (#List.length last) m) last))),
 
 List: {
-  ;;; The list itself (`X.of` for every collection; `[1 2]` and `List.of [1 2]` are the same).
-  of: List a -> List a,
-  of: \xs. xs,
-
   sort: List a -> List a where a has compare,
   sort: \xs. List.sort-by compare xs,
+  ;;; Sorts by the results of `f` (stable; `f` is called once per element).
+  sort-on: (a -> b) -> List a -> List a where b has compare,
+  sort-on: \f xs. #List.map Pair.second (List.sort-by (\(Pair a _) (Pair b _). compare a b) (#List.map (\x. Pair (f x) x) xs)),
 
   ; the sign of step is checked once in range-by
   _range-up: Num -> Num -> Num -> List Num,
-  _range-up: \step a b. case Num.gt? a b
+  _range-up: \step a b. case #Num.gt? a b
     | True -> []
-    | False -> Cons a (List._range-up step (Num.add a step) b),
+    | False -> Cons a (List._range-up step (#Num.add a step) b),
   _range-down: Num -> Num -> Num -> List Num,
-  _range-down: \step a b. case Num.lt? a b
+  _range-down: \step a b. case #Num.lt? a b
     | True -> []
-    | False -> Cons a (List._range-down step (Num.add a step) b),
+    | False -> Cons a (List._range-down step (#Num.add a step) b),
 
   range-by: Num -> Num -> Num -> List Num,
-  range-by: \step a b. case Num.gt? step 0
+  range-by: \step a b. case #Num.gt? step 0
     | True -> List._range-up step a b
-    | False -> (case Num.lt? step 0
+    | False -> (case #Num.lt? step 0
       | True -> List._range-down step a b
       | False -> []),
 
   _indices-from: Num -> List a -> List Num,
   _indices-from: \i xs. case xs
     | [] -> []
-    | [_ ..r] -> Cons i (List._indices-from (Num.add i 1) r),
+    | [_ ..r] -> Cons i (List._indices-from (#Num.add i 1) r),
   indices: List a -> List Num,
   indices: \xs. List._indices-from 0 xs,
 
   ; counts and sizes are truncated to integers (reference "Rules of arithmetic")
   _repeat: Num -> a -> List a,
-  _repeat: \n x. case Num.gt? n 0
-    | True -> Cons x (List._repeat (Num.sub n 1) x)
+  _repeat: \n x. case #Num.gt? n 0
+    | True -> Cons x (List._repeat (#Num.sub n 1) x)
     | False -> [],
   repeat: Num -> a -> List a,
   repeat: \n x. List._repeat (#Num.trunc n) x,
   iterate: (a -> a) -> a -> List a,
   iterate: \f x. Cons x (List.iterate f (f x)),
 
-  empty?: List a -> Bool,
-  empty?: \xs. case xs
-    | [] -> True
-    | _ -> False,
   head: List a -> Maybe a,
   head: \xs. case xs
     | [] -> None
@@ -442,25 +492,25 @@ List: {
     | [_ ..r] -> List.last r,
   ; non-integer positions give None (subtracting 1 repeatedly never reaches 0 and goes negative)
   get: Num -> List a -> Maybe a,
-  get: \i xs. case Num.lt? i 0
+  get: \i xs. case #Num.lt? i 0
     | True -> None
     | False -> (case xs
       | [] -> None
-      | [x ..r] -> (case Num.eq? i 0
+      | [x ..r] -> (case #Num.eq? i 0
         | True -> Some x
-        | False -> List.get (Num.sub i 1) r)),
+        | False -> List.get (#Num.sub i 1) r)),
   find: (a -> Bool) -> List a -> Maybe a,
   find: \p xs. case xs
     | [] -> None
     | [x ..r] -> (case p x
       | True -> Some x
       | False -> List.find p r),
-  has?: a -> List a -> Bool where a has =,
-  has?: \y xs. case xs
+  contains?: a -> List a -> Bool where a has =,
+  contains?: \y xs. case xs
     | [] -> False
     | [x ..r] -> (case = x y
       | True -> True
-      | False -> List.has? y r),
+      | False -> List.contains? y r),
   any?: (a -> Bool) -> List a -> Bool,
   any?: \p xs. case xs
     | [] -> False
@@ -477,33 +527,23 @@ List: {
   _count: \p xs n. case xs
     | [] -> n
     | [x ..r] -> strict n (List._count p r (case p x
-      | True -> Num.add n 1
+      | True -> #Num.add n 1
       | False -> n)),
   count: (a -> Bool) -> List a -> Num,
   count: \p xs. List._count p xs 0,
 
-  _map-index: (Num -> a -> b) -> Num -> List a -> List b,
-  _map-index: \f i xs. case xs
+  _map-with-index: (Num -> a -> b) -> Num -> List a -> List b,
+  _map-with-index: \f i xs. case xs
     | [] -> []
-    | [x ..r] -> Cons (f i x) (List._map-index f (Num.add i 1) r),
-  map-index: (Num -> a -> b) -> List a -> List b,
-  map-index: \f xs. List._map-index f 0 xs,
+    | [x ..r] -> Cons (f i x) (List._map-with-index f (#Num.add i 1) r),
+  map-with-index: (Num -> a -> b) -> List a -> List b,
+  map-with-index: \f xs. List._map-with-index f 0 xs,
   filter-map: (a -> Maybe b) -> List a -> List b,
   filter-map: \f xs. case xs
     | [] -> []
     | [x ..r] -> (case f x
       | Some y -> Cons y (List.filter-map f r)
       | None -> List.filter-map f r),
-  append: List a -> List a -> List a,
-  append: #list-append,
-  concat: List (List a) -> List a,
-  concat: \xss. case xss
-    | [] -> []
-    | [xs ..r] -> List.append xs (List.concat r),
-  concat-map: (a -> List b) -> List a -> List b,
-  concat-map: \f xs. case xs
-    | [] -> []
-    | [x ..r] -> List.append (f x) (List.concat-map f r),
   take: Num -> List a -> List a,
   take: \n xs. #list-take (#Num.trunc n) xs,
   drop: Num -> List a -> List a,
@@ -532,6 +572,8 @@ List: {
       | [y ..yr] -> Cons (f x y) (List.zip-with f xr yr)),
   zip: List a -> List b -> List (Pair a b),
   zip: \xs ys. List.zip-with Pair xs ys,
+  unzip: List (Pair a b) -> Pair (List a) (List b),
+  unzip: \ps. Pair (#List.map Pair.first ps) (#List.map Pair.second ps),
   _prepend-all: a -> List a -> List a,
   _prepend-all: \s xs. case xs
     | [] -> []
@@ -543,7 +585,7 @@ List: {
   unique: List a -> List a where a has compare,
   unique: \xs. #List.unique compare Set.empty xs,
   _chunk: Num -> List a -> List (List a),
-  _chunk: \n xs. case Num.gt? n 0
+  _chunk: \n xs. case #Num.gt? n 0
     | True -> (case xs
       | [] -> []
       | _ -> Cons (#list-take n xs) (List._chunk n (#list-drop n xs)))
@@ -560,7 +602,7 @@ List: {
     | [] -> b
     | [x ..r] -> f x (List.fold-right f b r),
 
-  ; sum and product have implementations only for Num and Float (sum also Text)
+  ; sum and product have implementations only for Num and Float (A68-4)
   _sum: List a -> a -> a where a has +,
   _sum: \xs acc. case xs
     | [] -> acc
@@ -568,7 +610,6 @@ List: {
   sum: List _a -> _a,
   sum @Num: \xs. List._sum xs 0,
   sum @Float: \xs. List._sum xs 0.0f,
-  sum @Text: \xs. List._sum xs "",
   _product: List a -> a -> a where a has *,
   _product: \xs acc. case xs
     | [] -> acc
@@ -582,104 +623,114 @@ List: {
   minimum: \xs. #List.best compare -1 xs,
 },
 
-; ---- Array: same names and meanings as List (except iterate). Converts to a list and computes with List ----
+; ---- Array: every function of List except iterate, with the same names and meanings (A68-11).
+; Converts to a list and computes with List ----
+#array-list: (List a -> List b) -> Array a -> Array b,
+#array-list: \f xs. Array.of (f (#Array.to-list xs)),
 Array: {
   range: Num -> Num -> Array Num,
   range: \a b. Array.of (List.range a b),
+  range-until: Num -> Num -> Array Num,
+  range-until: \a b. Array.of (List.range-until a b),
   range-by: Num -> Num -> Num -> Array Num,
   range-by: \s a b. Array.of (List.range-by s a b),
   indices: Array a -> Array Num,
-  indices: \xs. Array.of (List.range 0 (Num.sub (#Array.length xs) 1)),
+  indices: \xs. Array.of (List.range-until 0 (#Array.length xs)),
   repeat: Num -> a -> Array a,
   repeat: \n x. Array.of (List.repeat n x),
-  empty?: Array a -> Bool,
-  empty?: \xs. Num.eq? (#Array.length xs) 0,
   head: Array a -> Maybe a,
   head: \xs. Array.get 0 xs,
   last: Array a -> Maybe a,
-  last: \xs. Array.get (Num.sub (#Array.length xs) 1) xs,
+  last: \xs. Array.get (#Num.sub (#Array.length xs) 1) xs,
   find: (a -> Bool) -> Array a -> Maybe a,
   find: \p xs. List.find p (#Array.to-list xs),
-  has?: a -> Array a -> Bool where a has =,
-  has?: \x xs. List.has? x (#Array.to-list xs),
+  contains?: a -> Array a -> Bool where a has =,
+  contains?: \x xs. List.contains? x (#Array.to-list xs),
   any?: (a -> Bool) -> Array a -> Bool,
   any?: \p xs. List.any? p (#Array.to-list xs),
   all?: (a -> Bool) -> Array a -> Bool,
   all?: \p xs. List.all? p (#Array.to-list xs),
   count: (a -> Bool) -> Array a -> Num,
   count: \p xs. List.count p (#Array.to-list xs),
-  map-index: (Num -> a -> b) -> Array a -> Array b,
-  map-index: \f xs. Array.of (List.map-index f (#Array.to-list xs)),
+  map-with-index: (Num -> a -> b) -> Array a -> Array b,
+  map-with-index: \f xs. #array-list (List.map-with-index f) xs,
   filter-map: (a -> Maybe b) -> Array a -> Array b,
-  filter-map: \f xs. Array.of (List.filter-map f (#Array.to-list xs)),
-  concat-map: (a -> Array b) -> Array a -> Array b,
-  concat-map: \f xs. Array.of (List.concat-map (\x. #Array.to-list (f x)) (#Array.to-list xs)),
-  reverse: Array a -> Array a,
-  reverse: \xs. Array.of (List.reverse (#Array.to-list xs)),
-  append: Array a -> Array a -> Array a,
-  append: \xs ys. Array.of (List.append (#Array.to-list xs) (#Array.to-list ys)),
-  concat: Array (Array a) -> Array a,
-  concat: \xss. Array.of (List.concat-map #Array.to-list (#Array.to-list xss)),
+  filter-map: \f xs. #array-list (List.filter-map f) xs,
   take: Num -> Array a -> Array a,
-  take: \n xs. Array.of (List.take n (#Array.to-list xs)),
+  take: \n xs. #array-list (List.take n) xs,
   drop: Num -> Array a -> Array a,
-  drop: \n xs. Array.of (List.drop n (#Array.to-list xs)),
+  drop: \n xs. #array-list (List.drop n) xs,
   take-while: (a -> Bool) -> Array a -> Array a,
-  take-while: \p xs. Array.of (List.take-while p (#Array.to-list xs)),
+  take-while: \p xs. #array-list (List.take-while p) xs,
   drop-while: (a -> Bool) -> Array a -> Array a,
-  drop-while: \p xs. Array.of (List.drop-while p (#Array.to-list xs)),
+  drop-while: \p xs. #array-list (List.drop-while p) xs,
   split-at: Num -> Array a -> Pair (Array a) (Array a),
   split-at: \n xs. Pair (Array.take n xs) (Array.drop n xs),
   partition: (a -> Bool) -> Array a -> Pair (Array a) (Array a),
-  partition: \p xs. Pair (Array.of (#List.filter p (#Array.to-list xs))) (Array.of (#List.filter (\x. not (p x)) (#Array.to-list xs))),
+  partition: \p xs. Pair (#array-list (#List.filter p) xs) (#array-list (#List.filter (\x. not (p x))) xs),
   zip: Array a -> Array b -> Array (Pair a b),
   zip: \xs ys. Array.of (List.zip (#Array.to-list xs) (#Array.to-list ys)),
   zip-with: (a -> b -> c) -> Array a -> Array b -> Array c,
   zip-with: \f xs ys. Array.of (List.zip-with f (#Array.to-list xs) (#Array.to-list ys)),
+  unzip: Array (Pair a b) -> Pair (Array a) (Array b),
+  unzip: \ps. Pair (#array-list (#List.map Pair.first) ps) (#array-list (#List.map Pair.second) ps),
   intersperse: a -> Array a -> Array a,
-  intersperse: \s xs. Array.of (List.intersperse s (#Array.to-list xs)),
+  intersperse: \s xs. #array-list (List.intersperse s) xs,
   unique: Array a -> Array a where a has compare,
-  unique: \xs. Array.of (List.unique (#Array.to-list xs)),
+  unique: \xs. #array-list List.unique xs,
   chunk: Num -> Array a -> Array (Array a),
-  chunk: \n xs. Array.of (map Array.of (List.chunk n (#Array.to-list xs))),
+  chunk: \n xs. Array.of (#List.map Array.of (List.chunk n (#Array.to-list xs))),
   sort: Array a -> Array a where a has compare,
-  sort: \xs. Array.of (List.sort (#Array.to-list xs)),
+  sort: \xs. #array-list List.sort xs,
   sort-by: (a -> a -> Order) -> Array a -> Array a,
-  sort-by: \f xs. Array.of (List.sort-by f (#Array.to-list xs)),
+  sort-by: \f xs. #array-list (List.sort-by f) xs,
+  sort-on: (a -> b) -> Array a -> Array a where b has compare,
+  sort-on: \f xs. #array-list (List.sort-on f) xs,
   fold-right: (a -> b -> b) -> b -> Array a -> b,
   fold-right: \f b xs. List.fold-right f b (#Array.to-list xs),
-  sum: Array a -> a where a has List.sum,
-  sum: \xs. List.sum (#Array.to-list xs),
-  product: Array a -> a where a has List.product,
-  product: \xs. List.product (#Array.to-list xs),
+  sum: Array _a -> _a,
+  sum @Num: \xs. List.sum (#Array.to-list xs),
+  sum @Float: \xs. List.sum (#Array.to-list xs),
+  product: Array _a -> _a,
+  product @Num: \xs. List.product (#Array.to-list xs),
+  product @Float: \xs. List.product (#Array.to-list xs),
   maximum: Array a -> Maybe a where a has compare,
   maximum: \xs. List.maximum (#Array.to-list xs),
   minimum: Array a -> Maybe a where a has compare,
   minimum: \xs. List.minimum (#Array.to-list xs),
 },
 
-map @Array: \f xs. Array.of (map f (#Array.to-list xs)),
+map @Array: \f xs. #array-list (#List.map f) xs,
 fold @Array: \f z xs. fold f z (#Array.to-list xs),
 map @(Map k): #Map.map,
 fold @(Map k): \f z m. fold f z (#Map.values m),
 fold @Set: #Set.fold,
-filter @Array: \p xs. Array.of (#List.filter p (#Array.to-list xs)),
+filter @Array: \p xs. #array-list (#List.filter p) xs,
 filter @Set: #Set.filter, ; the order stays, so no comparison is needed
 filter @(Map k): #Map.filter, ; by the values; the keys of the kept values stay
 length @(Array a): #Array.length,
 length @(Set a): #Set.size,
 length @(Map k v): #Map.size, ; the number of pairs
+length @Bytes: #Bytes.length,
 to-list @Array: #Array.to-list,
 to-list @Set: #Set.to-list, ; in order
 to-list @(Map k): #Map.values, ; the values in the order of the keys
-then @List: \f xs. List.concat-map f xs,
+then @List: #list-concat-map,
 pure @List: \x. [x],
+flatten @Array: \xss. Array.of (#list-concat-map #Array.to-list (#Array.to-list xss)),
+empty? @(Array a): \xs. #Num.eq? (#Array.length xs) 0,
+empty? @(Set a): \s. #Num.eq? (#Set.size s) 0,
+empty? @(Map k v): \m. #Num.eq? (#Map.size m) 0,
+empty? @Bytes: \b. #Num.eq? (#Bytes.length b) 0,
+reverse @(Array a): \xs. #array-list #List.reverse xs,
+cat @(Array a): \xs ys. Array.of (#list-append (#Array.to-list xs) (#Array.to-list ys)),
+cat @Bytes: #Bytes.concat,
 
 ; ---- Math ----
 Math: {
   abs: _a -> _a,
-  abs @Num: \x. case Num.lt? x 0
-    | True -> Num.neg x
+  abs @Num: \x. case #Num.lt? x 0
+    | True -> #Num.neg x
     | False -> x,
   abs @Float: #Float.abs,
   floor: _a -> _a,
@@ -713,6 +764,10 @@ Math: {
   tan: _a -> Float,
   tan @Num: \x. #Math.tan (Num.to-float x),
   tan @Float: #Math.tan,
+  pi: Float,
+  pi: #Math.pi,
+  e: Float,
+  e: #Math.e,
 },
 
 ; ---- Io ----
@@ -730,11 +785,43 @@ Io: {
   },
 },
 
+; ---- Random (A68-26): random numbers as an effect ----
+effect Random {
+  int: Num -> Num -> Num,
+  float: Unit -> Float,
+},
+
+Random: {
+  ;;; Handles `Random` with the sequence decided by the seed: the same seed gives the same numbers.
+  with-seed: Seed -> Eff {Random ..r} a -> Eff {..r} a,
+  with-seed: \seed c. do {
+    k <- handle c
+      | Random.int lo hi -> \s. (case #Random.int lo hi s
+        | Pair v s2 -> do {
+          k2 <- resume v,
+          k2 s2,
+        })
+      | Random.float _ -> \s. (case #Random.float s
+        | Pair v s2 -> do {
+          k2 <- resume v,
+          k2 s2,
+        })
+      | pure x -> \_. pure x,
+    k seed,
+  },
+  ;;; Handles `Random` with a seed that Rana gets from the system.
+  with-io: Eff {Random ..r} a -> Eff {Io ..r} a,
+  with-io: \c. do {
+    seed <- #Io.seed,
+    #Eff.add-io (Random.with-seed seed c),
+  },
+},
+
 ; ---- display: Text as is, everything else the same as inspect ----
 display: _a -> Text,
 display @Text: \t. t,
 display @Num: inspect,
-display @Float: Float.to-text, ; no f appended
+display @Float: #Float.to-text, ; no f appended; nan, inf, -inf
 display @Bytes: inspect,
 display @Bool: inspect,
 display @Unit: inspect,

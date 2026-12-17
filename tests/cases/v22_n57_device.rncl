@@ -5,5 +5,5 @@ project {
 },
 
 Main: {
-  main: then (\p1. Io.println (inspect p1)) (Io.all [(Io.file? "/dev/null") (Io.dir? "/dev/null") (Io.exists? "/dev/null")]),
+  main: then (\p1. Io.println (inspect p1)) (collect [(Io.file? "/dev/null") (Io.dir? "/dev/null") (Io.exists? "/dev/null")]),
 },

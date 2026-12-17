@@ -1,4 +1,4 @@
-;; expect: ["7" "1" "2" "7" "2" "2" "C 1 2" "4"]
+;; expect: ["7" "1" "2" "7" "2" "2" "Main.C 1 2" "4"]
 ;; nested constructor patterns in a function without a type annotation: the inner value is a sum type value, not a function
 project {
   entry: Main.main,

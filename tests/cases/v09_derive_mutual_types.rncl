@@ -1,4 +1,4 @@
-;; expect: [(Block (Ret (Num -1))) (Num 2)]
+;; expect: [(Ast.Block (Ast.Ret (Ast.Num -1))) (Ast.Num 2)]
 ;; spec "Type definitions": Sum types in the same namespace may refer to each other. #derive instances can use each other too
 project {
   entry: Main.main,

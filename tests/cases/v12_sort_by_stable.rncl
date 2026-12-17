@@ -1,4 +1,4 @@
-;; expect: [(Pair 1 "a") (Pair 1 "c") (Pair 2 "b")]
+;; expect: [(Main.Pair 1 "a") (Main.Pair 1 "c") (Main.Pair 2 "b")]
 ;; list.sort-by is a stable sort
 project {
   entry: Main.main,

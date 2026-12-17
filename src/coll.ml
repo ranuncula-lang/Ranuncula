@@ -179,7 +179,7 @@ let table : (string * (string * int * (thunk list -> value) * int list)) list =
       ("(k -> k -> Order) -> k -> Map k v -> Maybe v", 3, (fun l -> match find (arg l 0) (arg l 1) (tree (arg l 2)) with Some v -> some_v v | None -> none_v), []) );
     ("#Map.has?", ("(k -> k -> Order) -> k -> Map k v -> Bool", 3, (fun l -> boolean (find (arg l 0) (arg l 1) (tree (arg l 2)) <> None)), []));
     ("#Map.size", ("Map k v -> Num", 1, (fun l -> VInt (Z.of_int (size (tree (arg l 0))))), []));
-    ("Map.to-list", ("Map k v -> List (Pair k v)", 1, (fun l -> list_of_thunks (List.map (fun (k, v) -> ready (pair_v k v)) (to_list (tree (arg l 0))))), []));
+    ("Map.to-pairs", ("Map k v -> List (Pair k v)", 1, (fun l -> list_of_thunks (List.map (fun (k, v) -> ready (pair_v k v)) (to_list (tree (arg l 0))))), []));
     ("Map.keys", ("Map k v -> List k", 1, (fun l -> list_of_thunks (List.map fst (to_list (tree (arg l 0))))), []));
     ("#Map.values", ("Map k v -> List v", 1, (fun l -> list_of_thunks (List.map snd (to_list (tree (arg l 0))))), []));
     ( "#Map.map",
@@ -188,6 +188,18 @@ let table : (string * (string * int * (thunk list -> value) * int list)) list =
           let rec go = function Tip -> Tip | Bin (s, k, v, a, b) -> Bin (s, k, lazy_app f [ v ], go a, go b) in
           tv (go (tree (arg l 1)))),
         [ 0 ] ) );
+    (* Map.map-with-key (A68): the keys stay, so the tree keeps its shape *)
+    ( "#Map.map-with-key",
+      ( "(k -> v -> w) -> Map k v -> Map k w", 2,
+        (fun l -> let f = arg l 0 in
+          let rec go = function Tip -> Tip | Bin (s, k, v, a, b) -> Bin (s, k, lazy_app f [ k; v ], go a, go b) in
+          tv (go (tree (arg l 1)))),
+        [ 0 ] ) );
+    ( "#Map.filter-with-key",
+      ( "(k -> v -> Bool) -> Map k v -> Map k v", 2,
+        (fun l -> let p = force (arg l 0) in
+          tv (of_sorted (Array.of_list (List.filter (fun (k, v) -> to_bool (apply p [ k; v ])) (to_list (tree (arg l 1))))))),
+        [] ) );
     (* filter @(Map k): keeps the keys whose values satisfy the predicate (A59) *)
     ( "#Map.filter",
       ( "(v -> Bool) -> Map k v -> Map k v", 2,
@@ -315,7 +327,7 @@ let list_table : (string * (string * int * (thunk list -> value) * int list)) li
     ("#List.unique", ("(a -> a -> Order) -> Set a -> List a -> List a", 3, unique_fn, []));
     ("#List.back-info", ("Num -> List a -> Pair Num (List a)", 2, back_info, []));
     ("#List.length", ("List a -> Num", 1, (fun l -> VInt (Z.of_int (list_length (arg l 0)))), []));
-    ( "List.reverse",
+    ( "#List.reverse",
       ( "List a -> List a", 1,
         (fun l -> let rec go th acc = match uncons th with None -> acc | Some (h, t) -> go t (cons_v h (ready acc)) in go (arg l 0) nil_v),
         [] ) );

@@ -8,5 +8,5 @@ project {
 Main: {
   println: Unit -> Io Num,
   println: extern "wasm_modules/ext_wasi.wasm" "count",
-  main: Pair.snd (Test.run-io [] (println Unit)),
+  main: Pair.second (Test.run-io [] (println Unit)),
 },

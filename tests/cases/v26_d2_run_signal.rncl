@@ -10,5 +10,5 @@ Main: {
       | Ok r -> (case r
           | Run c _ _ -> inspect c)
       | Err _ -> "err",
-  main: Io.all [(then (\p2. Io.println (code-of p2)) (Fail.to-result (Io.run "sh" ["-c" "kill -9 $$"] ""))) (then (\p3. Io.println (code-of p3)) (Fail.to-result (Io.run "sh" ["-c" "kill -15 $$"] "")))],
+  main: collect [(then (\p2. Io.println (code-of p2)) (Fail.to-result (Io.run "sh" ["-c" "kill -9 $$"] ""))) (then (\p3. Io.println (code-of p3)) (Fail.to-result (Io.run "sh" ["-c" "kill -15 $$"] "")))],
 },

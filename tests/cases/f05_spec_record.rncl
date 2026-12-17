@@ -1,4 +1,4 @@
-;; expect: ["#record(User (name \"rei\") (age 21))" "rei"]
+;; expect: ["#record(Main.User (name \"rei\") (age 21))" "rei"]
 ;; spec 0.5 "#record and #copy" (A17)
 project { entry: Main.main, },
 

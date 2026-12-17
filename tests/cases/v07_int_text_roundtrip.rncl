@@ -5,5 +5,5 @@ project {
 },
 
 Main: {
-  main: [(Text.to-num (Num.to-text -5)) (Text.to-num (Num.to-text (- (- 0 9223372036854775807) 1)))],
+  main: [(Text.to-num (display -5)) (Text.to-num (display (- (- 0 9223372036854775807) 1)))],
 },

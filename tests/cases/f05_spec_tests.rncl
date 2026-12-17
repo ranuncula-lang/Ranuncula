@@ -5,7 +5,7 @@
 ;; mode: test
 greet: do {
   name <- Io.read-line,
-  Io.println "hello, \(Maybe.get-or "?" name)",
+  Io.println "hello, \(get-or "?" name)",
 },
 fact: \n. case n
   | 0 -> 1

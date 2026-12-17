@@ -5,5 +5,5 @@ project {
 },
 
 Main: {
-  main: Num.add (Pair.fst (Pair "a" 1)) 1,
+  main: + (Pair.first (Pair "a" 1)) 1,
 },

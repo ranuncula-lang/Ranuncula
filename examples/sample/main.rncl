@@ -36,5 +36,5 @@ Main: {
   twice-eff-ok: Test.eq "twice eff" (Eff.run (Fail.to-result (twice-eff "21"))) (Ok 42),
 
   ; 120 + 110 + 10 + 5 = 245
-  main: + (fact 5) (+ (U.fold-left + 100 xs) (+ (U.get-or (U.reduce + xs) 0) (Geo.len2 q))),
+  main: + (fact 5) (+ (U.fold-left + 100 xs) (+ (U.or-default (U.reduce + xs) 0) (Geo.len2 q))),
 },

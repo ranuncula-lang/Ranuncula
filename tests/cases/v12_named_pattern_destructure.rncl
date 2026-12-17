@@ -7,7 +7,7 @@ Main: {
   type User: | User (name Text) (age Num) (lang Text),
   f: \(u User). {
       (User (name) (lang)): u,
-      + name (+ ":" lang),
+      cat name (cat ":" lang),
     },
   main: f (User "rei" 20 "ja"),
 },

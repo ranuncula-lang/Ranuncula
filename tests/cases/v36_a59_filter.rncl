@@ -2,7 +2,7 @@
 ;; spec 0.10 "Common names" (A59): filter for List, Array, Maybe, Set and Map k (by the values; the keys stay)
 project { entry: Main.main, },
 
-even: \x. = (Num.mod x 2) 0,
+even: \x. = (mod x 2) 0,
 
 main: [
   (inspect (filter even [1 2 3 4]))

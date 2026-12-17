@@ -9,7 +9,7 @@ Main: {
       q: Pair Num Text,
       q: (Pair 1 "x"),
       (Pair a b): q,
-      + (inspect a) b,
+      cat (inspect a) b,
     },
   main: f 0,
 },

@@ -1,4 +1,4 @@
-;; expect: ["Rgb 1 2 -3" "Pair (Rgb 1 2 3) Red" "True" "False"]
+;; expect: ["Main.Rgb 1 2 -3" "Main.Pair (Main.Rgb 1 2 3) Main.Red" "True" "False"]
 ;; spec "#derive" and "show format": constructors use full names, values with fields are bracketed, negative numbers are not
 project {
   entry: Main.main,

@@ -1,10 +1,10 @@
-# The standard library of Ranuncula 0.10 (Rana 0.10.0)
+# The standard library of Ranuncula 0.11 (Rana 0.11.0)
 
 The names that a program can use without importing anything, by namespace, with their types. Internal names (starting with `#`) and private names (starting with `_`) are not listed.
 
 Made from `rana doc --prelude` and the implementations in `src/prelude.rncl`. A name marked *built-in* is implemented in OCaml (`src/prims.ml`, `src/coll.ml`); the others are written in Ranuncula in `src/prelude.rncl`. A type variable starting with `_` is a hole: such a name has implementations, listed after its type. The implementations made by `derive` are listed with the types in section 1.
 
-Counts: 10 types, 298 names (149 built-in), 120 implementations.
+Counts: 10 types, 261 names (109 built-in), 148 implementations.
 
 ## 1. Types and constructors
 
@@ -29,23 +29,23 @@ Defined in the prelude (constructors and their types; `derive` lists the impleme
 - `Run`: `Run: Num -> Text -> Text -> Run`
   - derive: `=` `inspect`
 - `Pair`: `Pair: a -> b -> Pair a b`
-  - derive: `=` `inspect` `<`
+  - derive: `=` `<`
 - `Test`: `Pass: Test`, `Failure: Text -> Test`
   - derive: `=` `inspect`
 
 Effects defined in the prelude (operations and their types):
 
 - `effect Fail e`: `fail: e -> a`
+- `effect Random`: `int: Num -> Num -> Num`, `float: Unit -> Float`
 
 ## 2. Without a namespace
 
 - `*: _a -> _a -> _a`
   - implementations: `@Num` `@Float`
 - `+: _a -> _a -> _a`
-  - implementations: `@Num` `@Float` `@Text`
+  - implementations: `@Num` `@Float`
 - `-: _a -> _a -> _a`
   - implementations: `@Num` `@Float`
-- `-inf: Float`
 - `/: _a -> _a -> _a`
   - implementations: `@Num` `@Float`
 - `<: a -> a -> Bool`
@@ -61,19 +61,28 @@ Effects defined in the prelude (operations and their types):
 - `^: _a -> _a -> _a`
   - implementations: `@Num` `@Float`
 - `and: Bool -> Bool -> Bool`
+- `cat: _a -> _a -> _a`
+  - implementations: `@(List a)` `@Text` `@(Array a)` `@Bytes`
+- `collect: List (_m a) -> _m (List a)`
+  - implementations: `@Maybe` `@(Result e)` `@(Eff r)`
 - `compare: _a -> _a -> Order`
   - implementations: `@Num` `@Text` `@Bytes` `@Bool`
 - `display: _a -> Text`
   - implementations: `@Text` `@Num` `@Float` `@Bytes` `@Bool` `@Unit` `@Order` `@Error` `@Run` `@Regex` `@(Pair a b)` `@(Maybe a)` `@(Result e a)` `@(List a)` `@(Array a)` `@(Map k v)` `@(Set a)` `@Test`
+- `empty?: _a -> Bool`
+  - implementations: `@(List a)` `@(Maybe a)` `@Text` `@(Array a)` `@(Set a)` `@(Map k v)` `@Bytes`
 - `filter: (a -> Bool) -> _m a -> _m a`
   - implementations: `@List` `@Maybe` `@Array` `@Set` `@(Map k)`
+- `flatten: _m (_m a) -> _m a`
+  - implementations: `@List` `@Maybe` `@(Result e)` `@(Eff r)` `@Array`
 - `fold: (b -> a -> b) -> b -> _m a -> b`
   - implementations: `@List` `@Maybe` `@Array` `@(Map k)` `@Set`
-- `inf: Float`
+- `get-or: a -> _m a -> a`
+  - implementations: `@Maybe` `@(Result e)`
 - `inspect: _a -> Text`
-  - implementations: `@Num` `@Float` `@Text` `@Bytes` `@(List a)` `@(Array a)` `@(Map k v)` `@(Set a)` `@Regex`
+  - implementations: `@Num` `@Float` `@Text` `@Bytes` `@(List a)` `@(Array a)` `@(Pair a b)` `@(Map k v)` `@(Set a)` `@Regex`
 - `length: _a -> Num`
-  - implementations: `@(List a)` `@Text` `@(Array a)` `@(Set a)` `@(Map k v)`
+  - implementations: `@(List a)` `@Text` `@(Array a)` `@(Set a)` `@(Map k v)` `@Bytes`
 - `map: (a -> b) -> _m a -> _m b`
   - implementations: `@List` `@Maybe` `@(Result e)` `@(Eff r)` `@Array` `@(Map k)`
 - `max: a -> a -> a`
@@ -82,13 +91,14 @@ Effects defined in the prelude (operations and their types):
   - needs: `compare: a -> a -> Order`
 - `mod: _a -> _a -> _a`
   - implementations: `@Num` `@Float`
-- `nan: Float`
 - `not: Bool -> Bool`
 - `or: Bool -> Bool -> Bool`
 - `partial-compare: _a -> _a -> Maybe Order`
   - implementations: `@Num` `@Float` `@Text` `@Bytes` `@Bool`
 - `pure: a -> _m a`
   - implementations: `@Maybe` `@(Result e)` `@(Eff r)` `@List`
+- `reverse: _a -> _a`
+  - implementations: `@(List a)` `@Text` `@(Array a)`
 - `strict: a -> b -> b` *built-in*
 - `strict-deep: a -> a` *built-in*
 - `then: (a -> _m b) -> _m a -> _m b`
@@ -103,64 +113,61 @@ Effects defined in the prelude (operations and their types):
 
 - `Array.all?: (a -> Bool) -> Array a -> Bool`
 - `Array.any?: (a -> Bool) -> Array a -> Bool`
-- `Array.append: Array a -> Array a -> Array a`
 - `Array.chunk: Num -> Array a -> Array (Array a)`
-- `Array.concat: Array (Array a) -> Array a`
-- `Array.concat-map: (a -> Array b) -> Array a -> Array b`
+- `Array.contains?: a -> Array a -> Bool`
+  - needs: `=: a -> a -> Bool`
 - `Array.count: (a -> Bool) -> Array a -> Num`
 - `Array.drop: Num -> Array a -> Array a`
 - `Array.drop-while: (a -> Bool) -> Array a -> Array a`
 - `Array.empty: Array a` *built-in*
-- `Array.empty?: Array a -> Bool`
 - `Array.filter-map: (a -> Maybe b) -> Array a -> Array b`
 - `Array.find: (a -> Bool) -> Array a -> Maybe a`
 - `Array.fold-right: (a -> b -> b) -> b -> Array a -> b`
 - `Array.get: Num -> Array a -> Maybe a` *built-in*
-- `Array.has?: a -> Array a -> Bool`
-  - needs: `=: a -> a -> Bool`
 - `Array.head: Array a -> Maybe a`
 - `Array.indices: Array a -> Array Num`
 - `Array.intersperse: a -> Array a -> Array a`
 - `Array.last: Array a -> Maybe a`
-- `Array.map-index: (Num -> a -> b) -> Array a -> Array b`
+- `Array.map-with-index: (Num -> a -> b) -> Array a -> Array b`
 - `Array.maximum: Array a -> Maybe a`
   - needs: `compare: a -> a -> Order`
 - `Array.minimum: Array a -> Maybe a`
   - needs: `compare: a -> a -> Order`
 - `Array.of: List a -> Array a` *built-in*
 - `Array.partition: (a -> Bool) -> Array a -> Pair (Array a) (Array a)`
-- `Array.product: Array a -> a`
-  - needs: `List.product: List a -> a`
+- `Array.product: Array _a -> _a`
+  - implementations: `@Num` `@Float`
 - `Array.push: a -> Array a -> Array a` *built-in*
 - `Array.range: Num -> Num -> Array Num`
 - `Array.range-by: Num -> Num -> Num -> Array Num`
+- `Array.range-until: Num -> Num -> Array Num`
 - `Array.repeat: Num -> a -> Array a`
-- `Array.reverse: Array a -> Array a`
 - `Array.set: Num -> a -> Array a -> Maybe (Array a)` *built-in*
 - `Array.sort: Array a -> Array a`
   - needs: `compare: a -> a -> Order`
 - `Array.sort-by: (a -> a -> Order) -> Array a -> Array a`
+- `Array.sort-on: (a -> b) -> Array a -> Array a`
+  - needs: `compare: b -> b -> Order`
 - `Array.split-at: Num -> Array a -> Pair (Array a) (Array a)`
-- `Array.sum: Array a -> a`
-  - needs: `List.sum: List a -> a`
+- `Array.sum: Array _a -> _a`
+  - implementations: `@Num` `@Float`
 - `Array.take: Num -> Array a -> Array a`
 - `Array.take-while: (a -> Bool) -> Array a -> Array a`
 - `Array.unique: Array a -> Array a`
   - needs: `compare: a -> a -> Order`
+- `Array.unzip: Array (Pair a b) -> Pair (Array a) (Array b)`
 - `Array.zip: Array a -> Array b -> Array (Pair a b)`
 - `Array.zip-with: (a -> b -> c) -> Array a -> Array b -> Array c`
 
 ## 4. Namespace `Bytes`
 
-- `Bytes.concat: Bytes -> Bytes -> Bytes` *built-in*
 - `Bytes.get: Num -> Bytes -> Maybe Num` *built-in*
-- `Bytes.length: Bytes -> Num` *built-in*
 - `Bytes.of: List Num -> Bytes` *built-in*
 - `Bytes.of-hex: Text -> Result Error Bytes` *built-in*
 - `Bytes.of-text: Text -> Bytes` *built-in*
 - `Bytes.slice: Num -> Num -> Bytes -> Maybe Bytes` *built-in*
 - `Bytes.to-hex: Bytes -> Text` *built-in*
-- `Bytes.to-list: Bytes -> List Num` *built-in*
+- `Bytes.to-nums: Bytes -> List Num` *built-in*
 - `Bytes.to-text: Bytes -> Result Error Text` *built-in*
 
 ## 5. Namespace `Debug`
@@ -180,31 +187,20 @@ Effects defined in the prelude (operations and their types):
 
 ## 8. Namespace `Float`
 
-- `Float.add: Float -> Float -> Float` *built-in*
-- `Float.div: Float -> Float -> Float` *built-in*
-- `Float.eq?: Float -> Float -> Bool` *built-in*
-- `Float.ge?: Float -> Float -> Bool` *built-in*
-- `Float.gt?: Float -> Float -> Bool` *built-in*
-- `Float.le?: Float -> Float -> Bool` *built-in*
-- `Float.lt?: Float -> Float -> Bool` *built-in*
-- `Float.mod: Float -> Float -> Float` *built-in*
-- `Float.mul: Float -> Float -> Float` *built-in*
-- `Float.neg: Float -> Float` *built-in*
-- `Float.pow: Float -> Float -> Float` *built-in*
-- `Float.sub: Float -> Float -> Float` *built-in*
+- `Float.inf: Float`
+- `Float.nan: Float`
 - `Float.to-fixed: Num -> Float -> Text` *built-in*
 - `Float.to-num: Float -> Num` *built-in*
-- `Float.to-text: Float -> Text` *built-in*
 - `Float.total-compare: Float -> Float -> Order` *built-in*
 
 ## 9. Namespace `Io`
 
-- `Io.all: List (Eff r a) -> Eff r (List a)` *built-in*
 - `Io.args: Io (List Text)` *built-in*
 - `Io.current-dir: Io Text` *built-in*
 - `Io.dir?: Text -> Io Bool` *built-in*
 - `Io.env: Text -> Io (Maybe Text)` *built-in*
 - `Io.eprint: Text -> Io Unit` *built-in*
+- `Io.eprintln: Text -> Io Unit` *built-in*
 - `Io.exists?: Text -> Io Bool` *built-in*
 - `Io.exit: Num -> Io a` *built-in*
 - `Io.file?: Text -> Io Bool` *built-in*
@@ -224,7 +220,6 @@ Effects defined in the prelude (operations and their types):
 - `Io.real-path: Text -> Eff {Io (Fail Error)} Text` *built-in*
 - `Io.remove-file: Text -> Eff {Io (Fail Error)} Unit` *built-in*
 - `Io.run: Text -> List Text -> Text -> Eff {Io (Fail Error)} Run` *built-in*
-- `Io.seed: Io Seed` *built-in*
 - `Io.write-bytes: Text -> Bytes -> Eff {Io (Fail Error)} Unit` *built-in*
 - `Io.write-file: Text -> Text -> Eff {Io (Fail Error)} Unit` *built-in*
 
@@ -232,31 +227,26 @@ Effects defined in the prelude (operations and their types):
 
 - `List.all?: (a -> Bool) -> List a -> Bool`
 - `List.any?: (a -> Bool) -> List a -> Bool`
-- `List.append: List a -> List a -> List a`
 - `List.chunk: Num -> List a -> List (List a)`
-- `List.concat: List (List a) -> List a`
-- `List.concat-map: (a -> List b) -> List a -> List b`
+- `List.contains?: a -> List a -> Bool`
+  - needs: `=: a -> a -> Bool`
 - `List.count: (a -> Bool) -> List a -> Num`
 - `List.drop: Num -> List a -> List a`
 - `List.drop-while: (a -> Bool) -> List a -> List a`
-- `List.empty?: List a -> Bool`
 - `List.filter-map: (a -> Maybe b) -> List a -> List b`
 - `List.find: (a -> Bool) -> List a -> Maybe a`
 - `List.fold-right: (a -> b -> b) -> b -> List a -> b`
 - `List.get: Num -> List a -> Maybe a`
-- `List.has?: a -> List a -> Bool`
-  - needs: `=: a -> a -> Bool`
 - `List.head: List a -> Maybe a`
 - `List.indices: List a -> List Num`
 - `List.intersperse: a -> List a -> List a`
 - `List.iterate: (a -> a) -> a -> List a`
 - `List.last: List a -> Maybe a`
-- `List.map-index: (Num -> a -> b) -> List a -> List b`
+- `List.map-with-index: (Num -> a -> b) -> List a -> List b`
 - `List.maximum: List a -> Maybe a`
   - needs: `compare: a -> a -> Order`
 - `List.minimum: List a -> Maybe a`
   - needs: `compare: a -> a -> Order`
-- `List.of: List a -> List a`
 - `List.partition: (a -> Bool) -> List a -> Pair (List a) (List a)`
 - `List.product: List _a -> _a`
   - implementations: `@Num` `@Float`
@@ -264,32 +254,37 @@ Effects defined in the prelude (operations and their types):
 - `List.range-by: Num -> Num -> Num -> List Num`
 - `List.range-until: Num -> Num -> List Num`
 - `List.repeat: Num -> a -> List a`
-- `List.reverse: List a -> List a` *built-in*
 - `List.sort: List a -> List a`
   - needs: `compare: a -> a -> Order`
 - `List.sort-by: (a -> a -> Order) -> List a -> List a` *built-in*
+- `List.sort-on: (a -> b) -> List a -> List a`
+  - needs: `compare: b -> b -> Order`
 - `List.split-at: Num -> List a -> Pair (List a) (List a)`
 - `List.sum: List _a -> _a`
-  - implementations: `@Num` `@Float` `@Text`
+  - implementations: `@Num` `@Float`
 - `List.take: Num -> List a -> List a`
 - `List.take-while: (a -> Bool) -> List a -> List a`
 - `List.unique: List a -> List a`
   - needs: `compare: a -> a -> Order`
+- `List.unzip: List (Pair a b) -> Pair (List a) (List b)`
 - `List.zip: List a -> List b -> List (Pair a b)`
 - `List.zip-with: (a -> b -> c) -> List a -> List b -> List c`
 
 ## 11. Namespace `Map`
 
-- `Map.empty: Map k v` *built-in*
-- `Map.get: k -> Map k v -> Maybe v`
+- `Map.contains-key?: k -> Map k v -> Bool`
   - needs: `compare: k -> k -> Order`
-- `Map.has?: k -> Map k v -> Bool`
+- `Map.empty: Map k v` *built-in*
+- `Map.filter-with-key: (k -> v -> Bool) -> Map k v -> Map k v`
+- `Map.fold-with-key: (b -> k -> v -> b) -> b -> Map k v -> b`
+- `Map.get: k -> Map k v -> Maybe v`
   - needs: `compare: k -> k -> Order`
 - `Map.insert: k -> v -> Map k v -> Map k v`
   - needs: `compare: k -> k -> Order`
 - `Map.insert-with: (v -> v -> v) -> k -> v -> Map k v -> Map k v`
   - needs: `compare: k -> k -> Order`
 - `Map.keys: Map k v -> List k` *built-in*
+- `Map.map-with-key: (k -> v -> w) -> Map k v -> Map k w`
 - `Map.of: List (Pair k v) -> Map k v`
   - needs: `compare: k -> k -> Order`
 - `Map.of-with: (v -> v -> v) -> List (Pair k v) -> Map k v`
@@ -297,7 +292,7 @@ Effects defined in the prelude (operations and their types):
 - `Map.remove: k -> Map k v -> Map k v`
   - needs: `compare: k -> k -> Order`
 - `Map.singleton: k -> v -> Map k v` *built-in*
-- `Map.to-list: Map k v -> List (Pair k v)` *built-in*
+- `Map.to-pairs: Map k v -> List (Pair k v)` *built-in*
 - `Map.union-with: (v -> v -> v) -> Map k v -> Map k v -> Map k v`
   - needs: `compare: k -> k -> Order`
 - `Map.update: (Maybe v -> Maybe v) -> k -> Map k v -> Map k v`
@@ -311,12 +306,14 @@ Effects defined in the prelude (operations and their types):
   - implementations: `@Num` `@Float`
 - `Math.cos: _a -> Float`
   - implementations: `@Num` `@Float`
+- `Math.e: Float`
 - `Math.exp: _a -> Float`
   - implementations: `@Num` `@Float`
 - `Math.floor: _a -> _a`
   - implementations: `@Num` `@Float`
 - `Math.log: _a -> Float`
   - implementations: `@Num` `@Float`
+- `Math.pi: Float`
 - `Math.pow: Float -> Float -> Float` *built-in*
 - `Math.round: _a -> _a`
   - implementations: `@Num` `@Float`
@@ -331,40 +328,21 @@ Effects defined in the prelude (operations and their types):
 
 ## 13. Namespace `Maybe`
 
-- `Maybe.flatten: Maybe (Maybe a) -> Maybe a`
-- `Maybe.get-or: a -> Maybe a -> a`
+- `Maybe.or-else: Maybe a -> Maybe a -> Maybe a`
 - `Maybe.to-result: e -> Maybe a -> Result e a`
 
 ## 14. Namespace `Num`
 
-- `Num.add: Num -> Num -> Num` *built-in*
 - `Num.checked-div: Num -> Num -> Result Error Num` *built-in*
 - `Num.checked-mod: Num -> Num -> Result Error Num` *built-in*
 - `Num.denominator: Num -> Num` *built-in*
-- `Num.div: Num -> Num -> Num` *built-in*
-- `Num.eq?: Num -> Num -> Bool` *built-in*
-- `Num.ge?: Num -> Num -> Bool` *built-in*
-- `Num.gt?: Num -> Num -> Bool` *built-in*
 - `Num.integer?: Num -> Bool` *built-in*
-- `Num.le?: Num -> Num -> Bool` *built-in*
-- `Num.lt?: Num -> Num -> Bool` *built-in*
-- `Num.mod: Num -> Num -> Num` *built-in*
-- `Num.mul: Num -> Num -> Num` *built-in*
-- `Num.neg: Num -> Num` *built-in*
 - `Num.numerator: Num -> Num` *built-in*
-- `Num.pow: Num -> Num -> Num` *built-in*
 - `Num.quot: Num -> Num -> Num` *built-in*
-- `Num.sub: Num -> Num -> Num` *built-in*
 - `Num.to-fixed: Num -> Num -> Text` *built-in*
 - `Num.to-float: Num -> Float` *built-in*
-- `Num.to-text: Num -> Text` *built-in*
 
-## 15. Namespace `Pair`
-
-- `Pair.fst: Pair a b -> a`
-- `Pair.snd: Pair a b -> b`
-
-## 16. Namespace `Path`
+## 15. Namespace `Path`
 
 - `Path.absolute?: Text -> Bool` *built-in*
 - `Path.extension: Text -> Maybe Text` *built-in*
@@ -381,13 +359,13 @@ Effects defined in the prelude (operations and their types):
 - `Path.with-name: Text -> Text -> Text` *built-in*
 - `Path.with-stem: Text -> Text -> Text` *built-in*
 
-## 17. Namespace `Random`
+## 16. Namespace `Random`
 
-- `Random.float: Seed -> Pair Float Seed` *built-in*
-- `Random.int: Num -> Num -> Seed -> Pair Num Seed` *built-in*
 - `Random.seed-of: Num -> Seed` *built-in*
+- `Random.with-io: Eff {Random ..r} a -> Eff {Io ..r} a`
+- `Random.with-seed: Seed -> Eff {Random ..r} a -> Eff {..r} a`
 
-## 18. Namespace `Regex`
+## 17. Namespace `Regex`
 
 - `Regex.compile: Text -> Result Error Regex` *built-in*
 - `Regex.find: Regex -> Text -> Maybe Text` *built-in*
@@ -398,24 +376,24 @@ Effects defined in the prelude (operations and their types):
 - `Regex.replace: Regex -> Text -> Text -> Text` *built-in*
 - `Regex.split: Regex -> Text -> List Text` *built-in*
 
-## 19. Namespace `Result`
+## 18. Namespace `Result`
 
-- `Result.flatten: Result e (Result e a) -> Result e a`
-- `Result.get-or: a -> Result e a -> a`
 - `Result.map-err: (e -> f) -> Result e a -> Result f a`
 - `Result.to-maybe: Result e a -> Maybe a`
 
-## 20. Namespace `Set`
+## 19. Namespace `Set`
 
+- `Set.contains?: a -> Set a -> Bool`
+  - needs: `compare: a -> a -> Order`
 - `Set.difference: Set a -> Set a -> Set a`
   - needs: `compare: a -> a -> Order`
 - `Set.empty: Set a` *built-in*
-- `Set.has?: a -> Set a -> Bool`
-  - needs: `compare: a -> a -> Order`
 - `Set.insert: a -> Set a -> Set a`
   - needs: `compare: a -> a -> Order`
 - `Set.intersection: Set a -> Set a -> Set a`
   - needs: `compare: a -> a -> Order`
+- `Set.map: (a -> b) -> Set a -> Set b`
+  - needs: `compare: b -> b -> Order`
 - `Set.of: List a -> Set a`
   - needs: `compare: a -> a -> Order`
 - `Set.remove: a -> Set a -> Set a`
@@ -426,36 +404,28 @@ Effects defined in the prelude (operations and their types):
 - `Set.union: Set a -> Set a -> Set a`
   - needs: `compare: a -> a -> Order`
 
-## 21. Namespace `Test`
+## 20. Namespace `Test`
 
 - `Test.check: Text -> Bool -> Test`
 - `Test.eq: Text -> a -> a -> Test`
   - needs: `=: a -> a -> Bool` `inspect: a -> Text`
 - `Test.run-io: List Text -> Eff {Io} a -> Pair (List Text) a` *built-in*
 
-## 22. Namespace `Text`
+## 21. Namespace `Text`
 
 - `Text.code-points: Text -> List Num` *built-in*
-- `Text.concat: Text -> Text -> Text` *built-in*
 - `Text.contains?: Text -> Text -> Bool` *built-in*
-- `Text.empty?: Text -> Bool` *built-in*
 - `Text.ends-with?: Text -> Text -> Bool` *built-in*
-- `Text.eq?: Text -> Text -> Bool` *built-in*
-- `Text.ge?: Text -> Text -> Bool` *built-in*
 - `Text.get: Num -> Text -> Maybe Text` *built-in*
 - `Text.graphemes: Text -> List Text` *built-in*
-- `Text.gt?: Text -> Text -> Bool` *built-in*
 - `Text.index-of: Text -> Text -> Maybe Num` *built-in*
 - `Text.join: Text -> List Text -> Text` *built-in*
-- `Text.le?: Text -> Text -> Bool` *built-in*
 - `Text.lines: Text -> List Text` *built-in*
 - `Text.lower: Text -> Text` *built-in*
-- `Text.lt?: Text -> Text -> Bool` *built-in*
 - `Text.pad-end: Num -> Text -> Text -> Text` *built-in*
 - `Text.pad-start: Num -> Text -> Text -> Text` *built-in*
 - `Text.repeat: Num -> Text -> Text` *built-in*
 - `Text.replace: Text -> Text -> Text -> Text` *built-in*
-- `Text.reverse: Text -> Text` *built-in*
 - `Text.slice: Num -> Num -> Text -> Maybe Text` *built-in*
 - `Text.split: Text -> Text -> List Text` *built-in*
 - `Text.starts-with?: Text -> Text -> Bool` *built-in*

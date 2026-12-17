@@ -1,4 +1,4 @@
-;; expect: ["10" "abc"]
+;; expect: ["10" "2.5"]
 ;; a helper can use the outer type variables and the implementations the outer function received
 project {
   entry: Main.main,
@@ -12,5 +12,5 @@ Main: {
       | [y ..r] -> go r (+ acc y),
     go xs init,
   },
-  main: [(inspect (sum-all [1 2 3 4] 0)) (sum-all ["b" "c"] "a")],
+  main: [(inspect (sum-all [1 2 3 4] 0)) (display (sum-all [0.5f 1.0f] 1.0f))],
 },

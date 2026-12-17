@@ -6,7 +6,7 @@ project {
 
 Main: {
   describe: _a -> Text,
-  describe @Num: \p1. Num.to-text p1,
+  describe @Num: \p1. display p1,
   describe @(List a): \p2. case p2
     | Nil -> ""
     | Cons p3 p4 -> describe p3,

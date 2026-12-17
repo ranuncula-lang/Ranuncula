@@ -18,5 +18,5 @@ Main: {
       n: + p4 1,
       desc (Pair p4 p5),
     },
-  main: Io.println (+ (f 1 "a") (+ "|" (g 2 True))),
+  main: Io.println (cat (f 1 "a") (cat "|" (g 2 True))),
 },

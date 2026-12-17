@@ -5,5 +5,5 @@ project {
 },
 
 Main: {
-  main: [(inspect -3) (Num.to-text -3) (inspect -1.5f) (inspect (= (Text.to-num (Num.to-text -7)) (Ok -7)))],
+  main: [(inspect -3) (display -3) (inspect -1.5f) (inspect (= (Text.to-num (display -7)) (Ok -7)))],
 },

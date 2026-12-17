@@ -1,4 +1,4 @@
-;; expect: "Some (_Positive 5)"
+;; expect: "Some (Pos._Positive 5)"
 ;; spec "show forms" (A32, A45): a private constructor is shown in its inner form
 project { entry: Main.main, },
 

@@ -5,5 +5,5 @@ project {
 },
 
 Main: {
-  main: [(Float.to-text 1e22f) (Float.to-text -1e-30f) (Float.to-text -1.5e-8f) (Float.to-text 123.0f) (Float.to-text inf) (Float.to-text (Float.neg inf))],
+  main: [(display 1e22f) (display -1e-30f) (display -1.5e-8f) (display 123.0f) (display Float.inf) (display (~ Float.inf))],
 },

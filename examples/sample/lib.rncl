@@ -1,7 +1,7 @@
 ; lib.rncl
 Util: {
-  get-or: Maybe a -> a -> a,
-  get-or: \m d. case m
+  or-default: Maybe a -> a -> a,
+  or-default: \m d. case m
     | None -> d
     | Some x -> x,
 

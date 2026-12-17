@@ -1,4 +1,4 @@
-;; expect: #record(User (name "rei") (age 20) (admin False))
+;; expect: #record(Main.User (name "rei") (age 20) (admin False))
 project {
   entry: Main.main,
 },

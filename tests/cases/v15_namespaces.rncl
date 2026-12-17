@@ -6,5 +6,5 @@ project {
 
 Main: {
   P: Pair,
-  main: [(P.fst (Pair 1 2)) (P.snd (Pair 1 2))],
+  main: [(P.first (Pair 1 2)) (P.second (Pair 1 2))],
 },

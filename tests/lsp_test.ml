@@ -313,7 +313,7 @@ let () =
   change mu 6 typing;
   let ls = labels (request 12 "textDocument/completion" (at mu 8 11)) in
   report "completion: List. lists List.* with types"
-    (List.mem ("List.map-index", "(Num -> a -> b) -> List a -> List b") ls && List.for_all (fun (l, _) -> String.length l > 5 && String.sub l 0 5 = "List.") ls)
+    (List.mem ("List.map-with-index", "(Num -> a -> b) -> List a -> List b") ls && List.for_all (fun (l, _) -> String.length l > 5 && String.sub l 0 5 = "List.") ls)
     (String.concat " " (List.map (fun (a, b) -> a ^ "=" ^ b) ls));
   let ls = labels (request 13 "textDocument/completion" (at mu 8 4)) in
   report "completion: names visible at the position (local bindings, same namespace, initial environment, namespaces)"

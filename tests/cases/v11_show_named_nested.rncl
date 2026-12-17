@@ -1,4 +1,4 @@
-;; expect: Some #record(User (name "rei") (age 20))
+;; expect: Some #record(G.User (name "rei") (age 20))
 project {
   entry: Main.main,
 },

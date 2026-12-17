@@ -70,7 +70,7 @@ let repl_cmd inputs = Printf.sprintf "printf '%%s\\n' %s | %s repl 2>&1 | tail -
 
 let () =
   (* exit codes: 0 for success, 2 for errors of the check stage, 3 for runtime failures, n for Io.exit n (1 outside 0-255) *)
-  check "--version" (r "--version") 0 (Some "rana 0.10.0 (Ranuncula 0.10 Beta)");
+  check "--version" (r "--version") 0 (Some "rana 0.11.0 (Ranuncula 0.11 Beta)");
   (* -e is one REPL input for every subcommand (N92, N101): an expression is evaluated and shown, bindings are defined; no entry is needed *)
   check "normal exit" (r ("-e " ^ src "+ 1 2")) 0 (Some "3");
   check "syntax error is 2" (r ("-e " ^ src "(1")) 2 None;
@@ -78,7 +78,7 @@ let () =
   check "missing case arm is 2" (r ("-e " ^ src "case (Some 1)\n  | None -> 0")) 2 None;
   check "A35: a value that is not a function and refers to itself is 2" (r ("-e " ^ src "x: + x 1")) 2 None;
   check "runtime failure (value needing its own result) is 3" (r ("-e " ^ src loop_expr)) 3 None;
-  check "out of memory is 3" (r ("--max-memory 64M -e " ^ src "length (List.reverse (List.range 1 100000000))")) 3 None;
+  check "out of memory is 3" (r ("--max-memory 64M -e " ^ src "length (reverse (List.range 1 100000000))")) 3 None;
   check "Io.exit 5 is 5" (r ("-e " ^ src "Io.exit 5")) 5 None;
   check "Io.exit 300 is 1" (r ("-e " ^ src "Io.exit 300")) 1 None;
   check "bindings with -e are defined" (r ("-e " ^ src "x: 20,\ny: 1,")) 0 (Some ";; x y");
@@ -95,9 +95,9 @@ let () =
   check_err "folder: rana run without project { } is an error" (r "run cli/prog/lib.rncl") 2 "" "[E0457]";
   check "folder: rana check of a file without project { }" (r "check cli/prog/lib.rncl") 0 (Some "Lib.x: Num");
   (* A60: libs *)
-  check "libs: the folders are read from the folder of the file with project { }" (r "cli/libs/app/main.rncl") 0 (Some "Point 3 4\n25\n\"a\"");
-  check "libs: started from another folder" ("cd cli/libs/app && " ^ r "main.rncl") 0 (Some "Point 3 4\n25\n\"a\"");
-  check "libs: a program folder" (r "cli/libs/app") 0 (Some "Point 3 4\n25\n\"a\"");
+  check "libs: the folders are read from the folder of the file with project { }" (r "cli/libs/app/main.rncl") 0 (Some "Geo.Point 3 4\n25\n\"a\"");
+  check "libs: started from another folder" ("cd cli/libs/app && " ^ r "main.rncl") 0 (Some "Geo.Point 3 4\n25\n\"a\"");
+  check "libs: a program folder" (r "cli/libs/app") 0 (Some "Geo.Point 3 4\n25\n\"a\"");
   check "libs: `_` files and subfolders of a library are not read" (r "check cli/libs/app/main.rncl | grep -c -E 'Hidden|Sub'") 1 (Some "0");
   check "libs: rana check shows the names of the libraries" (r "check cli/libs/app/main.rncl | grep Geo.dist2") 0 (Some "Geo.dist2: Geo.Point -> Num");
   check "libs: rana doc documents the libraries" (r "doc cli/libs/app/main.rncl") 0 (Some (String.trim (read "cli/libs/app.md")));
@@ -163,7 +163,7 @@ let () =
   check_safe "S5: deprecated explanation" (r ("check " ^ file ("A: { f: 1 deprecated \"old" ^ esc ^ "\", },\nx: A.f,\n"))) 0 "A.f is deprecated. old\\u{1B}[2J";
   check_safe "S5: FAIL line" (r ("test " ^ file ("t: Test.eq \"a" ^ esc ^ "\" 1 2,\n"))) 1 "FAIL Main.t: a\\u{1B}[2J: actual 1, expected 2";
   check_safe "S5: error text of a regular expression" (r ("check " ^ file "x: #re(\"(\\u{1B}[31m\"),\n")) 2 "(\\u{1B}[31m";
-  check_safe "S5: string value in a runtime failure" (r ("-e " ^ src "Text.to-num \"\\u{1B}\" |> Result.get-or 0")) 0 "0";
+  check_safe "S5: string value in a runtime failure" (r ("-e " ^ src "Text.to-num \"\\u{1B}\" |> get-or 0")) 0 "0";
   check_safe "S5: C1 control (U+009B)" (r ("check " ^ file ("y: zz, ; \xc2\x9b2J\n"))) 2 "; \\u{9B}2J";
   (* S2, D2, A3: input of the REPL and -e *)
   check "S2: a line of only spaces does nothing, an earlier input is not run again" (repl_cmd [ "+ 1 2"; "   "; "  |> inspect" ]) 0 None;

@@ -6,5 +6,5 @@ project {
 
 Main: {
   e: - e e,
-  main: Io.println (inspect (Num.add e 1)),
+  main: Io.println (inspect (+ e 1)),
 },

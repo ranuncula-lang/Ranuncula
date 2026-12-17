@@ -7,17 +7,17 @@ r: Err "x",
 rr: Result Text (Result Text Num),
 rr: Ok (Ok 7),
 main: [
-  (inspect (Maybe.get-or 1 None))
-  (inspect (Maybe.get-or 1 (Some 2)))
-  (inspect (Maybe.flatten (Some (Some 3))))
-  (inspect (Maybe.flatten (Some None) |> map (\x. + x 1)))
+  (inspect (get-or 1 None))
+  (inspect (get-or 1 (Some 2)))
+  (inspect (flatten (Some (Some 3))))
+  (inspect (flatten (Some None) |> map (\x. + x 1)))
   (inspect (Maybe.to-result "e" (Some 1)))
   (inspect (Maybe.to-result "e" None |> map (\x. + x 1)))
   (inspect (Result.map-err length (Err "abc") |> map (\x. + x 1)))
-  (inspect (Result.get-or 5 r))
-  (inspect (Result.get-or 5 (Ok 6) |> \x. x))
-  (inspect (Result.flatten rr))
-  (inspect (Result.flatten (Ok r)))
+  (inspect (get-or 5 r))
+  (inspect (get-or 5 (Ok 6) |> \x. x))
+  (inspect (flatten rr))
+  (inspect (flatten (Ok r)))
   (inspect (Result.to-maybe (Ok 8) |> map (\x. x)))
   (inspect (Result.to-maybe r))
 ],

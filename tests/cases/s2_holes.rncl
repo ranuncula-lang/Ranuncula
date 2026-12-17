@@ -15,7 +15,7 @@ Ex: {
   parse: Text -> Maybe _a,         ; a hole only in the result (A8-4)
   parse @Num: \s. Result.to-maybe (Text.to-num s),
   n: parse @Num "1",               ; the caller gives the type
-  x: + (Maybe.get-or 0 (parse "1")) 2,   ; no @ when inference decides it
+  x: + (get-or 0 (parse "1")) 2,   ; no @ when inference decides it
 
   bind: (a -> _m b) -> _m a -> _m b,
   bind @Maybe: \f m. case m
@@ -30,4 +30,4 @@ Ex: {
 },
 r: Result Text Num,
 r: Ex.bind (\v. Ok (+ v 1)) (Ok 1),
-main: [(inspect (Ex.mul 2 3)) (Text.repeat 3 "a") (inspect (Ex.eq 1 1)) (inspect (Maybe.get-or 0 Ex.n)) (inspect Ex.x) (inspect (Ex.bind (\v. Some (+ v 1)) (Some 1))) (inspect (Ex.bind (\(v Num). Some v) None)) (inspect r) (Ex.sh [1])],
+main: [(inspect (Ex.mul 2 3)) (Text.repeat 3 "a") (inspect (Ex.eq 1 1)) (inspect (get-or 0 Ex.n)) (inspect Ex.x) (inspect (Ex.bind (\v. Some (+ v 1)) (Some 1))) (inspect (Ex.bind (\(v Num). Some v) None)) (inspect r) (Ex.sh [1])],

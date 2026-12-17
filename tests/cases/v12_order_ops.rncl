@@ -5,5 +5,5 @@ project {
 },
 
 Main: {
-  main: [(< "a" "b") (< nan 1.0f) (>= nan 1.0f) (<= 2 2) (> 1 2) (< False True) (< Lt Gt)],
+  main: [(< "a" "b") (< Float.nan 1.0f) (>= Float.nan 1.0f) (<= 2 2) (> 1 2) (< False True) (< Lt Gt)],
 },

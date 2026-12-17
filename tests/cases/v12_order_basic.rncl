@@ -4,5 +4,5 @@ project {
 },
 
 Main: {
-  main: [(partial-compare 1 2) (partial-compare nan 1.0f) (partial-compare (~ 0.0f) 0.0f)],
+  main: [(partial-compare 1 2) (partial-compare Float.nan 1.0f) (partial-compare (~ 0.0f) 0.0f)],
 },

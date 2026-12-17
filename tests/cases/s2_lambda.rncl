@@ -10,4 +10,4 @@ swap: \(p (Pair Num Text)). case p
   | Pair n t -> Pair t n,              ; name p, type Pair Num Text
 dist: \(Pair x y). + (* x x) (* y y), ; uppercase first: destructuring
 const: \x _. x,                      ; _ is an unused parameter
-main: [(inspect (twice (+ 3) 3)) (inspect (area 2 3)) (Pair.fst (swap (Pair 1 "rei"))) (inspect (dist (Pair 3 4))) (inspect (const 1 "x"))],
+main: [(inspect (twice (+ 3) 3)) (inspect (area 2 3)) (Pair.first (swap (Pair 1 "rei"))) (inspect (dist (Pair 3 4))) (inspect (const 1 "x"))],

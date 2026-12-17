@@ -41,7 +41,7 @@ The parser is a hand-written recursive descent parser. Two things make it differ
 
 ## 3. Lowering to the core
 
-`src/desugar.ml` turns the many surface forms into a few core forms (`src/core.ml`): lists become `Cons`/`Nil` applications, `|>` becomes an application, interpolation becomes `display` and `Text.concat`, `do` becomes a chain of `then` and `pure`, and type definitions become constructor functions and accessors. Names that the expansion introduces point at the prelude directly (`#prelude.Cons`), so a user binding named `Cons` cannot change what `[1 2]` means.
+`src/desugar.ml` turns the many surface forms into a few core forms (`src/core.ml`): lists become `Cons`/`Nil` applications, `|>` becomes an application, interpolation becomes `display` and the internal `#Text.concat`, `do` becomes a chain of `then` and `pure`, and type definitions become constructor functions and accessors. Names that the expansion introduces point at the prelude directly (`#prelude.Cons`), so a user binding named `Cons` cannot change what `[1 2]` means.
 
 Some forms need types to expand, so the checker expands them: `case`, `#record(`, `#copy(` and destructuring bindings.
 

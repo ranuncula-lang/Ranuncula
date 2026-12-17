@@ -1,4 +1,4 @@
-(* Surface syntax of Ranuncula 0.10 and its parser
+(* Surface syntax of Ranuncula 0.11 and its parser
 
    The parser works on the token list of Lexer. Every item of a block (the file, a namespace `Name: { }`, `{ }`, `do { }`,
    `project { }` and `effect Name { }`) ends with a Comma token (A48); line breaks and indentation have no meaning.
@@ -720,7 +720,7 @@ and binding_name s (t : token) n =
   if is_upper_name n && not (String.contains n '.' && s.internal) then
     syntax_err t.pos (Msg.p "E0282" "`%s`: a binding name must not start with an uppercase letter (types are defined with `type`)" n);
   if String.contains n '.' && not s.internal then
-    syntax_err t.pos (Msg.p "E0283" "the binding name `%s` must not contain `.`" n)
+    syntax_err t.pos (Msg.p "E0283" "the binding name `%s` must not contain `.` (a full name can be written only on the left of an implementation, `%s @Type: ...`)" n n)
 
 and parse_where s =
   let out = ref [] in
@@ -756,7 +756,7 @@ and parse_item ?(block = false) s =
   let t = peek s in
   match (t.tok, (peek_at s 1).tok) with
   | Name "ns", Name n when is_upper_name n ->
-      syntax_err t.pos (Msg.p "E0299" "`ns` is not part of Ranuncula 0.10 (bind a namespace with `%s: { ... },`)" n)
+      syntax_err t.pos (Msg.p "E0299" "`ns` is not part of Ranuncula 0.11 (bind a namespace with `%s: { ... },`)" n)
   | Name name, Sym ":" when is_upper_name name && not (String.contains name '.') -> (
       (* a namespace `Name: { ... }` or an alias of a namespace `Name: Full.Name` (A50) *)
       advance s;
@@ -839,7 +839,9 @@ and parse_item ?(block = false) s =
       IAlias (name, nt.pos, List.rev !params, ty, deprecation s)
   | Name n, Sym "@" ->
       advance s;
-      binding_name s t n;
+      (* the left side of an implementation can be a full name (A71): `Geo.area @Hex:` *)
+      if is_upper_name n then
+        syntax_err t.pos (Msg.p "E0282" "`%s`: a binding name must not start with an uppercase letter (types are defined with `type`)" n);
       advance s;
       let ty = parse_tatom s in
       (* `name @T1 @T2: ...`: an implementation of a declaration with two or more kinds of holes (A58) *)

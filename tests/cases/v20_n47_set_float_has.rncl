@@ -5,5 +5,5 @@ project {
 },
 
 Main: {
-  main: Set.has? 1.0f (Set.singleton 1.0f),
+  main: Set.contains? 1.0f (Set.singleton 1.0f),
 },

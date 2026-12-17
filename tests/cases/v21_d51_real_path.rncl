@@ -13,5 +13,5 @@ Main: {
   report: \p2. case p2
       | Cons a (Cons b (Cons c Nil)) -> Io.println (inspect [(inspect (= a b)) (inspect (absolute? a)) (inspect c)])
       | _ -> Io.println "?",
-  main: then (\p3. report p3) (Io.all [(Fail.to-result (Io.real-path "cases/wasm_modules/../wasm_modules/./ext_pure.wasm")) (Fail.to-result (Io.real-path "cases/wasm_modules/ext_pure.wasm")) (Fail.to-result (Io.real-path "_no_such_v21/x"))]),
+  main: then (\p3. report p3) (collect [(Fail.to-result (Io.real-path "cases/wasm_modules/../wasm_modules/./ext_pure.wasm")) (Fail.to-result (Io.real-path "cases/wasm_modules/ext_pure.wasm")) (Fail.to-result (Io.real-path "_no_such_v21/x"))]),
 },

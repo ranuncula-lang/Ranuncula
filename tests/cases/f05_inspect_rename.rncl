@@ -1,4 +1,4 @@
-;; expect: ["Some 1" "Red"]
+;; expect: ["Some 1" "Main.Red"]
 ;; A53: show is renamed to inspect (derive and where too)
 project { entry: Main.main, },
 

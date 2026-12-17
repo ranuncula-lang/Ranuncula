@@ -1,4 +1,4 @@
-;; expect: ["Point 1 2" "#record(Acc (count 1) (items [2]))" "Box [1]" "lazy" "strict" "True" "3"]
+;; expect: ["Main.Point 1 2" "#record(Main.Acc (count 1) (items [2]))" "Main.Box [1]" "lazy" "strict" "True" "3"]
 ;; spec 0.10 "Strict fields" (A62): `!` fields are evaluated when the constructor's value is; `!` does not change =, inspect or patterns
 project { entry: Main.main, },
 

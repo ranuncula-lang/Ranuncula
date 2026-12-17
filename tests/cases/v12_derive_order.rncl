@@ -1,4 +1,4 @@
-;; expect: ["True" "True" "True" "False" "[Small Medium Large]"]
+;; expect: ["True" "True" "True" "False" "[Main.Small Main.Medium Main.Large]"]
 ;; example of spec "#derive": constructors are compared in definition order; if equal, fields from first to last
 project {
   entry: Main.main,

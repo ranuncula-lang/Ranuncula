@@ -6,5 +6,5 @@ project {
 
 Main: {
   big: -123456789012345678901234567890,
-  main: [(inspect (Text.to-num "123456789012345678901234567890")) (Num.to-text big) (inspect (< big (~ (^ 2 64))))],
+  main: [(inspect (Text.to-num "123456789012345678901234567890")) (display big) (inspect (< big (~ (^ 2 64))))],
 },

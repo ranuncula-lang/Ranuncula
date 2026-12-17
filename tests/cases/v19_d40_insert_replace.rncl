@@ -6,5 +6,5 @@ project {
 
 Main: {
   m: %{1 "a" 2 "b"},
-  main: [(inspect (Map.insert 1 "x" m)) (inspect (Map.singleton 1 "a")) (inspect (Map.insert-with Text.concat 1 "a" (Map.singleton 1 "a"))) (inspect (Map.of [(Pair "k" 1) (Pair "k" 2)]))],
+  main: [(inspect (Map.insert 1 "x" m)) (inspect (Map.singleton 1 "a")) (inspect (Map.insert-with cat 1 "a" (Map.singleton 1 "a"))) (inspect (Map.of [(Pair "k" 1) (Pair "k" 2)]))],
 },

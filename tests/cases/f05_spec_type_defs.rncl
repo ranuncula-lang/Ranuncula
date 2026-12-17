@@ -1,4 +1,4 @@
-;; expect: ["Green" "True"]
+;; expect: ["Defs.Green" "True"]
 ;; warning: W0003
 ;; warning: W0004
 ;; spec 0.5 "Type definitions" (A11, A17, A37, A49)

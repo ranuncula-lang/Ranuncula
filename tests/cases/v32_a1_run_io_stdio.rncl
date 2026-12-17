@@ -7,5 +7,5 @@ project {
 main: Test.run-io ["b"] (do {
   Io.println "a",
   l <- Io.read-line,
-  Io.print (Maybe.get-or "" l),
+  Io.print (get-or "" l),
 }),

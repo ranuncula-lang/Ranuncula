@@ -1,4 +1,4 @@
-;; expect: ["inf" "0.0f" "-inf" "True" "False"]
+;; expect: ["Float.inf" "0.0f" "(~ Float.inf)" "True" "False"]
 ;; N39 / spec 0.17.0 "Numeric literals": Float literals out of range are rounded by the IEEE 754 rules
 project {
   entry: Main.main,

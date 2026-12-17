@@ -6,5 +6,5 @@ project {
 
 Main: {
   m: Map.singleton 1.5f 1,
-  main: [(inspect (length (filter (\(p2 Num). True) m))) (inspect (Map.keys m)) (inspect (to-list (map (\(p3 Num). Num.add p3 1) m))) (inspect (Set.singleton 1.5f))],
+  main: [(inspect (length (filter (\(p2 Num). True) m))) (inspect (Map.keys m)) (inspect (to-list (map (\(p3 Num). + p3 1) m))) (inspect (Set.singleton 1.5f))],
 },

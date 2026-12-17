@@ -61,7 +61,7 @@ let () =
   expect "B1: ^ 1 (^ 2 100) is still computed" (r ("-e " ^ q "^ 1 (^ 2 100)")) 0 "1" 5.;
   (* C1: the size of a result is estimated before memory is taken *)
   expect "C1: Text.repeat beyond --max-memory" (r ("--max-memory 64M -e " ^ q "Text.repeat 100000000 \"abcdefgh\" |> length")) 3 "R0001" 5.;
-  expect "C1: a power beyond --max-memory" (r ("--max-memory 64M -e " ^ q "Num.to-text (^ 3 1000000000) |> length")) 3 "R0001" 5.;
+  expect "C1: a power beyond --max-memory" (r ("--max-memory 64M -e " ^ q "display (^ 3 1000000000) |> length")) 3 "R0001" 5.;
   expect "C1: Text.repeat within --max-memory" (r ("--max-memory 64M -e " ^ q "Text.repeat 1000000 \"ab\" |> length")) 0 "2000000" 5.;
   (* B2: formatting deeply nested input stops with E0601 *)
   let deep = temp ".rncl" ("x: " ^ String.make 100_000 '(' ^ "1" ^ String.make 100_000 ')' ^ ",\n") in
@@ -98,7 +98,7 @@ let () =
     let b = Buffer.create 256 in
     Buffer.add_string b "project {\n  entry: Main.main,\n},\nf0: \\x. Pair x x,\n";
     for i = 1 to n do Buffer.add_string b (Printf.sprintf "f%d: \\x. f%d (f%d x),\n" i (i - 1) (i - 1)) done;
-    Buffer.add_string b (Printf.sprintf "main: Pair.fst (f%d 1) |> \\_. \"ok\",\n" n);
+    Buffer.add_string b (Printf.sprintf "main: Pair.first (f%d 1) |> \\_. \"ok\",\n" n);
     temp ".rncl" (Buffer.contents b)
   in
   let f5 = chain 5 in

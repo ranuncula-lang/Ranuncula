@@ -1,4 +1,4 @@
-;; expect: "Red"
+;; expect: "Colors.Red"
 ;; spec "Name lookup": types of other namespaces are also referred to by full name from root
 project {
   entry: Main.main,

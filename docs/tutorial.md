@@ -215,7 +215,7 @@ main: [
 
 1. Elements are separated by spaces, not commas. All elements have the same type.
 2. `[a ..= b]` counts from `a` to `b`; `[a .. b]` stops before `b`.
-3. `map`, `fold`, `filter`, `length` and `to-list` work on lists and other collections (`Array`, `Maybe`, `Set`, `Map`...), and `length` also on `Text`. Other functions for lists are in the namespace `List` (`List.sort`, `List.zip`); `rana doc --prelude` lists them with their types.
+3. `map`, `fold`, `filter`, `length` and `to-list` work on lists and other collections (`Array`, `Maybe`, `Set`, `Map`...), and `length` also on `Text`. `empty?`, `reverse`, `cat` (join two lists or texts), `flatten`, `collect` and `get-or` are common names too. Other functions for lists are in the namespace `List` (`List.sort`, `List.zip`); `rana doc --prelude` lists them with their types.
 
 `x |> f` is `f x`, so a chain of steps reads from left to right:
 
@@ -393,11 +393,11 @@ main: [(inspect (area (Circle 1))) (inspect (area (Rect 2 5))) (User.name older)
 ```
 
 ```
-["3" "10" "rei" "21" "Rect 1 2"]
+["3" "10" "rei" "21" "Main.Rect 1 2"]
 ```
 
 1. `type Name: | Ctor fields | Ctor fields,` defines a sum type. Every constructor has `|` in front, also the first one.
-2. `derive = inspect` creates `=` (equality) and `inspect` (printing) for the type. `derive` can also create `display` and `<`.
+2. `derive = inspect` creates `=` (equality) and `inspect` (printing) for the type. `derive` can also create `display` and `<`. `inspect` writes a constructor with its full name from the root, `Main.Rect 1 2`, so the text can be read back in any namespace; constructors of the prelude, such as `Some` and `Pair`, keep their short names.
 3. Fields can have names: `(name Text)`. A named field that every constructor has gets an accessor, `User.name`.
 4. `#record(User (name "rei") (age 20))` builds a value with named fields; `#copy(User rei (age 21))` copies one and changes some fields.
 5. The only tuple type is `Pair a b`.
@@ -421,13 +421,13 @@ main: do {
   Io.println (inspect (List.sort [Large Small Medium])),
   Io.println "price: \(Money 120)",
   Io.println (inspect (Pair "rei" 20)),
-  Io.println (Pair.fst (Pair "rei" 20)),
+  Io.println (Pair.first (Pair "rei" 20)),
 },
 ```
 
 ```
 True
-[Small Medium Large]
+[Main.Small Main.Medium Main.Large]
 price: 120 yen
 Pair "rei" 20
 rei
@@ -435,7 +435,7 @@ rei
 
 1. Because `Size` has `<`, `List.sort` can sort a list of sizes.
 2. `"\(Money 120)"` uses `display @Money`. Section 11 explains the `@Type` form.
-3. `Pair.fst` and `Pair.snd` take the two parts of a `Pair`.
+3. `Pair.first` and `Pair.second` take the two parts of a `Pair`.
 
 Fields are evaluated only when they are needed. A `!` before the type of a field makes it strict: the field is evaluated as soon as the value is. This keeps a running total from piling up unevaluated sums:
 
@@ -451,7 +451,7 @@ main: stats,
 ```
 
 ```
-#record(Stats (count 100000) (total 5000050000))
+#record(Main.Stats (count 100000) (total 5000050000))
 ```
 
 1. Without `!`, each `Stats` would hold `+ c 1` and `+ t x` unevaluated, and the final value would keep 100,000 pending additions.
@@ -519,7 +519,7 @@ main: do {
   Io.println (inspect (sum-firsts [1 4] [3 6 8])),
   Io.println (inspect (sum-firsts [1 4] [3 5])),
   Io.println (inspect grid),
-  Io.println (inspect (Result.get-or 0 (Text.to-num "x"))),
+  Io.println (inspect (get-or 0 (Text.to-num "x"))),
   Io.println (inspect (Result.map-err (\e. "bad number") (Text.to-num "x"))),
 },
 ```
@@ -534,7 +534,7 @@ Err "bad number"
 
 1. `[3 5]` has no even number, so the second `<-` gets `None` and `sum-firsts` gives `None`.
 2. `grid` combines every `n` with every `c`.
-3. `Result.get-or default r` gives the value of `Ok`, or `default` for `Err`. `Result.map-err f r` changes the error.
+3. `get-or default r` gives the value of `Ok`, or `default` for `Err`. `Result.map-err f r` changes the error.
 
 ## 8. Input and output
 
@@ -544,7 +544,7 @@ project { entry: Main.main, },
 main: do {
   Io.println "What is your name?",
   line <- Io.read-line,
-  name: Maybe.get-or "stranger" line,
+  name: get-or "stranger" line,
   Io.println "Hello, \(name)! Your name has \(length name) characters.",
 },
 ```
@@ -705,7 +705,7 @@ shout: handle greet
 hello: Eff {Io} Unit,
 hello: do {
   line <- Io.read-line,
-  Io.println "hello, \(Maybe.get-or "stranger" line)",
+  Io.println "hello, \(get-or "stranger" line)",
 },
 
 main: do {
@@ -778,7 +778,7 @@ Main: {
   main: do {
     Io.println (inspect (= S.origin S.unit-x)),
     Io.println (inspect (= S.origin (Geo.Point 0 0))),
-    Io.println (inspect (List.has? S.unit-x [S.origin S.unit-x])),
+    Io.println (inspect (List.contains? S.unit-x [S.origin S.unit-x])),
   },
 },
 ```
@@ -792,7 +792,7 @@ True
 1. `Geo.Shapes` is a namespace inside `Geo`. Inside `Geo`, its names are `Shapes.origin`; outside, `Geo.Shapes.origin`.
 2. `S: Geo.Shapes,` lets `Main` write `S.origin`.
 3. `Main: { ... },` can be written explicitly; it is the same namespace as the bindings outside any namespace.
-4. `List.has?` uses `=`, so it works for `Point` once `Point` has `=`.
+4. `List.contains?` uses `=`, so it works for `Point` once `Point` has `=`.
 
 A declaration can have more than one hole. Each implementation then names a type for every hole, in the order the holes appear:
 
@@ -801,7 +801,7 @@ project { entry: Main.main, },
 
 convert: _a -> _b,
 convert @Num @Text: \n. "#\(n)",
-convert @Text @Num: \s. Result.get-or 0 (Text.to-num s),
+convert @Text @Num: \s. get-or 0 (Text.to-num s),
 
 label: Text,
 label: convert 7,
@@ -924,7 +924,7 @@ project { entry: Main.main, },
 greet: Eff {Io} Unit,
 greet: do {
   line <- Io.read-line,
-  Io.println "hello, \(Maybe.get-or "stranger" line)",
+  Io.println "hello, \(get-or "stranger" line)",
 },
 
 greet-rei: Test.eq "greets by name" (Test.run-io ["rei"] greet) (Pair ["hello, rei"] Unit),
@@ -1027,7 +1027,7 @@ main: do {
 
 ```
 500000500000
-P -4999950000 -100000
+Main.P -4999950000 -100000
 [0 1 2 3 4]
 ```
 

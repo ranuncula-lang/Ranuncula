@@ -1,4 +1,4 @@
-;; expect: ["#record(User (name \"rei\") (age 20))" "True" "21" "rei"]
+;; expect: ["#record(Main.User (name \"rei\") (age 20))" "True" "21" "rei"]
 ;; spec "#record and #copy" (A17): the example block
 project { entry: Main.main, },
 

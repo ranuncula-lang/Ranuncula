@@ -69,8 +69,8 @@ for (const [name, e, want] of [
   ["map", "length (map (\\(x Num). + x 1) xs)", "1000000"],
   ["fold", "fold (\\(a Num) (b Num). + a b) 0 xs", "500000500000"],
   ["List.sum", "List.sum xs", "500000500000"],
-  ["List.reverse", "length (List.reverse xs)", "1000000"],
-  ["List.sort", "List.head (List.sort (List.reverse xs))", "Some 1"],
+  ["reverse", "length (reverse xs)", "1000000"],
+  ["List.sort", "List.head (List.sort (reverse xs))", "Some 1"],
   ["List.fold-right", "length (List.fold-right (\\(x Num) (r List Num). Cons x r) [] xs)", "1000000"],
   ["List.iterate and List.take", "List.sum (List.take 1000000 (List.iterate (\\(x Num). + x 1) 1))", "500000500000"],
 ]) {

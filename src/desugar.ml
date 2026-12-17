@@ -192,7 +192,7 @@ let rec lower al e =
       in
       match List.map piece parts with
       | [] -> Str ("", p)
-      | first :: rest -> List.fold_left (fun acc x -> App (prelude "Text.concat" p, [ acc; x ], p)) first rest)
+      | first :: rest -> List.fold_left (fun acc x -> App (prelude "#Text.concat" p, [ acc; x ], p)) first rest)
   | S.EApp (f, args, p) -> App (lo f, List.map lo args, p)
   | S.ELam (params, body, p) -> lower_lambda al params body p
   | S.EBlock ([], last, p) ->
@@ -411,7 +411,7 @@ let derive_impls (info : sum_info) self_ty (name, np) p =
   let v n = prelude n p in
   let str x = Str (x, p) in
   let app f args = App (f, args, p) in
-  let concat a b = app (v "Text.concat") [ a; b ] in
+  let concat a b = app (v "#Text.concat") [ a; b ] in
   let rec has_fn = function Var ("->", _) -> true | App (f, args, _) -> has_fn f || List.exists has_fn args | _ -> false in
   let ctors = info.si_ctors in
   let short c = match String.rindex_opt c '.' with Some k -> String.sub c (k + 1) (String.length c - k - 1) | None -> c in
@@ -437,7 +437,8 @@ let derive_impls (info : sum_info) self_ty (name, np) p =
       let field j = app (v "#inspect-field") [ app (v "inspect") [ pct (j + 1) p ] ] in
       let arm (c, fs, names) =
         let n = List.length fs in
-        let c = short c in
+        (* the constructors of the prelude by their names, the others by their full names from the root (reference "inspect and display") *)
+        let c = if info.si_path = None then short c else c in
         if n = 0 then str c
         else
           match names with
@@ -679,7 +680,7 @@ let rec lower_items ~al ~path items =
           end
           else emit (XAnn (n, lower_ty al [] ty, p, cons));
           Option.iter (fun (desc, dp) -> emit (XDeprecated (n, dp, desc))) dep
-      | S.IImpl (n, p, ty, e) -> emit (XImpl (n, lower_ty al [] ty, lower al e, p, None))
+      | S.IImpl (n, p, ty, e) -> emit (XImpl ((if String.contains n '.' then apply_alias al n else n), lower_ty al [] ty, lower al e, p, None))
       | S.IDestr (pat, e, dp) ->
           let tmp = fresh "d" in
           emit (XDef (tmp, lower al e, dp));

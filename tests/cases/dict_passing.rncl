@@ -1,4 +1,4 @@
-;; expect: ["abab" "6"]
+;; expect: ["3.0" "6"]
 ;; + inside a polymorphic function without annotation is turned into dictionary passing
 project {
   entry: Main.main,
@@ -6,5 +6,5 @@ project {
 
 Main: {
   double: \p1. + p1 p1,
-  main: Cons (double "ab") (Cons (Num.to-text (double 3)) Nil),
+  main: Cons (display (double 1.5f)) (Cons (display (double 3)) Nil),
 },

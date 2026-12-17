@@ -5,5 +5,5 @@ project {
 },
 
 Main: {
-  main: [(Text.repeat 3 "ab") (Text.repeat 0 "x") (Text.repeat -1 "x") (Text.reverse "a🇯🇵b") (Text.pad-start 5 "ab" "x") (Text.pad-end 3 "0" "x") (Text.pad-start 1 "0" "xyz") (Text.pad-start 9 "" "xyz") (inspect (Text.empty? "")) (inspect (Text.empty? " ")) (Text.pad-start 5 "aé" "x")],
+  main: [(Text.repeat 3 "ab") (Text.repeat 0 "x") (Text.repeat -1 "x") (reverse "a🇯🇵b") (Text.pad-start 5 "ab" "x") (Text.pad-end 3 "0" "x") (Text.pad-start 1 "0" "xyz") (Text.pad-start 9 "" "xyz") (inspect (empty? "")) (inspect (empty? " ")) (Text.pad-start 5 "aé" "x")],
 },

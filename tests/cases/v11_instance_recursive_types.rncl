@@ -9,7 +9,7 @@ Main: {
   describe @Num: \p1. "i",
   describe @(List a): \p2. case p2
       | Nil -> ""
-      | Cons x r -> + (describe x) (describe r),
+      | Cons x r -> cat (describe x) (describe r),
   describe @(Tree a): \p3. case p3
       | Leaf x -> describe x
       | Node f -> describe f,

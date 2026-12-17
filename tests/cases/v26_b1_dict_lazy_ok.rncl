@@ -8,5 +8,5 @@ project {
 
 Main: {
   zeros: \u. Cons (List.sum []) (zeros u),
-  main: Io.all [(Io.println (inspect (List.take 3 (map (\(p1 Num). p1) (zeros 0))))) (Io.println (inspect (List.take 2 (map (\(p2 Float). p2) (zeros 0)))))],
+  main: collect [(Io.println (inspect (List.take 3 (map (\(p1 Num). p1) (zeros 0))))) (Io.println (inspect (List.take 2 (map (\(p2 Float). p2) (zeros 0)))))],
 },

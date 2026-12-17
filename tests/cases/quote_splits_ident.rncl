@@ -5,5 +5,5 @@ project {
 },
 
 Main: {
-  main: Text.concat "a" "b",
+  main: cat "a" "b",
 },

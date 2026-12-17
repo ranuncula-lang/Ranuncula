@@ -1,13 +1,11 @@
 ;; out: True
-;; check of 0.26 (A-6): random.seed-of -1 gives the same sequence as feeding 2^64 - 1 to SplitMix64 (5 values compared)
+;; reference "Random numbers": Random.seed-of -1 gives the same sequence as feeding 2^64 - 1 to SplitMix64 (5 values compared)
 project {
   entry: Main.main,
 },
 
 Main: {
-  draws: \(p1 Num) (p2 Seed). case p1
-      | 0 -> Nil
-      | _ -> (case Random.int 0 1000000000 p2
-          | Pair v s -> Cons v (draws (- p1 1) s)),
-  main: Io.println (inspect (= (draws 5 (Random.seed-of -1)) (draws 5 (Random.seed-of (- (^ 2 64) 1))))),
+  r: \(s Num) c. Eff.run (Random.with-seed (Random.seed-of s) c),
+  draws: \(p1 Num). r p1 (collect (List.repeat 5 (Random.int 0 1000000000))),
+  main: Io.println (inspect (= (draws -1) (draws (- (^ 2 64) 1)))),
 },

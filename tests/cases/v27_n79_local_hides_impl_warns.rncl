@@ -10,5 +10,5 @@ Main: {
       inspect: \p2. + p2 1,
       inspect p1,
     },
-  main: Io.println (Num.to-text (f 2)),
+  main: Io.println (display (f 2)),
 },

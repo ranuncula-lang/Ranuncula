@@ -8,6 +8,6 @@ Main: {
   h: a -> Text where a has inspect,
   h: \p1. case = (inspect p1) "[1]"
       | True -> ""
-      | False -> + (inspect p1) (h [p1]),
+      | False -> cat (inspect p1) (h [p1]),
   main: h 1,
 },

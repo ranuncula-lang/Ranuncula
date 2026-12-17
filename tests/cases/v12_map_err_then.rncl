@@ -1,4 +1,4 @@
-;; expect: [(Ok 50) (Err (BadInput InvalidNumber)) (Err (MathError DivisionByZero))]
+;; expect: [(Ok 50) (Err (Main.BadInput InvalidNumber)) (Err (Main.MathError DivisionByZero))]
 project {
   entry: Main.main,
 },

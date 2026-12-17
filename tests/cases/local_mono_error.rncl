@@ -7,7 +7,7 @@ project {
 Main: {
   f: \p1. {
       twice: \p2. + p2 p2,
-      Cons (Num.to-text (twice 3)) (Cons (twice "ab") Nil),
+      Cons (display (twice 3)) (Cons (twice "ab") Nil),
     },
   main: f 0,
 },

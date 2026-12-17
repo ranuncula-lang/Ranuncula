@@ -5,5 +5,5 @@ project {
 },
 
 Main: {
-  main: [(Float.to-fixed 2 3.14159f) (Float.to-fixed 0 2.5f) (Float.to-fixed 2 -1.005f) (Float.to-fixed 0 3.5f) (Float.to-fixed 1 0.25f) (Float.to-fixed -3 7.7f) (Float.to-fixed 3 nan) (Float.to-fixed 1 inf) (Float.to-fixed 1 (~ inf)) (Float.to-fixed 20 0.1f) (Float.to-fixed 0 1e21f) (Float.to-fixed 2 -0.0f)],
+  main: [(Float.to-fixed 2 3.14159f) (Float.to-fixed 0 2.5f) (Float.to-fixed 2 -1.005f) (Float.to-fixed 0 3.5f) (Float.to-fixed 1 0.25f) (Float.to-fixed -3 7.7f) (Float.to-fixed 3 Float.nan) (Float.to-fixed 1 Float.inf) (Float.to-fixed 1 (~ Float.inf)) (Float.to-fixed 20 0.1f) (Float.to-fixed 0 1e21f) (Float.to-fixed 2 -0.0f)],
 },

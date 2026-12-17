@@ -230,7 +230,9 @@ let float_text x =
   else float_repr x
 
 (* inspect for Float (reference "inspect format"): finite values end with f. nan, inf, -inf *)
-let float_show x = if x = Float.neg_infinity then "-inf" else if Float.is_finite x then float_text x ^ "f" else float_text x
+(* inspect of Float (A68-29): finite values end with f; the others are written with the names that give them back *)
+let float_show x =
+  if Float.is_nan x then "Float.nan" else if x = Float.infinity then "Float.inf" else if x = Float.neg_infinity then "(~ Float.inf)" else float_text x ^ "f"
 
 let _utf8_length s =
   let n = ref 0 in
@@ -557,7 +559,8 @@ let io_table : (string * (string * (int * (thunk list -> value)))) list =
   [
     ("Io.print", ("Text -> Io Unit", action ~stdio:true "Io.print" 1 (fun l -> !out_fn (txt (arg l 0)); unit_v)));
     ("Io.println", ("Text -> Io Unit", action ~stdio:true "Io.println" 1 (fun l -> !out_fn (txt (arg l 0) ^ "\n"); unit_v)));
-    ("Io.eprint", ("Text -> Io Unit", action ~stdio:true "Io.eprint" 1 (fun l -> !err_fn (txt (arg l 0) ^ "\n"); unit_v)));
+    ("Io.eprint", ("Text -> Io Unit", action ~stdio:true "Io.eprint" 1 (fun l -> !err_fn (txt (arg l 0)); unit_v)));
+    ("Io.eprintln", ("Text -> Io Unit", action ~stdio:true "Io.eprintln" 1 (fun l -> !err_fn (txt (arg l 0) ^ "\n"); unit_v)));
     ( "Io.read-line",
       ("Io (Maybe Text)", action ~stdio:true "Io.read-line" 0 (fun _ -> match !read_line_fn () with Some s -> some_v (ready (VText (utf8_lossy (strip_cr s)))) | None -> none_v)) );
     (* if standard input is not valid UTF-8, invalid parts become U+FFFD (N44, 0.18.0) *)
@@ -585,8 +588,8 @@ let io_table : (string * (string * (int * (thunk list -> value)))) list =
             let args = List.map txt (list_items (arg l 1)) in
             run_program (txt (arg l 0)) args (txt (arg l 2))) ) );
     ("Io.now", ("Io Num", action "Io.now" 0 (fun _ -> VInt (Z.of_float (Float.floor (Sysio.now_ms ()))))));
-    ("Io.monotonic", ("Io Num", action "Io.monotonic" 0 (fun _ -> VInt (Z.of_int64 (Sysio.monotonic_ns ())))));
-    ("Io.seed", ("Io Seed", action "Io.seed" 0 (fun _ -> seed_v (Xoshiro.from_os ()))));
+    ("Io.monotonic", ("Io Num", action "Io.monotonic" 0 (fun _ -> num_v (Rat.make (Z.of_int64 (Sysio.monotonic_ns ())) (Z.of_int 1_000_000)))));
+    ("#Io.seed", ("Io Seed", action "#Io.seed" 0 (fun _ -> seed_v (Xoshiro.from_os ()))));
     ( "Io.env",
       ( "Text -> Io (Maybe Text)",
         action "Io.env" 1 (fun l ->
@@ -606,7 +609,9 @@ let io_table : (string * (string * (int * (thunk list -> value)))) list =
       ( "Text -> Eff {Io (Fail Error)} Text", action ~fails:true "Io.real-path" 1 (fun l -> let p = txt (arg l 0) in match Sysio.real_path p with Ok r when String.is_valid_utf_8 r -> ok_v (ready (VText r)) | Ok _ -> err_e (io_error_e (p ^ (": contains a name that is not valid UTF-8"))) | Error e -> err_e (sys_error_e p e))) );
     ("#Eff.pure", ("a -> Eff r a", (1, fun l -> VIo (IoPure (arg l 0)))));
     ("#Eff.then", ("Eff r a -> (a -> Eff r b) -> Eff r b", (2, fun l -> VIo (IoThen (arg l 0, arg l 1)))));
-    ("Io.all", ("List (Eff r a) -> Eff r (List a)", (1, fun l -> VIo (IoAll (arg l 0)))));
+    (* adds Io to the row of a computation (Random.with-io): the value itself is unchanged *)
+    ("#Eff.add-io", ("Eff {..r} a -> Eff {Io ..r} a", (1, fun l -> force (arg l 0))));
+    ("#Io.all", ("List (Eff r a) -> Eff r (List a)", (1, fun l -> VIo (IoAll (arg l 0)))));
     ("Eff.run", ("Eff {} a -> a", (1, fun l -> eff_run (arg l 0))));
     ("Test.run-io", ("List Text -> Eff {Io} a -> Pair (List Text) a", (2, fun l -> test_run_io (arg l 0) (arg l 1))));
   ]
@@ -655,28 +660,27 @@ let strict_deep l =
 (* name: (type, number of arguments, implementation). 0 arguments means a constant (the implementation ignores its arguments) *)
 let table : (string * (string * int * (thunk list -> value))) list =
   [
-    ("Num.add", ("Num -> Num -> Num", 2, bin num_add));
-    ("Num.sub", ("Num -> Num -> Num", 2, bin num_sub));
-    ("Num.mul", ("Num -> Num -> Num", 2, bin num_mul));
+    ("#Num.add", ("Num -> Num -> Num", 2, bin num_add));
+    ("#Num.sub", ("Num -> Num -> Num", 2, bin num_sub));
+    ("#Num.mul", ("Num -> Num -> Num", 2, bin num_mul));
     (* reference "Rules of arithmetic": / and num.div are exact division, num.quot is the Euclidean quotient (0.26, B-8), mod the remainder. Division by 0 gives 0 *)
     ("#Num.divide", ("Num -> Num -> Num", 2, bin num_div));
-    ("Num.div", ("Num -> Num -> Num", 2, bin num_div));
     ("Num.quot", ("Num -> Num -> Num", 2, bin (fun a b -> fst (num_ediv a b))));
-    ("Num.mod", ("Num -> Num -> Num", 2, bin (fun a b -> snd (num_ediv a b))));
+    ("#Num.mod", ("Num -> Num -> Num", 2, bin (fun a b -> snd (num_ediv a b))));
     ( "Num.checked-div",
       ( "Num -> Num -> Result Error Num", 2,
         bin (fun a b -> if Rat.sign (numq b) = 0 then err_e division_by_zero_e else ok_v (ready (num_div a b))) ) );
     ( "Num.checked-mod",
       ( "Num -> Num -> Result Error Num", 2,
         bin (fun a b -> if Rat.sign (numq b) = 0 then err_e division_by_zero_e else ok_v (ready (snd (num_ediv a b)))) ) );
-    ("Num.pow", ("Num -> Num -> Num", 2, bin num_pow));
-    ("Num.neg", ("Num -> Num", 1, fun l -> match force (arg l 0) with VInt i -> VInt (Z.neg i) | _ -> num_v (Rat.neg (numq (arg l 0)))));
-    ("Num.eq?", ("Num -> Num -> Bool", 2, bin (fun a b -> boolean (num_cmp a b = 0))));
-    ("Num.lt?", ("Num -> Num -> Bool", 2, bin (fun a b -> boolean (num_cmp a b < 0))));
-    ("Num.gt?", ("Num -> Num -> Bool", 2, bin (fun a b -> boolean (num_cmp a b > 0))));
-    ("Num.le?", ("Num -> Num -> Bool", 2, bin (fun a b -> boolean (num_cmp a b <= 0))));
-    ("Num.ge?", ("Num -> Num -> Bool", 2, bin (fun a b -> boolean (num_cmp a b >= 0))));
-    ("Num.to-text", ("Num -> Text", 1, fun l -> VText (num_text (arg l 0))));
+    ("#Num.pow", ("Num -> Num -> Num", 2, bin num_pow));
+    ("#Num.neg", ("Num -> Num", 1, fun l -> match force (arg l 0) with VInt i -> VInt (Z.neg i) | _ -> num_v (Rat.neg (numq (arg l 0)))));
+    ("#Num.eq?", ("Num -> Num -> Bool", 2, bin (fun a b -> boolean (num_cmp a b = 0))));
+    ("#Num.lt?", ("Num -> Num -> Bool", 2, bin (fun a b -> boolean (num_cmp a b < 0))));
+    ("#Num.gt?", ("Num -> Num -> Bool", 2, bin (fun a b -> boolean (num_cmp a b > 0))));
+    ("#Num.le?", ("Num -> Num -> Bool", 2, bin (fun a b -> boolean (num_cmp a b <= 0))));
+    ("#Num.ge?", ("Num -> Num -> Bool", 2, bin (fun a b -> boolean (num_cmp a b >= 0))));
+    ("#Num.to-text", ("Num -> Text", 1, fun l -> VText (num_text (arg l 0))));
     ("Num.to-float", ("Num -> Float", 1, fun l -> VFloat (Num.to_float (numq (arg l 0)))));
     ("Num.to-fixed", ("Num -> Num -> Text", 2, bin (fun n x -> VText (Num.to_fixed (digits_count (int n)) (numq x)))));
     ("Num.integer?", ("Num -> Bool", 1, fun l -> boolean (match force (arg l 0) with VInt _ -> true | _ -> false)));
@@ -688,19 +692,19 @@ let table : (string * (string * int * (thunk list -> value))) list =
     ("#Num.ceil", ("Num -> Num", 1, fun l -> VInt (Num.ceil (numq (arg l 0)))));
     ("#Num.round", ("Num -> Num", 1, fun l -> VInt (Num.round_even (numq (arg l 0)))));
     ("#Num.round-away", ("Num -> Num", 1, fun l -> VInt (Num.round_away (numq (arg l 0)))));
-    ("Float.add", ("Float -> Float -> Float", 2, ff ( +. )));
-    ("Float.sub", ("Float -> Float -> Float", 2, ff ( -. )));
-    ("Float.mul", ("Float -> Float -> Float", 2, ff ( *. )));
-    ("Float.div", ("Float -> Float -> Float", 2, ff float_div));
-    ("Float.mod", ("Float -> Float -> Float", 2, ff float_mod));
-    ("Float.pow", ("Float -> Float -> Float", 2, ff Float.pow));
-    ("Float.neg", ("Float -> Float", 1, fun l -> VFloat (Float.neg (flt (arg l 0)))));
-    ("Float.eq?", ("Float -> Float -> Bool", 2, cmp flt (fun a b -> a = b)));
-    ("Float.lt?", ("Float -> Float -> Bool", 2, cmp flt (fun a b -> a < b)));
-    ("Float.gt?", ("Float -> Float -> Bool", 2, cmp flt (fun a b -> a > b)));
-    ("Float.le?", ("Float -> Float -> Bool", 2, cmp flt (fun a b -> a <= b)));
-    ("Float.ge?", ("Float -> Float -> Bool", 2, cmp flt (fun a b -> a >= b)));
-    ("Float.to-text", ("Float -> Text", 1, fun l -> VText (float_text (flt (arg l 0)))));
+    ("#Float.add", ("Float -> Float -> Float", 2, ff ( +. )));
+    ("#Float.sub", ("Float -> Float -> Float", 2, ff ( -. )));
+    ("#Float.mul", ("Float -> Float -> Float", 2, ff ( *. )));
+    ("#Float.div", ("Float -> Float -> Float", 2, ff float_div));
+    ("#Float.mod", ("Float -> Float -> Float", 2, ff float_mod));
+    ("#Float.pow", ("Float -> Float -> Float", 2, ff Float.pow));
+    ("#Float.neg", ("Float -> Float", 1, fun l -> VFloat (Float.neg (flt (arg l 0)))));
+    ("#Float.eq?", ("Float -> Float -> Bool", 2, cmp flt (fun a b -> a = b)));
+    ("#Float.lt?", ("Float -> Float -> Bool", 2, cmp flt (fun a b -> a < b)));
+    ("#Float.gt?", ("Float -> Float -> Bool", 2, cmp flt (fun a b -> a > b)));
+    ("#Float.le?", ("Float -> Float -> Bool", 2, cmp flt (fun a b -> a <= b)));
+    ("#Float.ge?", ("Float -> Float -> Bool", 2, cmp flt (fun a b -> a >= b)));
+    ("#Float.to-text", ("Float -> Text", 1, fun l -> VText (float_text (flt (arg l 0)))));
     ("#Float.inspect", ("Float -> Text", 1, fun l -> VText (float_show (flt (arg l 0)))));
     ("Float.to-fixed", ("Num -> Float -> Text", 2, bin (fun n x -> VText (to_fixed (int n) (flt x)))));
     ("Float.to-num", ("Float -> Num", 1, fun l -> float_to_num (flt (arg l 0))));
@@ -708,7 +712,7 @@ let table : (string * (string * int * (thunk list -> value))) list =
     (* failure reason of test.eq (0.27, D65) *)
     ("#Test.eq-reason", ("Text -> Text -> Text -> Text", 3, fun l -> VText (Printf.sprintf "%s: actual %s, expected %s" (txt (arg l 0)) (txt (arg l 1)) (txt (arg l 2)))));
     ("#Float.inf", ("Float", 0, fun _ -> VFloat Float.infinity));
-    ("Text.concat", ("Text -> Text -> Text", 2, bin (fun a b -> VText (txt a ^ txt b))));
+    ("#Text.concat", ("Text -> Text -> Text", 2, bin (fun a b -> VText (txt a ^ txt b))));
     ("#Text.length", ("Text -> Num", 1, fun l -> VInt (Z.of_int (Grapheme.length (txt (arg l 0))))));
     ( "Text.get",
       ( "Num -> Text -> Maybe Text", 2,
@@ -732,7 +736,7 @@ let table : (string * (string * int * (thunk list -> value))) list =
       ( "Text -> List Num", 1,
         fun l -> list_of_thunks (List.rev (List.rev_map (fun c -> ready (VInt (Z.of_int c))) (Grapheme.code_points (txt (arg l 0))))) ) );
     ("Text.to-num", ("Text -> Result Error Num", 1, fun l -> text_to_num (arg l 0)));
-    ("Text.eq?", ("Text -> Text -> Bool", 2, cmp txt String.equal));
+    ("#Text.eq?", ("Text -> Text -> Bool", 2, cmp txt String.equal));
     (* D46 *)
     ("Text.join", ("Text -> List Text -> Text", 2, bin (fun sep l -> VText (String.concat (txt sep) (List.map txt (list_items l))))));
     ("Text.split", ("Text -> Text -> List Text", 2, bin (fun sep s -> texts (Textfns.split (txt sep) (txt s)))));
@@ -760,7 +764,7 @@ let table : (string * (string * int * (thunk list -> value))) list =
               (* C1: the size of the result before it is made *)
               Runtime.check_alloc (Z.mul n (Z.of_int (String.length s)));
               VText (Textfns.repeat (Z.to_int n) s))) ) );
-    ("Text.reverse", ("Text -> Text", 1, fun l -> VText (Textfns.reverse (txt (arg l 0)))));
+    ("#Text.reverse", ("Text -> Text", 1, fun l -> VText (Textfns.reverse (txt (arg l 0)))));
     (* paths (reference "Paths", D51): pure functions treating paths as strings *)
     ("Path.join", ("Text -> Text -> Text", 2, bin (fun a b -> VText (Pathfns.join (txt a) (txt b)))));
     ("Path.join-all", ("List Text -> Text", 1, fun l -> VText (Pathfns.join_all (List.map txt (list_items (arg l 0))))));
@@ -778,11 +782,11 @@ let table : (string * (string * int * (thunk list -> value))) list =
     ("Path.under?", ("Text -> Text -> Bool", 2, bin (fun b p -> boolean (Pathfns.under (txt b) (txt p)))));
     ("Text.pad-start", ("Num -> Text -> Text -> Text", 3, fun l -> VText (pad Textfns.pad_start l)));
     ("Text.pad-end", ("Num -> Text -> Text -> Text", 3, fun l -> VText (pad Textfns.pad_end l)));
-    ("Text.empty?", ("Text -> Bool", 1, fun l -> boolean (txt (arg l 0) = "")));
-    ("Text.lt?", ("Text -> Text -> Bool", 2, cmp txt (fun a b -> String.compare a b < 0)));
-    ("Text.gt?", ("Text -> Text -> Bool", 2, cmp txt (fun a b -> String.compare a b > 0)));
-    ("Text.le?", ("Text -> Text -> Bool", 2, cmp txt (fun a b -> String.compare a b <= 0)));
-    ("Text.ge?", ("Text -> Text -> Bool", 2, cmp txt (fun a b -> String.compare a b >= 0)));
+    ("#Text.empty?", ("Text -> Bool", 1, fun l -> boolean (txt (arg l 0) = "")));
+    ("#Text.lt?", ("Text -> Text -> Bool", 2, cmp txt (fun a b -> String.compare a b < 0)));
+    ("#Text.gt?", ("Text -> Text -> Bool", 2, cmp txt (fun a b -> String.compare a b > 0)));
+    ("#Text.le?", ("Text -> Text -> Bool", 2, cmp txt (fun a b -> String.compare a b <= 0)));
+    ("#Text.ge?", ("Text -> Text -> Bool", 2, cmp txt (fun a b -> String.compare a b >= 0)));
     ("Array.empty", ("Array a", 0, fun _ -> VArray [||]));
     ("Array.push", ("a -> Array a -> Array a", 2, bin (fun x a -> VArray (Array.append (arr a) [| x |]))));
     ( "Array.get",
@@ -814,6 +818,8 @@ let table : (string * (string * int * (thunk list -> value))) list =
     ("#Math.sin", ("Float -> Float", 1, fu Float.sin));
     ("#Math.cos", ("Float -> Float", 1, fu Float.cos));
     ("#Math.tan", ("Float -> Float", 1, fu Float.tan));
+    ("#Math.pi", ("Float", 0, fun _ -> VFloat Float.pi));
+    ("#Math.e", ("Float", 0, fun _ -> VFloat 2.718281828459045));
     ("#Math.floor", ("Float -> Float", 1, fu Float.floor));
     ("#Math.ceil", ("Float -> Float", 1, fu Float.ceil));
     ("#Math.round", ("Float -> Float", 1, fu round_even));
@@ -835,19 +841,19 @@ let table : (string * (string * int * (thunk list -> value))) list =
     ("#strict", ("a -> b -> b", 2, fun l -> VTail (arg l 1)));
     ("strict-deep", ("a -> a", 1, strict_deep));
     ("Random.seed-of", ("Num -> Seed", 1, fun l -> seed_v (Xoshiro.seed_of (int (arg l 0)))));
-    ( "Random.int",
+    ( "#Random.int",
       ( "Num -> Num -> Seed -> Pair Num Seed", 3,
         fun l ->
           let v, s = Xoshiro.int (int (arg l 0)) (int (arg l 1)) (seed (arg l 2)) in
           pair_v (ready (VInt v)) (ready (seed_v s)) ) );
-    ( "Random.float",
+    ( "#Random.float",
       ( "Seed -> Pair Float Seed", 1,
         fun l ->
           let v, s = Xoshiro.float (seed (arg l 0)) in
           pair_v (ready (VFloat v)) (ready (seed_v s)) ) );
     ("#Array.length", ("Array a -> Num", 1, fun l -> VInt (Z.of_int (Array.length (arr (arg l 0))))));
     (* ---- Bytes (reference "Bytes", D64) ---- *)
-    ("Bytes.length", ("Bytes -> Num", 1, fun l -> VInt (Z.of_int (String.length (byt (arg l 0))))));
+    ("#Bytes.length", ("Bytes -> Num", 1, fun l -> VInt (Z.of_int (String.length (byt (arg l 0))))));
     ( "Bytes.get",
       ( "Num -> Bytes -> Maybe Num", 2,
         bin (fun i b ->
@@ -863,7 +869,7 @@ let table : (string * (string * int * (thunk list -> value))) list =
           match (index (arg l 0), index (arg l 1)) with
           | Some a, Some e when Z.sign a >= 0 && Z.leq a e && Z.leq e n -> some_v (ready (VBytes (String.sub b (Z.to_int a) (Z.to_int (Z.sub e a)))))
           | _ -> none_v ) );
-    ("Bytes.concat", ("Bytes -> Bytes -> Bytes", 2, bin (fun a b -> VBytes (byt a ^ byt b))));
+    ("#Bytes.concat", ("Bytes -> Bytes -> Bytes", 2, bin (fun a b -> VBytes (byt a ^ byt b))));
     (* truncate each element to an integer and take it modulo 256 (0-255) *)
     ( "Bytes.of",
       ( "List Num -> Bytes", 1,
@@ -872,7 +878,7 @@ let table : (string * (string * int * (thunk list -> value))) list =
           let b = Buffer.create (List.length items) in
           List.iter (fun x -> Buffer.add_char b (Char.chr (Z.to_int (Z.erem (int x) (Z.of_int 256))))) items;
           VBytes (Buffer.contents b) ) );
-    ( "Bytes.to-list",
+    ( "Bytes.to-nums",
       ( "Bytes -> List Num", 1,
         fun l -> let b = byt (arg l 0) in list_of_thunks (List.init (String.length b) (fun i -> ready (VInt (Z.of_int (Char.code b.[i])))))) );
     ("Bytes.of-text", ("Text -> Bytes", 1, fun l -> VBytes (txt (arg l 0))));
@@ -905,7 +911,7 @@ let lazy_args = ref [ ("Array.push", [ 0 ]); ("Array.set", [ 1 ]); ("strict", [ 
 let table = table @ List.map (fun (n, (t, (k, f))) -> (n, (t, k, f))) io_table
 let io_names = List.map fst io_table
 let io_name_set = lazy (let h = Hashtbl.create 64 in List.iter (fun n -> Hashtbl.replace h n ()) io_names; h)
-let io_action_names = List.filter_map (fun (n, (_, (k, f))) -> if k = 0 then (match f [] with VIo (IoAct _) -> Some n | _ -> None) else if n.[0] <> '#' && String.length n > 3 && String.sub n 0 3 = "Io." && n <> "Io.all" then Some n else None) io_table
+let io_action_names = List.filter_map (fun (n, (_, (k, f))) -> if k = 0 then (match f [] with VIo (IoAct _) -> Some n | _ -> None) else if n.[0] <> '#' && String.length n > 3 && String.sub n 0 3 = "Io." && n <> "#Io.all" then Some n else None) io_table
 
 (* built-ins added by other modules (Extern) *)
 let extra : (string * (string * int * (thunk list -> value))) list ref = ref []

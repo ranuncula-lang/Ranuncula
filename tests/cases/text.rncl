@@ -4,5 +4,5 @@ project {
 },
 
 Main: {
-  main: Cons (+ "hello, " "world") (Cons "あ\n\"q\"" Nil),
+  main: Cons (cat "hello, " "world") (Cons "あ\n\"q\"" Nil),
 },

@@ -1,4 +1,4 @@
-;; expect: [#record(Rect (name "big") (w 2.0f) (h 3.0f)) #record(Circle (name "big") (r 1.0f))]
+;; expect: [#record(Main.Rect (name "big") (w 2.0f) (h 3.0f)) #record(Main.Circle (name "big") (r 1.0f))]
 project {
   entry: Main.main,
 },

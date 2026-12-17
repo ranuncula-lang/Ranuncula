@@ -13,7 +13,7 @@ project {
 Main: {
   raw: Bytes -> Num,
   raw: extern "wasm_modules/ext_pure.wasm" "echo",
-  half: Bytes.of (List.concat [[0 2 250 0 0 0 4] (List.repeat 249 0)]),
-  negzero: Bytes.of (List.concat [[0 0 251 0 0 0 1] (List.repeat 250 0)]),
-  main: Io.all [(Io.println (inspect (raw half))) (Io.println (inspect (= (raw negzero) 0)))],
+  half: Bytes.of (flatten [[0 2 250 0 0 0 4] (List.repeat 249 0)]),
+  negzero: Bytes.of (flatten [[0 0 251 0 0 0 1] (List.repeat 250 0)]),
+  main: collect [(Io.println (inspect (raw half))) (Io.println (inspect (= (raw negzero) 0)))],
 },

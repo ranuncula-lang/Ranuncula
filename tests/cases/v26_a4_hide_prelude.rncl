@@ -1,4 +1,4 @@
-;; out: ["Mine" "Some 1" "True"]
+;; out: ["Main.Mine" "Main.Some 1" "True"]
 ;; warning: W0003
 ;; warning: W0004
 ;; warning: W0004

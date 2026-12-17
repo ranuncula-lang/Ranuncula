@@ -1,4 +1,4 @@
-;; expect: Num 7
+;; expect: Main.Num 7
 project {
   entry: Main.main,
 },

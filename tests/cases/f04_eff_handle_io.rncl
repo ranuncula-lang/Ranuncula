@@ -5,7 +5,7 @@ project { entry: Main.main, },
 
 quiet: \c. handle c
   | Io.println t -> do {
-    Io.eprint "captured: \(t)",
+    Io.eprintln "captured: \(t)",
     resume Unit,
   },
 main: do {

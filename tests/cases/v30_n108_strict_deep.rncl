@@ -13,7 +13,7 @@ iter: \(n Num) p. strict (strict-deep p) (case n
 main: [
   (length (strict-deep [1 2 (+ 1 2)]))
   (length (strict-deep %{"a" 1 "b" (+ 1 1)}))
-  (length (Maybe.get-or "" (strict-deep (Some "a"))))
+  (length (get-or "" (strict-deep (Some "a"))))
   (P.x (iter 2 (P 1 2)))
   (length (strict-deep (Array.of [(- 2 1)])))
   ((strict-deep (\x. + x 1)) 6)

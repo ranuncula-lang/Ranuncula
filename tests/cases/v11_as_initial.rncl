@@ -5,5 +5,5 @@ project {
 
 Main: {
   I: Num,
-  main: I.add 1 2,
+  main: I.quot 7 2,
 },

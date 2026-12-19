@@ -442,11 +442,11 @@ let derive_impls (info : sum_info) self_ty (name, np) p =
         if n = 0 then str c
         else
           match names with
-          | Some names ->
-              (* constructors with named fields: #record(C (f value) ...) *)
+          | Some names when info.si_path <> None ->
+              (* constructors with named fields: #record(C (f value) ...); those of the prelude keep the positional form (N138) *)
               let parts = List.mapi (fun j f -> concat (str (" (" ^ f ^ " ")) (concat (app (v "inspect") [ pct (j + 1) p ]) (str ")"))) names in
               Lam (holes n p, concat (List.fold_left concat (str ("#record(" ^ c)) parts) (str ")"), p)
-          | None -> Lam (holes n p, List.fold_left (fun acc x -> concat acc (concat (str " ") x)) (str c) (List.init n field), p)
+          | _ -> Lam (holes n p, List.fold_left (fun acc x -> concat acc (concat (str " ") x)) (str c) (List.init n field), p)
       in
       [ ("inspect", Lam ([ self_ty ], app (pct 1 p) (List.map arm ctors), p)) ]
   | "=" ->
@@ -560,7 +560,11 @@ let expand_type ~al ~path (d : S.tdef) =
   in
   (* 3. accessors (A17-1): only for fields every constructor has with the same type *)
   let all_named = List.filter_map (fun (_, _, fs, names, _) -> Option.map (fun ns -> List.combine ns fs) names) ctors in
-  let field_names = List.sort_uniq compare (List.concat_map (fun (_, _, _, names, _) -> Option.value names ~default:[]) ctors) in
+  (* in the order the fields first appear, so that rana check lists the accessors in the order of their declarations *)
+  let field_names =
+    List.fold_left (fun acc f -> if List.mem f acc then acc else acc @ [ f ]) []
+      (List.concat_map (fun (_, _, _, names, _) -> Option.value names ~default:[]) ctors)
+  in
   let common f =
     List.length all_named = m
     && match List.assoc_opt f (List.hd all_named) with
@@ -613,6 +617,8 @@ let rec lower_items ~al ~path items =
   List.iter (function S.IAnn (n, _, ty, _, _) -> Hashtbl.replace anns n ty | _ -> ()) items;
   (* namespaces made from type names, merged with `ns X { }` of the same name *)
   let type_ns = Hashtbl.create 4 in
+  (* the names of type_ns in the order of their declarations, so that rana check lists them in that order *)
+  let type_ns_order = ref [] in
   let out = ref [] in
   let emit x = out := x :: !out in
   List.iter
@@ -620,6 +626,7 @@ let rec lower_items ~al ~path items =
       | S.IType d ->
           let own, accs = expand_type ~al ~path d in
           List.iter emit own;
+          if not (Hashtbl.mem type_ns d.tname) then type_ns_order := d.tname :: !type_ns_order;
           Hashtbl.replace type_ns d.tname (d.tpos, accs)
       | S.IEffect d ->
           if Hashtbl.mem type_ns d.ename then syntax_err d.epos (Msg.p "E0384" "`%s` is defined twice in the same place" d.ename);
@@ -649,6 +656,7 @@ let rec lower_items ~al ~path items =
                 [ XAnn (op, full, op_pos, []); XDef (op, perform, op_pos) ])
               d.eops
           in
+          type_ns_order := d.ename :: !type_ns_order;
           Hashtbl.replace type_ns d.ename (d.epos, ops)
       | _ -> ())
     items;
@@ -708,9 +716,12 @@ let rec lower_items ~al ~path items =
       | S.IExpr e -> syntax_err (S.pos_of e) (Msg.p "E0290" "expected a binding `name: value` (an expression cannot stand alone here)")
       | S.IProject (_, pp) -> syntax_err pp (Msg.p "E0356" "`project { }` can only be written directly inside a file"))
     items;
-  Hashtbl.iter
-    (fun n (p, accs) -> if accs <> [] then emit (XNs { xname = n; xpath = path_l @ [ n ]; xpos = p; xitems = accs }))
-    type_ns;
+  List.iter
+    (fun n ->
+      match Hashtbl.find_opt type_ns n with
+      | Some (p, accs) when accs <> [] -> Hashtbl.remove type_ns n; emit (XNs { xname = n; xpath = path_l @ [ n ]; xpos = p; xitems = accs })
+      | _ -> ())
+    (List.rev !type_ns_order);
   List.rev !out
 
 (* the prelude: a flat list of items (accessor namespaces become dotted names) *)

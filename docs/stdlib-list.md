@@ -1,10 +1,10 @@
-# The standard library of Ranuncula 0.11 (Rana 0.11.0)
+# The standard library of Ranuncula 0.11 (Rana 0.11.1)
 
 The names that a program can use without importing anything, by namespace, with their types. Internal names (starting with `#`) and private names (starting with `_`) are not listed.
 
 Made from `rana doc --prelude` and the implementations in `src/prelude.rncl`. A name marked *built-in* is implemented in OCaml (`src/prims.ml`, `src/coll.ml`); the others are written in Ranuncula in `src/prelude.rncl`. A type variable starting with `_` is a hole: such a name has implementations, listed after its type. The implementations made by `derive` are listed with the types in section 1.
 
-Counts: 10 types, 261 names (109 built-in), 148 implementations.
+Counts: 10 types, 261 names (109 built-in), 147 implementations.
 
 ## 1. Types and constructors
 
@@ -29,7 +29,7 @@ Defined in the prelude (constructors and their types; `derive` lists the impleme
 - `Run`: `Run: Num -> Text -> Text -> Run`
   - derive: `=` `inspect`
 - `Pair`: `Pair: a -> b -> Pair a b`
-  - derive: `=` `<`
+  - derive: `=` `<` `inspect`
 - `Test`: `Pass: Test`, `Failure: Text -> Test`
   - derive: `=` `inspect`
 
@@ -80,7 +80,7 @@ Effects defined in the prelude (operations and their types):
 - `get-or: a -> _m a -> a`
   - implementations: `@Maybe` `@(Result e)`
 - `inspect: _a -> Text`
-  - implementations: `@Num` `@Float` `@Text` `@Bytes` `@(List a)` `@(Array a)` `@(Pair a b)` `@(Map k v)` `@(Set a)` `@Regex`
+  - implementations: `@Num` `@Float` `@Text` `@Bytes` `@(List a)` `@(Array a)` `@(Map k v)` `@(Set a)` `@Regex`
 - `length: _a -> Num`
   - implementations: `@(List a)` `@Text` `@(Array a)` `@(Set a)` `@(Map k v)` `@Bytes`
 - `map: (a -> b) -> _m a -> _m b`

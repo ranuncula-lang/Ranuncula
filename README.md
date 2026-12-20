@@ -1,5 +1,8 @@
 # Ranuncula
 
+> **This repository is archived.** It holds the OCaml implementation of Rana up to 0.11.1.
+> Rana is developed at [ranuncula-lang/Rana](https://github.com/ranuncula-lang/Rana) from 0.12.0.
+
 Ranuncula is a programming language. Rana is the name of its implementation and tools (this repository), and is also used as a short name for the language. The command is `rana` and source files use the extension `.rncl`.
 
 This is version 0.11.1 (Ranuncula 0.11 Beta). The language is defined by one document; the older ones are kept as records:
